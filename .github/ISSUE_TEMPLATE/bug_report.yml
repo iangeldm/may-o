@@ -1,0 +1,94 @@
+name: 🐛 Reporte de bug
+description: Reporta un error o comportamiento inesperado.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por tomarte el tiempo de reportar un error.
+        **No incluyas claves de API ni datos personales.** Para vulnerabilidades de seguridad, usa [SECURITY.md](../blob/main/SECURITY.md).
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Verificaciones previas
+      options:
+        - label: Busqué en los issues existentes y no encontré uno similar.
+          required: true
+        - label: Estoy usando la última versión de `main`.
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción
+      description: Describe claramente el error.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Ir a '...'
+        2. Seleccionar el modelo '...'
+        3. Enviar el mensaje '...'
+        4. Ver el error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamiento esperado
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Comportamiento actual
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área afectada
+      options:
+        - Chat / texto
+        - Generación de imágenes
+        - Selector de modelos
+        - Historial
+        - Interfaz / estilos
+        - Rendimiento
+        - Otro
+    validations:
+      required: true
+
+  - type: input
+    id: model
+    attributes:
+      label: Modelo / proveedor
+      description: Si aplica, indica el modelo o proveedor usado.
+
+  - type: input
+    id: browser
+    attributes:
+      label: Navegador y sistema operativo
+      placeholder: "Chrome 140, Windows 11"
+
+  - type: input
+    id: node
+    attributes:
+      label: Versión de Node.js (si ejecutas localmente)
+      placeholder: "22.x"
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs o capturas
+      description: Pega logs relevantes o arrastra imágenes aquí.
+      render: shell

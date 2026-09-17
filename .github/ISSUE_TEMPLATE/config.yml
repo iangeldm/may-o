@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 Preguntas y ayuda
+    url: https://github.com/iangelmanuel/many-ai/discussions
+    about: Haz preguntas y comparte ideas con la comunidad.
+  - name: 🔒 Reportar una vulnerabilidad
+    url: https://github.com/iangelmanuel/many-ai/security/advisories/new
+    about: Reporta problemas de seguridad de forma privada.
