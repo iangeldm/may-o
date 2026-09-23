@@ -1,0 +1,143 @@
+"use client"
+
+import type { ChatStatus } from "ai"
+import { ArrowDownIcon, CircleAlertIcon } from "lucide-react"
+import { useStickToBottom } from "use-stick-to-bottom"
+import type { ReadAloud } from "@/features/voice"
+import { hasContent } from "../../libs/messages"
+import { type ModelInfo, findModel } from "../../libs/models"
+import type { ChatMessage } from "../../types"
+import { AssistantMessage, Relay, Thinking } from "./assistant-message"
+import { UserMessage } from "./user-message"
+
+interface MessageListProps {
+  messages: ChatMessage[]
+  models: ModelInfo[]
+  /** El modelo elegido: firma la respuesta mientras no llega la suya. */
+  modelId: string
+  status: ChatStatus
+  error?: Error
+  onRegenerate: () => void
+  readAloud: ReadAloud
+}
+
+/**
+ * Los mensajes de la conversación. Mientras la respuesta no tiene nada que
+ * mostrar, solo aparece "está pensando…" (nunca las dos cosas a la vez).
+ */
+export function MessageList({
+  messages,
+  models,
+  modelId,
+  status,
+  error,
+  onRegenerate,
+  readAloud
+}: MessageListProps) {
+  const { scrollRef, contentRef, isAtBottom, scrollToBottom } =
+    useStickToBottom()
+
+  const isBusy = status === "submitted" || status === "streaming"
+
+  const lastMessage = messages.at(-1)
+  const waitingForContent =
+    isBusy &&
+    (lastMessage?.role === "user" ||
+      (lastMessage?.role === "assistant" && !hasContent(lastMessage)))
+
+  const modelOf = (message?: ChatMessage) =>
+    findModel(models, message?.metadata?.model ?? modelId)
+
+  return (
+    <div className="relative min-h-0 flex-1">
+      <div
+        ref={scrollRef}
+        className="h-full overflow-y-auto"
+      >
+        <div
+          ref={contentRef}
+          className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 pt-6 pb-10"
+        >
+          {messages.map((message, index) => {
+            if (message.role === "user") {
+              return (
+                <UserMessage
+                  key={message.id}
+                  message={message}
+                />
+              )
+            }
+
+            const isLast = index === messages.length - 1
+            if (isLast && waitingForContent) return null
+
+            const model = modelOf(message)
+            const previous = messages
+              .slice(0, index)
+              .findLast((item) => item.role === "assistant")
+            const isRelay =
+              previous !== undefined && modelOf(previous).id !== model.id
+            const question = messages[index - 1]
+            const files =
+              question?.role === "user"
+                ? question.parts.filter((part) => part.type === "file")
+                : []
+
+            return (
+              <div
+                key={message.id}
+                className="flex flex-col gap-8"
+              >
+                {isRelay && <Relay model={model} />}
+                <AssistantMessage
+                  message={message}
+                  model={model}
+                  files={files}
+                  isWriting={isLast && status === "streaming"}
+                  onRegenerate={isLast && !isBusy ? onRegenerate : undefined}
+                  readAloud={readAloud}
+                />
+              </div>
+            )
+          })}
+
+          {waitingForContent && (
+            <Thinking
+              model={modelOf(
+                lastMessage?.role === "assistant" ? lastMessage : undefined
+              )}
+            />
+          )}
+
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            >
+              <CircleAlertIcon className="mt-0.5 size-4 shrink-0" />
+              <p className="flex-1 leading-relaxed">{error.message}</p>
+              <button
+                type="button"
+                onClick={onRegenerate}
+                className="-my-1 shrink-0 rounded-lg px-2.5 py-1 font-medium text-foreground hover:bg-background/60"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {!isAtBottom && (
+        <button
+          type="button"
+          onClick={() => scrollToBottom()}
+          aria-label="Ir al final"
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-background p-2 shadow-md hover:bg-muted"
+        >
+          <ArrowDownIcon className="size-4" />
+        </button>
+      )}
+    </div>
+  )
+}

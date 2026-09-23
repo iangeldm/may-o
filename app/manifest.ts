@@ -3,26 +3,18 @@ import { SITE } from "@/config/site"
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: SITE.info.legalName,
-    short_name: SITE.info.name,
+    name: SITE.brand.legalName,
+    short_name: SITE.brand.name,
     description: SITE.seo.description,
     start_url: "/",
     display: "standalone",
     background_color: SITE.seo.themeColor.dark,
     theme_color: SITE.seo.themeColor.dark,
-    lang: SITE.seo.locale,
-    categories: SITE.seo.manifestCategories,
+    lang: SITE.site.locale,
+    categories: [...SITE.seo.manifestCategories],
     icons: [
-      {
-        src: "/icons/icon-192.png",
-        sizes: "192x192",
-        type: "image/png"
-      },
-      {
-        src: "/icons/icon-512.png",
-        sizes: "512x512",
-        type: "image/png"
-      }
+      { src: "/icon", sizes: "512x512", type: "image/png" },
+      { src: "/apple-icon", sizes: "180x180", type: "image/png" }
     ]
   }
 }

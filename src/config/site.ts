@@ -1,19 +1,43 @@
+/*
+ * Los datos fijos de May-O: todo lo que no cambia con el uso de la app y
+ * que, si hay que cambiarlo algún día, se cambia solo aquí.
+ *
+ * Se lee así: SITE.<categoría>.<dato> (p. ej. SITE.limits.chat.titleLength).
+ *
+ * 1. Identidad: brand, site, location, contact, social, businessHours.
+ * 2. La app: routes, ai, storage, limits, voice.
+ * 3. SEO: seo (metadatos, Open Graph, JSON-LD, manifest).
+ *
+ * Lo que NO va aquí: los textos de la interfaz (viven con su componente),
+ * los catálogos de cada feature (PROVIDERS, LANGUAGES, EFFORTS), las
+ * instrucciones del modelo (solo servidor) y el diseño (globals.css).
+ */
+
 const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
 ).replace(/\/$/, "")
 
 export const SITE = {
-  info: {
-    name: "Acme",
-    legalName: "Acme Studio",
+  // ---------------------------------------------------------------------------
+  // 1. Identidad
+  // ---------------------------------------------------------------------------
+
+  /** Quién es May-O. */
+  brand: {
+    name: "May-O",
+    legalName: "May-O",
     description:
-      "Firma boutique en Bogotá, Colombia. Construimos sitios web, software a medida, identidad de marca y comunicación para empresas que quieren ser vistas, entendidas y elegidas.",
-    slogan: "Construimos lo que tu negocio necesita, no lo que sobra.",
-    founded: 2025,
-    founders: [{ name: "Jane Doe", role: "Cofundadora" }],
-    teams: [] as Array<{ name: string; lead: string }>
+      "May-O, tu asistente personal de IA al estilo de Jarvis: chatea o habla con él usando modelos gratuitos o tus propias claves.",
+    slogan: "IA gratis para quien no puede pagarla.",
+    /** Una línea que dice qué es (imagen al compartir). */
+    tagline: "Tu asistente personal de IA, por texto y por voz.",
+    /** Etiqueta de la etapa del proyecto (barra superior de la landing). */
+    phase: "Fase experimental",
+    founded: 2026,
+    founders: [{ name: "Angel DM", role: "Creador" }]
   },
 
+  /** Dirección pública, idioma y moneda. */
   site: {
     url: SITE_URL,
     locale: "es-CO",
@@ -23,42 +47,34 @@ export const SITE = {
   },
 
   location: {
-    address: "Cra. 50 #13-95",
-    city: "Bogotá",
-    state: "Cundinamarca",
+    address: "No disponible.",
+    city: "Barranquilla",
+    state: "Atlántico",
     country: "Colombia",
     countryCode: "CO",
-    postalCode: "110111",
-    timezone: "America/Bogota",
-    display: "Bogotá, Colombia"
+    postalCode: "080001",
+    display: "Barranquilla, Colombia"
   },
 
   contact: {
-    email: "hola@acme.studio",
+    email: "iangelmanuel02@gmail.com",
     countryCode: "+57",
-    phone: "300 123 4567",
+    phone: "317 611 5270",
     phoneDisplay: () => `${SITE.contact.countryCode} ${SITE.contact.phone}`,
     whatsapp: () =>
-      `${SITE.contact.countryCode}${SITE.contact.phone.replace(/\s/g, "")}`,
-    landline: null as string | null
-  },
-
-  whatsAppMessage: {
-    general: "Hola, quiero conocer más sobre los servicios.",
-    service: (service: string) =>
-      `Hola, estoy interesado en el servicio de ${service}. ¿Podrías darme más información?`,
-    appointment: "Hola, quiero agendar una reunión."
+      `${SITE.contact.countryCode}${SITE.contact.phone.replace(/\s/g, "")}`
   },
 
   social: {
-    instagram: "https://instagram.com/acmestudio",
-    linkedin: "https://linkedin.com/company/acmestudio",
-    x: "https://x.com/acmestudio",
-    github: "https://github.com/acmestudio",
+    instagram: "https://instagram.com/iangelmanuel",
+    linkedin: "https://linkedin.com/company/iangelmanuel",
+    x: "https://x.com/iangelmanuel",
+    github: "https://github.com/iangelmanuel",
     tiktok: null as string | null,
-    youtube: "https://youtube.com/@acmestudio"
+    youtube: "https://youtube.com/@iangelmanuel"
   },
 
+  /** Horario de atención (JSON-LD). `null` = cerrado. */
   businessHours: [
     { day: "Lunes", open: "09:00", close: "18:00" },
     { day: "Martes", open: "09:00", close: "18:00" },
@@ -69,91 +85,140 @@ export const SITE = {
     { day: "Domingo", open: null, close: null }
   ],
 
-  legal: [
-    {
-      slug: "privacidad",
-      title: "Política de Privacidad",
-      updatedAt: "2025-02-15"
-    },
-    {
-      slug: "terminos",
-      title: "Términos y Condiciones",
-      updatedAt: "2025-02-15"
-    },
-    { slug: "cookies", title: "Política de Cookies", updatedAt: "2025-02-15" }
-  ],
+  // ---------------------------------------------------------------------------
+  // 2. La app
+  // ---------------------------------------------------------------------------
 
-  navigation: {
-    main: [
-      { name: "Inicio", href: "/" },
-      { name: "Servicios", href: "/servicios" },
-      { name: "Portafolio", href: "/portafolio" },
-      { name: "Blog", href: "/blog" },
-      { name: "Contacto", href: "/contacto" }
-    ],
-    cta: { label: "Catálogo", href: "/catalogo" }
+  /** Las páginas de la app (las usan enlaces, redirecciones y el proxy). */
+  routes: {
+    home: "/",
+    chat: "/chat",
+    signIn: "/signin",
+    signUp: "/signup",
+    authCallback: "/auth/callback"
   },
 
-  stats: [
-    { value: "+120", label: "Proyectos entregados", sublabel: "Desde 2025" },
-    {
-      value: "98%",
-      label: "Clientes que renuevan",
-      sublabel: "Retención anual"
+  /** Modelos de IA. */
+  ai: {
+    /** "openrouter/free": OpenRouter elige un modelo gratuito disponible. */
+    defaultModelId: "openrouter:openrouter/free",
+    /** Si un proveedor no manda su lista de modelos en este tiempo, se omite. */
+    modelsTimeoutMs: 8000,
+    /** Cuánto se guarda la lista pública de OpenRouter (1 hora). */
+    modelsCacheSeconds: 60 * 60,
+    /** Tokens para pensar según el esfuerzo (Anthropic y Google). */
+    thinkingBudget: { low: 2048, medium: 8192, high: 16_384 }
+  },
+
+  /** Adjuntos en Supabase Storage. */
+  storage: {
+    bucket: "attachments",
+    /** Así queda un adjunto en el mensaje guardado: "storage:<ruta>". */
+    prefix: "storage:",
+    /** Cuánto dura la URL firmada para ver un adjunto (1 hora). */
+    signedUrlSeconds: 60 * 60
+  },
+
+  /** Límites del producto (largos, cantidades y tamaños). */
+  limits: {
+    chat: {
+      /** El título automático: el inicio del primer mensaje. */
+      titleLength: 60,
+      /** El nombre que se escribe al renombrar. */
+      renameLength: 80,
+      /** Conversaciones que muestra el sidebar. */
+      sidebarChats: 100
+    },
+    attachments: {
+      maxFiles: 4,
+      maxFileMb: 5
+    },
+    account: {
+      passwordMinLength: 8,
+      nameMaxLength: 80,
+      /** El @usuario: letras, números o _ (sin contar la @). */
+      usernameMinLength: 3,
+      usernameMaxLength: 20
+    },
+    personalization: {
+      nicknameMaxLength: 60,
+      occupationMaxLength: 80,
+      /** "Más sobre ti" e instrucciones personalizadas. */
+      textMaxLength: 2000
+    },
+    /** Archivos que lista Control de datos. */
+    sentFiles: 200
+  },
+
+  /** Modo voz y lectura en voz alta. */
+  voice: {
+    /** Idioma en el que hablas, si no eliges otro. */
+    defaultLanguage: "es-CO",
+    /** Silencio que da tu frase por terminada en la llamada. */
+    pauseMs: 1800,
+    /** Largo mínimo de cada trozo leído (después de la primera frase). */
+    minChunkChars: 80,
+    /** Texto máximo por pedido a las voces de la nube. */
+    maxSpeechChars: 4000,
+    /** Dónde se guardan en el navegador la voz, el micrófono y el idioma. */
+    storageKeys: {
+      voice: "may-o:voice",
+      mic: "may-o:mic",
+      language: "may-o:voice-language"
     }
-  ],
+  },
+
+  // ---------------------------------------------------------------------------
+  // 3. SEO
+  // ---------------------------------------------------------------------------
 
   seo: {
-    title: "Acme — Software, marca y comunicación para empresas",
-    titleTemplate: "%s | Acme",
+    title: "May-O — Tu asistente personal de IA",
+    titleTemplate: "%s | May-O",
     description:
-      "Firma boutique en Bogotá, Colombia. Construimos sitios web, software a medida, identidad de marca y comunicación para empresas que quieren ser vistas, entendidas y elegidas.",
+      "May-O, tu asistente personal de IA al estilo de Jarvis: chatea o habla con él usando modelos gratuitos o tus propias claves.",
     keywords: [
-      "agencia digital",
-      "desarrollo web",
-      "desarrollo de software",
-      "diseño web Bogotá",
-      "identidad de marca",
-      "comunicación organizacional",
-      "e-commerce",
-      "landing pages",
-      "Bogotá",
-      "Colombia",
-      "software boutique"
+      "asistente de IA",
+      "asistente personal",
+      "chat con IA",
+      "IA gratis",
+      "modelos de IA gratuitos",
+      "asistente de voz",
+      "OpenRouter",
+      "OpenAI",
+      "Anthropic",
+      "Gemini",
+      "Colombia"
     ],
 
-    author: "Jane Doe",
-    creator: "Jane Doe",
-    publisher: "Acme Studio",
+    author: "Angel DM",
+    creator: "Angel DM",
+    publisher: "May-O",
 
-    url: SITE_URL,
-    locale: "es-CO",
-    lang: "es",
-    currency: "COP",
     contactRegion: "LATAM",
     languages: ["Spanish", "English"],
     locales: [{ hreflang: "es-CO", default: true }] as const,
-    geo: { region: "DC", latitude: 4.60971, longitude: -74.08175 },
+    geo: { region: "ATL", latitude: 10.96854, longitude: -74.78132 },
 
-    image: "/opengraph-image.png",
-    imageAlt: "Logo de Acme sobre fondo blanco",
+    image: "/opengraph-image",
+    imageAlt: "May-O, tu asistente personal de IA",
     imageWidth: 1200,
     imageHeight: 630,
-    logo: "/brand/logo.png",
+    logo: "/icon",
 
     ogType: "website" as "website" | "article",
-    twitterAuthor: "@acmestudio" as string | null,
-    twitterHandle: "@acmestudio" as string | null,
+    twitterAuthor: "@iangelmanuel" as string | null,
+    twitterHandle: "@iangelmanuel" as string | null,
     twitterCard: "summary_large_image" as
       "summary" | "summary_large_image" | "app" | "player",
     noindex: false,
 
     category: "technology",
-    classification: "Business",
+    classification: "Software",
     priceRange: "$$",
 
-    themeColor: { light: "#FFFFFF", dark: "#000000" },
-    manifestCategories: ["business", "design", "productivity"],
+    themeColor: { light: "#ffffff", dark: "#0b0b0b" },
+    manifestCategories: ["productivity", "utilities"],
 
     areaServed: [
       { type: "Country", name: "Colombia" },
@@ -161,7 +226,3 @@ export const SITE = {
     ]
   }
 } as const
-
-export function whatsAppMessage(message: string) {
-  return `https://wa.me/${SITE.contact.whatsapp()}?text=${encodeURIComponent(message)}`
-}

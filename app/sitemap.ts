@@ -1,20 +1,23 @@
 import type { MetadataRoute } from "next"
 import { SITE } from "@/config/site"
 
-export default function robots(): MetadataRoute.Robots {
-  if (SITE.seo.noindex) {
-    return {
-      rules: { userAgent: "*", disallow: "/" }
-    }
-  }
+const STATIC_ROUTES: Array<{
+  path: string
+  changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"]
+  priority: number
+}> = [
+  { path: "/", changeFrequency: "weekly", priority: 1 },
+  { path: "/servicios", changeFrequency: "monthly", priority: 0.9 },
+  { path: "/contacto", changeFrequency: "yearly", priority: 0.7 }
+]
 
-  return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-      disallow: ["/admin/", "/api/"]
-    },
-    sitemap: `${SITE.seo.url}/sitemap.xml`,
-    host: SITE.seo.url
-  }
+export default function sitemap(): MetadataRoute.Sitemap {
+  const lastModified = new Date()
+
+  return STATIC_ROUTES.map((route) => ({
+    url: `${SITE.site.url}${route.path}`,
+    lastModified,
+    changeFrequency: route.changeFrequency,
+    priority: route.priority
+  }))
 }

@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest"
+import type { ChatMessage } from "../types"
+import { buildTitle, hasContent, messageText } from "./messages"
+
+function message(parts: ChatMessage["parts"]): ChatMessage {
+  return { id: "1", role: "assistant", parts }
+}
+
+describe("messageText", () => {
+  it("junta solo las partes de texto", () => {
+    const answer = message([
+      { type: "reasoning", text: "Pienso…" },
+      { type: "text", text: "Hola, " },
+      { type: "text", text: "mundo" }
+    ])
+    expect(messageText(answer)).toBe("Hola, mundo")
+  })
+
+  it("devuelve vacío sin mensaje", () => {
+    expect(messageText(undefined)).toBe("")
+  })
+})
+
+describe("buildTitle", () => {
+  it("usa los primeros 60 caracteres del mensaje", () => {
+    const long = "a".repeat(80)
+    expect(buildTitle(message([{ type: "text", text: long }]))).toHaveLength(60)
+  })
+
+  it("usa un título por defecto si no hay texto", () => {
+    expect(buildTitle(message([]))).toBe("Nueva conversación")
+  })
+})
+
+describe("hasContent", () => {
+  it("es falso mientras solo hay texto vacío", () => {
+    expect(hasContent(message([{ type: "text", text: "  " }]))).toBe(false)
+  })
+
+  it("es verdadero con razonamiento o texto", () => {
+    expect(hasContent(message([{ type: "reasoning", text: "Pienso" }]))).toBe(
+      true
+    )
+    expect(hasContent(message([{ type: "text", text: "Hola" }]))).toBe(true)
+  })
+})

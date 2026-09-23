@@ -1,4 +1,7 @@
+import type { ReactNode } from "react"
 import type { Metadata, Viewport } from "next"
+import { Funnel_Display, Funnel_Sans } from "next/font/google"
+import { ThemeProvider } from "next-themes"
 import { JsonLd } from "@/components/seo/JsonLd"
 import { SITE } from "@/config/site"
 import {
@@ -6,47 +9,63 @@ import {
   buildMetadata,
   buildWebsiteSchema
 } from "@/libs/seo"
-import "./globals.css"
+import "@/styles/globals.css"
+
+// Funnel Display: marca y títulos. Funnel Sans: todo lo demás.
+const displayFont = Funnel_Display({
+  subsets: ["latin"],
+  variable: "--font-display"
+})
+
+const bodyFont = Funnel_Sans({
+  subsets: ["latin"],
+  variable: "--font-body"
+})
 
 const baseMetadata = buildMetadata({ path: "/" })
 
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE.seo.url),
+  metadataBase: new URL(SITE.site.url),
   ...baseMetadata,
   title: {
     default: SITE.seo.title,
     template: SITE.seo.titleTemplate
   },
-  applicationName: SITE.info.name,
-  manifest: "/manifest.webmanifest",
-  icons: {
-    icon: "/favicon.ico",
-    apple: "/apple-touch-icon.png"
-  }
+  applicationName: SITE.brand.name,
+  // Los íconos salen de app/icon.tsx y app/apple-icon.tsx.
+  manifest: "/manifest.webmanifest"
 }
 
 export const viewport: Viewport = {
-  colorScheme: "dark light",
+  colorScheme: "light dark",
   themeColor: [
     {
       media: "(prefers-color-scheme: light)",
       color: SITE.seo.themeColor.light
     },
-    {
-      media: "(prefers-color-scheme: dark)",
-      color: SITE.seo.themeColor.dark
-    }
+    { media: "(prefers-color-scheme: dark)", color: SITE.seo.themeColor.dark }
   ]
 }
 
 export default function RootLayout({
   children
-}: Readonly<{ children: React.ReactNode }>) {
+}: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang={SITE.seo.lang}>
+    <html
+      lang={SITE.site.lang}
+      className={`${displayFont.variable} ${bodyFont.variable}`}
+      suppressHydrationWarning
+    >
       <body>
         <JsonLd schema={[buildBusinessSchema(), buildWebsiteSchema()]} />
-        {children}
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   )

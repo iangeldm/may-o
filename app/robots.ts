@@ -14,7 +14,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/admin/", "/api/"]
     },
-    sitemap: `${SITE.seo.url}/sitemap.xml`,
-    host: SITE.seo.url
+    sitemap: `${SITE.site.url}/sitemap.xml`,
+    host: SITE.site.url
   }
 }

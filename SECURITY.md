@@ -1,6 +1,6 @@
 # Política de seguridad
 
-La seguridad de **Many IA** y de sus usuarios es una prioridad. Agradecemos a quienes reportan vulnerabilidades de forma responsable.
+La seguridad de **May-O** y de sus usuarios es una prioridad. Agradecemos a quienes reportan vulnerabilidades de forma responsable.
 
 ## Versiones soportadas
 
@@ -8,7 +8,7 @@ El proyecto está en desarrollo temprano. Solo la última versión publicada rec
 
 | Versión      | Soportada          |
 | ------------ | ------------------ |
-| `main`       | :white_check_mark: |
+| `master`     | :white_check_mark: |
 | Última `0.x` | :white_check_mark: |
 | Anteriores   | :x:                |
 
@@ -18,8 +18,8 @@ El proyecto está en desarrollo temprano. Solo la última versión publicada rec
 
 Usa uno de estos canales privados:
 
-1. **Recomendado:** [GitHub Private Vulnerability Reporting](https://github.com/iangelmanuel/many-ai/security/advisories/new).
-2. **Correo electrónico:** [iangelmanuel02@gmail.com](mailto:iangelmanuel02@gmail.com) con el asunto `[SECURITY] Many IA`.
+1. **Recomendado:** [GitHub Private Vulnerability Reporting](https://github.com/iangelmanuel/may-o/security/advisories/new).
+2. **Correo electrónico:** [iangelmanuel02@gmail.com](mailto:iangelmanuel02@gmail.com) con el asunto `[SECURITY] May-O`.
 
 Incluye, en la medida de lo posible:
 

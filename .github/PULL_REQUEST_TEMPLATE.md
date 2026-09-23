@@ -20,8 +20,10 @@ Closes #
 
 ## Checklist
 
-- [ ] Leí la [guía de contribución](../blob/main/CONTRIBUTING.md).
+- [ ] Leí la [guía de contribución](../blob/master/CONTRIBUTING.md).
+- [ ] `pnpm check` pasa sin errores.
 - [ ] `pnpm lint` pasa sin errores.
+- [ ] `pnpm test` pasa sin errores.
 - [ ] `pnpm prettier:check` pasa sin errores.
 - [ ] `pnpm build` se completa correctamente.
 - [ ] Probé los cambios localmente.

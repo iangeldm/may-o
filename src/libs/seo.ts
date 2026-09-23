@@ -22,7 +22,7 @@ export interface SeoOptions {
 export function absoluteUrl(path: string): string {
   return /^https?:\/\//i.test(path)
     ? path
-    : new URL(path, `${SITE.seo.url}/`).href
+    : new URL(path, `${SITE.site.url}/`).href
 }
 
 function toIso(value?: string | Date): string | undefined {
@@ -85,11 +85,11 @@ export function buildMetadata(options: SeoOptions = {}): Metadata {
         },
     openGraph: {
       type,
-      siteName: SITE.info.name,
+      siteName: SITE.brand.name,
       title: resolvedTitle,
       description,
       url: cleanPath,
-      locale: SITE.seo.locale.replace("-", "_"),
+      locale: SITE.site.locale.replace("-", "_"),
       images: [
         {
           url: absoluteUrl(image),
@@ -150,24 +150,24 @@ export function buildBusinessSchema(): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "ProfessionalService",
-    "@id": `${SITE.seo.url}/#organization`,
-    name: SITE.info.name,
-    legalName: SITE.info.legalName,
-    description: SITE.info.description,
-    slogan: SITE.info.slogan,
-    url: SITE.seo.url,
+    "@id": `${SITE.site.url}/#organization`,
+    name: SITE.brand.name,
+    legalName: SITE.brand.legalName,
+    description: SITE.brand.description,
+    slogan: SITE.brand.slogan,
+    url: SITE.site.url,
     logo: absoluteUrl(SITE.seo.logo),
     image: absoluteUrl(SITE.seo.image),
     telephone: SITE.contact.whatsapp(),
     email: SITE.contact.email,
-    foundingDate: String(SITE.info.founded),
-    founder: SITE.info.founders.map((f) => ({
+    foundingDate: String(SITE.brand.founded),
+    founder: SITE.brand.founders.map((f) => ({
       "@type": "Person",
       name: f.name,
       jobTitle: f.role
     })),
     priceRange: SITE.seo.priceRange,
-    currenciesAccepted: SITE.seo.currency,
+    currenciesAccepted: SITE.site.currency,
     address: {
       "@type": "PostalAddress",
       streetAddress: SITE.location.address,
@@ -202,12 +202,12 @@ export function buildWebsiteSchema(): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    "@id": `${SITE.seo.url}/#website`,
-    url: SITE.seo.url,
-    name: SITE.info.name,
+    "@id": `${SITE.site.url}/#website`,
+    url: SITE.site.url,
+    name: SITE.brand.name,
     description: SITE.seo.description,
-    inLanguage: SITE.seo.locale,
-    publisher: { "@id": `${SITE.seo.url}/#organization` }
+    inLanguage: SITE.site.locale,
+    publisher: { "@id": `${SITE.site.url}/#organization` }
   }
 }
 

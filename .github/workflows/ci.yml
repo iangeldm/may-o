@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
-    branches: [main]
+    branches: [master]
 
 jobs:
   quality:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [check, eslint, "prettier:check"]
+        task: [check, lint, test, "prettier:check"]
 
     steps:
       - uses: actions/checkout@v5
@@ -35,6 +35,8 @@ jobs:
 
     env:
       NEXT_PUBLIC_SITE_URL: https://example.com
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci
 
     steps:
       - uses: actions/checkout@v5

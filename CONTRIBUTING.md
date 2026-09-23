@@ -1,6 +1,6 @@
 # Guía de contribución
 
-¡Gracias por tu interés en contribuir a **Many IA**! Esta guía explica cómo reportar problemas, proponer mejoras y enviar cambios.
+¡Gracias por tu interés en contribuir a **May-O**! Esta guía explica cómo reportar problemas, proponer mejoras y enviar cambios.
 
 Al participar en este proyecto aceptas cumplir nuestro [Código de Conducta](./CODE_OF_CONDUCT.md).
 
@@ -27,7 +27,7 @@ Al participar en este proyecto aceptas cumplir nuestro [Código de Conducta](./C
 
 ## Reportar bugs
 
-1. Busca en los [issues existentes](https://github.com/iangelmanuel/many-ai/issues) para evitar duplicados.
+1. Busca en los [issues existentes](https://github.com/iangelmanuel/may-o/issues) para evitar duplicados.
 2. Abre un issue con la plantilla **Reporte de bug** e incluye:
    - Pasos para reproducir el problema.
    - Comportamiento esperado y comportamiento actual.
@@ -46,11 +46,11 @@ Requisitos: Node.js **20.9+** y pnpm **11+**.
 
 ```bash
 # 1. Haz fork del repositorio y clónalo
-git clone https://github.com/<tu-usuario>/many-ai.git
-cd many-ai
+git clone https://github.com/<tu-usuario>/may-o.git
+cd may-o
 
 # 2. Agrega el repositorio original como upstream
-git remote add upstream https://github.com/iangelmanuel/many-ai.git
+git remote add upstream https://github.com/iangelmanuel/may-o.git
 
 # 3. Instala dependencias
 pnpm install
@@ -64,18 +64,20 @@ pnpm dev
 
 ## Flujo de trabajo
 
-1. Sincroniza tu fork con `upstream/main`.
-2. Crea una rama desde `main` siguiendo la [convención de ramas](#convención-de-ramas).
+1. Sincroniza tu fork con `upstream/master`.
+2. Crea una rama desde `master` siguiendo la [convención de ramas](#convención-de-ramas).
 3. Haz commits pequeños y enfocados.
 4. Antes de abrir el PR, verifica que todo pase localmente:
 
    ```bash
+   pnpm check
    pnpm lint
+   pnpm test
    pnpm prettier:check
    pnpm build
    ```
 
-5. Abre un pull request hacia `main` completando la plantilla.
+5. Abre un pull request hacia `master` completando la plantilla.
 
 ## Convención de ramas
 
@@ -137,4 +139,4 @@ Al proponer un nuevo proveedor de IA, verifica e indica en el PR:
 
 ---
 
-¿Dudas? Revisa [SUPPORT.md](./SUPPORT.md) o abre una [discusión](https://github.com/iangelmanuel/many-ai/discussions).
+¿Dudas? Revisa [SUPPORT.md](./SUPPORT.md) o abre una [discusión](https://github.com/iangelmanuel/may-o/discussions).

@@ -1,11 +1,11 @@
 <div align="center">
 
-# Many IA
+# May-O
 
-**Asistente de IA conversacional que reúne modelos gratuitos en una sola interfaz.**
+**Tu asistente personal de IA, al estilo de Jarvis y Viernes: chatea o habla con él usando modelos gratuitos o tus propias claves.**
 Chatea, genera texto, crea imágenes y más — sin pagar suscripciones.
 
-[![CI](https://github.com/iangelmanuel/many-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/many-ai/actions/workflows/ci.yml)
+[![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
@@ -13,8 +13,8 @@ Chatea, genera texto, crea imágenes y más — sin pagar suscripciones.
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
-[Reportar un bug](https://github.com/iangelmanuel/many-ai/issues/new?template=bug_report.yml) ·
-[Proponer una función](https://github.com/iangelmanuel/many-ai/issues/new?template=feature_request.yml) ·
+[Reportar un bug](https://github.com/iangelmanuel/may-o/issues/new?template=bug_report.yml) ·
+[Proponer una función](https://github.com/iangelmanuel/may-o/issues/new?template=feature_request.yml) ·
 [Contribuir](./CONTRIBUTING.md)
 
 </div>
@@ -22,7 +22,7 @@ Chatea, genera texto, crea imágenes y más — sin pagar suscripciones.
 ---
 
 > [!WARNING]
-> Many IA está en **desarrollo temprano** (`v0.x`). Las APIs, la estructura y las funciones pueden cambiar sin previo aviso hasta la versión `1.0.0`.
+> May-O está en **desarrollo temprano** (`v0.x`). Las APIs, la estructura y las funciones pueden cambiar sin previo aviso hasta la versión `1.0.0`.
 
 ## Tabla de contenidos
 
@@ -43,7 +43,7 @@ Chatea, genera texto, crea imágenes y más — sin pagar suscripciones.
 
 ## Acerca del proyecto
 
-**Many IA** es una aplicación web de chat con inteligencia artificial que centraliza el acceso a **modelos gratuitos** de distintos proveedores. En lugar de saltar entre plataformas, puedes elegir el modelo que mejor se adapte a cada tarea desde una única interfaz: conversar, redactar y resumir textos, generar imágenes y más.
+**May-O** es un asistente personal de inteligencia artificial, al estilo de Jarvis y Viernes (los asistentes de Tony Stark). Es una aplicación web de chat y voz que centraliza el acceso a **modelos gratuitos** de distintos proveedores. En lugar de saltar entre plataformas, puedes elegir el modelo que mejor se adapte a cada tarea desde una única interfaz: conversar, redactar y resumir textos, generar imágenes y más.
 
 El objetivo es ofrecer una experiencia moderna, rápida y accesible, construida sobre tecnologías web actuales y pensada para ser fácil de extender con nuevos proveedores y capacidades.
 
@@ -84,8 +84,8 @@ El objetivo es ofrecer una experiencia moderna, rápida y accesible, construida 
 1. Clona el repositorio:
 
    ```bash
-   git clone https://github.com/iangelmanuel/many-ai.git
-   cd many-ai
+   git clone https://github.com/iangelmanuel/may-o.git
+   cd may-o
    ```
 
 2. Instala las dependencias:
@@ -110,12 +110,22 @@ El objetivo es ofrecer una experiencia moderna, rápida y accesible, construida 
 
 ### Variables de entorno
 
-| Variable               | Requerida | Descripción                                                      | Ejemplo                 |
-| ---------------------- | --------- | ---------------------------------------------------------------- | ----------------------- |
-| `NEXT_PUBLIC_SITE_URL` | No        | URL pública del sitio (SEO, sitemap, Open Graph). Sin `/` final. | `http://localhost:3000` |
+| Variable                               | Requerida | Descripción                                                                                 | Ejemplo                    |
+| -------------------------------------- | --------- | ------------------------------------------------------------------------------------------- | -------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                 | No        | URL pública del sitio (SEO, sitemap, Open Graph). Sin `/` final.                            | `http://localhost:3000`    |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Sí        | URL del proyecto de Supabase.                                                               | `https://xxxx.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Sí        | Publishable key de Supabase (pública; la seguridad la dan las políticas RLS).               | `sb_publishable_...`       |
+| `NEXT_PUBLIC_ENABLE_LOCAL_MODELS`      | No        | `"true"` activa los modelos locales (Ollama, LM Studio…). Solo si May-O corre en tu equipo. | `"false"`                  |
 
-> [!CAUTION]
-> Nunca subas tu archivo `.env` al repositorio. Las claves de API de los proveedores de IA deben usarse **solo en el servidor** y nunca con el prefijo `NEXT_PUBLIC_`.
+> [!NOTE]
+> May-O no trae ninguna clave de IA. Cada persona conecta sus propias claves en **Configuración → Proveedores**: OpenRouter (con modelos gratis), OpenAI, Anthropic, Google, Groq, DeepSeek, Mistral y xAI, ElevenLabs (voces para el modo voz) y servidores locales si la instalación lo permite. Las claves se guardan en su cuenta y solo el servidor las usa: nunca vuelven al navegador. Los modelos de pago usan el saldo de la cuenta de cada persona en ese proveedor.
+
+### Supabase
+
+1. Crea un proyecto en [Supabase](https://supabase.com) y aplica `supabase/migrations/*.sql` (tablas `profiles`, `provider_keys`, `chats`, `messages`, sus políticas RLS y el bucket privado `attachments`).
+2. **Authentication → Sign In / Providers → Email:** desactiva _Confirm email_ si quieres que la cuenta entre de una.
+3. **Google:** crea un OAuth Client (Web) en Google Cloud con el redirect `https://<tu-proyecto>.supabase.co/auth/v1/callback` y pega el Client ID y el Secret en **Providers → Google**.
+4. **Authentication → URL Configuration:** Site URL = tu dominio (o `http://localhost:3000`) y agrega `<tu dominio>/auth/callback` a las Redirect URLs.
 
 ## Scripts disponibles
 
@@ -124,43 +134,57 @@ El objetivo es ofrecer una experiencia moderna, rápida y accesible, construida 
 | `pnpm dev`            | Inicia el servidor de desarrollo.           |
 | `pnpm build`          | Genera la build de producción.              |
 | `pnpm start`          | Sirve la build de producción.               |
+| `pnpm check`          | Revisa los tipos con TypeScript.            |
 | `pnpm lint`           | Analiza el código con ESLint.               |
+| `pnpm test`           | Corre los tests con Vitest.                 |
 | `pnpm prettier`       | Formatea todo el proyecto con Prettier.     |
 | `pnpm prettier:check` | Verifica el formato sin modificar archivos. |
 
 ## Estructura del proyecto
 
 ```text
-many-ai/
-├── .github/            # Workflows de CI, plantillas de issues y PRs
-├── app/                # Rutas y layouts (App Router)
-│   ├── layout.tsx
-│   ├── page.tsx
-│   ├── manifest.ts     # Manifest PWA
-│   ├── robots.ts
-│   └── sitemap.ts
-├── public/             # Archivos estáticos
+may-o/
+├── app/                 # Rutas: cada page.tsx solo renderiza una pantalla
+│   ├── (auth)/          # /signin y /signup
+│   ├── (chat)/chat/     # /chat (nueva) y /chat/[id] (guardada)
+│   ├── (landing)/       # /
+│   ├── auth/callback/   # Vuelta de Google (abre la sesión)
+│   └── api/             # Solo /api/chat (streaming) y /api/speech (audio)
 ├── src/
-│   ├── components/     # Componentes reutilizables
-│   ├── config/         # Configuración del sitio
-│   ├── libs/           # Utilidades y helpers
-│   └── styles/         # Estilos globales
-└── ...
+│   ├── features/        # Cada feature: actions/ (una server action por
+│   │                    # archivo: get-chats.ts, delete-chat.ts…), libs/,
+│   │                    # hooks/, components/ (por áreas) y sections/
+│   │   ├── chat/        # Chat: conversación, mensajes, modelos, adjuntos
+│   │   ├── user/        # Usuarios: acceso, menú y modal de configuración
+│   │   ├── voice/       # Voz: dictado, modo voz (llamada) y voces
+│   │   ├── may-o/       # El orbe de May-O (three.js)
+│   │   └── landing/     # La página de inicio (/)
+│   ├── hooks/           # Hooks compartidos (useActionData)
+│   ├── components/
+│   │   ├── ai-elements/ # Vercel AI Elements (generados)
+│   │   └── ui/          # shadcn/ui (generados)
+│   ├── libs/            # SEO, formatos, utilidades y clientes de Supabase
+│   ├── config/          # Configuración del sitio
+│   └── styles/          # Estilos globales y colores
+├── supabase/migrations/ # Esquema de la base de datos (SQL)
+├── proxy.ts             # Refresca la sesión y protege /chat
+└── public/              # Archivos estáticos
 ```
 
 ## Hoja de ruta
 
 - [x] Configuración base (Next.js, TypeScript, Tailwind, ESLint, Prettier, CI)
 - [x] SEO: metadatos, sitemap, robots, manifest y JSON-LD
-- [ ] Interfaz de chat con streaming
-- [ ] Integración con proveedores de modelos gratuitos
-- [ ] Selector de modelo por conversación
+- [x] Interfaz de chat con streaming
+- [x] Integración con modelos gratuitos de OpenRouter
+- [x] Selector de modelo gratuito
 - [ ] Generación de imágenes
 - [ ] Historial de conversaciones
-- [ ] Soporte de archivos adjuntos
+- [x] Modo claro y oscuro
+- [x] Adjuntar imágenes para modelos con visión
 - [ ] Internacionalización (ES / EN)
 
-Consulta los [issues abiertos](https://github.com/iangelmanuel/many-ai/issues) para ver propuestas y errores conocidos.
+Consulta los [issues abiertos](https://github.com/iangelmanuel/may-o/issues) para ver propuestas y errores conocidos.
 
 ## Contribuir
 

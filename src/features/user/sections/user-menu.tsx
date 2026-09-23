@@ -1,0 +1,115 @@
+"use client"
+
+import {
+  BlocksIcon,
+  ChevronsUpDownIcon,
+  LogOutIcon,
+  SettingsIcon,
+  SlidersHorizontalIcon
+} from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from "@/components/ui/dropdown-menu"
+import { signOut } from "../actions/sign-out"
+import { SettingsDialog } from "../components/settings/settings-dialog"
+import type { ModelOption, Profile, SettingsTab } from "../types"
+
+interface UserMenuProps {
+  profile: Profile
+  models: ModelOption[]
+  settingsTab: SettingsTab | null
+  onSettingsTabChange: (tab: SettingsTab | null) => void
+}
+
+/** El usuario al pie del sidebar: menú y modal de configuración (la pestaña la controla el chat). */
+export function UserMenu({
+  profile,
+  models,
+  settingsTab,
+  onSettingsTabChange
+}: UserMenuProps) {
+  const name = profile.fullName || profile.email
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-muted aria-expanded:bg-muted">
+          <Avatar name={name} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-medium">{name}</span>
+            <span className="truncate text-xs text-muted-foreground">
+              {menuSubtitle(profile)}
+            </span>
+          </span>
+          <ChevronsUpDownIcon className="size-4 shrink-0 text-muted-foreground" />
+        </DropdownMenuTrigger>
+
+        <DropdownMenuContent
+          side="top"
+          align="start"
+          sideOffset={8}
+          className="w-(--radix-dropdown-menu-trigger-width) rounded-xl p-1"
+        >
+          <DropdownMenuLabel className="truncate font-normal">
+            {profile.email}
+          </DropdownMenuLabel>
+          <DropdownMenuItem onSelect={() => onSettingsTabChange("general")}>
+            <SettingsIcon />
+            Configuración
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => onSettingsTabChange("personalization")}
+          >
+            <SlidersHorizontalIcon />
+            Personalización
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onSettingsTabChange("providers")}>
+            <BlocksIcon />
+            Proveedores
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => signOut()}>
+            <LogOutIcon />
+            Cerrar sesión
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <SettingsDialog
+        tab={settingsTab}
+        onTabChange={onSettingsTabChange}
+        profile={profile}
+        models={models}
+      />
+    </>
+  )
+}
+
+/** Círculo con las iniciales ("Ana María" → "AM"). */
+function Avatar({ name }: { name: string }) {
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("")
+
+  return (
+    <span
+      aria-hidden
+      className="grid size-9 shrink-0 place-items-center rounded-full bg-foreground text-xs font-semibold text-background"
+    >
+      {initials || "?"}
+    </span>
+  )
+}
+
+function menuSubtitle(profile: Profile): string {
+  if (profile.providers.length === 0) return "Conecta un proveedor de IA"
+  if (profile.username) return `@${profile.username}`
+  return profile.email
+}

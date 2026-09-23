@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Gracias por tomarte el tiempo de reportar un error.
-        **No incluyas claves de API ni datos personales.** Para vulnerabilidades de seguridad, usa [SECURITY.md](../blob/main/SECURITY.md).
+        **No incluyas claves de API ni datos personales.** Para vulnerabilidades de seguridad, usa [SECURITY.md](../blob/master/SECURITY.md).
 
   - type: checkboxes
     id: checks
@@ -16,7 +16,7 @@ body:
       options:
         - label: Busqué en los issues existentes y no encontré uno similar.
           required: true
-        - label: Estoy usando la última versión de `main`.
+        - label: Estoy usando la última versión de `master`.
           required: true
 
   - type: textarea
@@ -59,9 +59,13 @@ body:
       label: Área afectada
       options:
         - Chat / texto
-        - Generación de imágenes
         - Selector de modelos
-        - Historial
+        - Adjuntos (imágenes y PDF)
+        - Voz (dictado, modo voz o voces)
+        - Cuenta e inicio de sesión
+        - Configuración / proveedores
+        - Conversaciones guardadas
+        - Landing (página de inicio)
         - Interfaz / estilos
         - Rendimiento
         - Otro

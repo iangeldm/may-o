@@ -40,3 +40,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# impeccable local design cache
+/.impeccable
+
+# claude code (ajustes y archivos locales de cada equipo)
+/.claude/settings.local.json
+/.claude/scheduled_tasks.lock
+/.claude/agents/
+/.claude/skills/
