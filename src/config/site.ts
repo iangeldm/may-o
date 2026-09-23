@@ -13,9 +13,22 @@
  * instrucciones del modelo (solo servidor) y el diseño (globals.css).
  */
 
-const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
-).replace(/\/$/, "")
+function readSiteUrl(): string {
+  const raw =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000"
+  const url = (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).replace(
+    /\/+$/,
+    ""
+  )
+  if (!URL.canParse(url)) {
+    throw new Error(
+      `NEXT_PUBLIC_SITE_URL no es una URL válida: "${raw}". Usa p. ej. https://may-o.vercel.app`
+    )
+  }
+  return url
+}
+
+const SITE_URL = readSiteUrl()
 
 export const SITE = {
   // ---------------------------------------------------------------------------

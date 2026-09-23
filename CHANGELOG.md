@@ -75,6 +75,7 @@ guardadas y los proveedores de IA de cada persona.
 ### Fixed
 
 - Las pestañas Uso y Control de datos avisan si no pudieron cargar, en lugar de quedarse en “Cargando…”.
+- El build ya no falla si `NEXT_PUBLIC_SITE_URL` está vacía o sin `https://`.
 - El contador de tokens y la pestaña Uso muestran las cifras igual (p. ej. “123k”).
 
 ## [0.1.0] - 2026-09-16
