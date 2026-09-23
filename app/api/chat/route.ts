@@ -8,8 +8,8 @@ import { saveMessage } from "@/features/chat/actions/save-message"
 import { uploadAttachments } from "@/features/chat/libs/attachments"
 import { toFriendlyError } from "@/features/chat/libs/friendly-error"
 import {
+  createCostMeter,
   createLanguageModel,
-  estimateCost,
   reasoningOptions
 } from "@/features/chat/libs/language-model"
 import { buildTitle, messageText } from "@/features/chat/libs/messages"
@@ -90,31 +90,20 @@ export async function POST(request: Request) {
       ? `${buildSystemPrompt(profile)}\n\n${VOICE_PROMPT}`
       : buildSystemPrompt(profile),
     messages: await convertToModelMessages(messages),
+    abortSignal: request.signal,
     providerOptions: effort ? reasoningOptions(source, effort) : undefined
   })
 
-  let openRouterCost: number | undefined
+  const cost = createCostMeter(source, model)
 
   return result.toUIMessageStreamResponse({
     originalMessages: messages,
     generateMessageId: () => crypto.randomUUID(),
     messageMetadata: ({ part }) => {
       if (part.type === "start") return { model }
-      if (part.type === "finish-step") {
-        const usage = part.providerMetadata?.openrouter?.usage as
-          { cost?: number } | undefined
-        if (typeof usage?.cost === "number") {
-          openRouterCost = (openRouterCost ?? 0) + usage.cost
-        }
-      }
+      if (part.type === "finish-step") cost.addStep(part.providerMetadata)
       if (part.type === "finish") {
-        return {
-          usage: part.totalUsage,
-          cost:
-            source === "openrouter"
-              ? (openRouterCost ?? 0)
-              : estimateCost(model, part.totalUsage)
-        }
+        return { usage: part.totalUsage, cost: cost.total(part.totalUsage) }
       }
     },
     sendSources: true,

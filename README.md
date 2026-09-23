@@ -149,7 +149,8 @@ may-o/
 │   ├── (chat)/chat/     # /chat (nueva) y /chat/[id] (guardada)
 │   ├── (landing)/       # /
 │   ├── auth/callback/   # Vuelta de Google (abre la sesión)
-│   └── api/             # Solo /api/chat (streaming) y /api/speech (audio)
+│   ├── (chat)/battle/   # /battle: batalla de modelos
+│   └── api/             # /api/chat y /api/battle (streaming), /api/speech (audio)
 ├── src/
 │   ├── features/        # Cada feature: actions/ (una server action por
 │   │                    # archivo: get-chats.ts, delete-chat.ts…), libs/,
@@ -158,7 +159,8 @@ may-o/
 │   │   ├── user/        # Usuarios: acceso, menú y modal de configuración
 │   │   ├── voice/       # Voz: dictado, modo voz (llamada) y voces
 │   │   ├── may-o/       # El orbe de May-O (three.js)
-│   │   └── landing/     # La página de inicio (/)
+│   │   ├── landing/     # La página de inicio (/)
+│   │   └── battle-ai/   # Batalla de modelos: mismo prompt, varios modelos
 │   ├── hooks/           # Hooks compartidos (useActionData)
 │   ├── components/
 │   │   ├── ai-elements/ # Vercel AI Elements (generados)

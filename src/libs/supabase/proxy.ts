@@ -4,7 +4,7 @@ import { SITE } from "@/config/site"
 import type { Database } from "./database.types"
 
 // Rutas que exigen sesión y rutas solo para quien no la tiene.
-const PRIVATE_ROUTES = [SITE.routes.chat]
+const PRIVATE_ROUTES = [SITE.routes.chat, SITE.routes.battle]
 const AUTH_ROUTES = [SITE.routes.signIn, SITE.routes.signUp]
 
 /**

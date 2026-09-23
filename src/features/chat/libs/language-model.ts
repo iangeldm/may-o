@@ -3,7 +3,12 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google"
 import { createOpenAI } from "@ai-sdk/openai"
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import { createOpenRouter } from "@openrouter/ai-sdk-provider"
-import type { JSONValue, LanguageModel, LanguageModelUsage } from "ai"
+import type {
+  JSONValue,
+  LanguageModel,
+  LanguageModelUsage,
+  ProviderMetadata
+} from "ai"
 import "server-only"
 import { getUsage } from "tokenlens"
 import { SITE } from "@/config/site"
@@ -89,5 +94,26 @@ export function estimateCost(
     return typeof cost === "number" ? cost : null
   } catch {
     return null
+  }
+}
+
+/**
+ * Lleva el costo de una respuesta: OpenRouter informa el real en cada paso
+ * (`addStep`); para los demás se estima al final con `estimateCost`.
+ */
+export function createCostMeter(source: string, model: string) {
+  let openRouterCost = 0
+
+  return {
+    addStep(providerMetadata: ProviderMetadata | undefined) {
+      const usage = providerMetadata?.openrouter?.usage as
+        { cost?: number } | undefined
+      if (typeof usage?.cost === "number") openRouterCost += usage.cost
+    },
+    total(usage: LanguageModelUsage): number | null {
+      return source === "openrouter"
+        ? openRouterCost
+        : estimateCost(model, usage)
+    }
   }
 }
