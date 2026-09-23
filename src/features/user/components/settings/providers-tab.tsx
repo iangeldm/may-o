@@ -8,6 +8,7 @@ import {
   EyeOffIcon
 } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
+import { Switch } from "@/components/switch"
 import { SITE } from "@/config/site"
 import { removeProviderKey } from "../../actions/remove-provider-key"
 import { saveProviderKey } from "../../actions/save-provider-key"
@@ -103,16 +104,10 @@ function ModelVisibility({ showPaidModels }: { showPaidModels: boolean }) {
               los gratuitos.
             </span>
           </span>
-          <input
-            type="checkbox"
+          <Switch
             name="showPaidModels"
             defaultChecked={showPaidModels}
             onChange={(event) => event.currentTarget.form?.requestSubmit()}
-            className="peer sr-only"
-          />
-          <span
-            aria-hidden
-            className="relative h-6 w-10 shrink-0 rounded-full bg-muted-foreground/30 transition-colors peer-checked:bg-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground after:absolute after:top-1 after:left-1 after:size-4 after:rounded-full after:bg-background after:transition-transform peer-checked:after:translate-x-4"
           />
         </label>
         <FormMessage result={result} />

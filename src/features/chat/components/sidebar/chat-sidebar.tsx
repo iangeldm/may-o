@@ -2,14 +2,15 @@
 
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { PlusIcon, XIcon } from "lucide-react"
+import { usePathname } from "next/navigation"
+import { PlusIcon, SwordsIcon, XIcon } from "lucide-react"
 import { SITE } from "@/config/site"
 import type { ChatSummary } from "../../types"
 import { ChatMenu } from "./chat-menu"
 
 interface ChatSidebarProps {
   chats: ChatSummary[]
-  activeId: string
+  activeId?: string
   open: boolean
   onClose: () => void
   onNewChat: () => void
@@ -30,6 +31,8 @@ export function ChatSidebar({
   onDelete,
   footer
 }: ChatSidebarProps) {
+  const inBattle = usePathname() === SITE.routes.battle
+
   return (
     <>
       {open && (
@@ -70,6 +73,19 @@ export function ChatSidebar({
           >
             <PlusIcon className="size-4" />
             Nueva conversación
+          </Link>
+          <Link
+            href={SITE.routes.battle}
+            onClick={onClose}
+            aria-current={inBattle ? "page" : undefined}
+            className={`mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+              inBattle
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            }`}
+          >
+            <SwordsIcon className="size-4" />
+            Batalla de modelos
           </Link>
         </div>
 

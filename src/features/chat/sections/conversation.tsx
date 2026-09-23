@@ -22,7 +22,7 @@ import type { ChatMessage } from "../types"
 
 /** Solo manda el último mensaje: el historial lo tiene el servidor. */
 const transport = new DefaultChatTransport({
-  api: "/api/chat",
+  api: SITE.routes.api.chat,
   prepareSendMessagesRequest: ({ id, messages, trigger, body }) => ({
     body: { id, message: messages.at(-1), trigger, ...body }
   })

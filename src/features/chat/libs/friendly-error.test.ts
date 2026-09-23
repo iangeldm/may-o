@@ -23,7 +23,43 @@ describe("toFriendlyError", () => {
     expect(toFriendlyError(new Error("fetch failed"))).toMatch(/servidor local/)
   })
 
-  it("tiene un mensaje por defecto", () => {
-    expect(toFriendlyError("algo raro")).toMatch(/no pudo responder/)
+  it("muestra el motivo del proveedor si no lo reconoce", () => {
+    expect(toFriendlyError("algo   raro\nsin sentido")).toBe(
+      "El modelo no pudo responder: algo raro sin sentido"
+    )
+  })
+
+  it("reconoce un proveedor sin capacidad", () => {
+    expect(
+      toFriendlyError(
+        new Error(
+          "Upstream error from Nvidia: ResourceExhausted: Worker local total request limit reached (16/16)"
+        )
+      )
+    ).toMatch(/saturado/)
+  })
+
+  it("explica el límite diario de modelos gratis de OpenRouter", () => {
+    const error = Object.assign(apiError(429), {
+      responseBody:
+        '{"error":{"message":"Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day"}}'
+    })
+    expect(toFriendlyError(error)).toMatch(/límite diario/)
+  })
+
+  it("explica el límite por minuto y el proveedor saturado", () => {
+    expect(
+      toFriendlyError(
+        apiError(429, "Rate limit exceeded: free-models-per-min.")
+      )
+    ).toMatch(/un minuto/)
+    expect(
+      toFriendlyError(
+        apiError(
+          429,
+          "google/gemma-3-27b-it:free is temporarily rate-limited upstream"
+        )
+      )
+    ).toMatch(/saturado/)
   })
 })

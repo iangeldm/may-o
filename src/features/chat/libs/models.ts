@@ -15,6 +15,8 @@ export interface ModelInfo {
   /** Deja elegir el esfuerzo de razonamiento. */
   reasoning: boolean
   free: boolean
+  /** Dólares por token de entrada y de salida, si el servicio los publica. */
+  pricing?: { input: number; output: number }
 }
 
 // OpenRouter elige por ti un modelo gratuito disponible.

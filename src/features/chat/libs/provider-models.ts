@@ -71,6 +71,16 @@ interface OpenRouterModel {
   supported_parameters?: string[]
 }
 
+/** Los precios de OpenRouter (texto, dólares por token) como números. */
+function tokenPrices(
+  pricing: OpenRouterModel["pricing"]
+): ModelInfo["pricing"] {
+  const input = Number(pricing?.prompt)
+  const output = Number(pricing?.completion)
+  if (!Number.isFinite(input) || !Number.isFinite(output)) return undefined
+  return { input, output }
+}
+
 async function listOpenRouter(showPaidModels: boolean): Promise<ModelInfo[]> {
   const response = await fetch("https://openrouter.ai/api/v1/models", {
     next: { revalidate: SITE.ai.modelsCacheSeconds }, // Next.js la guarda un rato.
@@ -102,7 +112,8 @@ async function listOpenRouter(showPaidModels: boolean): Promise<ModelInfo[]> {
         model.supported_parameters?.includes("reasoning_effort") ?? false,
       free:
         Number(model.pricing?.prompt ?? 1) === 0 &&
-        Number(model.pricing?.completion ?? 1) === 0
+        Number(model.pricing?.completion ?? 1) === 0,
+      pricing: tokenPrices(model.pricing)
     }))
     .filter((model) => showPaidModels || model.free)
     .sort((a, b) => a.name.localeCompare(b.name))

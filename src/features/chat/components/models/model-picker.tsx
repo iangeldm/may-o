@@ -5,15 +5,8 @@ import { ChevronDownIcon } from "lucide-react"
 import {
   ModelSelector,
   ModelSelectorContent,
-  ModelSelectorEmpty,
-  ModelSelectorGroup,
-  ModelSelectorInput,
-  ModelSelectorItem,
-  ModelSelectorList,
-  ModelSelectorName,
   ModelSelectorTrigger
 } from "@/components/ai-elements/model-selector"
-import { BrandLogo } from "@/components/brand-logo"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,17 +15,10 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
-import { EFFORTS, type Effort, PROVIDERS, findProvider } from "@/features/user"
-import { DEFAULT_MODEL, type ModelInfo, formatContext } from "../../libs/models"
+import { EFFORTS, type Effort } from "@/features/user"
+import type { ModelInfo } from "../../libs/models"
+import { ModelList } from "./model-list"
 import { ModelMark } from "./model-mark"
-
-/** Grupo de un modelo: su servicio (OpenRouter separa gratis y de pago). */
-function groupOf(model: ModelInfo): string {
-  if (model.source === "openrouter") {
-    return model.free ? "OpenRouter · Gratis" : "OpenRouter · De pago"
-  }
-  return findProvider(model.source)?.name ?? model.source
-}
 
 interface ModelPickerProps {
   models: ModelInfo[]
@@ -49,24 +35,6 @@ export function ModelPicker({
   onChange
 }: ModelPickerProps) {
   const [open, setOpen] = useState(false)
-
-  const groups = new Map<string, ModelInfo[]>()
-  for (const item of models) {
-    if (item.id === DEFAULT_MODEL.id) continue
-    const group = groupOf(item)
-    groups.set(group, [...(groups.get(group) ?? []), item])
-  }
-  const hasAuto = models.some((item) => item.id === DEFAULT_MODEL.id)
-
-  const order = [
-    "OpenRouter · Gratis",
-    "OpenRouter · De pago",
-    ...PROVIDERS.map((provider) => provider.name)
-  ]
-  const sortedGroups = [...groups.entries()].sort(
-    ([a], [b]) => order.indexOf(a) - order.indexOf(b)
-  )
-  const failedNames = failedProviders.map((id) => findProvider(id)?.name ?? id)
 
   function pick(modelId: string) {
     onChange(modelId)
@@ -94,97 +62,14 @@ export function ModelPicker({
         title="Elegir modelo"
         className="rounded-2xl! shadow-lg sm:max-w-md"
       >
-        <ModelSelectorInput placeholder="Buscar modelo o proveedor…" />
-        <ModelSelectorList className="max-h-[min(26rem,60dvh)]">
-          <ModelSelectorEmpty>Ningún modelo coincide.</ModelSelectorEmpty>
-
-          {hasAuto && (
-            <ModelSelectorGroup heading="Recomendado">
-              <ModelItem
-                model={DEFAULT_MODEL}
-                selected={DEFAULT_MODEL.id === model.id}
-                onSelect={pick}
-                note="OpenRouter elige uno gratuito"
-              />
-            </ModelSelectorGroup>
-          )}
-
-          {sortedGroups.map(([group, items]) => (
-            <ModelSelectorGroup
-              key={group}
-              heading={
-                <span className="flex items-center gap-1.5">
-                  <BrandLogo
-                    name={group.split(" · ")[0]}
-                    className="size-3"
-                  />
-                  {group}
-                </span>
-              }
-            >
-              {items.map((item) => (
-                <ModelItem
-                  key={item.id}
-                  model={item}
-                  selected={item.id === model.id}
-                  onSelect={pick}
-                />
-              ))}
-            </ModelSelectorGroup>
-          ))}
-        </ModelSelectorList>
-        <p
-          className={`bg-sidebar px-4 py-2.5 text-xs ${
-            failedNames.length > 0
-              ? "font-medium text-warning"
-              : "text-muted-foreground"
-          }`}
-        >
-          {failedNames.length > 0
-            ? `No pudimos cargar ${failedNames.join(", ")}: revisa la clave en Configuración → Proveedores.`
-            : `${models.length} modelos disponibles · conecta más en Configuración → Proveedores`}
-        </p>
+        <ModelList
+          models={models}
+          failedProviders={failedProviders}
+          isSelected={(id) => id === model.id}
+          onSelect={pick}
+        />
       </ModelSelectorContent>
     </ModelSelector>
-  )
-}
-
-interface ModelItemProps {
-  model: ModelInfo
-  selected: boolean
-  onSelect: (modelId: string) => void
-  note?: string
-}
-
-function ModelItem({ model, selected, onSelect, note }: ModelItemProps) {
-  const traits = [
-    note ?? model.provider,
-    model.contextLength ? `${formatContext(model.contextLength)} contexto` : "",
-    model.vision ? "Ve imágenes" : "",
-    model.reasoning ? "Razona" : ""
-  ].filter(Boolean)
-
-  return (
-    <ModelSelectorItem
-      value={`${model.name} ${model.provider} ${groupOf(model)} ${model.id}`}
-      onSelect={() => onSelect(model.id)}
-      data-checked={selected}
-      className="gap-3 rounded-lg! px-2 py-2"
-    >
-      <ModelMark
-        modelId={model.id}
-        provider={model.provider}
-        className="size-7 text-xs"
-      />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <ModelSelectorName className="font-medium">
-          {model.name}
-        </ModelSelectorName>
-        <span className="truncate text-xs text-muted-foreground">
-          {traits.join(" · ")}
-        </span>
-      </span>
-    </ModelSelectorItem>
   )
 }
 

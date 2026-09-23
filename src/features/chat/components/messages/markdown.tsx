@@ -1,6 +1,6 @@
 "use client"
 
-import { type ComponentProps, useState } from "react"
+import { type ComponentProps, createContext, useContext, useState } from "react"
 import { EyeIcon, XIcon } from "lucide-react"
 import {
   CodeBlock,
@@ -67,6 +67,9 @@ export function Markdown({
 
 const COMPONENTS = { a: Link, code: Code, pre: Pre } as Components
 
+/** `true` dentro de un bloque ``` (`<pre>`); fuera, el código va en línea. */
+const InBlock = createContext(false)
+
 function Link({ href = "", children }: ComponentProps<"a">) {
   if (!/^https?:\/\//.test(href)) return <a href={href}>{children}</a>
 
@@ -99,12 +102,17 @@ function Link({ href = "", children }: ComponentProps<"a">) {
 
 /** Cada bloque de código trae su propio marco: sin <pre>. */
 function Pre({ children }: ComponentProps<"pre">) {
-  return <>{children}</>
+  return <InBlock value>{children}</InBlock>
 }
 
-/** Una línea de shell → Snippet; varias → Terminal; HTML → vista previa. */
+/**
+ * Código en línea (`así`) → <code> dentro del párrafo. En bloque: una línea
+ * de shell → Snippet; varias → Terminal; HTML → vista previa.
+ */
 function Code({ className, children }: ComponentProps<"code">) {
   const isIncomplete = useIsCodeFenceIncomplete()
+  const inBlock = useContext(InBlock)
+  if (!inBlock) return <code className={className}>{children}</code>
   const language = /language-([\w-]+)/.exec(className ?? "")?.[1] ?? ""
   const code = String(children ?? "").replace(/\n$/, "")
 

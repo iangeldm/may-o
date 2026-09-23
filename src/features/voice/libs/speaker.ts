@@ -238,7 +238,7 @@ async function fetchAudio(
   voiceId: string,
   signal: AbortSignal
 ): Promise<string> {
-  const response = await fetch("/api/speech", {
+  const response = await fetch(SITE.routes.api.speech, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ voice: voiceId, text }),

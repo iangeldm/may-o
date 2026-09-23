@@ -108,7 +108,14 @@ export const SITE = {
     chat: "/chat",
     signIn: "/signin",
     signUp: "/signup",
-    authCallback: "/auth/callback"
+    battle: "/battle",
+    authCallback: "/auth/callback",
+    /** Route handlers que llama el navegador. */
+    api: {
+      chat: "/api/chat",
+      battle: "/api/battle",
+      speech: "/api/speech"
+    }
   },
 
   /** Modelos de IA. */
@@ -160,7 +167,12 @@ export const SITE = {
       textMaxLength: 2000
     },
     /** Archivos que lista Control de datos. */
-    sentFiles: 200
+    sentFiles: 200,
+    battle: {
+      /** Modelos que pueden pelear a la vez (tope de seguridad). */
+      maxModels: 8,
+      promptMaxLength: 8000
+    }
   },
 
   /** Modo voz y lectura en voz alta. */

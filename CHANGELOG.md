@@ -7,6 +7,36 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-09-23
+
+Batalla de modelos: un mismo reto a varios modelos a la vez, con sus
+respuestas, métricas y un análisis de la ronda lado a lado.
+
+### Added
+
+- **Batalla de modelos** en `/battle`: escribe un reto y mándalo a la vez a los modelos que elijas (usa el mismo sidebar, menú y configuración que el chat). Panel de control con los modelos, **instrucciones avanzadas** editables (el prompt de competencia, con "Restablecer") y el reto con ideas y atajo Ctrl+Enter. Al pelear, la página baja sola a los resultados.
+- Batalla: una card por modelo con su color, estado, cifras en chips con icono y tooltip (tiempo total, primer token, razonamiento, respuesta, tokens de entrada y salida, tokens/s y costo; el mejor de cada una resaltado) y el resultado sin marcos. Una barra cambia todas las cards entre Respuesta, Código y Vista previa, y sincroniza su scroll. Cada card se puede ampliar, abrir la página en otra pestaña (aislada: el código del modelo no puede leer tu sesión) o reintentar si falla.
+- Batalla: **análisis de la ronda** con una gráfica en vivo de tokens por tiempo (guía y tooltip al pasar el mouse, leyenda), totales, quién terminó y respondió primero, el más veloz y una tabla con todas las cifras. Opción "Página web" para pedir un solo documento HTML. El uso cuenta en la pestaña Uso.
+- Interruptor (switch) compartido: "Página web" en la batalla explica lo que hace y "Mostrar también los modelos de pago" usa el mismo componente.
+- Batalla: si un modelo falla a la mitad, lo que alcanzó a escribir se conserva con el error encima; una respuesta vacía cuenta como fallo; y se avisa cuando una respuesta llegó al límite de tokens o dejó un bloque de código sin cerrar.
+- Batalla: la gráfica termina justo en los tokens reales de cada modelo (sin salto al final) y guarda como mucho 80 puntos por línea.
+- Batalla con identidad propia: cada card tiene una pista de su color que avanza frente al que va primero, su puesto al terminar (1.º en tinta) y un marcador con tres cifras grandes (total, primer token y velocidad, con "Mejor" en la mejor de la ronda). Arriba, un botón para enlazar el scroll y un segmento por modelo que se llena al terminar. El análisis abre con el podio y la ventaja de cada uno sobre el primero.
+- Gráfica de la batalla: al pasar el mouse marca cada línea y muestra, para cada modelo en ese instante, si esperaba, escribía o terminó, sus tokens, el costo (en vivo con los precios de OpenRouter) y la velocidad.
+
+### Fixed
+
+- Batalla: el scroll enlazado ahora también mueve las vistas previas (antes solo el texto).
+- El código en línea de las respuestas (`así`) ya no se pinta como bloque dentro de un párrafo, lo que causaba errores de hidratación.
+- Batalla: ya no aparece "Maximum update depth exceeded" ni entra en un bucle de renders, aunque varios modelos escriban rápido (las actualizaciones se agrupan cada 50 ms).
+- Batalla: un modelo que falla ya no se reintenta solo 2 veces más. Así no gasta el cupo gratis de OpenRouter (20 por minuto) ni satura a los demás modelos que corren a la vez, y muestra el error al instante.
+- Batalla: los empates no dan insignia (dos modelos a $0 ya no hacen "más barato" a uno).
+- Errores de proveedores sin capacidad (p. ej. "ResourceExhausted" de NVIDIA) se explican como proveedor saturado; los que no se reconocen muestran el motivo real en vez de un mensaje genérico.
+- Detener (en el chat y en la batalla) ahora corta también la petición al proveedor: ya no sigue generando ni gastando tokens.
+- La batalla envía una sola petición por modelo (en desarrollo se enviaban dos y gastaban el cupo gratis el doble).
+- Mensajes claros para los límites de OpenRouter: límite diario de modelos gratis (por cuenta, no por clave), límite por minuto y proveedor saturado.
+- La batalla ya no se queda en "Pensando…": en desarrollo el primer envío se cancelaba y no se repetía. Detener antes de la primera palabra ahora marca el carril como detenido.
+- El selector de voces ya no repite voces del navegador (error de keys duplicadas en Edge).
+
 ## [0.2.0] - 2026-09-22
 
 May-O: asistente de IA por texto y por voz, con cuentas, conversaciones
@@ -119,6 +149,7 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/iangelmanuel/may-o/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/iangelmanuel/may-o/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/iangelmanuel/may-o/releases/tag/v0.1.0
