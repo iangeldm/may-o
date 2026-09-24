@@ -8,7 +8,7 @@ import {
   RotateCcwIcon,
   SquareIcon
 } from "lucide-react"
-import { Orb } from "@/features/may-o"
+import { Orb } from "@/components/orb"
 import { CallOptions } from "../components/call-options"
 import { useAnswerSpeaker } from "../hooks/use-answer-speaker"
 import { useListening } from "../hooks/use-listening"

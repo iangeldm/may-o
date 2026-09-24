@@ -3,7 +3,10 @@ import { ROADMAP } from "../../libs/content"
 import { DesktopConcept } from "./desktop-concept"
 import { SlashConcept } from "./slash-concept"
 
-/** "Lo que viene": todo marcado como próximamente. */
+/**
+ * "De responder a hacer": lo que viene (marcado como próximamente) y, al
+ * lado, los comandos con "/", que ya existen.
+ */
 export function RoadmapSection() {
   return (
     <section
@@ -20,10 +23,9 @@ export function RoadmapSection() {
             De responder a hacer.
           </h2>
           <p className="mt-5 max-w-md text-muted-foreground md:text-lg">
-            Lo próximo: que{" "}
-            <span className="whitespace-nowrap">{SITE.brand.name}</span> no solo
-            te conteste, sino que actúe por ti en tus apps y en tu computador,
-            siempre pidiéndote permiso antes.
+            <span className="whitespace-nowrap">{SITE.brand.name}</span> ya usa
+            las herramientas que conectas (MCP) y te pide permiso antes de
+            cambiar algo. Lo próximo: que actúe también en tu computador.
           </p>
         </div>
         <DesktopConcept />

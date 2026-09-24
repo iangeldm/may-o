@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation"
 import { SITE } from "@/config/site"
 import { createClient } from "@/libs/supabase/server"
-import type { ActionResult } from "../types"
+import type { ActionResult } from "@/types/action-result"
 
 /** Inicia sesión con correo y contraseña y entra al chat. */
 export async function signIn(

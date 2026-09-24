@@ -1,13 +1,14 @@
 "use client"
 
 import type { ReactNode } from "react"
+import { ModelMark } from "@/components/models/model-mark"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle
 } from "@/components/ui/dialog"
-import { type ModelInfo, ModelMark } from "@/features/chat"
+import { type ModelInfo } from "@/libs/ai/models"
 
 interface LaneViewerProps {
   model: ModelInfo

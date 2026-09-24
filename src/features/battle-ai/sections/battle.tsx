@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { SITE } from "@/config/site"
-import { AppShell, type ChatSummary, type Shell } from "@/features/chat"
-import type { Profile } from "@/features/user"
+import type { ModelInfo } from "@/libs/ai/models"
 import { BattleHeader } from "../components/battle-header"
 import { BattleIntro } from "../components/battle-intro"
 import { BattleResults } from "../components/battle-results"
@@ -17,40 +16,29 @@ import { createScrollSync } from "../libs/scroll-sync"
 import type { BattleRun, LaneResult, LaneView } from "../types"
 
 interface BattleProps {
-  profile: Profile
-  chats: ChatSummary[]
-}
-
-/** La batalla de modelos dentro del marco de la app (sidebar y menú). */
-export function Battle({ profile, chats }: BattleProps) {
-  return (
-    <AppShell
-      profile={profile}
-      chats={chats}
-    >
-      {(shell) => (
-        <BattleScreen
-          shell={shell}
-          hasProvider={profile.providers.length > 0}
-        />
-      )}
-    </AppShell>
-  )
+  models: ModelInfo[]
+  /** Proveedores cuya lista de modelos no cargó. */
+  failedProviders: string[]
+  hasProvider: boolean
+  /** Abre el sidebar (en el celular); lo da el marco. */
+  onOpenSidebar: () => void
+  /** Abre Configuración → Proveedores; lo da el marco. */
+  onConnectProvider: () => void
 }
 
 /**
- * Arriba el panel de control (modelos y reto); abajo los resultados. Guarda
- * los modelos, las instrucciones, la ronda (con el chat de cada modelo,
- * enviado desde el clic), el resultado de cada card y cómo se ven las cards.
- * Al pelear baja sola hasta los resultados.
+ * La batalla de modelos. Arriba el panel de control (modelos y reto); abajo
+ * los resultados. Guarda los modelos, las instrucciones, la ronda (con el
+ * chat de cada modelo, enviado desde el clic), el resultado de cada card y
+ * cómo se ven las cards. Al pelear baja sola hasta los resultados.
  */
-function BattleScreen({
-  shell,
-  hasProvider
-}: {
-  shell: Shell
-  hasProvider: boolean
-}) {
+export function Battle({
+  models,
+  failedProviders,
+  hasProvider,
+  onOpenSidebar,
+  onConnectProvider
+}: BattleProps) {
   const [selected, setSelected] = useState<string[]>([])
   const [instructions, setInstructions] = useState(DEFAULT_INSTRUCTIONS)
   const [webMode, setWebMode] = useState(false)
@@ -67,7 +55,7 @@ function BattleScreen({
     (id) =>
       results[id]?.status === "waiting" || results[id]?.status === "writing"
   )
-  const series = useRoundSeries(run, restarts, busy, shell.models)
+  const series = useRoundSeries(run, restarts, busy, models)
 
   useEffect(() => scrollSync.setEnabled(syncScroll), [scrollSync, syncScroll])
 
@@ -81,7 +69,7 @@ function BattleScreen({
   }
 
   function start(prompt: string) {
-    if (!hasProvider) return shell.openSettings("providers")
+    if (!hasProvider) return onConnectProvider()
     if (selected.length === 0) return
     const startedAt = Date.now()
     setResults({})
@@ -135,19 +123,17 @@ function BattleScreen({
 
   return (
     <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-      <BattleHeader onOpenSidebar={shell.openSidebar} />
+      <BattleHeader onOpenSidebar={onOpenSidebar} />
 
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-4 pb-12 md:px-6 md:pt-8">
         <BattleIntro />
 
-        {!hasProvider && (
-          <KeyNotice onConnect={() => shell.openSettings("providers")} />
-        )}
+        {!hasProvider && <KeyNotice onConnect={onConnectProvider} />}
 
         <div className="grid gap-3 rounded-[28px] bg-sidebar p-3 md:grid-cols-[5fr_7fr] md:p-4">
           <ModelsPanel
-            models={shell.models}
-            failedProviders={shell.failedProviders}
+            models={models}
+            failedProviders={failedProviders}
             selected={selected}
             onToggleModel={toggleModel}
             instructions={instructions}
@@ -169,7 +155,7 @@ function BattleScreen({
           className="scroll-mt-16"
         >
           <BattleResults
-            models={shell.models}
+            models={models}
             selected={selected}
             run={run}
             restarts={restarts}

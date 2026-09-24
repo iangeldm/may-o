@@ -1,9 +1,6 @@
-import { getProfile } from "@/features/user/actions/get-profile"
-import { getProviderCredentials } from "@/features/user/libs/provider-credentials"
-import {
-  speechErrorMessage,
-  synthesize
-} from "@/features/voice/libs/cloud-voices"
+import { speechErrorMessage, synthesize } from "@/features/voice/server"
+import { getProviderCredentials } from "@/libs/ai/server/credentials"
+import { getProfile } from "@/libs/profile"
 
 /**
  * Convierte texto en audio mp3 con una voz de la nube ("openai:nova").

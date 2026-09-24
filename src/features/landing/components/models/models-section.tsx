@@ -1,6 +1,6 @@
 import { BrandLogo } from "@/components/brand-logo"
 import { SITE } from "@/config/site"
-import { PROVIDERS } from "@/features/user"
+import { PROVIDERS } from "@/libs/ai/providers"
 import type { ShowcaseProvider } from "../../types"
 import { ModelShowcase } from "./model-showcase"
 

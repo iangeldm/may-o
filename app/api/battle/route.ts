@@ -1,20 +1,24 @@
 import { streamText } from "ai"
 import { SITE } from "@/config/site"
+import type { BattleMessage } from "@/features/battle-ai"
 import {
   INSTRUCTIONS_MAX_LENGTH,
-  buildInstructions
-} from "@/features/battle-ai/libs/instructions"
-import { tokensPerSecond } from "@/features/battle-ai/libs/metrics"
-import type { BattleMessage } from "@/features/battle-ai/types"
-import { recordUsage } from "@/features/chat/actions/record-usage"
-import { toFriendlyError } from "@/features/chat/libs/friendly-error"
+  buildInstructions,
+  tokensPerSecond
+} from "@/features/battle-ai/server"
+import {
+  availableProviders,
+  findProvider,
+  parseModelId
+} from "@/libs/ai/providers"
+import { getProviderCredentials } from "@/libs/ai/server/credentials"
+import { toFriendlyError } from "@/libs/ai/server/friendly-error"
 import {
   createCostMeter,
   createLanguageModel
-} from "@/features/chat/libs/language-model"
-import { availableProviders, findProvider, parseModelId } from "@/features/user"
-import { getProfile } from "@/features/user/actions/get-profile"
-import { getProviderCredentials } from "@/features/user/libs/provider-credentials"
+} from "@/libs/ai/server/language-model"
+import { recordUsage } from "@/libs/ai/server/record-usage"
+import { getProfile } from "@/libs/profile"
 
 // Hasta 60 s por respuesta. Next.js exige aquí un número escrito, no `SITE`.
 export const maxDuration = 60

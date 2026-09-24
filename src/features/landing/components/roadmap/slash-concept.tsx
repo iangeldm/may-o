@@ -5,7 +5,7 @@ import { useInView, useReducedMotion } from "motion/react"
 import { cn } from "@/libs/utils"
 import { SLASH_COMMANDS } from "../../libs/content"
 
-/** Concepto de los comandos con "/", animado en bucle. */
+/** Los comandos con "/" (ya disponibles), animados en bucle. */
 export function SlashConcept() {
   const ref = useRef<HTMLDivElement>(null)
   const inView = useInView(ref, { amount: 0.6 })
@@ -55,7 +55,8 @@ export function SlashConcept() {
         <span className="ml-px inline-block h-4 w-px translate-y-0.5 animate-pulse bg-foreground" />
       </p>
       <p className="px-2 pt-1 text-xs text-muted-foreground">
-        Concepto. Los comandos con “/” todavía no existen.
+        Ya disponible: instala una extensión en Extensiones y escribe “/” en el
+        chat.
       </p>
     </div>
   )

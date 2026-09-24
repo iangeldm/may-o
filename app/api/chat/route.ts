@@ -1,29 +1,34 @@
-import { convertToModelMessages, streamText } from "ai"
-import { createChat } from "@/features/chat/actions/create-chat"
-import { deleteLastAnswer } from "@/features/chat/actions/delete-last-answer"
-import { getChat } from "@/features/chat/actions/get-chat"
-import { getMessages } from "@/features/chat/actions/get-messages"
-import { recordUsage } from "@/features/chat/actions/record-usage"
-import { saveMessage } from "@/features/chat/actions/save-message"
-import { uploadAttachments } from "@/features/chat/libs/attachments"
-import { toFriendlyError } from "@/features/chat/libs/friendly-error"
+import { convertToModelMessages, isStepCount, streamText } from "ai"
+import { SITE } from "@/config/site"
+import { buildAssistantContext } from "@/connectors/assistant"
+import type { ChatMessage } from "@/features/chat"
+import {
+  buildTitle,
+  createChat,
+  deleteLastAnswer,
+  getChat,
+  getMessages,
+  hasContent,
+  saveMessage,
+  uploadAttachments
+} from "@/features/chat/server"
+import { isMemoryTurn, scheduleMemoryUpdate } from "@/features/projects/server"
+import { type Effort } from "@/libs/ai/efforts"
+import { messageText } from "@/libs/ai/messages"
+import {
+  availableProviders,
+  findProvider,
+  parseModelId
+} from "@/libs/ai/providers"
+import { getProviderCredentials } from "@/libs/ai/server/credentials"
+import { toFriendlyError } from "@/libs/ai/server/friendly-error"
 import {
   createCostMeter,
   createLanguageModel,
   reasoningOptions
-} from "@/features/chat/libs/language-model"
-import { buildTitle, messageText } from "@/features/chat/libs/messages"
-import { buildSystemPrompt } from "@/features/chat/libs/system-prompt"
-import type { ChatMessage } from "@/features/chat/types"
-import {
-  type Effort,
-  availableProviders,
-  findProvider,
-  parseModelId
-} from "@/features/user"
-import { getProfile } from "@/features/user/actions/get-profile"
-import { getProviderCredentials } from "@/features/user/libs/provider-credentials"
-import { VOICE_PROMPT } from "@/features/voice/libs/voice-prompt"
+} from "@/libs/ai/server/language-model"
+import { recordUsage } from "@/libs/ai/server/record-usage"
+import { getProfile } from "@/libs/profile"
 
 // Hasta 60 s por respuesta. Next.js exige aquí un número escrito, no `SITE`.
 export const maxDuration = 60
@@ -39,23 +44,42 @@ interface ChatRequest {
   effort?: Effort
   /** Viene del modo voz: respuesta corta y en texto plano. */
   voice?: boolean
+  /** Solo cuenta al crear la conversación: el proyecto donde nace. */
+  projectId?: string
+  /** La skill pedida con "/comando". */
+  skillId?: string
+  /** El modelo sabe usar herramientas (lo dice su ficha en el selector). */
+  tools?: boolean
 }
 
 /**
  * Responde un mensaje en streaming. Pasos: sesión → clave del proveedor →
  * crear el chat si es nuevo → guardar la pregunta (o, al regenerar, borrar
- * la última respuesta) → historial → modelo → al terminar, guardar la
- * respuesta y su uso. OpenRouter informa su costo real; los demás se estiman.
+ * la última respuesta; o, al aprobar una herramienta, actualizar la
+ * respuesta) → historial → instrucciones y herramientas (proyecto, skills,
+ * MCP) → modelo → al terminar, guardar la respuesta y su uso, y actualizar la
+ * memoria del proyecto. OpenRouter informa su costo real; los demás se estiman.
  */
 export async function POST(request: Request) {
+  // 1. Quién pide y qué pide.
   const profile = await getProfile()
   if (!profile) {
     return new Response("Inicia sesión para chatear.", { status: 401 })
   }
 
-  const { id, message, trigger, model, effort, voice }: ChatRequest =
-    await request.json()
+  const {
+    id,
+    message,
+    trigger,
+    model,
+    effort,
+    voice,
+    projectId,
+    skillId,
+    tools: canUseTools
+  }: ChatRequest = await request.json()
 
+  // 2. La clave del proveedor del modelo elegido.
   const { source, modelId } = parseModelId(model)
   const credentials = await getProviderCredentials()
   const credential = credentials.find((item) => item.provider === source)
@@ -68,28 +92,54 @@ export async function POST(request: Request) {
     )
   }
 
+  // 3. La conversación (y su proyecto). El proyecto lo decide la conversación
+  // guardada; `projectId` solo cuenta al crearla.
   const chat = await getChat(id)
+  const chatProjectId = chat ? (chat.project?.id ?? null) : (projectId ?? null)
   if (!chat) {
-    const created = await createChat(id, buildTitle(message))
+    const created = await createChat(id, buildTitle(message), chatProjectId)
     if (!created) {
       return new Response("No encontramos esta conversación.", { status: 404 })
     }
   }
 
+  // 4. Guardar la pregunta (o, al regenerar, borrar la última respuesta).
   if (trigger === "regenerate-message") {
     await deleteLastAnswer(id)
   } else {
     await saveMessage(id, await uploadAttachments(profile.id, id, message))
   }
 
+  // 5. Historial, instrucciones y herramientas.
   const messages = await getMessages(id)
 
+  const { system, tools } = await buildAssistantContext({
+    profile,
+    chatId: id,
+    projectId: chatProjectId,
+    skillId: skillId ?? null,
+    question: messageText(messages.findLast((item) => item.role === "user")),
+    credentials,
+    canUseTools: Boolean(canUseTools),
+    voice: Boolean(voice)
+  })
+
+  // 6. Responder en streaming.
+  const languageModel = createLanguageModel(credential, modelId)
+  // En un proyecto, la memoria se actualiza después de responder (no al
+  // seguir tras un permiso: esa respuesta ya contó).
+  const memory =
+    chatProjectId && message.role === "user"
+      ? scheduleMemoryUpdate(chatProjectId, languageModel, request.signal)
+      : null
+
   const result = streamText({
-    model: createLanguageModel(credential, modelId),
-    system: voice
-      ? `${buildSystemPrompt(profile)}\n\n${VOICE_PROMPT}`
-      : buildSystemPrompt(profile),
+    model: languageModel,
+    system,
     messages: await convertToModelMessages(messages),
+    tools,
+    // Con herramientas, varios pasos: llamar, leer el resultado y seguir.
+    stopWhen: tools ? isStepCount(SITE.ai.maxToolSteps) : undefined,
     abortSignal: request.signal,
     providerOptions: effort ? reasoningOptions(source, effort) : undefined
   })
@@ -107,11 +157,28 @@ export async function POST(request: Request) {
       }
     },
     sendSources: true,
-    onFinish: async ({ responseMessage }) => {
-      if (!messageText(responseMessage).trim()) return
+    onFinish: async ({ messages: all, responseMessage }) => {
+      // Se guarda si tiene texto o herramientas (p. ej. una esperando permiso).
+      if (!hasContent(responseMessage)) return memory?.finish(null)
       await saveMessage(id, responseMessage)
       await recordUsage(model, responseMessage.metadata)
+
+      const answers = all.filter((item) => item.role === "assistant").length
+      memory?.finish(isMemoryTurn(answers) ? toTranscript(all) : null)
     },
-    onError: toFriendlyError
+    onError: (error) => {
+      memory?.finish(null)
+      return toFriendlyError(error)
+    }
   })
+}
+
+/** La conversación en texto plano, para la memoria del proyecto. */
+function toTranscript(messages: ChatMessage[]) {
+  return messages
+    .filter((item) => item.role === "user" || item.role === "assistant")
+    .map((item) => ({
+      role: item.role as "user" | "assistant",
+      text: messageText(item)
+    }))
 }

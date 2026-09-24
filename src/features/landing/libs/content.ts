@@ -57,16 +57,8 @@ export const MOMENTS = [
 /** Lo que viene (se muestra como próximamente). */
 export const ROADMAP = [
   {
-    title: "Conexiones MCP",
-    text: "Que tu asistente use tus herramientas y aplicaciones, no solo que hable de ellas."
-  },
-  {
-    title: "Plugins",
-    text: "Suma habilidades nuevas a tu asistente según lo que necesites."
-  },
-  {
-    title: "Comandos con /",
-    text: "Atajos para lo que haces siempre: resumir, traducir, redactar."
+    title: "Generación de imágenes",
+    text: "Pídele una imagen y créala con el modelo que elijas."
   },
   {
     title: "Comandos de voz",
@@ -82,10 +74,12 @@ export const ROADMAP = [
   }
 ] as const
 
+// Comandos reales de las extensiones oficiales (se instalan en Extensiones).
 export const SLASH_COMMANDS = [
-  { command: "/resumir", hint: "Resume el texto o el archivo" },
-  { command: "/traducir", hint: "Traduce a otro idioma" },
-  { command: "/redactar", hint: "Escribe un correo o un mensaje" }
+  { command: "/corregir", hint: "Corrige ortografía y claridad" },
+  { command: "/tono", hint: "Reescribe en el tono que pidas" },
+  { command: "/practicar", hint: "Practica otro idioma" },
+  { command: "/repo", hint: "Explica un repositorio de GitHub" }
 ] as const
 
 export const DESKTOP_CONCEPT = {

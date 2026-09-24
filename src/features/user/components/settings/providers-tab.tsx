@@ -8,19 +8,20 @@ import {
   EyeOffIcon
 } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
+import { FormMessage } from "@/components/form/form-message"
+import { SubmitButton } from "@/components/form/submit-button"
 import { Switch } from "@/components/switch"
 import { SITE } from "@/config/site"
-import { removeProviderKey } from "../../actions/remove-provider-key"
-import { saveProviderKey } from "../../actions/save-provider-key"
-import { updateModelVisibility } from "../../actions/update-model-visibility"
 import {
   LOCAL_MODELS_ENABLED,
   type Provider,
+  type ProviderId,
   availableProviders
-} from "../../libs/providers"
-import type { ConnectedProvider, Profile, ProviderId } from "../../types"
-import { FormMessage } from "../forms/form-message"
-import { SubmitButton } from "../forms/submit-button"
+} from "@/libs/ai/providers"
+import type { ConnectedProvider, Profile } from "@/types/profile"
+import { removeProviderKey } from "../../actions/remove-provider-key"
+import { saveProviderKey } from "../../actions/save-provider-key"
+import { updateModelVisibility } from "../../actions/update-model-visibility"
 import { TabSection } from "./tab-section"
 
 /** Proveedores: conectar cada clave (solo se muestran sus últimos 4 caracteres). */

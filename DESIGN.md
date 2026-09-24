@@ -315,10 +315,13 @@ Left: the saved title (label, 500) and a “⋯” button that opens Renombrar /
 
 ### Navigation
 
-- **Sidebar:** shelf background, no border, 288px. Top to bottom: wordmark, "Nueva conversación" (paper chip with a faint shadow, a link to `/chat`), a caption "Conversaciones" label with a tabular count, the saved conversations, and the user menu at the foot.
-- **Conversation item:** a link to `/chat/<id>` with a “⋯” menu on hover (always visible on mobile), full-width, truncated title, label type, 12px radius. Rest: graphite text. Hover: wash fill, ink text, and a trash icon button appears on the right (always visible on mobile). Active: wash fill, ink text, 500 weight, `aria-current="page"`.
+- **Sidebar:** shelf background, no border, 288px, four bands separated by air, never rules: the wordmark (56px row, like the top bar); the section rows; the scrolling lists; the user menu at the foot. The scrolling band fades out over its last 32px (`mask-image`) so the list slips under the profile instead of being cut.
+- **Section rows** ("Nueva conversación", "Proyectos", "Batalla de modelos", and whatever joins later): 36px rows, 16px Lucide icon + label, ink (the rest at 85%), no fill at rest; hover and the current page fill with wash. "Nueva conversación" is weight 500 and never marked current.
+- **List groups** ("Tus proyectos", "Recientes"): a caption title in graphite with a small chevron that folds the group; actions (all projects, new project) sit on the right and appear on hover (always on mobile). A group with nothing in it is not drawn — no empty-state line.
+- **Project row:** 36px; the folder icon turns into the expand chevron on hover (the same 24px button toggles the branch), name in graphite, "+" (new chat in the project) and "⋯" (Renombrar / Eliminar) on hover. Its chats hang below, indented 20px. While a chat is dragged, every project tints wash; the one under the pointer lifts to paper with the float shadow.
+- **Conversation item:** a link to `/chat/<id>` with a “⋯” menu on hover (always visible on mobile), full-width, truncated title, label type, 12px radius, text aligned with the section icons (10px inset). Rest: graphite text. Hover: wash fill, ink text. Active: wash fill, ink text, 500 weight, `aria-current="page"`.
 - **User menu:** 36px ink circle with the initials, name in 500 and a graphite caption (the email, or "Falta tu clave de OpenRouter"), up-down chevron; hover/open fills wash. Opens upward a dropdown the width of the button: email caption, Configuración, Personalización, Clave de OpenRouter, a separator and Cerrar sesión.
-- **Empty list:** a graphite line, "Tus conversaciones aparecerán aquí."
+- **Empty list:** nothing; the section rows above already say where to start.
 
 ### Settings dialog
 
@@ -340,6 +343,26 @@ Opened from the user menu or when sending without a key. 20px radius, up to 768p
 - **Relay:** when the answering model changes, a centered caption "Ahora responde <modelo>" between two hairlines marks the handoff.
 - **Waiting:** the signature plus three pulsing graphite dots until the first token.
 - **Error:** hairline-bordered 12px notice with an alert icon, the message in label type and a "Reintentar" button, `role="alert"`.
+
+### Projects
+
+- **List (`/projects`):** a shelf frame with paper cards (folder tile, Display name, graphite description, chat and file counts, relative date). Empty state: a shelf panel with three paper feature tiles and one ink button.
+- **Detail (`/projects/<id>`):** left, the Display name with a "⋯" menu, the quick composer (a paper pill with the float shadow and the ink send circle; Enter opens the chat with the message sent) and the chat list; right, a shelf column of paper panel cards: Instrucciones, Documentos (drop zone, per-file state with a spinner or the red reason), Skills (square check rows) and Memoria (graphite text, editable).
+
+### Extensions
+
+- **Hub (`/extensions`):** one toolbar row — kind tabs (Skills · Conectores · Extensiones; the active one on wash, graphite counts), a hairline, the Mías / Descubrir segmented switch on shelf, then search (shelf field), one filters icon (a dot when a filter is on) and the ink **+ Agregar** menu (two-line items: title + graphite hint).
+- **Cards:** paper on a shelf frame, 20px radius, no border; icon tile on wash, name in 500 with a badge or `/command` chip, two graphite lines, a caption meta line ("de May-O · Idiomas · 2 skills · ↓ 12"). The whole card is a link; the 32px round **+** (shelf, ink on hover) installs in one click and turns into an ink check when installed.
+- **Featured:** a shelf panel with a graphite "Destacada · de May-O" caption, a Display name, the description, the ink **Agregar** button and the plasma `Orb` (148px) on the right that listens on hover. This is the page's only large element; there is no colored banner.
+- **Status badges:** full-radius, caption size — Oficial (wash, ink), Instalada (ink, paper), Privada (wash), En revisión (warning tint), Rechazada (destructive tint).
+- **Editor:** a Formulario / Código segmented switch; form sections are paper cards on a shelf frame; code is a monospace paper sheet. A sticky right column shows "Listo para guardar" (success tint) or the list of problems (destructive tint, monospace paths), the card preview and the ink **Guardar**.
+- **Extension page:** icon tile, Display name, badge, meta line and actions; for the author, a shelf panel with the state, the review note (warning tint) and Editar / Publicar; Contenido / Código tabs, the code shown as a highlighted YAML block with copy.
+
+### Tools in the chat
+
+- **Tool call:** a shelf row inside the answer — Lucide icon, the tool's label, a caption state on the right (Usando…, Listo, Falló in red, No permitida) and a chevron that opens what it sent and received as monospace paper blocks.
+- **Approval card:** a shelf block with a question icon, "¿Permites que use …?", what it will send, and three buttons: **No** (plain), **Sí, siempre** (plain, ink text) and **Sí** (ink). "Siempre" is remembered per tool and can be revoked in Extensiones → Conectores → Permisos.
+- **Command menu:** typing a leading "/" opens a popover above the composer (paper, overlay shadow, 12px radius): rows with a book icon, the `/command` in 500 and its graphite hint; the active row on wash. Under the textarea, a caption "Usará la skill …".
 
 ### Landing
 

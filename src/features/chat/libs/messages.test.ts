@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
+import { messageText } from "@/libs/ai/messages"
 import type { ChatMessage } from "../types"
-import { buildTitle, hasContent, messageText } from "./messages"
+import { buildTitle, hasContent } from "./messages"
 
 function message(parts: ChatMessage["parts"]): ChatMessage {
   return { id: "1", role: "assistant", parts }
@@ -42,5 +43,18 @@ describe("hasContent", () => {
       true
     )
     expect(hasContent(message([{ type: "text", text: "Hola" }]))).toBe(true)
+    expect(
+      hasContent(
+        message([
+          {
+            type: "dynamic-tool",
+            toolName: "read_url",
+            toolCallId: "1",
+            state: "input-available",
+            input: {}
+          }
+        ])
+      )
+    ).toBe(true)
   })
 })

@@ -8,8 +8,8 @@ import type { QueuedMessage } from "../types"
 export function useMessageQueue() {
   const [queue, setQueue] = useState<QueuedMessage[]>([])
 
-  function add(text: string, files: FileUIPart[]) {
-    setQueue([...queue, { id: crypto.randomUUID(), text, files }])
+  function add(text: string, files: FileUIPart[], skillId?: string) {
+    setQueue([...queue, { id: crypto.randomUUID(), text, files, skillId }])
   }
 
   function remove(id: string) {

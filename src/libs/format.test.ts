@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { formatCost, formatTokens } from "./format"
+import {
+  formatBytes,
+  formatCost,
+  formatRelativeDate,
+  formatTokens
+} from "./format"
 
 describe("formatTokens", () => {
   it("deja las cifras pequeñas tal cual", () => {
@@ -28,5 +33,24 @@ describe("formatCost", () => {
 
   it("usa cuatro decimales para montos de menos de un centavo", () => {
     expect(formatCost(0.0034)).toBe("$0.0034")
+  })
+})
+
+describe("formatBytes", () => {
+  it("usa B, KB o MB", () => {
+    expect(formatBytes(900)).toBe("900 B")
+    expect(formatBytes(20_480)).toBe("20 KB")
+    expect(formatBytes(3 * 1024 * 1024)).toBe("3 MB")
+  })
+})
+
+describe("formatRelativeDate", () => {
+  const now = new Date("2026-09-23T12:00:00Z").getTime()
+
+  it("dice cuánto tiempo pasó", () => {
+    expect(formatRelativeDate("2026-09-23T11:55:00Z", now)).toBe(
+      "hace 5 minutos"
+    )
+    expect(formatRelativeDate("2026-09-22T12:00:00Z", now)).toBe("ayer")
   })
 })

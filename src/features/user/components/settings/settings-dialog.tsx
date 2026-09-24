@@ -16,7 +16,9 @@ import {
   DialogTitle
 } from "@/components/ui/dialog"
 import { SITE } from "@/config/site"
-import type { ModelOption, Profile, SettingsTab } from "../../types"
+import type { ActionResult } from "@/types/action-result"
+import type { Profile } from "@/types/profile"
+import type { ModelOption, SettingsTab } from "../../types"
 import { AccountTab } from "./account-tab"
 import { DataTab } from "./data-tab"
 import { GeneralTab } from "./general-tab"
@@ -42,6 +44,7 @@ interface SettingsDialogProps {
   onTabChange: (tab: SettingsTab | null) => void
   profile: Profile
   models: ModelOption[]
+  onDeleteAllChats: () => Promise<ActionResult>
 }
 
 /** Modal de configuración con pestañas. `tab` en `null` = cerrado. */
@@ -49,7 +52,8 @@ export function SettingsDialog({
   tab,
   onTabChange,
   profile,
-  models
+  models,
+  onDeleteAllChats
 }: SettingsDialogProps) {
   const current = TABS.find((item) => item.value === tab) ?? TABS[0]
 
@@ -104,7 +108,9 @@ export function SettingsDialog({
               <ProvidersTab profile={profile} />
             )}
             {current.value === "usage" && <UsageTab models={models} />}
-            {current.value === "data" && <DataTab />}
+            {current.value === "data" && (
+              <DataTab onDeleteAllChats={onDeleteAllChats} />
+            )}
             {current.value === "account" && <AccountTab profile={profile} />}
           </div>
         </div>

@@ -1,12 +1,7 @@
+import { isToolUIPart } from "ai"
 import { SITE } from "@/config/site"
+import { messageText } from "@/libs/ai/messages"
 import type { ChatMessage } from "../types"
-
-/** El texto de un mensaje (sin archivos ni razonamiento). */
-export function messageText(message: ChatMessage | undefined): string {
-  return (message?.parts ?? [])
-    .map((part) => (part.type === "text" ? part.text : ""))
-    .join("")
-}
 
 /** Título de un chat: el inicio del primer mensaje. */
 export function buildTitle(message: ChatMessage | undefined): string {
@@ -16,12 +11,13 @@ export function buildTitle(message: ChatMessage | undefined): string {
   )
 }
 
-/** ¿La respuesta ya tiene texto, razonamiento o fuentes? */
+/** ¿La respuesta ya tiene texto, razonamiento, fuentes o herramientas? */
 export function hasContent(message: ChatMessage): boolean {
   return message.parts.some(
     (part) =>
       (part.type === "text" && part.text.trim() !== "") ||
       (part.type === "reasoning" && part.text.trim() !== "") ||
-      part.type === "source-url"
+      part.type === "source-url" ||
+      isToolUIPart(part)
   )
 }

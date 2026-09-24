@@ -22,9 +22,8 @@ Muchos modelos, una interfaz: lo central es poder elegir entre todos los modelos
 
 Todavía no existe; en la landing se muestra como "Próximamente" o "Concepto", nunca como algo disponible:
 
-- Conexiones a MCP para que el asistente use herramientas y aplicaciones.
-- Plugins para sumar habilidades.
-- Comandos con "/" en el cuadro de texto y comandos de voz.
+- Generación de imágenes.
+- Comandos de voz.
 - App de escritorio que se activa con la voz y, con MCP, controla el computador y las aplicaciones, siempre pidiendo confirmación antes de actuar.
 - App móvil.
 
@@ -33,16 +32,20 @@ El proyecto está en fase experimental (tiene fallos); la landing lo dice con un
 ## Capabilities and Constraints
 
 - Next.js 16 (App Router), React 19, Tailwind CSS 4, AI SDK (`useChat` + `streamText`) con OpenRouter.
-- Todo el chat vive en `/chat`; cada conversación tiene un id (`crypto.randomUUID()`) en memoria.
+- Todo el chat vive en `/chat`; cada conversación guardada vive en `/chat/<id>`.
 - Cuentas con Supabase (correo + contraseña o Google). Las conversaciones, la configuración y los adjuntos se guardan en la cuenta; cada conversación vive en `/chat/<id>` y solo su dueño la ve (RLS).
 - El proyecto no trae clave de IA: las claves son de la persona (una por proveedor, tabla `provider_keys`), solo el servidor las usa y nunca vuelven al navegador.
 - La persona puede contarle a la IA cómo llamarla, su ocupación y más sobre ella; ve su uso (tokens y costo por modelo) y controla sus datos (archivos enviados, borrar todo).
 - Conversación por voz como una llamada, en el lugar del cuadro de texto: la persona habla (y puede interrumpir) y la IA responde en voz alta con las voces de su navegador (gratis) o, con su clave, con voces realistas de OpenAI o ElevenLabs.
 - Modelos locales solo cuando May-O corre en el equipo de la persona (`NEXT_PUBLIC_ENABLE_LOCAL_MODELS`).
-- Lista de modelos gratuitos de texto obtenida en vivo desde `/api/models`.
-- Se pueden adjuntar imágenes (solo en modelos que las ven) y PDF (leídos como texto con el motor gratuito `pdf-text` de OpenRouter). Sin generación de imágenes; el historial dura solo la sesión.
+- La lista de modelos se pide en vivo a cada proveedor conectado (OpenRouter publica la de los gratuitos).
+- Se pueden adjuntar imágenes (solo en modelos que las ven) y PDF (leídos como texto con el motor gratuito `pdf-text` de OpenRouter). Sin generación de imágenes todavía.
 - Dictado por voz con el reconocimiento del navegador (Chrome/Edge); en otros navegadores el botón queda desactivado.
 - En los modelos que lo permiten se elige el esfuerzo de razonamiento (bajo, medio, alto) y el razonamiento se muestra plegado en la respuesta.
+- **Proyectos:** agrupan conversaciones con instrucciones, documentos (búsqueda de texto completo y, con clave de OpenAI o Google, por significado) y una memoria que May-O actualiza al conversar.
+- **Extensiones:** skills (instrucciones con comando `/`) y servidores MCP en manifiestos declarativos, sin código. Se crean con un formulario o en YAML, funcionan al instante como privadas y se publican con revisión de un administrador.
+- **Herramientas:** con modelos que las soportan, May-O lee páginas, consulta la fecha, busca en documentos y usa las herramientas de sus conexiones MCP. Pide permiso antes de lo que puede cambiar algo (una vez, siempre o nunca), y cada conexión decide cuándo preguntar.
+- Batalla de modelos: el mismo reto a varios modelos a la vez, con métricas.
 - La lógica debe mantenerse simple y fácil de leer (base de aprendizaje para el dueño del proyecto).
 
 ## Brand Commitments

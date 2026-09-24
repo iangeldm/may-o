@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { KeyRoundIcon } from "lucide-react"
-import { Orb } from "@/features/may-o"
-import { DEFAULT_MODEL, type ModelInfo } from "../libs/models"
+import { Orb } from "@/components/orb"
+import { DEFAULT_MODEL, type ModelInfo } from "@/libs/ai/models"
 
 const SUGGESTIONS = [
   "Explícame cómo funciona internet en 5 pasos",

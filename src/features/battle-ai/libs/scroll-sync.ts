@@ -82,5 +82,3 @@ export function createScrollSync() {
     }
   }
 }
-
-export type ScrollSync = ReturnType<typeof createScrollSync>

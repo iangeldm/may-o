@@ -1,4 +1,5 @@
-import { type ModelInfo, ModelMark } from "@/features/chat"
+import { ModelMark } from "@/components/models/model-mark"
+import { type ModelInfo } from "@/libs/ai/models"
 import { formatCost, formatTokens } from "@/libs/format"
 import { formatMs, formatSpeed } from "../libs/metrics"
 import type { LaneResult, LaneStatus } from "../types"

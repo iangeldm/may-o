@@ -1,5 +1,6 @@
 import { XIcon } from "lucide-react"
-import { type ModelInfo, ModelMark, findModel } from "@/features/chat"
+import { ModelMark } from "@/components/models/model-mark"
+import { type ModelInfo, findModel } from "@/libs/ai/models"
 
 interface ModelChipsProps {
   models: ModelInfo[]

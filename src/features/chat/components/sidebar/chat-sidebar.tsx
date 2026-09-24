@@ -1,37 +1,79 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { PlusIcon, SwordsIcon, XIcon } from "lucide-react"
+import { XIcon } from "lucide-react"
 import { SITE } from "@/config/site"
-import type { ChatSummary } from "../../types"
-import { ChatMenu } from "./chat-menu"
+import { useChatDrag } from "../../hooks/use-chat-drag"
+import { useExpandedProjects } from "../../hooks/use-expanded-projects"
+import type { ChatProject, ChatSummary } from "../../types"
+import { SidebarChatRow } from "./sidebar-chat-row"
+import { SidebarNav } from "./sidebar-nav"
+import { SidebarProjects } from "./sidebar-projects"
+import { SidebarSection } from "./sidebar-section"
 
 interface ChatSidebarProps {
   chats: ChatSummary[]
+  projects: ChatProject[]
   activeId?: string
   open: boolean
   onClose: () => void
   onNewChat: () => void
-  /** Devuelven el error, si hubo. */
+  /** Todos devuelven el error, si hubo. */
   onRename: (id: string, title: string) => Promise<string | undefined>
   onDelete: (id: string) => Promise<string | undefined>
+  onMove: (id: string, projectId: string | null) => Promise<string | undefined>
+  onRenameProject: (id: string, name: string) => Promise<string | undefined>
+  onDeleteProject: (id: string) => Promise<string | undefined>
   footer: ReactNode
 }
 
-/** Panel de conversaciones. Fijo en escritorio; en móvil se abre encima. */
+/**
+ * Panel de la app, en cuatro bandas separadas por aire: la marca, las
+ * secciones (nueva conversación, proyectos, batalla), lo que se desplaza
+ * ("Tus proyectos" con sus ramas y "Recientes" con las conversaciones
+ * sueltas) y el perfil al pie. Fijo en escritorio; en móvil se abre encima.
+ * Una conversación se arrastra a un proyecto, o a "Recientes" para sacarla.
+ */
 export function ChatSidebar({
   chats,
+  projects,
   activeId,
   open,
   onClose,
   onNewChat,
   onRename,
   onDelete,
+  onMove,
+  onRenameProject,
+  onDeleteProject,
   footer
 }: ChatSidebarProps) {
-  const inBattle = usePathname() === SITE.routes.battle
+  const pathname = usePathname()
+  const pageProjectId = projects.find(
+    (project) => pathname === `${SITE.routes.projects}/${project.id}`
+  )?.id
+  const activeProjectId = chats.find((chat) => chat.id === activeId)?.project
+    ?.id
+  const expanded = useExpandedProjects(activeProjectId ?? pageProjectId ?? null)
+  const [moveError, setMoveError] = useState("")
+
+  const drag = useChatDrag(async (chatId, projectId) => {
+    const chat = chats.find((item) => item.id === chatId)
+    if (!chat || (chat.project?.id ?? null) === projectId) return
+    if (projectId) expanded.expand(projectId)
+    setMoveError((await onMove(chatId, projectId)) ?? "")
+  })
+
+  const projectIds = new Set(projects.map((project) => project.id))
+  const looseChats = chats.filter(
+    (chat) => !chat.project || !projectIds.has(chat.project.id)
+  )
+  const draggedChat = chats.find((chat) => chat.id === drag.draggedId)
+  const canLeaveProject = Boolean(
+    draggedChat?.project && projectIds.has(draggedChat.project.id)
+  )
 
   return (
     <>
@@ -48,7 +90,7 @@ export function ChatSidebar({
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between px-5 pt-5 pb-4">
+        <div className="flex h-14 shrink-0 items-center justify-between pr-3 pl-5">
           <Link
             href={SITE.routes.home}
             className="font-heading text-xl font-semibold tracking-tight"
@@ -65,82 +107,67 @@ export function ChatSidebar({
           </button>
         </div>
 
-        <div className="px-3">
-          <Link
-            href={SITE.routes.chat}
-            onClick={onNewChat}
-            className="flex w-full items-center gap-2 rounded-lg bg-background px-3 py-2.5 text-sm font-medium shadow-xs transition-colors hover:bg-muted"
-          >
-            <PlusIcon className="size-4" />
-            Nueva conversación
-          </Link>
-          <Link
-            href={SITE.routes.battle}
-            onClick={onClose}
-            aria-current={inBattle ? "page" : undefined}
-            className={`mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-              inBattle
-                ? "bg-muted text-foreground"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            }`}
-          >
-            <SwordsIcon className="size-4" />
-            Batalla de modelos
-          </Link>
-        </div>
+        <SidebarNav
+          onNewChat={onNewChat}
+          onNavigate={onClose}
+        />
 
-        <nav
-          aria-label="Conversaciones"
-          className="mt-6 min-h-0 flex-1 overflow-y-auto px-3"
-        >
-          <p className="flex justify-between px-3 pb-2 text-xs font-medium text-muted-foreground">
-            Conversaciones
-            {chats.length > 0 && (
-              <span className="tabular-nums">{chats.length}</span>
-            )}
-          </p>
+        <div className="mt-5 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] px-3 pb-6">
+          <SidebarProjects
+            projects={projects}
+            chats={chats}
+            activeChatId={activeId}
+            pageProjectId={pageProjectId}
+            expanded={expanded}
+            drag={drag}
+            onNavigate={onClose}
+            onRenameChat={onRename}
+            onDeleteChat={onDelete}
+            onRenameProject={onRenameProject}
+            onDeleteProject={onDeleteProject}
+          />
 
-          <ul className="flex flex-col gap-0.5">
-            {chats.map((chat) => {
-              const active = chat.id === activeId
-
-              return (
-                <li
-                  key={chat.id}
-                  className="group relative"
-                >
-                  <Link
-                    href={`${SITE.routes.chat}/${chat.id}`}
-                    onClick={onClose}
-                    aria-current={active ? "page" : undefined}
-                    className={`block truncate rounded-lg py-2 pr-9 pl-3 text-sm transition-colors ${
-                      active
-                        ? "bg-muted font-medium text-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
+          {(looseChats.length > 0 || canLeaveProject) && (
+            <div
+              {...drag.dropTarget(null)}
+              className={`-mx-1 rounded-xl px-1 transition-colors ${
+                canLeaveProject && drag.isOver(null) ? "bg-muted/60" : ""
+              }`}
+            >
+              <SidebarSection title="Recientes">
+                {canLeaveProject && (
+                  <p className="px-2.5 pb-2 text-xs text-muted-foreground">
+                    Suelta aquí para sacarla del proyecto
+                  </p>
+                )}
+                {moveError && (
+                  <p
+                    role="alert"
+                    className="mb-2 rounded-lg bg-destructive/10 px-2.5 py-2 text-xs font-medium text-destructive"
                   >
-                    {chat.title}
-                  </Link>
-                  <div className="absolute top-1/2 right-1.5 -translate-y-1/2 transition-opacity focus-within:opacity-100 has-aria-expanded:opacity-100 md:opacity-0 md:group-hover:opacity-100">
-                    <ChatMenu
-                      title={chat.title}
+                    {moveError}
+                  </p>
+                )}
+                <ul className="flex flex-col gap-0.5">
+                  {looseChats.map((chat) => (
+                    <SidebarChatRow
+                      key={chat.id}
+                      chat={chat}
+                      active={chat.id === activeId}
+                      dragging={drag.draggedId === chat.id}
+                      dragProps={drag.draggable(chat.id)}
+                      onNavigate={onClose}
                       onRename={(title) => onRename(chat.id, title)}
                       onDelete={() => onDelete(chat.id)}
                     />
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-
-          {chats.length === 0 && (
-            <p className="px-3 pt-1 text-sm leading-relaxed text-muted-foreground">
-              Tus conversaciones aparecerán aquí.
-            </p>
+                  ))}
+                </ul>
+              </SidebarSection>
+            </div>
           )}
-        </nav>
+        </div>
 
-        <div className="p-3">{footer}</div>
+        <div className="shrink-0 px-3 pt-1 pb-3">{footer}</div>
       </aside>
     </>
   )

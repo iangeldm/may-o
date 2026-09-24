@@ -1,8 +1,8 @@
-import type { ModelInfo } from "@/features/chat"
+import type { ModelInfo } from "@/libs/ai/models"
 import type { SeriesPoint } from "../types"
 
 /** Tope de puntos por línea: más no se ven y hacen lenta la gráfica. */
-export const MAX_POINTS = 80
+const MAX_POINTS = 80
 
 /** Donde empieza cada línea: 0 tokens a los 0 ms. */
 export const START_POINT: SeriesPoint = {

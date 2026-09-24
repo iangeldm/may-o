@@ -2,7 +2,7 @@
 
 import { type Ref, useEffect, useEffectEvent } from "react"
 import type { Chat } from "@ai-sdk/react"
-import type { ModelInfo } from "@/features/chat"
+import type { ModelInfo } from "@/libs/ai/models"
 import { useBattleLane } from "../hooks/use-battle-lane"
 import { estimateTokens } from "../libs/metrics"
 import type { BattleMessage, LaneResult, LaneView, MetricKey } from "../types"

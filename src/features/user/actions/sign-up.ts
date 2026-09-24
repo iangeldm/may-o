@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation"
 import { SITE } from "@/config/site"
 import { createClient } from "@/libs/supabase/server"
-import type { ActionResult } from "../types"
+import type { ActionResult } from "@/types/action-result"
 
 /**
  * Crea una cuenta. El nombre va en los metadatos y el trigger lo copia a `profiles`.

@@ -1,4 +1,4 @@
-// Cómo se muestran los tokens y el costo en toda la app (contador y pestaña Uso).
+// Cómo se muestran los tokens, el costo, los tamaños y las fechas en toda la app.
 
 /** 950 → "950", 1250 → "1.3k", 12400 → "12k", 1048576 → "1M". */
 export function formatTokens(tokens: number): string {
@@ -15,6 +15,36 @@ export function formatCost(cost: number): string {
   if (cost > 0 && cost < 0.01) return `$${cost.toFixed(4)}`
   return `$${cost.toFixed(2)}`
 }
+
+/** 900 → "900 B", 20480 → "20 KB", 3145728 → "3 MB". */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${oneDecimal(bytes / (1024 * 1024))} MB`
+}
+
+/** "hace 5 minutos", "ayer", "hace 3 semanas"… (en español). */
+export function formatRelativeDate(iso: string, now = Date.now()): string {
+  const seconds = Math.round((new Date(iso).getTime() - now) / 1000)
+  const format = new Intl.RelativeTimeFormat("es", { numeric: "auto" })
+
+  for (const [unit, size] of UNITS) {
+    if (Math.abs(seconds) >= size || unit === "second") {
+      return format.format(Math.round(seconds / size), unit)
+    }
+  }
+  return format.format(0, "second")
+}
+
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 60 * 60 * 24 * 365],
+  ["month", 60 * 60 * 24 * 30],
+  ["week", 60 * 60 * 24 * 7],
+  ["day", 60 * 60 * 24],
+  ["hour", 60 * 60],
+  ["minute", 60],
+  ["second", 1]
+]
 
 /** 1.25 → "1.3", 2.0 → "2". */
 function oneDecimal(value: number): string {

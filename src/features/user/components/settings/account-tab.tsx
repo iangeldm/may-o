@@ -1,6 +1,6 @@
+import { SubmitButton } from "@/components/form/submit-button"
+import type { Profile } from "@/types/profile"
 import { signOut } from "../../actions/sign-out"
-import type { Profile } from "../../types"
-import { SubmitButton } from "../forms/submit-button"
 import { TabSection } from "./tab-section"
 
 export function AccountTab({ profile }: { profile: Profile }) {

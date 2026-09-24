@@ -2,13 +2,13 @@
 
 import { useActionState } from "react"
 import Link from "next/link"
+import { Field } from "@/components/form/field"
+import { FormMessage } from "@/components/form/form-message"
+import { SubmitButton } from "@/components/form/submit-button"
 import { SITE } from "@/config/site"
 import { signUp } from "../actions/sign-up"
 import { AuthShell } from "../components/auth/auth-shell"
 import { GoogleButton } from "../components/auth/google-button"
-import { Field } from "../components/forms/field"
-import { FormMessage } from "../components/forms/form-message"
-import { SubmitButton } from "../components/forms/submit-button"
 
 /** Registro: Google o nombre, correo y contraseña. */
 export function SignUp() {

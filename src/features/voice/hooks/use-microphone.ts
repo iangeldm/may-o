@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { trackMicrophone } from "@/features/may-o"
+import { trackMicrophone } from "@/components/orb"
 import { MIC_ERRORS } from "../libs/recognition"
 
 /**

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
-import type { ActionResult } from "../types"
+import type { ActionResult } from "@/types/action-result"
 
 /** Quita la clave de un proveedor (`providerId` llega con `.bind`). */
 export async function removeProviderKey(

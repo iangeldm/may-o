@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
-import type { ActionResult } from "../types"
+import type { ActionResult } from "@/types/action-result"
 
 /**
  * Cambia el @usuario. Se guarda sin la @ y en minúsculas ("@Ana_Dev" → "ana_dev").

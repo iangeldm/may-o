@@ -2,7 +2,8 @@
 
 import { type ReactNode, type Ref, useState } from "react"
 import { ExternalLinkIcon, Maximize2Icon, RotateCcwIcon } from "lucide-react"
-import { type ModelInfo, ModelMark } from "@/features/chat"
+import { ModelMark } from "@/components/models/model-mark"
+import { type ModelInfo } from "@/libs/ai/models"
 import { formatMs } from "../libs/metrics"
 import { openPreviewTab } from "../libs/open-preview"
 import { buildPreview, extractCode, hasPreview } from "../libs/preview"

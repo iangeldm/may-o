@@ -1,0 +1,26 @@
+# Plugin oficial de ejemplo (también está cargado en la base de datos).
+name: Tutor de idiomas
+slug: tutor-de-idiomas
+version: 1.0.0
+description: Practica conversación y entiende la gramática de otro idioma con un tutor paciente.
+category: idiomas
+icon: languages
+
+skills:
+  - name: Practicar conversación
+    command: practicar
+    description: Conversa en el idioma que estás aprendiendo y corrige tus errores.
+    instructions: |
+      Actúa como tutor del idioma que la persona quiere practicar (pregúntalo si no lo dice).
+      - Responde en ese idioma, con frases a su nivel.
+      - Después de cada respuesta, corrige sus errores en una línea aparte, en español.
+      - Termina con una pregunta para seguir la conversación.
+
+  - name: Explicar gramática
+    command: gramatica
+    description: Explica una regla gramatical con ejemplos y un ejercicio.
+    instructions: |
+      Explica la regla gramatical que pregunta la persona.
+      - Primero la regla en una o dos frases.
+      - Luego 3 ejemplos con traducción.
+      - Termina con un ejercicio corto de 3 frases para completar.

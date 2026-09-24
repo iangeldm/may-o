@@ -9,7 +9,7 @@ import {
   useReducedMotion,
   useScroll
 } from "motion/react"
-import { Orb } from "@/features/may-o"
+import { Orb } from "@/components/orb"
 import { useDemoStage } from "../../hooks/use-demo-progress"
 import { useMediaQuery } from "../../hooks/use-media-query"
 import { ORB_BY_STAGE } from "../../libs/demo"

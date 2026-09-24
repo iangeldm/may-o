@@ -7,7 +7,8 @@ import {
   ModelSelectorContent,
   ModelSelectorTrigger
 } from "@/components/ai-elements/model-selector"
-import { type ModelInfo, ModelList } from "@/features/chat"
+import { ModelList } from "@/components/models/model-list"
+import { type ModelInfo } from "@/libs/ai/models"
 
 interface AddModelsButtonProps {
   models: ModelInfo[]

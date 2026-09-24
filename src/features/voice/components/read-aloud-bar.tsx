@@ -1,6 +1,6 @@
 "use client"
 
-import { Orb } from "@/features/may-o"
+import { Orb } from "@/components/orb"
 import type { ReadAloud } from "../types"
 
 /** Barra "Hablando… Detener" mientras se lee una respuesta (o el error). */

@@ -1,0 +1,26 @@
+# Plugin oficial de ejemplo (también está cargado en la base de datos).
+name: Escritura
+slug: escritura
+version: 1.0.0
+description: Corrige textos y cambia su tono sin perder lo que quieres decir.
+category: escritura
+icon: pen
+
+skills:
+  - name: Corregir
+    command: corregir
+    description: Corrige ortografía, gramática y claridad de un texto.
+    instructions: |
+      Corrige el texto que comparte la persona.
+      - Arregla ortografía, gramática y puntuación.
+      - Mejora la claridad sin cambiar el sentido ni el tono.
+      Responde con el texto corregido y, debajo, una lista corta de los cambios importantes.
+
+  - name: Cambiar tono
+    command: tono
+    description: Reescribe un texto en el tono que pidas (formal, cercano, directo…).
+    instructions: |
+      Reescribe el texto en el tono que pide la persona (si no lo dice, pregúntale cuál).
+      - Conserva los datos y la intención.
+      - Ajusta vocabulario, largo de frases y saludo o cierre al tono pedido.
+      Responde solo con el texto reescrito.

@@ -8,7 +8,7 @@ export interface Timeline {
   finishedAt: number | null
 }
 
-export type Phase = "waiting" | "reasoning" | "responding" | "finished"
+type Phase = "waiting" | "reasoning" | "responding" | "finished"
 
 /** Cuánto duró cada fase hasta `now` (o hasta el final, si ya terminó). */
 export interface Phases {

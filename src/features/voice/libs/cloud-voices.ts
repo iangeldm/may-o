@@ -1,6 +1,6 @@
 import "server-only"
 import { SITE } from "@/config/site"
-import type { ProviderCredential } from "@/features/user"
+import type { ProviderCredential } from "@/libs/ai/providers"
 import type { VoiceOption } from "../types"
 
 // Voces de OpenAI y ElevenLabs (solo servidor). Id: "<proveedor>:<voz>".

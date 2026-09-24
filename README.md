@@ -54,6 +54,10 @@ El objetivo es ofrecer una experiencia moderna, rápida y accesible, construida 
 - ✍️ **Generación de texto**: redacción, resúmenes, traducción y análisis.
 - 🎨 **Generación de imágenes** a partir de descripciones en lenguaje natural.
 - 🗂️ **Historial de conversaciones**.
+- 📁 **Proyectos**: agrupan conversaciones con instrucciones, documentos (PDF, Markdown, CSV, código) que la IA consulta y cita, y una memoria compartida que May-O escribe al conversar.
+- 🔌 **Herramientas y conexiones MCP**: leer páginas, buscar en tus documentos y usar las herramientas de servidores MCP, pidiéndote permiso antes de cambiar algo (una vez, siempre o nunca, por conexión).
+- 🧩 **Extensiones**: crea las tuyas (skills con comandos `/` y servidores MCP) con un formulario o en YAML, úsalas al instante, publícalas para la comunidad (con revisión) e instala las de otros. También conectas servidores MCP directamente.
+- ⚔️ **Batalla de modelos**: el mismo reto a varios modelos a la vez, con métricas y análisis.
 - 🌗 **Tema claro / oscuro** y diseño responsive.
 - ⚡ **SEO y PWA** listos: metadatos, `sitemap`, `robots` y `manifest`.
 
@@ -122,10 +126,11 @@ El objetivo es ofrecer una experiencia moderna, rápida y accesible, construida 
 
 ### Supabase
 
-1. Crea un proyecto en [Supabase](https://supabase.com) y aplica `supabase/migrations/*.sql` (tablas `profiles`, `provider_keys`, `chats`, `messages`, sus políticas RLS y el bucket privado `attachments`).
+1. Crea un proyecto en [Supabase](https://supabase.com) y aplica `supabase/migrations/*.sql` (tablas `profiles`, `provider_keys`, `chats`, `messages`, `usage_events`, `projects`, `project_files`, `project_chunks` (con la extensión `vector`), `skills`, `project_skills`, `mcp_connections`, `tool_permissions`, `plugins`, `plugin_installs`, sus políticas RLS y los buckets privados `attachments` y `project-files`).
 2. **Authentication → Sign In / Providers → Email:** desactiva _Confirm email_ si quieres que la cuenta entre de una.
 3. **Google:** crea un OAuth Client (Web) en Google Cloud con el redirect `https://<tu-proyecto>.supabase.co/auth/v1/callback` y pega el Client ID y el Secret en **Providers → Google**.
-4. **Authentication → URL Configuration:** Site URL = tu dominio (o `http://localhost:3000`) y agrega `<tu dominio>/auth/callback` a las Redirect URLs.
+4. **Administrador de extensiones:** para revisar las que publica la comunidad, en el SQL Editor corre `update profiles set role = 'admin' where id = '<tu id de usuario>';` (el rol no se puede cambiar desde la app).
+5. **Authentication → URL Configuration:** Site URL = tu dominio (o `http://localhost:3000`) y agrega `<tu dominio>/auth/callback` a las Redirect URLs.
 
 ## Scripts disponibles
 
@@ -142,33 +147,46 @@ El objetivo es ofrecer una experiencia moderna, rápida y accesible, construida 
 
 ## Estructura del proyecto
 
+¿Primera vez en el código? Empieza por [docs/arquitectura.md](docs/arquitectura.md): cómo se conectan las partes, por dónde leer y recetas para agregar cosas.
+
 ```text
 may-o/
-├── app/                 # Rutas: cada page.tsx solo renderiza una pantalla
+├── app/                 # Rutas: cada page.tsx carga datos y renderiza su conector
 │   ├── (auth)/          # /signin y /signup
 │   ├── (chat)/chat/     # /chat (nueva) y /chat/[id] (guardada)
 │   ├── (landing)/       # /
 │   ├── auth/callback/   # Vuelta de Google (abre la sesión)
 │   ├── (chat)/battle/   # /battle: batalla de modelos
+│   ├── (chat)/projects/ # /projects y /projects/[id]
+│   ├── (chat)/extensions/ # /extensions (descubrir, crear, revisar, conectores y permisos)
+│   ├── plugins/schema.json/ # JSON Schema del manifiesto (público)
 │   └── api/             # /api/chat y /api/battle (streaming), /api/speech (audio)
 ├── src/
 │   ├── features/        # Cada feature: actions/ (una server action por
 │   │                    # archivo: get-chats.ts, delete-chat.ts…), libs/,
-│   │                    # hooks/, components/ (por áreas) y sections/
+│   │                    # hooks/, components/ (por áreas) y sections/.
+│   │                    # Nunca importa otra feature (docs/arquitectura.md)
 │   │   ├── chat/        # Chat: conversación, mensajes, modelos, adjuntos
 │   │   ├── user/        # Usuarios: acceso, menú y modal de configuración
 │   │   ├── voice/       # Voz: dictado, modo voz (llamada) y voces
-│   │   ├── may-o/       # El orbe de May-O (three.js)
 │   │   ├── landing/     # La página de inicio (/)
-│   │   └── battle-ai/   # Batalla de modelos: mismo prompt, varios modelos
+│   │   ├── battle-ai/   # Batalla de modelos: mismo prompt, varios modelos
+│   │   ├── projects/    # Proyectos: instrucciones, documentos y memoria
+│   │   ├── skills/      # Skills: comandos / y su uso en el chat
+│   │   ├── tools/       # Herramientas y conexiones MCP (pestaña de Extensiones)
+│   │   └── plugins/     # Extensiones: manifiesto, editor, publicar, revisar e instalar
+│   ├── connectors/      # Unen features: asistente, marco, enchufes del chat y páginas
 │   ├── hooks/           # Hooks compartidos (useActionData)
-│   ├── components/
+│   ├── components/      # Base: formularios, Markdown, modelos, orb/ (el orbe, three.js)
 │   │   ├── ai-elements/ # Vercel AI Elements (generados)
 │   │   └── ui/          # shadcn/ui (generados)
-│   ├── libs/            # SEO, formatos, utilidades y clientes de Supabase
+│   ├── libs/            # Base: ai/ (proveedores y modelos), mcp/, SEO, formatos, Supabase
+│   ├── types/           # Tipos compartidos (ActionResult, Profile)
 │   ├── config/          # Configuración del sitio
 │   └── styles/          # Estilos globales y colores
 ├── supabase/migrations/ # Esquema de la base de datos (SQL)
+├── plugins/examples/    # Plugins de ejemplo (los oficiales)
+├── docs/plugins.md      # Guía para crear y publicar plugins
 ├── proxy.ts             # Refresca la sesión y protege /chat
 └── public/              # Archivos estáticos
 ```
@@ -181,7 +199,12 @@ may-o/
 - [x] Integración con modelos gratuitos de OpenRouter
 - [x] Selector de modelo gratuito
 - [ ] Generación de imágenes
-- [ ] Historial de conversaciones
+- [x] Historial de conversaciones
+- [x] Batalla de modelos
+- [x] Proyectos con documentos y memoria
+- [x] Skills y comandos con `/`
+- [x] Herramientas y conexiones MCP
+- [x] Extensiones (skills, MCP y comunidad)
 - [x] Modo claro y oscuro
 - [x] Adjuntar imágenes para modelos con visión
 - [ ] Internacionalización (ES / EN)

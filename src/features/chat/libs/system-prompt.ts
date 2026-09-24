@@ -1,6 +1,6 @@
 import "server-only"
 import { SITE } from "@/config/site"
-import type { Profile } from "@/features/user"
+import type { Profile } from "@/types/profile"
 
 const SYSTEM_PROMPT = `Eres ${SITE.brand.name}, el asistente personal de la persona, al estilo de Jarvis
 y Viernes (los asistentes de Tony Stark): atento, eficaz, con un toque de

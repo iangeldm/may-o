@@ -7,6 +7,8 @@ import {
   ModelSelectorContent,
   ModelSelectorTrigger
 } from "@/components/ai-elements/model-selector"
+import { ModelList } from "@/components/models/model-list"
+import { ModelMark } from "@/components/models/model-mark"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,10 +17,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
-import { EFFORTS, type Effort } from "@/features/user"
-import type { ModelInfo } from "../../libs/models"
-import { ModelList } from "./model-list"
-import { ModelMark } from "./model-mark"
+import { EFFORTS, type Effort } from "@/libs/ai/efforts"
+import type { ModelInfo } from "@/libs/ai/models"
 
 interface ModelPickerProps {
   models: ModelInfo[]

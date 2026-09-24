@@ -1,6 +1,6 @@
 "use server"
 
-import { getProviderCredentials } from "@/features/user/libs/provider-credentials"
+import { getProviderCredentials } from "@/libs/ai/server/credentials"
 import { listCloudVoices } from "../libs/cloud-voices"
 import type { VoiceOption } from "../types"
 

@@ -56,7 +56,9 @@ export const SITE = {
     locale: "es-CO",
     lang: "es",
     timezone: "America/Bogota",
-    currency: "COP"
+    currency: "COP",
+    /** El código fuente (enlaces a la guía de plugins). */
+    repository: "https://github.com/iangelmanuel/may-o"
   },
 
   location: {
@@ -109,6 +111,11 @@ export const SITE = {
     signIn: "/signin",
     signUp: "/signup",
     battle: "/battle",
+    projects: "/projects",
+    /** Extensiones: las propias, las de la comunidad y las conexiones MCP. */
+    extensions: "/extensions",
+    /** El JSON Schema del manifiesto (público, para los editores). */
+    pluginSchema: "/plugins/schema.json",
     authCallback: "/auth/callback",
     /** Route handlers que llama el navegador. */
     api: {
@@ -127,7 +134,19 @@ export const SITE = {
     /** Cuánto se guarda la lista pública de OpenRouter (1 hora). */
     modelsCacheSeconds: 60 * 60,
     /** Tokens para pensar según el esfuerzo (Anthropic y Google). */
-    thinkingBudget: { low: 2048, medium: 8192, high: 16_384 }
+    thinkingBudget: { low: 2048, medium: 8192, high: 16_384 },
+    /** Cada cuántas respuestas de un chat de proyecto se actualiza su memoria. */
+    memoryEveryTurns: 4,
+    /** Tamaño de los embeddings de documentos (OpenAI y Google lo aceptan). */
+    embeddingDimensions: 768,
+    /** Pasos máximos de una respuesta que usa herramientas (llamar, leer, seguir). */
+    maxToolSteps: 6,
+    /** Herramientas máximas que se le ofrecen al modelo en una respuesta. */
+    maxTools: 40,
+    /** Si un servidor MCP no responde en este tiempo, se omite. */
+    mcpTimeoutMs: 10_000,
+    /** Texto máximo que devuelve la herramienta "leer página". */
+    readUrlChars: 20_000
   },
 
   /** Adjuntos en Supabase Storage. */
@@ -136,7 +155,9 @@ export const SITE = {
     /** Así queda un adjunto en el mensaje guardado: "storage:<ruta>". */
     prefix: "storage:",
     /** Cuánto dura la URL firmada para ver un adjunto (1 hora). */
-    signedUrlSeconds: 60 * 60
+    signedUrlSeconds: 60 * 60,
+    /** Documentos de los proyectos: <userId>/<projectId>/<fileId>-<nombre>. */
+    projectFilesBucket: "project-files"
   },
 
   /** Límites del producto (largos, cantidades y tamaños). */
@@ -168,6 +189,35 @@ export const SITE = {
     },
     /** Archivos que lista Control de datos. */
     sentFiles: 200,
+    projects: {
+      nameLength: 60,
+      descriptionLength: 200,
+      instructionsLength: 8000,
+      filesPerProject: 20,
+      fileSizeMb: 10,
+      /** Texto que se guarda de un documento (el resto se descarta). */
+      maxTextChars: 400_000,
+      /** Largo máximo de la memoria del proyecto. */
+      memoryChars: 3000,
+      /** Trozos de documentos que se pasan al modelo en cada respuesta. */
+      retrievedChunks: 6
+    },
+    /** Las skills de un plugin (el manifiesto las valida). */
+    skills: {
+      nameLength: 40,
+      descriptionLength: 200,
+      instructionsLength: 8000
+    },
+    connections: {
+      perUser: 10,
+      nameLength: 40
+    },
+    plugins: {
+      /** Largo máximo del manifiesto (YAML o JSON). */
+      manifestChars: 40_000,
+      /** Nota del administrador al rechazar. */
+      reviewNoteLength: 500
+    },
     battle: {
       /** Modelos que pueden pelear a la vez (tope de seguridad). */
       maxModels: 8,

@@ -3,10 +3,9 @@
 import type { ChatStatus } from "ai"
 import { ArrowDownIcon, CircleAlertIcon } from "lucide-react"
 import { useStickToBottom } from "use-stick-to-bottom"
-import type { ReadAloud } from "@/features/voice"
+import { type ModelInfo, findModel } from "@/libs/ai/models"
 import { hasContent } from "../../libs/messages"
-import { type ModelInfo, findModel } from "../../libs/models"
-import type { ChatMessage } from "../../types"
+import type { ChatMessage, ReadAloud } from "../../types"
 import { AssistantMessage, Relay, Thinking } from "./assistant-message"
 import { UserMessage } from "./user-message"
 
@@ -18,6 +17,8 @@ interface MessageListProps {
   status: ChatStatus
   error?: Error
   onRegenerate: () => void
+  /** Responde a una herramienta que pide permiso. */
+  onToolApproval: (approvalId: string, approved: boolean) => void
   readAloud: ReadAloud
 }
 
@@ -32,6 +33,7 @@ export function MessageList({
   status,
   error,
   onRegenerate,
+  onToolApproval,
   readAloud
 }: MessageListProps) {
   const { scrollRef, contentRef, isAtBottom, scrollToBottom } =
@@ -95,6 +97,7 @@ export function MessageList({
                   files={files}
                   isWriting={isLast && status === "streaming"}
                   onRegenerate={isLast && !isBusy ? onRegenerate : undefined}
+                  onToolApproval={onToolApproval}
                   readAloud={readAloud}
                 />
               </div>

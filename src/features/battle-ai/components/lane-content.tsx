@@ -1,5 +1,5 @@
 import { RotateCcwIcon, TriangleAlertIcon } from "lucide-react"
-import { Markdown } from "@/features/chat"
+import { Markdown } from "@/components/markdown"
 import { type CodeBlocks, buildPreview } from "../libs/preview"
 import { withScrollBridge } from "../libs/scroll-sync"
 import type { LaneStatus, LaneView } from "../types"

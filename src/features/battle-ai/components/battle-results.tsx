@@ -1,5 +1,5 @@
 import type { Ref } from "react"
-import { type ModelInfo, findModel } from "@/features/chat"
+import { type ModelInfo, findModel } from "@/libs/ai/models"
 import { placements, winners } from "../libs/metrics"
 import { seriesColor } from "../libs/series"
 import type {

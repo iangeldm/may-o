@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useState } from "react"
 import { type Chat, useChat } from "@ai-sdk/react"
-import { messageText } from "@/features/chat"
+import { messageText } from "@/libs/ai/messages"
 import { answerWarning } from "../libs/answer-warning"
 import {
   type Timeline,

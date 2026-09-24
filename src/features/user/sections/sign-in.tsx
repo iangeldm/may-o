@@ -2,13 +2,13 @@
 
 import { useActionState } from "react"
 import Link from "next/link"
+import { Field } from "@/components/form/field"
+import { FormMessage } from "@/components/form/form-message"
+import { SubmitButton } from "@/components/form/submit-button"
 import { SITE } from "@/config/site"
 import { signIn } from "../actions/sign-in"
 import { AuthShell } from "../components/auth/auth-shell"
 import { GoogleButton } from "../components/auth/google-button"
-import { Field } from "../components/forms/field"
-import { FormMessage } from "../components/forms/form-message"
-import { SubmitButton } from "../components/forms/submit-button"
 
 /** Inicio de sesión: Google o correo y contraseña. */
 export function SignIn({ googleError = false }: { googleError?: boolean }) {

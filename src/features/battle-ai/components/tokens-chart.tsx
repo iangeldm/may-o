@@ -1,31 +1,30 @@
 "use client"
 
 import { type PointerEvent, useState } from "react"
-import { formatCost, formatTokens } from "@/libs/format"
+import { formatTokens } from "@/libs/format"
 import { useElementWidth } from "../hooks/use-element-width"
-import { formatMs, formatSpeed } from "../libs/metrics"
+import {
+  type ChartSeries,
+  type HoverItem,
+  axisAnchor,
+  endLabels,
+  hasWritten,
+  niceMax
+} from "../libs/chart"
+import { formatMs } from "../libs/metrics"
 import { pointAt } from "../libs/series"
-import type { LaneResult, SeriesPoint } from "../types"
+import { ChartTooltip } from "./chart-tooltip"
 
 const HEIGHT = 240
 const PAD = { top: 12, right: 16, bottom: 28, left: 44 }
 // Con 4 líneas o menos, cada una lleva su nombre al final (además de la leyenda).
 const MAX_DIRECT_LABELS = 4
 
-export interface ChartSeries {
-  id: string
-  name: string
-  color: string
-  points: SeriesPoint[]
-  /** Cómo le fue (para el estado y la velocidad del tooltip). */
-  result?: LaneResult
-}
-
 /**
  * Tokens de salida de cada modelo a lo largo del tiempo, en vivo. Una línea
  * por modelo en su color; al pasar el mouse, una guía vertical con un punto
- * en cada línea y, para cada modelo en ese instante: tokens, costo,
- * velocidad y si ya había terminado (`~` = aproximado).
+ * en cada línea y el detalle en `ChartTooltip`. Los cálculos están en
+ * `libs/chart.ts`.
  */
 export function TokensChart({ series }: { series: ChartSeries[] }) {
   const { ref: boxRef, width } = useElementWidth<HTMLDivElement>(640, 280)
@@ -47,13 +46,14 @@ export function TokensChart({ series }: { series: ChartSeries[] }) {
 
   const labels =
     series.length <= MAX_DIRECT_LABELS ? endLabels(series, x, y) : []
-  const hover =
-    hoverT === null
-      ? []
-      : series.flatMap((item) => {
-          const point = pointAt(item.points, hoverT)
-          return point ? [{ ...item, point, t: hoverT }] : []
-        })
+  // Cada línea en el instante bajo el mouse.
+  const hover: HoverItem[] = []
+  if (hoverT !== null) {
+    for (const item of series) {
+      const point = pointAt(item.points, hoverT)
+      if (point) hover.push({ ...item, point, t: hoverT })
+    }
+  }
 
   return (
     <div
@@ -134,7 +134,7 @@ export function TokensChart({ series }: { series: ChartSeries[] }) {
             x={label.x}
             y={label.y}
             dy="0.32em"
-            textAnchor={label.anchor}
+            textAnchor="end"
             className="fill-foreground text-[11px] font-medium"
           >
             {label.name}
@@ -174,133 +174,16 @@ export function TokensChart({ series }: { series: ChartSeries[] }) {
       </svg>
 
       {hoverT !== null && (
-        <div
-          role="status"
-          className="pointer-events-none absolute top-2 z-10 w-60 rounded-xl bg-background p-3 text-xs shadow-md"
-          style={
+        <ChartTooltip
+          t={hoverT}
+          items={hover}
+          side={
             x(hoverT) > width / 2
               ? { right: width - x(hoverT) + 12 }
               : { left: x(hoverT) + 12 }
           }
-        >
-          <p className="mb-2 font-medium text-muted-foreground tabular-nums">
-            A los {formatMs(hoverT)}
-          </p>
-          <ul className="flex flex-col gap-2">
-            {hover.map((item) => (
-              <li key={item.id}>
-                <p className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ background: item.color }}
-                  />
-                  <span className="min-w-0 flex-1 truncate font-medium">
-                    {item.name}
-                  </span>
-                  <span className="text-muted-foreground">{stateAt(item)}</span>
-                </p>
-                {showsFigures(item) && (
-                  <p className="ml-3.5 text-muted-foreground tabular-nums">
-                    {item.point.estimated ? "~" : ""}
-                    {formatTokens(item.point.tokens)} tokens ·{" "}
-                    {item.point.cost === null
-                      ? "sin precio"
-                      : formatCost(item.point.cost)}{" "}
-                    · {speedAt(item)}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+        />
       )}
     </div>
   )
-}
-
-/** El primer rótulo del eje X va a la izquierda y el último a la derecha. */
-function axisAnchor(step: number): "start" | "middle" | "end" {
-  if (step === 0) return "start"
-  if (step === 1) return "end"
-  return "middle"
-}
-
-/** Un tope redondo para el eje: 3.240 → 4.000. */
-function niceMax(value: number): number {
-  const power = 10 ** Math.floor(Math.log10(value))
-  const steps = [1, 2, 2.5, 5, 10]
-  return (steps.find((step) => step * power >= value) ?? 10) * power
-}
-
-interface HoverItem extends ChartSeries {
-  point: SeriesPoint
-  t: number
-}
-
-/** ¿Ya había terminado en ese instante? */
-function isOver(item: HoverItem): boolean {
-  const end = item.points.at(-1)
-  return item.result?.status === "done" && end !== undefined && item.t >= end.t
-}
-
-/** ¿Ya había escrito algo en ese instante? (si no, solo se ve su estado). */
-function hasWritten(item: HoverItem): boolean {
-  return item.point.tokens > 0
-}
-
-/** Las cifras solo cuando ya escribía o terminó. */
-function showsFigures(item: HoverItem): boolean {
-  const state = stateAt(item)
-  return state === "escribiendo" || state === "terminó"
-}
-
-function stateAt(item: HoverItem): string {
-  if (isOver(item)) return "terminó"
-  if (item.result?.status === "error" && !hasWritten(item)) return "falló"
-  const first = item.result?.firstTokenMs
-  if (!hasWritten(item) || (first && item.t < first)) return "esperando"
-  return "escribiendo"
-}
-
-/**
- * Tokens por segundo en ese instante, desde su primer token. Al terminar,
- * la velocidad exacta.
- */
-function speedAt(item: HoverItem): string {
-  if (isOver(item) && item.result?.tokensPerSecond) {
-    return formatSpeed(item.result.tokensPerSecond)
-  }
-  const first = item.result?.firstTokenMs
-  if (!first || item.t <= first || item.point.tokens === 0) return "— tok/s"
-  return "~" + formatSpeed(item.point.tokens / ((item.t - first) / 1000))
-}
-
-/**
- * Dónde va el nombre de cada línea: junto a su punto final, sin encimarse con
- * los demás (al menos 14 px de separación vertical). Las que siguen en 0
- * (esperando o fallidas) no llevan nombre: chocaría con el eje.
- */
-function endLabels(
-  series: ChartSeries[],
-  x: (t: number) => number,
-  y: (tokens: number) => number
-) {
-  const placed = series
-    .flatMap((item) => {
-      const last = item.points.at(-1)
-      return last?.tokens
-        ? [{ id: item.id, name: item.name, x: x(last.t), y: y(last.tokens) }]
-        : []
-    })
-    .sort((a, b) => a.y - b.y)
-  for (let index = 1; index < placed.length; index += 1) {
-    placed[index].y = Math.max(placed[index].y, placed[index - 1].y + 14)
-  }
-  return placed.map((label) => ({
-    ...label,
-    x: label.x - 8,
-    y: label.y - 10,
-    anchor: "end" as const
-  }))
 }

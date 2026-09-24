@@ -9,8 +9,8 @@ import {
   PhoneOffIcon
 } from "lucide-react"
 import type { MotionValue } from "motion/react"
+import { Orb, pulse } from "@/components/orb"
 import { SITE } from "@/config/site"
-import { Orb, pulse } from "@/features/may-o"
 import { cn } from "@/libs/utils"
 import { useDemoStage, useRevealCount } from "../../hooks/use-demo-progress"
 import { DEMO, DEMO_TIMELINE } from "../../libs/content"
