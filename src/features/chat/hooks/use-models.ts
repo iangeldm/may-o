@@ -8,10 +8,7 @@ import { getModels } from "../actions/get-models"
 // Mientras cargan (o sin ninguno): el automático.
 const FALLBACK: ModelInfo[] = [DEFAULT_MODEL]
 
-/**
- * Los modelos del usuario. Se vuelven a pedir al cambiar sus claves o los de
- * pago. `loading` es `true` hasta la primera respuesta.
- */
+/** Se vuelven a pedir al cambiar las claves o los de pago. */
 export function useModels(profile: Profile) {
   const modelsKey = [
     profile.showPaidModels,

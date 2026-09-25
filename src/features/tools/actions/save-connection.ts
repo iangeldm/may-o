@@ -4,22 +4,22 @@ import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
 import { LOCAL_MODELS_ENABLED } from "@/libs/ai/providers"
 import { checkConnection } from "@/libs/mcp/check-connection"
+import { startOAuth } from "@/libs/mcp/oauth"
 import { checkUrl } from "@/libs/mcp/url-guard"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 import type { ConnectionAuth } from "../types"
 
 const { perUser, nameLength } = SITE.limits.connections
-const AUTH_TYPES: ConnectionAuth[] = ["none", "bearer", "header"]
+const AUTH_TYPES: ConnectionAuth[] = ["none", "bearer", "header", "oauth"]
 // Un nombre de header HTTP válido.
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/
 
 type ConnectionForm = ReturnType<typeof readForm>
 
 /**
- * Crea (`connectionId` = `null`) o edita una conexión MCP
- * (`.bind(null, connectionId)`) y la prueba en el acto. Al editar, una clave
- * vacía conserva la guardada.
+ * Crea (`null`) o edita una conexión y la prueba. Al editar, una clave vacía
+ * conserva la guardada.
  */
 export async function saveConnection(
   connectionId: string | null,
@@ -41,7 +41,7 @@ export async function saveConnection(
     auth_type: form.authType,
     header_name: form.authType === "header" ? form.headerName : null,
     // Sin clave nueva se conserva la guardada (salvo si ya no usa clave).
-    ...(secret || form.authType === "none" ? { secret } : {}),
+    ...(secret || !usesKey(form.authType) ? { secret } : {}),
     updated_at: new Date().toISOString()
   }
 
@@ -71,6 +71,20 @@ export async function saveConnection(
     id = data.id
   }
 
+  // Con OAuth, falta iniciar sesión en el servicio.
+  if (form.authType === "oauth") {
+    revalidatePath(SITE.routes.extensions, "layout")
+    try {
+      const url = await startOAuth({ id, url: form.url, catalogId: null })
+      if (url) return { redirect: url.toString() }
+    } catch {
+      return {
+        warning:
+          "Guardada, pero el servidor no dejó iniciar sesión. Revisa la dirección o usa una clave."
+      }
+    }
+  }
+
   const check = await checkConnection(id)
   revalidatePath(SITE.routes.extensions, "layout")
 
@@ -93,7 +107,6 @@ function readForm(formData: FormData) {
   }
 }
 
-/** El primer problema del formulario, o `null` si está bien. */
 function validate(form: ConnectionForm, editing: boolean): string | null {
   if (!form.name || form.name.length > nameLength) {
     return `Ponle un nombre de hasta ${nameLength} caracteres.`
@@ -108,8 +121,13 @@ function validate(form: ConnectionForm, editing: boolean): string | null {
     return "Escribe el nombre del header (p. ej. X-Api-Key)."
   }
 
-  const needsSecret = form.authType !== "none" && !editing
+  const needsSecret = usesKey(form.authType) && !editing
   if (needsSecret && !form.secret) return "Pega la clave del servidor."
 
   return null
+}
+
+/** Con token o con header propio, la conexión lleva una clave. */
+function usesKey(authType: ConnectionAuth): boolean {
+  return authType === "bearer" || authType === "header"
 }

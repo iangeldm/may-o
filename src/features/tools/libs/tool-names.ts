@@ -1,16 +1,14 @@
 import type { ApprovalMode } from "../types"
 
 /*
- * Nombres de las herramientas. Las de May-O tienen nombre fijo; las de un
- * servidor MCP llevan delante el nombre de la conexión ("deepwiki__ask"),
- * así dos servidores pueden tener una herramienta con el mismo nombre. Lo
- * usan el servidor (al armarlas) y el chat (al mostrarlas).
+ * Las herramientas de un servidor MCP llevan delante el nombre de la conexión
+ * ("deepwiki__ask"): así dos servidores pueden tener una con el mismo nombre.
  */
 
-/** Separa la conexión de la herramienta en el nombre que ve el modelo. */
+// Separa la conexión de la herramienta en el nombre que ve el modelo.
 const SEPARATOR = "__"
 
-/** Las herramientas propias de May-O y cómo se muestran en el chat. */
+// Las herramientas propias de May-O y cómo se muestran en el chat.
 const BUILTIN_TOOLS = {
   load_skill: "Usó una skill",
   search_documents: "Buscó en los documentos del proyecto",
@@ -44,7 +42,6 @@ export function connectionKey(connectionName: string): string {
   return slug(connectionName, 20)
 }
 
-/** Las opciones de cuándo pide permiso una conexión, como se muestran. */
 export const APPROVAL_MODES: { value: ApprovalMode; label: string }[] = [
   { value: "writes", label: "Solo si cambia algo" },
   { value: "always", label: "Siempre" },
@@ -52,10 +49,8 @@ export const APPROVAL_MODES: { value: ApprovalMode; label: string }[] = [
 ]
 
 /**
- * ¿Hay que pedir permiso antes de usarla? Nunca si la persona la dejó
- * permitida "siempre" o la conexión dice "nunca". En modo "writes", solo las
- * que no dicen ser de lectura (`readOnlyHint` es una pista del servidor, así
- * que ante la duda se pregunta).
+ * Nunca si se permitió "siempre" o el modo es "never". En "writes", solo las
+ * que no dicen ser de lectura.
  */
 export function requiresApproval({
   mode,

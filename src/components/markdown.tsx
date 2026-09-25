@@ -43,8 +43,8 @@ const SHELL = [
 ]
 
 /**
- * Respuesta en Markdown (Streamdown): enlaces con cita, comandos como
- * Snippet o Terminal y HTML con vista previa.
+ * Markdown de una respuesta: enlaces con cita, comandos como terminal y HTML
+ * con vista previa.
  */
 export function Markdown({
   text,
@@ -67,7 +67,7 @@ export function Markdown({
 
 const COMPONENTS = { a: Link, code: Code, pre: Pre } as Components
 
-/** `true` dentro de un bloque ``` (`<pre>`); fuera, el código va en línea. */
+// `true` dentro de un bloque ``` (`<pre>`); fuera, el código va en línea.
 const InBlock = createContext(false)
 
 function Link({ href = "", children }: ComponentProps<"a">) {
@@ -106,8 +106,8 @@ function Pre({ children }: ComponentProps<"pre">) {
 }
 
 /**
- * Código en línea (`así`) → <code> dentro del párrafo. En bloque: una línea
- * de shell → Snippet; varias → Terminal; HTML → vista previa.
+ * En línea → <code>; en bloque: shell → Snippet o Terminal, HTML → vista
+ * previa.
  */
 function Code({ className, children }: ComponentProps<"code">) {
   const isIncomplete = useIsCodeFenceIncomplete()
@@ -160,10 +160,7 @@ function Code({ className, children }: ComponentProps<"code">) {
   )
 }
 
-/**
- * HTML con vista previa en un iframe. Solo `allow-scripts`: el código no
- * puede leer esta página.
- */
+/** Solo `allow-scripts`: el HTML del modelo no puede leer esta página. */
 function HtmlBlock({
   code,
   isIncomplete

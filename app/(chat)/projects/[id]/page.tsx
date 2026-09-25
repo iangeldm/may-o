@@ -1,8 +1,8 @@
 import { notFound, redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { loadFrame } from "@/connectors/load-frame"
-import { ProjectConnector } from "@/connectors/pages/project"
+import { loadShell } from "@/features/chat/server"
 import {
+  ProjectDetail,
   getProject,
   getProjectChats,
   getProjectFiles
@@ -25,8 +25,8 @@ export default async function ProjectPage({
 }) {
   const { id } = await params
 
-  const frame = await loadFrame()
-  if (!frame) redirect(SITE.routes.signIn)
+  const shell = await loadShell()
+  if (!shell) redirect(SITE.routes.signIn)
 
   const project = await getProject(id)
   if (!project) notFound()
@@ -39,8 +39,8 @@ export default async function ProjectPage({
   ])
 
   return (
-    <ProjectConnector
-      frame={frame}
+    <ProjectDetail
+      shell={shell}
       project={project}
       files={files}
       projectChats={projectChats}

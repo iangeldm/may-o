@@ -5,7 +5,6 @@ import { SITE } from "@/config/site"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 
-/** Cambia el nombre. */
 export async function updateName(
   _previous: ActionResult,
   formData: FormData

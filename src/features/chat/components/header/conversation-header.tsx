@@ -11,7 +11,6 @@ interface ConversationHeaderProps {
   chatId: string
   /** `undefined` mientras la conversación no existe. */
   title?: string
-  /** Si la conversación está en un proyecto, se muestra antes del título. */
   project: ChatProject | null
   projects: ChatProject[]
   onMoveToProject: (projectId: string | null) => Promise<string | undefined>
@@ -24,9 +23,8 @@ interface ConversationHeaderProps {
 }
 
 /**
- * Barra superior: proyecto, título, menú "⋯" y contador. En móvil, menú y
- * nueva conversación. El proyecto se puede cambiar cuando la conversación
- * ya tiene una respuesta (antes aún no existe).
+ * El proyecto se puede cambiar cuando la conversación ya tiene respuesta (antes
+ * no existe).
  */
 export function ConversationHeader({
   chatId,

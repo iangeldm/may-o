@@ -5,8 +5,7 @@ import { type Speaker, createSpeaker } from "../libs/speaker"
 import { useVoiceSetting } from "./use-voice-setting"
 
 /**
- * Lee en voz alta la respuesta mientras se escribe, frase por frase.
- * No lee la que ya estaba al abrir la llamada ni una interrumpida.
+ * No lee la respuesta que ya estaba al abrir la llamada ni una interrumpida.
  */
 export function useAnswerSpeaker(
   answer: { id: string; text: string } | undefined,

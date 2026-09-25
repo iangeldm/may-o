@@ -44,10 +44,6 @@ const STATES: Record<
   }
 }
 
-/**
- * Para el autor de un plugin: en qué estado está, la nota de revisión y las
- * acciones (editar, publicar y eliminar).
- */
 export function AuthorPanel({ plugin }: { plugin: PluginDetail }) {
   const router = useRouter()
   const [deleting, setDeleting] = useState(false)

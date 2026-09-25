@@ -12,7 +12,6 @@ import {
 interface RenameDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** "Renombrar conversación", "Renombrar proyecto"… */
   title: string
   /** Lo que se renombra, para lectores de pantalla ("Nombre del proyecto"). */
   label: string

@@ -18,7 +18,6 @@ interface ConfirmDialogProps {
   confirmLabel: string
   onConfirm: () => void
   busy?: boolean
-  /** Por qué falló, si falló. */
   error?: string
 }
 

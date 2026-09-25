@@ -8,9 +8,8 @@ import { PluginIcon } from "./plugin-icon"
 import { StatusBadge } from "./status-badge"
 
 /**
- * Tarjeta de una extensión: ícono, nombre, marca, qué hace, qué trae,
- * autor e instalaciones. Con `installable`, el "+" para instalar en un clic;
- * con `preview` no es enlace (la vista previa del editor).
+ * Con `installable`, el "+" para instalar; con `preview` no es enlace (vista
+ * previa del editor).
  */
 export function PluginCard({
   plugin,

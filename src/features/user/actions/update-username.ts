@@ -6,8 +6,7 @@ import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 
 /**
- * Cambia el @usuario. Se guarda sin la @ y en minúsculas ("@Ana_Dev" → "ana_dev").
- * El código 23505 significa que otra persona ya lo usa.
+ * Se guarda sin @ y en minúsculas. El código 23505 = otra persona ya lo usa.
  */
 export async function updateUsername(
   _previous: ActionResult,

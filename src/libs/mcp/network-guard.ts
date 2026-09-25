@@ -4,10 +4,8 @@ import { LOCAL_MODELS_ENABLED } from "@/libs/ai/providers"
 import { checkUrl, isPrivateHost } from "@/libs/mcp/url-guard"
 
 /**
- * Revisa una dirección antes de que el servidor se conecte: la forma
- * (`checkUrl`) y, además, a qué IP apunta de verdad el nombre, así un
- * dominio público no puede esconder una IP interna. Lanza un error en
- * español si no se puede usar.
+ * Revisa también a qué IP apunta el nombre: un dominio público no puede
+ * esconder una IP interna.
  */
 async function assertPublicUrl(value: string): Promise<URL> {
   const problem = checkUrl(value, LOCAL_MODELS_ENABLED)

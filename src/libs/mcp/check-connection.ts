@@ -8,18 +8,14 @@ import type { Json } from "@/libs/supabase/database.types"
 import { createClient } from "@/libs/supabase/server"
 import type { ConnectionAuth } from "./types"
 
-/**
- * Prueba una conexión guardada: se conecta, pide sus herramientas y guarda
- * el resultado (herramientas o el error). Devuelve cuántas encontró o el
- * error en español.
- */
+/** Se conecta, pide sus herramientas y guarda el resultado. */
 export async function checkConnection(
   connectionId: string
 ): Promise<{ count: number } | { error: string }> {
   const supabase = await createClient()
   const { data: connection } = await supabase
     .from("mcp_connections")
-    .select("name, url, auth_type, header_name, secret")
+    .select("name, url, auth_type, header_name, secret, catalog_id")
     .eq("id", connectionId)
     .maybeSingle()
   if (!connection) return { error: "Esa conexión ya no existe." }
@@ -29,6 +25,8 @@ export async function checkConnection(
 
   try {
     const client = await openConnection({
+      id: connectionId,
+      catalogId: connection.catalog_id,
       name: connection.name,
       url: connection.url,
       authType: connection.auth_type as ConnectionAuth,

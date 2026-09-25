@@ -27,7 +27,6 @@ interface ExtensionsToolbarProps {
   onKindChange: (kind: ExtensionsKind) => void
   scope: ExtensionsScope
   onScopeChange: (scope: ExtensionsScope) => void
-  /** Cuántos tienes de cada tipo (se muestran junto a la pestaña). */
   counts: Record<ExtensionsKind, number>
   filter: PluginFilter
   onFilterChange: (filter: PluginFilter) => void
@@ -35,11 +34,6 @@ interface ExtensionsToolbarProps {
   onConnect: () => void
 }
 
-/**
- * La barra de Extensiones: el tipo (Skills · Conectores · Extensiones),
- * Mías o Descubrir, el buscador, los filtros (orden y categoría) y el menú
- * Agregar.
- */
 export function ExtensionsToolbar({
   kind,
   onKindChange,

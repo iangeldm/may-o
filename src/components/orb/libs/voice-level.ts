@@ -52,7 +52,6 @@ export function trackAudio(audio: HTMLAudioElement): () => void {
   }
 }
 
-/** Mide la pista de tu micrófono. */
 export function trackMicrophone(track: MediaStreamTrack): () => void {
   const audioContext = getContext()
   if (!audioContext) return () => {}

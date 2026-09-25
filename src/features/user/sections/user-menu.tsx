@@ -15,7 +15,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
-import type { ActionResult } from "@/types/action-result"
 import type { Profile } from "@/types/profile"
 import { signOut } from "../actions/sign-out"
 import { SettingsDialog } from "../components/settings/settings-dialog"
@@ -26,8 +25,7 @@ interface UserMenuProps {
   models: ModelOption[]
   settingsTab: SettingsTab | null
   onSettingsTabChange: (tab: SettingsTab | null) => void
-  /** Borra todas las conversaciones (Configuración → Control de datos). */
-  onDeleteAllChats: () => Promise<ActionResult>
+  failedProviders: string[]
 }
 
 /** El usuario al pie del sidebar: menú y modal de configuración (la pestaña la controla el chat). */
@@ -36,7 +34,7 @@ export function UserMenu({
   models,
   settingsTab,
   onSettingsTabChange,
-  onDeleteAllChats
+  failedProviders
 }: UserMenuProps) {
   const name = profile.fullName || profile.email
 
@@ -90,7 +88,7 @@ export function UserMenu({
         onTabChange={onSettingsTabChange}
         profile={profile}
         models={models}
-        onDeleteAllChats={onDeleteAllChats}
+        failedProviders={failedProviders}
       />
     </>
   )

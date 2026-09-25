@@ -13,13 +13,10 @@ import type { Manifest } from "../libs/manifest"
 const AUTH_LABELS = {
   none: "Sin clave",
   bearer: "Pide un token",
-  header: "Pide una clave"
+  header: "Pide una clave",
+  oauth: "Inicias sesión en el servicio"
 }
 
-/**
- * Todo lo que trae un plugin, a la vista antes de instalar: cada skill con
- * sus instrucciones completas y cada servidor MCP con su dirección.
- */
 export function PluginContents({ manifest }: { manifest: Manifest }) {
   return (
     <div className="flex flex-col gap-6">

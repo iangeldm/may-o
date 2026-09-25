@@ -5,10 +5,7 @@ import { SITE } from "@/config/site"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 
-/**
- * Deja una herramienta permitida "siempre": desde ahora se usa sin pedir
- * permiso. Se quita en Extensiones → Conectores → Permisos.
- */
+/** Desde ahora se usa sin pedir permiso. Se quita en Conectores → Permisos. */
 export async function allowTool(tool: string): Promise<ActionResult> {
   const name = tool.trim()
   if (!name || name.length > 128) return { error: "Herramienta no válida." }

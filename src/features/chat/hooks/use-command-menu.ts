@@ -1,18 +1,16 @@
 "use client"
 
 import { type KeyboardEvent, useState } from "react"
+import type { SkillCommand } from "@/features/skills"
 import { commandQuery } from "@/libs/commands"
-import type { ChatCommand } from "../types"
 
 /**
- * El menú "/" del cuadro de texto: se abre al escribir "/" al inicio y
- * filtra los comandos mientras se escribe. Flechas para moverse, Enter o Tab
- * para elegir, Escape para cerrarlo. `choose` escribe "/comando " en el
- * cuadro.
+ * Se abre con "/" al inicio. Flechas, Enter o Tab para elegir, Escape para
+ * cerrar.
  */
 export function useCommandMenu(
   text: string,
-  commands: ChatCommand[],
+  commands: SkillCommand[],
   setText: (text: string) => void
 ) {
   const [active, setActive] = useState(0)
@@ -30,7 +28,7 @@ export function useCommandMenu(
   const open = matches.length > 0 && dismissedFor !== text
   const current = Math.min(active, matches.length - 1)
 
-  function choose(item: ChatCommand) {
+  function choose(item: SkillCommand) {
     setText(`/${item.command} `)
     setActive(0)
   }

@@ -12,14 +12,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { SITE } from "@/config/site"
 
-/** Menú "⋯" de un proyecto en el sidebar: Renombrar y Eliminar. */
 export function ProjectMenu({
   name,
   onRename,
   onDelete
 }: {
   name: string
-  /** Devuelven el error, si hubo. */
   onRename: (name: string) => Promise<string | undefined>
   onDelete: () => Promise<string | undefined>
 }) {

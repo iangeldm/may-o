@@ -7,6 +7,35 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-09-25
+
+Conectores con inicio de sesión (Notion, Canva, Figma…), 13 extensiones
+oficiales con 46 skills profesionales, estados con color y un código más
+simple de leer.
+
+### Added
+
+- **Catálogo de conectores** con inicio de sesión (OAuth 2.1 del estándar MCP): Notion, Canva, Figma, Miro, Webflow, Linear, Asana, monday.com, Jira y Confluence, Todoist, Airtable, Vercel, Sentry, Stripe, PayPal e Intercom se conectan pulsando **Conectar** e iniciando sesión en el servicio, sin copiar claves; los tokens se renuevan solos y, si vencen, la conexión pide **Conectar** de nuevo. Gmail, Google Calendar, Drive, Docs y Sheets, y Slack, aparecen cuando el despliegue configura su cliente OAuth (`GOOGLE_MCP_CLIENT_ID`, `SLACK_MCP_CLIENT_ID`). GitHub y HubSpot con token, y Microsoft 365 y miles de apps más por Zapier. Los servidores propios y las extensiones también pueden usar `auth: oauth`.
+- 13 extensiones oficiales con 46 skills de nivel profesional, cada una con un método de trabajo real: **Marketing** (`/campana`, `/copy`, `/seo`, `/redes`), **Productividad** (`/prioridades`, `/acta`, `/correo`, `/resumen`), **Finanzas** (`/presupuesto`, `/analizar-finanzas`, `/flujo-caja`, `/evaluar-inversion`), **Ventas** (`/prospectar`, `/descubrimiento`, `/objeciones`, `/propuesta`), **Operaciones** (`/sop`, `/okr`, `/riesgos`, `/postmortem`), **Legal** (`/revisar-contrato`, `/lenguaje-claro`, `/privacidad`), **Diseño** (`/critica-ux`, `/ux-copy`, `/paleta`, `/brief`), **Ingeniería** (`/revisar-codigo`, `/depurar`, `/adr`, `/tests` + Context7), **Aprender** (`/explicar`, `/quiz`, `/plan-estudio`, `/tarjetas`), **Lector de PDF** (`/pdf-resumen`, `/pdf-datos`, `/pdf-preguntas`, `/comparar`), **Escritura** (`/corregir`, `/tono`, `/simplificar`), **Tutor de idiomas** (`/practicar`, `/gramatica`, `/vocabulario`) y **DeepWiki** (`/repo`). Nuevas categorías: Marketing, Ventas, Finanzas, Operaciones, Legal, Diseño y Documentos. Revisión en `/extensions/review` para administradores (el rol solo se cambia desde la base de datos).
+- Estados con color en todas partes: conectores (Conectada en verde, Falta iniciar sesión en ámbar, Con error en rojo, también en Descubrir), extensiones y skills instaladas (Instalada / Activa en verde, con el botón en check verde) y proveedores (Conectado en verde, No responde en rojo cuando su lista de modelos falla).
+- Cuadro de la página del proyecto igual al del chat: modelo, razonamiento, adjuntos, comandos `/` y dictado. Al enviar, se abre una conversación nueva dentro del proyecto con tu mensaje, tus archivos y el modelo elegido (antes era un cuadro rápido solo de texto).
+- Variables de entorno opcionales `GOOGLE_MCP_CLIENT_ID` / `_SECRET` y `SLACK_MCP_CLIENT_ID` / `_SECRET` (ver `.env.example` y el README).
+
+### Changed
+
+- Código más simple de leer: una base compartida (`src/components`, `src/libs`, `src/types`) y features que se usan entre sí solo por su puerta (`index.ts`, `server.ts` o una acción); cada pantalla envuelve su propio marco. Las piezas pequeñas de un solo uso viven dentro de su archivo, las acciones y rutas siguen los mismos pasos y los comentarios son más cortos. `pnpm lint` y un test hacen cumplir la regla; la guía está en `docs/arquitectura.md`. No cambia nada para quien usa la app.
+- `docs/arquitectura.md` y `AGENTS.md` reescritos más cortos: la regla de imports, qué hay en una feature, la plantilla de una acción y por dónde empezar a leer.
+
+### Fixed
+
+- Al volver de Descubrir a Mías ya no se abre sola la ventana de un conector que no pediste.
+- Descubrir → Conectores muestra como conectados los servicios que ya conectaste (antes Canva seguía pidiendo conectarse).
+
+### Security
+
+- Los tokens de inicio de sesión de los conectores (OAuth) se guardan en una tabla propia (`mcp_oauth`) con RLS, solo los lee el servidor y nunca vuelven al navegador. Las peticiones de OAuth pasan por la misma guarda de red (solo servidores públicos por https).
+- Los clientes OAuth de Google y Slack viven en variables de entorno del servidor, nunca en `NEXT_PUBLIC_`.
+
 ## [0.4.0] - 2026-09-24
 
 May-O deja de solo conversar: proyectos con documentos y memoria,
@@ -192,7 +221,8 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/iangelmanuel/may-o/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/iangelmanuel/may-o/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/iangelmanuel/may-o/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/iangelmanuel/may-o/compare/v0.1.0...v0.2.0

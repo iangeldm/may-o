@@ -1,8 +1,7 @@
 import { notFound, redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { loadFrame } from "@/connectors/load-frame"
-import { PluginEditorConnector } from "@/connectors/pages/plugin-editor"
-import { getPlugin, manifestToDraft } from "@/features/plugins"
+import { loadShell } from "@/features/chat/server"
+import { PluginEditor, getPlugin, manifestToDraft } from "@/features/plugins"
 import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({
@@ -19,15 +18,15 @@ export default async function EditExtensionPage({
 }) {
   const { slug } = await params
 
-  const frame = await loadFrame()
-  if (!frame) redirect(SITE.routes.signIn)
+  const shell = await loadShell()
+  if (!shell) redirect(SITE.routes.signIn)
 
   const plugin = await getPlugin(slug)
   if (!plugin?.mine) notFound()
 
   return (
-    <PluginEditorConnector
-      frame={frame}
+    <PluginEditor
+      shell={shell}
       pluginId={plugin.id}
       initialDraft={manifestToDraft(plugin.manifest)}
       wasPublished={plugin.status === "published"}

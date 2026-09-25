@@ -5,12 +5,11 @@ import { SITE } from "@/config/site"
 import { NO_SESSION, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 import { installManifest, removeInstalled } from "../libs/install"
-import { manifestSchema } from "../libs/manifest"
+import { manifestSchema, serverNeedsKey } from "../libs/manifest"
 
 /**
- * Instala (o actualiza) un plugin publicado. `secrets` trae la clave de cada
- * servidor MCP que la pide, por su nombre. Actualizar = quitar la versión
- * anterior e instalar la nueva.
+ * Instala o actualiza (quita la versión anterior). `secrets`: la clave de cada
+ * servidor MCP, por nombre.
  */
 export async function installPlugin(
   pluginId: string,
@@ -34,7 +33,7 @@ export async function installPlugin(
   }
   const manifest = parsed.data
   const missing = manifest.mcp.find(
-    (server) => server.auth !== "none" && !secrets[server.name]?.trim()
+    (server) => serverNeedsKey(server) && !secrets[server.name]?.trim()
   )
   if (missing) {
     return { error: `Falta la clave de ${missing.name}.` }

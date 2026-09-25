@@ -1,18 +1,18 @@
 import "server-only"
+import { extractText as extractPdfText, getDocumentProxy } from "unpdf"
 import { SITE } from "@/config/site"
 import type { ProviderCredential } from "@/libs/ai/providers"
 import type { createClient } from "@/libs/supabase/server"
 import { chunkText } from "./chunk-text"
 import { embedDocuments, pickEmbedder, toVector } from "./embeddings"
-import { extractText } from "./extract-text"
 import { documentKind } from "./file-types"
+import type { DocumentKind } from "./file-types"
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 
-/** Trozos que se insertan por pedido a la base de datos. */
+// Trozos que se insertan por pedido a la base de datos.
 const INSERT_BATCH = 100
 
-/** El documento que se va a leer. */
 interface ProcessFileInput {
   supabase: Supabase
   userId: string
@@ -24,10 +24,8 @@ interface ProcessFileInput {
 }
 
 /**
- * Lee un documento recién subido: lo descarga, saca su texto, lo divide en
- * trozos, crea sus embeddings (si hay clave) y los guarda. Corre después de
- * responder (`after`), así la subida no espera. Termina en `ready` o en
- * `error` con un motivo en español.
+ * Texto → trozos → embeddings (si hay clave) → filas. Corre con `after` y
+ * termina en `ready` o en `error`.
  */
 export async function processProjectFile({
   supabase,
@@ -108,4 +106,13 @@ async function readText(file: Blob, kind: "pdf" | "text"): Promise<string> {
       "No pudimos sacar el texto. ¿El PDF está protegido o dañado?"
     )
   }
+}
+
+/** El texto de un documento: PDF con `unpdf`; el resto se lee tal cual. */
+async function extractText(file: Blob, kind: DocumentKind): Promise<string> {
+  if (kind === "text") return file.text()
+
+  const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()))
+  const { text } = await extractPdfText(pdf, { mergePages: true })
+  return text
 }

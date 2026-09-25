@@ -6,8 +6,8 @@ import { NO_SESSION, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 
 /**
- * Retira un plugin propio del marketplace. Quienes lo instalaron pierden
- * sus skills y conexiones (se borran en cascada).
+ * Retira una extensión propia. Quienes la instalaron pierden sus skills y
+ * conexiones (cascada).
  */
 export async function deletePlugin(pluginId: string): Promise<ActionResult> {
   const { supabase, user } = await getSession()

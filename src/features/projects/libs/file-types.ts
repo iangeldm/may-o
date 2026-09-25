@@ -1,8 +1,4 @@
-/*
- * Los documentos que acepta un proyecto. Se reconocen por la extensión (el
- * navegador no siempre manda el tipo de un .md o un .csv). Lo usan el
- * selector de archivos y la action que los sube.
- */
+// Por extensión: el navegador no siempre manda el tipo de un .md o un .csv.
 
 const TEXT_EXTENSIONS = [
   "txt",
@@ -28,7 +24,7 @@ const TEXT_EXTENSIONS = [
   "xml"
 ]
 
-/** Tipo que se guarda en Storage (el bucket solo acepta estos). */
+// Tipo que se guarda en Storage (el bucket solo acepta estos).
 const STORAGE_TYPES: Record<string, string> = {
   pdf: "application/pdf",
   md: "text/markdown",
@@ -52,7 +48,6 @@ export function documentKind(fileName: string): DocumentKind | null {
   return null
 }
 
-/** El tipo con el que se sube a Storage. */
 export function storageType(fileName: string): string {
   return STORAGE_TYPES[extensionOf(fileName)] ?? "text/plain"
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { LoaderCircleIcon } from "lucide-react"
 import { FormMessage } from "@/components/form/form-message"
 import { SITE } from "@/config/site"
+import { deleteChats } from "@/features/chat/actions/delete-chats"
 import { useActionData } from "@/hooks/use-action-data"
 import type { ActionResult } from "@/types/action-result"
 import { getSentFiles } from "../../actions/get-sent-files"
@@ -12,15 +13,8 @@ import { SentDocuments, SentImages } from "./sent-files"
 import { TabSection } from "./tab-section"
 import { TabEmpty, TabLoading } from "./tab-status"
 
-/**
- * Control de datos: archivos enviados y borrar todas las conversaciones
- * (`onDeleteAllChats` lo da el marco: borrar chats es cosa del chat).
- */
-export function DataTab({
-  onDeleteAllChats
-}: {
-  onDeleteAllChats: () => Promise<ActionResult>
-}) {
+/** Control de datos: archivos enviados y borrar todas las conversaciones. */
+export function DataTab() {
   const router = useRouter()
   const { data: files, failed, setData: setFiles } = useActionData(getSentFiles)
   const [confirming, setConfirming] = useState(false)
@@ -29,7 +23,7 @@ export function DataTab({
 
   async function removeAll() {
     setDeleting(true)
-    const response = await onDeleteAllChats()
+    const response = await deleteChats()
     setDeleting(false)
     setConfirming(false)
     setResult(response)

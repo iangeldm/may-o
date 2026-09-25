@@ -1,5 +1,5 @@
 import { BookOpenIcon } from "lucide-react"
-import type { ChatCommand } from "../../types"
+import type { SkillCommand } from "@/features/skills"
 
 /** La lista de comandos "/" que aparece sobre el cuadro de texto. */
 export function CommandMenu({
@@ -7,9 +7,9 @@ export function CommandMenu({
   active,
   onChoose
 }: {
-  matches: ChatCommand[]
+  matches: SkillCommand[]
   active: number
-  onChoose: (item: ChatCommand) => void
+  onChoose: (item: SkillCommand) => void
 }) {
   return (
     <div

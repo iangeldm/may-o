@@ -8,9 +8,8 @@ const CHAT_TYPE = "application/x-may-o-chat"
 const NO_PROJECT = "none"
 
 /**
- * Arrastrar conversaciones del sidebar a un proyecto (o a la lista, para
- * sacarlas del suyo). `draggable(chatId)` va en cada conversación y
- * `dropTarget(projectId)` en cada destino; `onMove` hace el cambio.
+ * `draggable(chatId)` va en cada conversación y `dropTarget(projectId)` en cada
+ * destino.
  */
 export function useChatDrag(
   onMove: (chatId: string, projectId: string | null) => void
@@ -67,5 +66,4 @@ export function useChatDrag(
   }
 }
 
-/** Lo que devuelve `useChatDrag` (lo reciben las piezas del sidebar). */
 export type ChatDrag = ReturnType<typeof useChatDrag>

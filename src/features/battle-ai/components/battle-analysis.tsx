@@ -14,11 +14,6 @@ interface BattleAnalysisProps {
   series: Record<string, SeriesPoint[]>
 }
 
-/**
- * Cómo terminó la ronda: el podio (orden de llegada, con la ventaja sobre
- * el primero), la gráfica de tokens y costo en el tiempo, y la tabla con
- * todas las cifras.
- */
 export function BattleAnalysis({
   models,
   run,

@@ -5,11 +5,18 @@
 
 export const CATEGORIES = [
   { id: "productividad", label: "Productividad" },
+  { id: "marketing", label: "Marketing" },
+  { id: "ventas", label: "Ventas" },
+  { id: "finanzas", label: "Finanzas" },
+  { id: "operaciones", label: "Operaciones" },
+  { id: "legal", label: "Legal" },
+  { id: "diseno", label: "Diseño" },
+  { id: "programacion", label: "Ingeniería" },
+  { id: "educacion", label: "Aprender" },
+  { id: "documentos", label: "Documentos" },
   { id: "escritura", label: "Escritura" },
   { id: "idiomas", label: "Idiomas" },
-  { id: "programacion", label: "Programación" },
   { id: "investigacion", label: "Investigación" },
-  { id: "educacion", label: "Educación" },
   { id: "negocios", label: "Negocios" },
   { id: "datos", label: "Datos" }
 ] as const
@@ -29,7 +36,14 @@ export const ICON_NAMES = [
   "calendar",
   "mail",
   "chart",
-  "wrench"
+  "wrench",
+  "megaphone",
+  "wallet",
+  "palette",
+  "target",
+  "workflow",
+  "scale",
+  "file-text"
 ] as const
 
 export type IconName = (typeof ICON_NAMES)[number]

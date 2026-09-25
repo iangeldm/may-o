@@ -24,8 +24,7 @@ interface BattleLaneProps {
 }
 
 /**
- * Un modelo en la ronda: sigue su chat, calcula las cifras en vivo (con `~`
- * mientras escribe) y le cuenta su resultado a la batalla.
+ * Un modelo en la ronda: sigue su chat y le cuenta su resultado a la batalla.
  */
 export function BattleLane({
   model,

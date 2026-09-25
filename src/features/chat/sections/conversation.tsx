@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { ReadAloudBar, VoiceCall, useReadAloud } from "@/features/voice"
 import type { Effort } from "@/libs/ai/efforts"
 import { messageText } from "@/libs/ai/messages"
 import { DEFAULT_MODEL, type ModelInfo } from "@/libs/ai/models"
@@ -8,21 +9,18 @@ import { ChatForm } from "../components/composer/chat-form"
 import { EmptyState } from "../components/empty-state"
 import { ConversationHeader } from "../components/header/conversation-header"
 import { MessageList } from "../components/messages/message-list"
-import { useChatPlugs } from "../hooks/use-chat-plugs"
 import { useConversation } from "../hooks/use-conversation"
-import { useInitialPrompt } from "../hooks/use-initial-prompt"
+import { type PendingStart, clearPendingStart } from "../libs/pending-start"
 import type { ChatMessage, ChatProject } from "../types"
 
 interface ConversationProps {
   chatId: string
-  /** `null` si la conversación no está en un proyecto. */
   project: ChatProject | null
   projects: ChatProject[]
-  /** Devuelve el error, si hubo. */
   onMoveToProject: (projectId: string | null) => Promise<string | undefined>
   initialMessages: ChatMessage[]
-  /** Mensaje para enviar al abrir (el cuadro rápido de un proyecto). */
-  initialPrompt?: string
+  /** El primer mensaje, si se empezó fuera del chat (se envía al abrir). */
+  initialStart: PendingStart | null
   models: ModelInfo[]
   modelsLoading: boolean
   failedProviders: string[]
@@ -32,28 +30,21 @@ interface ConversationProps {
   onEffortChange: (effort: Effort) => void
   hasProvider: boolean
   onNeedKey: () => void
-  /** La IA terminó de responder (para subir el chat en el sidebar). */
   onFinished: (chatId: string, title: string) => void
   onOpenSidebar: () => void
   onNewChat: () => void
-  /** `undefined` mientras la conversación no existe. */
   title?: string
-  /** Devuelven el error, si hubo. */
   onRename: (title: string) => Promise<string | undefined>
   onDelete: () => Promise<string | undefined>
 }
 
-/**
- * La conversación abierta: cabecera, mensajes y cuadro de texto (o la
- * llamada). Lo que hace (enviar, cola, permisos…) está en `useConversation`.
- */
 export function Conversation({
   chatId,
   project,
   projects,
   onMoveToProject,
   initialMessages,
-  initialPrompt,
+  initialStart,
   models,
   modelsLoading,
   failedProviders,
@@ -72,7 +63,6 @@ export function Conversation({
 }: ConversationProps) {
   const [listening, setListening] = useState(false)
   const [inCall, setInCall] = useState(false)
-  const { VoiceCall, ReadAloudBar, useReadAloud } = useChatPlugs()
   const readAloud = useReadAloud()
 
   const model = models.find((item) => item.id === modelId) ?? DEFAULT_MODEL
@@ -98,7 +88,7 @@ export function Conversation({
     onFinished
   })
 
-  useInitialPrompt(initialPrompt, !modelsLoading, send)
+  useInitialPrompt(initialStart, !modelsLoading, send)
 
   const lastAnswer = messages.findLast((item) => item.role === "assistant")
 
@@ -190,4 +180,23 @@ export function Conversation({
       )}
     </main>
   )
+}
+
+/**
+ * Envía una vez el mensaje empezado en un proyecto, cuando cargan los modelos.
+ * El ref evita el doble envío de Strict Mode.
+ */
+function useInitialPrompt(
+  start: PendingStart | null,
+  ready: boolean,
+  send: (text: string, files: PendingStart["files"], skillId?: string) => void
+) {
+  const sent = useRef(false)
+
+  useEffect(() => {
+    if (!start || !ready || sent.current) return
+    sent.current = true
+    clearPendingStart()
+    send(start.text, start.files, start.skillId)
+  }, [start, ready, send])
 }

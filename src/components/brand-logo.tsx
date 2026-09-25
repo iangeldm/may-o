@@ -54,7 +54,6 @@ function normalize(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, "")
 }
 
-/** ¿Tenemos logo para esta empresa? */
 export function hasBrandLogo(name: string): boolean {
   return normalize(name) in LOGOS
 }

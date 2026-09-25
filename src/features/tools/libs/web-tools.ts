@@ -4,11 +4,7 @@ import { z } from "zod"
 import { SITE } from "@/config/site"
 import { guardedFetch } from "@/libs/mcp/network-guard"
 
-/**
- * Herramientas de May-O que sirven en cualquier conversación: leer una
- * página pública y saber la fecha y la hora. Solo leen, así que no piden
- * permiso.
- */
+/** Leer una página pública y la fecha y hora. Solo leen: no piden permiso. */
 export function webTools(): ToolSet {
   return {
     read_url: tool({

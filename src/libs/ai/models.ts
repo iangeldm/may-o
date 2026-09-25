@@ -14,7 +14,6 @@ export interface ModelInfo {
   vision: boolean
   /** Deja elegir el esfuerzo de razonamiento. */
   reasoning: boolean
-  /** Sabe usar herramientas (skills, documentos, MCP…). */
   tools: boolean
   free: boolean
   /** Dólares por token de entrada y de salida, si el servicio los publica. */

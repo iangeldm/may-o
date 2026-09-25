@@ -10,7 +10,6 @@ import { signIn } from "../actions/sign-in"
 import { AuthShell } from "../components/auth/auth-shell"
 import { GoogleButton } from "../components/auth/google-button"
 
-/** Inicio de sesión: Google o correo y contraseña. */
 export function SignIn({ googleError = false }: { googleError?: boolean }) {
   const [result, formAction] = useActionState(signIn, {
     error: googleError ? "No pudimos entrar con Google. Intenta de nuevo." : ""

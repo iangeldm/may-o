@@ -8,11 +8,7 @@ import type { ActionResult } from "@/types/action-result"
 const { nameLength, descriptionLength, instructionsLength } =
   SITE.limits.projects
 
-/**
- * Guarda los campos del proyecto que trae el formulario (`.bind(null,
- * projectId)`): el diálogo "Editar" manda nombre y descripción; la tarjeta
- * de instrucciones, solo las instrucciones.
- */
+/** Guarda solo los campos que trae el formulario (`.bind(null, projectId)`). */
 export async function updateProject(
   projectId: string,
   _previous: ActionResult,

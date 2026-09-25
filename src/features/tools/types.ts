@@ -3,8 +3,8 @@ import type { ConnectionAuth, ConnectionTool } from "@/libs/mcp/types"
 export type { ConnectionAuth, ConnectionTool }
 
 /**
- * Cuándo pide permiso una conexión: siempre, solo si la herramienta puede
- * cambiar algo (por defecto) o nunca (un servidor de confianza).
+ * "writes" (por defecto) pide permiso solo si la herramienta puede cambiar
+ * algo.
  */
 export type ApprovalMode = "always" | "writes" | "never"
 
@@ -21,17 +21,17 @@ export interface Connection {
   name: string
   url: string
   authType: ConnectionAuth
-  /** Nombre del header cuando `authType` es "header". */
   headerName: string | null
   /** "…a1b2" o `null` si no tiene clave. */
   secretHint: string | null
   enabled: boolean
-  /** Cuándo pide permiso antes de usar sus herramientas. */
   approval: ApprovalMode
   /** Lo que ofreció la última vez que se probó. */
   tools: ConnectionTool[]
   lastError: string | null
   checkedAt: string | null
-  /** La instaló un plugin del marketplace. */
   fromPlugin: boolean
+  catalogId: string | null
+  /** Usa inicio de sesión (OAuth) y todavía no hay sesión válida. */
+  needsLogin: boolean
 }

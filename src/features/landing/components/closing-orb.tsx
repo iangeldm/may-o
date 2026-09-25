@@ -4,7 +4,6 @@ import { useMotionValue } from "motion/react"
 import { Orb } from "@/components/orb"
 import { OrbField } from "./hero/orb-field"
 
-/** El orbe del cierre con su campo de puntos (como en el Hero). */
 export function ClosingOrb() {
   const spread = useMotionValue(0)
 

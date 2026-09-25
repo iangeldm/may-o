@@ -16,10 +16,6 @@ import { ACCEPTED_EXTENSIONS } from "../../libs/file-types"
 import type { ProjectFile } from "../../types"
 import { PanelCard } from "./panel-card"
 
-/**
- * Documentos del proyecto: arrastrar y soltar o elegir, con el estado de
- * lectura de cada uno. La IA busca en ellos y los cita al responder.
- */
 export function FilesCard({
   projectId,
   initialFiles

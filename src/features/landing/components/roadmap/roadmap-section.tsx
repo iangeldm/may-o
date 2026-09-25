@@ -3,10 +3,6 @@ import { ROADMAP } from "../../libs/content"
 import { DesktopConcept } from "./desktop-concept"
 import { SlashConcept } from "./slash-concept"
 
-/**
- * "De responder a hacer": lo que viene (marcado como próximamente) y, al
- * lado, los comandos con "/", que ya existen.
- */
 export function RoadmapSection() {
   return (
     <section

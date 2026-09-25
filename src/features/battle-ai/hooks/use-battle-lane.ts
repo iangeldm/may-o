@@ -14,17 +14,16 @@ import type { BattleMessage, LaneStatus } from "../types"
 
 // Cada cuánto se refresca el cronómetro mientras el modelo responde.
 const TICK_MS = 100
-// Junta los trozos que llegan de golpe en un solo render: con varios modelos
-// escribiendo rápido, un render por trozo supera el límite de React.
+/*
+ * Junta los trozos que llegan de golpe en un solo render: con varios modelos
+ * escribiendo rápido, un render por trozo supera el límite de React.
+ */
 const THROTTLE_MS = 50
 const EMPTY_ANSWER = "El modelo terminó sin escribir nada. Prueba otra vez."
 
 /**
- * Sigue el chat de un modelo en la ronda (ya enviado desde el clic) y lleva
- * el cronómetro de cada fase desde `startedAt`: esperando, razonando y
- * respondiendo. `stopped` avisa que se pulsó Detener. Una respuesta vacía
- * cuenta como error; una terminada puede traer un aviso (cortada o con código
- * sin cerrar).
+ * Sigue el chat de un modelo y cronometra sus fases desde `startedAt`. Una
+ * respuesta vacía cuenta como error.
  */
 export function useBattleLane(
   chat: Chat<BattleMessage>,

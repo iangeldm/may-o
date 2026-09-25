@@ -1,6 +1,6 @@
 /*
  * Catálogo de proveedores de IA. Para agregar uno: súmalo aquí, en
- * `chat/libs/provider-models.ts` y en `chat/libs/language-model.ts`.
+ * `server/provider-models.ts` y en `server/language-model.ts`.
  */
 
 export type ProviderId =
@@ -31,7 +31,6 @@ export interface Provider {
   name: string
   /** gateway: muchos modelos (OpenRouter) · cloud: proveedor directo · local: en tu equipo · voice: solo voces. */
   kind: "gateway" | "cloud" | "local" | "voice"
-  /** Cómo empieza la clave (de ejemplo). */
   keyPlaceholder: string
   keyUrl?: string
   /** URL de su API compatible con OpenAI. */
@@ -164,8 +163,8 @@ export const PROVIDERS: Provider[] = [
 ]
 
 /**
- * Los locales solo sirven si May-O corre en tu equipo (el servidor llama a
- * `localhost`). En un despliegue público van apagados por seguridad.
+ * Los locales hacen que el servidor llame a `localhost`: en un despliegue
+ * público van apagados.
  */
 export const LOCAL_MODELS_ENABLED =
   process.env.NEXT_PUBLIC_ENABLE_LOCAL_MODELS === "true"

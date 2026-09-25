@@ -1,8 +1,7 @@
 "use client"
 
-import { type PointerEvent, useState } from "react"
+import { type PointerEvent, useEffect, useRef, useState } from "react"
 import { formatTokens } from "@/libs/format"
-import { useElementWidth } from "../hooks/use-element-width"
 import {
   type ChartSeries,
   type HoverItem,
@@ -20,12 +19,6 @@ const PAD = { top: 12, right: 16, bottom: 28, left: 44 }
 // Con 4 líneas o menos, cada una lleva su nombre al final (además de la leyenda).
 const MAX_DIRECT_LABELS = 4
 
-/**
- * Tokens de salida de cada modelo a lo largo del tiempo, en vivo. Una línea
- * por modelo en su color; al pasar el mouse, una guía vertical con un punto
- * en cada línea y el detalle en `ChartTooltip`. Los cálculos están en
- * `libs/chart.ts`.
- */
 export function TokensChart({ series }: { series: ChartSeries[] }) {
   const { ref: boxRef, width } = useElementWidth<HTMLDivElement>(640, 280)
   const [hoverT, setHoverT] = useState<number | null>(null)
@@ -186,4 +179,25 @@ export function TokensChart({ series }: { series: ChartSeries[] }) {
       )}
     </div>
   )
+}
+
+/**
+ * Ancho de un elemento, nunca menor que `min`. Devuelve la ref que hay que
+ * ponerle.
+ */
+function useElementWidth<T extends HTMLElement>(initial: number, min: number) {
+  const ref = useRef<T>(null)
+  const [width, setWidth] = useState(initial)
+
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(Math.max(min, entry.contentRect.width))
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [min])
+
+  return { ref, width }
 }

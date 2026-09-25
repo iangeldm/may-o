@@ -1,7 +1,9 @@
 // Voces del navegador (Web Speech API): gratis y sin claves.
 
-// Las voces llegan tarde ("voiceschanged"): se guardan aquí para `useSyncExternalStore`.
-// Algunos navegadores (Edge) repiten voces: se dejan únicas por `voiceURI`.
+/*
+ * Las voces llegan tarde ("voiceschanged"): se guardan aquí para `useSyncExternalStore`.
+ * Algunos navegadores (Edge) repiten voces: se dejan únicas por `voiceURI`.
+ */
 let voices: SpeechSynthesisVoice[] = []
 const EMPTY: SpeechSynthesisVoice[] = []
 

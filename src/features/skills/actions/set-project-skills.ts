@@ -5,7 +5,6 @@ import { SITE } from "@/config/site"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 
-/** Cambia las skills de un proyecto por las elegidas. */
 export async function setProjectSkills(
   projectId: string,
   skillIds: string[]

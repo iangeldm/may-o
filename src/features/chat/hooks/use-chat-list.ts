@@ -7,9 +7,8 @@ import { renameChat } from "../actions/rename-chat"
 import type { ChatProject, ChatSummary } from "../types"
 
 /**
- * La lista del sidebar. Si el servidor manda otra (tras guardar algo), la
- * toma sin `useEffect`. `rename`, `remove` y `move` devuelven el error,
- * si hubo; `move` cambia la lista antes de guardar y la devuelve si falla.
+ * Toma la lista nueva del servidor sin `useEffect`. `move` cambia la lista
+ * antes de guardar y la devuelve si falla.
  */
 export function useChatList(initialChats: ChatSummary[]) {
   const [chats, setChats] = useState(initialChats)

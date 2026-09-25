@@ -15,10 +15,8 @@ import { SidebarChatRow } from "./sidebar-chat-row"
 
 interface SidebarProjectProps {
   project: ChatProject
-  /** Las conversaciones de este proyecto. */
   chats: ChatSummary[]
   activeChatId?: string
-  /** La página del proyecto está abierta. */
   active: boolean
   expanded: boolean
   onToggle: () => void
@@ -31,10 +29,8 @@ interface SidebarProjectProps {
 }
 
 /**
- * Un proyecto en el sidebar, como rama. La carpeta se vuelve flecha al pasar
- * el mouse y muestra u oculta sus conversaciones; "+" abre una nueva dentro
- * del proyecto y "⋯" lo renombra o lo borra. Recibe las conversaciones que
- * se sueltan encima.
+ * Un proyecto como rama del sidebar; recibe las conversaciones que se sueltan
+ * encima.
  */
 export function SidebarProject({
   project,

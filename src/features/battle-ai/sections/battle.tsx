@@ -1,12 +1,11 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { KeyRoundIcon, MenuIcon } from "lucide-react"
 import { SITE } from "@/config/site"
+import { AppShell, type ShellData } from "@/features/chat"
 import type { ModelInfo } from "@/libs/ai/models"
-import { BattleHeader } from "../components/battle-header"
-import { BattleIntro } from "../components/battle-intro"
 import { BattleResults } from "../components/battle-results"
-import { KeyNotice } from "../components/key-notice"
 import { ModelsPanel } from "../components/models-panel"
 import { PromptPanel } from "../components/prompt-panel"
 import { useRoundSeries } from "../hooks/use-round-series"
@@ -15,30 +14,42 @@ import { DEFAULT_INSTRUCTIONS } from "../libs/instructions"
 import { createScrollSync } from "../libs/scroll-sync"
 import type { BattleRun, LaneResult, LaneView } from "../types"
 
-interface BattleProps {
+/** /battle: la batalla de modelos dentro del marco de la app. */
+export function Battle({ shell }: { shell: ShellData }) {
+  return (
+    <AppShell data={shell}>
+      {(frame) => (
+        <BattleScreen
+          models={frame.models}
+          failedProviders={frame.failedProviders}
+          hasProvider={shell.profile.providers.length > 0}
+          onOpenSidebar={frame.openSidebar}
+          onConnectProvider={() => frame.openSettings("providers")}
+        />
+      )}
+    </AppShell>
+  )
+}
+
+interface BattleScreenProps {
   models: ModelInfo[]
-  /** Proveedores cuya lista de modelos no cargó. */
   failedProviders: string[]
   hasProvider: boolean
-  /** Abre el sidebar (en el celular); lo da el marco. */
   onOpenSidebar: () => void
-  /** Abre Configuración → Proveedores; lo da el marco. */
   onConnectProvider: () => void
 }
 
 /**
- * La batalla de modelos. Arriba el panel de control (modelos y reto); abajo
- * los resultados. Guarda los modelos, las instrucciones, la ronda (con el
- * chat de cada modelo, enviado desde el clic), el resultado de cada card y
- * cómo se ven las cards. Al pelear baja sola hasta los resultados.
+ * La batalla: panel de control arriba, resultados abajo. Cada ronda se envía
+ * desde el clic.
  */
-export function Battle({
+function BattleScreen({
   models,
   failedProviders,
   hasProvider,
   onOpenSidebar,
   onConnectProvider
-}: BattleProps) {
+}: BattleScreenProps) {
   const [selected, setSelected] = useState<string[]>([])
   const [instructions, setInstructions] = useState(DEFAULT_INSTRUCTIONS)
   const [webMode, setWebMode] = useState(false)
@@ -177,12 +188,65 @@ export function Battle({
 }
 
 /**
- * ¿Cambió algo? Si no, la batalla no se vuelve a pintar: así una card que
- * avisa lo mismo varias veces nunca entra en un bucle de renders.
+ * Sin cambios no se vuelve a pintar: una card que avisa lo mismo nunca entra en
+ * un bucle.
  */
 function sameResult(previous: LaneResult | undefined, next: LaneResult) {
   if (!previous) return false
   return (Object.keys(next) as (keyof LaneResult)[]).every(
     (key) => previous[key] === next[key]
+  )
+}
+
+/** Barra superior, como la del chat: el título y el menú en móvil. */
+function BattleHeader({ onOpenSidebar }: { onOpenSidebar: () => void }) {
+  return (
+    <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 bg-background px-3 md:px-6">
+      <button
+        type="button"
+        onClick={onOpenSidebar}
+        aria-label="Abrir menú"
+        className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
+      >
+        <MenuIcon className="size-5" />
+      </button>
+      <p className="min-w-0 flex-1 truncate text-sm font-medium">
+        Batalla de modelos
+      </p>
+    </header>
+  )
+}
+
+function BattleIntro() {
+  return (
+    <header>
+      <h1 className="font-heading text-3xl font-semibold tracking-tight text-balance md:text-5xl">
+        Compara modelos, lado a lado.
+      </h1>
+      <p className="mt-2 max-w-2xl text-muted-foreground">
+        Dale el mismo reto a varios modelos y compara la respuesta, el código,
+        la página, la velocidad y el costo.
+      </p>
+    </header>
+  )
+}
+
+/** Aviso cuando no hay ningún proveedor conectado: sin él no hay modelos. */
+function KeyNotice({ onConnect }: { onConnect: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-info/10 px-4 py-3 text-sm text-info">
+      <KeyRoundIcon className="size-4 shrink-0" />
+      <p className="min-w-0 flex-1 font-medium">
+        Para elegir modelos conecta un proveedor. OpenRouter tiene modelos
+        gratis.
+      </p>
+      <button
+        type="button"
+        onClick={onConnect}
+        className="rounded-lg bg-foreground px-3 py-1.5 font-medium text-background transition-opacity hover:opacity-85"
+      >
+        Conectar proveedor
+      </button>
+    </div>
   )
 }

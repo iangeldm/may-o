@@ -5,11 +5,8 @@ import { COMMAND_PATTERN } from "@/libs/commands"
 import { CATEGORIES, ICON_NAMES } from "./catalog"
 
 /*
- * El manifiesto de un plugin: la única fuente de verdad de lo que trae.
- * Se escribe en YAML o JSON (o con el formulario del editor, que lo genera);
- * un plugin no ejecuta código, solo declara skills (instrucciones) y
- * servidores MCP remotos. Lo usan el editor (validación en vivo), la action
- * que lo guarda y la que lo instala.
+ * El manifiesto de un plugin: la única fuente de verdad de lo que trae. No
+ * ejecuta código: solo declara skills y servidores MCP remotos.
  */
 
 // Mensajes de validación en español.
@@ -37,7 +34,7 @@ const mcpSchema = z
       protocol: /^https$/,
       error: "debe ser una dirección https://"
     }),
-    auth: z.enum(["none", "bearer", "header"]).default("none"),
+    auth: z.enum(["none", "bearer", "header", "oauth"]).default("none"),
     headerName: z
       .string()
       .regex(/^[A-Za-z0-9-]{1,64}$/)
@@ -83,8 +80,8 @@ export const manifestSchema = z
 export type Manifest = z.infer<typeof manifestSchema>
 
 /**
- * Lee y valida un manifiesto escrito en YAML o JSON. Devuelve el manifiesto
- * o la lista de errores en español, cada uno con su ruta ("skills[0].name").
+ * Devuelve el manifiesto o los errores en español con su ruta
+ * ("skills[0].name").
  */
 export function parseManifest(
   text: string
@@ -121,7 +118,6 @@ function formatPath(path: PropertyKey[]): string {
     .join("")
 }
 
-/** El manifiesto con que abre el editor de publicación. */
 export const MANIFEST_TEMPLATE = `# Tu plugin para May-O. Un plugin no ejecuta código: trae skills
 # (instrucciones) y, si quieres, servidores MCP remotos.
 name: Mi plugin
@@ -145,3 +141,11 @@ skills:
 #     secretLabel: Clave de Mi servidor
 #     secretUrl: https://ejemplo.com/claves
 `
+
+/**
+ * Con token o header propio sí; con OAuth se inicia sesión después, en
+ * Conectores.
+ */
+export function serverNeedsKey(server: { auth: string }): boolean {
+  return server.auth === "bearer" || server.auth === "header"
+}

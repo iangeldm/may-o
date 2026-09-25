@@ -58,7 +58,6 @@ export function pickEmbedder(
   return null
 }
 
-/** Vectores de los trozos de un documento. */
 export async function embedDocuments(
   embedder: Embedder,
   texts: string[]

@@ -1,9 +1,8 @@
 const FENCE = "```"
 
 /**
- * Avisa si una respuesta terminada puede estar incompleta: el modelo llegó a
- * su límite de tokens o dejó un bloque de código sin cerrar. `null` si se ve
- * completa.
+ * Avisa si la respuesta llegó al límite de tokens o dejó un bloque de código
+ * sin cerrar.
  */
 export function answerWarning(
   text: string,

@@ -14,7 +14,6 @@ interface LaneViewerProps {
   model: ModelInfo
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Pestañas y acciones (las mismas de la card). */
   toolbar: ReactNode
   children: ReactNode
 }

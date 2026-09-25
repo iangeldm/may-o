@@ -1,7 +1,5 @@
-/** Cómo se identifica May-O ante un servidor MCP. */
-export type ConnectionAuth = "none" | "bearer" | "header"
+export type ConnectionAuth = "none" | "bearer" | "header" | "oauth"
 
-/** Una herramienta que ofrece un servidor MCP. */
 export interface ConnectionTool {
   name: string
   description: string

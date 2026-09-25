@@ -11,11 +11,9 @@ export interface Skill {
   enabled: boolean
   /** La extensión (plugin) de donde viene; `null` si es suelta. */
   pluginId: string | null
-  /** Viene de una extensión. */
   fromPlugin: boolean
 }
 
-/** Lo que muestra el menú "/" del cuadro de texto. */
 export interface SkillCommand {
   id: string
   command: string

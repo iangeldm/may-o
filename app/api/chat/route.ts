@@ -1,8 +1,8 @@
 import { convertToModelMessages, isStepCount, streamText } from "ai"
 import { SITE } from "@/config/site"
-import { buildAssistantContext } from "@/connectors/assistant"
 import type { ChatMessage } from "@/features/chat"
 import {
+  buildAssistantContext,
   buildTitle,
   createChat,
   deleteLastAnswer,
@@ -40,26 +40,17 @@ interface ChatRequest {
   trigger: "submit-message" | "regenerate-message"
   /** "<proveedor>:<modelo>", p. ej. "openai:gpt-5". */
   model: string
-  /** Solo en modelos que razonan. */
   effort?: Effort
   /** Viene del modo voz: respuesta corta y en texto plano. */
   voice?: boolean
   /** Solo cuenta al crear la conversación: el proyecto donde nace. */
   projectId?: string
-  /** La skill pedida con "/comando". */
   skillId?: string
   /** El modelo sabe usar herramientas (lo dice su ficha en el selector). */
   tools?: boolean
 }
 
-/**
- * Responde un mensaje en streaming. Pasos: sesión → clave del proveedor →
- * crear el chat si es nuevo → guardar la pregunta (o, al regenerar, borrar
- * la última respuesta; o, al aprobar una herramienta, actualizar la
- * respuesta) → historial → instrucciones y herramientas (proyecto, skills,
- * MCP) → modelo → al terminar, guardar la respuesta y su uso, y actualizar la
- * memoria del proyecto. OpenRouter informa su costo real; los demás se estiman.
- */
+/** Responde un mensaje en streaming. OpenRouter informa su costo real; los demás se estiman. */
 export async function POST(request: Request) {
   // 1. Quién pide y qué pide.
   const profile = await getProfile()
@@ -92,8 +83,10 @@ export async function POST(request: Request) {
     )
   }
 
-  // 3. La conversación (y su proyecto). El proyecto lo decide la conversación
-  // guardada; `projectId` solo cuenta al crearla.
+  /*
+   * 3. La conversación (y su proyecto). El proyecto lo decide la conversación
+   * guardada; `projectId` solo cuenta al crearla.
+   */
   const chat = await getChat(id)
   const chatProjectId = chat ? (chat.project?.id ?? null) : (projectId ?? null)
   if (!chat) {
@@ -126,8 +119,10 @@ export async function POST(request: Request) {
 
   // 6. Responder en streaming.
   const languageModel = createLanguageModel(credential, modelId)
-  // En un proyecto, la memoria se actualiza después de responder (no al
-  // seguir tras un permiso: esa respuesta ya contó).
+  /*
+   * En un proyecto, la memoria se actualiza después de responder (no al
+   * seguir tras un permiso: esa respuesta ya contó).
+   */
   const memory =
     chatProjectId && message.role === "user"
       ? scheduleMemoryUpdate(chatProjectId, languageModel, request.signal)

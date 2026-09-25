@@ -1,7 +1,7 @@
 import type { ModelInfo } from "@/libs/ai/models"
 import type { SeriesPoint } from "../types"
 
-/** Tope de puntos por línea: más no se ven y hacen lenta la gráfica. */
+// Tope de puntos por línea: más no se ven y hacen lenta la gráfica.
 const MAX_POINTS = 80
 
 /** Donde empieza cada línea: 0 tokens a los 0 ms. */
@@ -13,17 +13,15 @@ export const START_POINT: SeriesPoint = {
 }
 
 /**
- * El color de un modelo en la batalla: su posición en la ronda elige uno de
- * los 8 colores de gráfica (`--series-1…8` en globals.css). El color sigue al
- * modelo, no a su puesto: quitar uno no repinta a los demás en la ronda.
+ * El color sigue al modelo, no a su puesto: quitar uno no repinta a los demás.
  */
 export function seriesColor(index: number): string {
   return `var(--series-${(index % 8) + 1})`
 }
 
 /**
- * Costo aproximado mientras escribe, con los precios por token del modelo.
- * `null` si el servicio no publica precios (se sabrá al terminar).
+ * Costo aproximado con los precios del modelo; `null` si el servicio no los
+ * publica.
  */
 export function liveCost(
   pricing: ModelInfo["pricing"],
@@ -44,10 +42,8 @@ export function addPoint(
 }
 
 /**
- * Cierra la línea con los tokens y el costo exactos. Mientras escribía se
- * estimaron (4 letras ≈ 1 token), así que se reescala toda la línea para que
- * termine justo en el número real sin dar un salto al final; el costo de
- * cada punto pasa a ser la parte proporcional del costo final.
+ * Reescala la línea estimada para que termine justo en los tokens y el costo
+ * reales, sin salto al final.
  */
 export function closeSeries(
   points: SeriesPoint[],
@@ -71,10 +67,7 @@ export function closeSeries(
   ]
 }
 
-/**
- * Deja la línea en `max` puntos repartidos parejo, siempre con el primero y
- * el último. Si ya cabe, devuelve la misma lista.
- */
+/** Deja `max` puntos repartidos, siempre con el primero y el último. */
 export function downsample(
   points: SeriesPoint[],
   max = MAX_POINTS
@@ -88,8 +81,7 @@ export function downsample(
 }
 
 /**
- * El punto de una línea en el instante `t`, sobre el trazo que se dibuja
- * (entre dos puntos, la parte proporcional). Pasado el final, el último.
+ * El punto sobre el trazo en el instante `t` (interpolado entre dos puntos).
  */
 export function pointAt(
   points: SeriesPoint[],

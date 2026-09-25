@@ -4,7 +4,6 @@ import { SITE } from "@/config/site"
 import { formatRelativeDate } from "@/libs/format"
 import type { ProjectChat } from "../../types"
 
-/** Las conversaciones del proyecto, de la más reciente a la más vieja. */
 export function ProjectChats({ chats }: { chats: ProjectChat[] }) {
   if (chats.length === 0) {
     return (

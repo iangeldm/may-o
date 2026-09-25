@@ -26,8 +26,8 @@ interface ListeningOptions {
 }
 
 /**
- * Escucha toda la llamada. Descarta el eco de la IA y, si eres tú, la
- * interrumpe. Si el navegador cierra la sesión, se vuelve a abrir.
+ * Descarta el eco de la IA y, si eres tú, la interrumpe. Si el navegador corta,
+ * se vuelve a abrir.
  */
 export function useListening({
   track,

@@ -1,8 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useChat } from "@ai-sdk/react"
 import {
+  DefaultChatTransport,
   type FileUIPart,
   isToolUIPart,
   lastAssistantMessageIsCompleteWithApprovalResponses
@@ -11,10 +12,12 @@ import { SITE } from "@/config/site"
 import type { Effort } from "@/libs/ai/efforts"
 import type { ModelInfo } from "@/libs/ai/models"
 import { buildTitle } from "../libs/messages"
-import { voiceRequest } from "../libs/voice-request"
-import type { ChatMessage } from "../types"
-import { useChatTransport } from "./use-chat-transport"
-import { useMessageQueue } from "./use-message-queue"
+import type { ChatMessage, QueuedMessage } from "../types"
+
+/** Lo que agrega el modo voz a cada mensaje: `voice` (respuesta hablada) y esfuerzo bajo (más rápido). */
+function voiceRequest(reasoning: boolean) {
+  return { voice: true, effort: reasoning ? ("low" as const) : undefined }
+}
 
 interface ConversationOptions {
   chatId: string
@@ -30,9 +33,7 @@ interface ConversationOptions {
 }
 
 /**
- * Todo lo que hace la conversación: enviar (o poner en la cola si la IA
- * está respondiendo), enviar desde la llamada, regenerar, detener y
- * responder permisos. La URL pasa a /chat/<id> cuando llega la primera
+ * Todo lo que hace la conversación. La URL pasa a /chat/<id> con la primera
  * respuesta, no al enviar.
  */
 export function useConversation({
@@ -46,8 +47,10 @@ export function useConversation({
   onFinished
 }: ConversationOptions) {
   const queue = useMessageQueue()
-  // La skill del último mensaje: la respuesta que sigue tras aprobar una
-  // herramienta (reenvío automático) también la necesita.
+  /*
+   * La skill del último mensaje: la respuesta que sigue tras aprobar una
+   * herramienta (reenvío automático) también la necesita.
+   */
   const [skillId, setSkillId] = useState<string>()
 
   const transport = useChatTransport({
@@ -85,14 +88,14 @@ export function useConversation({
     chat.sendMessage({ text, files }, { body: { skillId: skill } })
   }
 
-  /** Envía un mensaje, o lo pone en la cola si la IA está respondiendo. */
+  // Envía un mensaje, o lo pone en la cola si la IA está respondiendo.
   function send(text: string, files: FileUIPart[] = [], skill?: string) {
     if (!hasProvider) return onNeedKey()
     if (isBusy) return queue.add(text, files, skill)
     sendNow(text, files, skill)
   }
 
-  /** Lo que se dijo en la llamada: corta la respuesta que esté sonando. */
+  // Lo que se dijo en la llamada: corta la respuesta que esté sonando.
   async function sendFromCall(text: string) {
     if (isBusy) await chat.stop()
     setSkillId(undefined)
@@ -127,4 +130,60 @@ function awaitsApproval(message: ChatMessage | undefined) {
       (part) => isToolUIPart(part) && part.state === "approval-requested"
     )
   )
+}
+
+/** Cola de mensajes escritos mientras la IA responde. */
+function useMessageQueue() {
+  const [queue, setQueue] = useState<QueuedMessage[]>([])
+
+  function add(text: string, files: FileUIPart[], skillId?: string) {
+    setQueue([...queue, { id: crypto.randomUUID(), text, files, skillId }])
+  }
+
+  function remove(id: string) {
+    setQueue(queue.filter((item) => item.id !== id))
+  }
+
+  function takeNext(): QueuedMessage | undefined {
+    const [next, ...rest] = queue
+    if (next) setQueue(rest)
+    return next
+  }
+
+  return { queue, add, remove, takeNext }
+}
+
+/** Un transporte por conversación que siempre manda el `body` actual. */
+function useChatTransport(body: Record<string, unknown>) {
+  const [chat] = useState(createChatTransport)
+
+  useEffect(() => {
+    chat.setBody(body)
+  })
+
+  return chat.transport
+}
+
+/**
+ * Solo manda el último mensaje (el historial está en el servidor) y lleva el
+ * `body` también al reenviar tras aprobar una herramienta, que no pasa por
+ * `sendMessage`.
+ */
+function createChatTransport() {
+  let body: Record<string, unknown> = {}
+
+  const transport = new DefaultChatTransport<ChatMessage>({
+    api: SITE.routes.api.chat,
+    body: () => body,
+    prepareSendMessagesRequest: ({ id, messages, trigger, body }) => ({
+      body: { id, message: messages.at(-1), trigger, ...body }
+    })
+  })
+
+  return {
+    transport,
+    setBody: (next: Record<string, unknown>) => {
+      body = next
+    }
+  }
 }

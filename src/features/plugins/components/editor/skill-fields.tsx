@@ -13,10 +13,6 @@ interface SkillFieldsProps {
   onRemove: () => void
 }
 
-/**
- * Una skill del plugin: nombre, comando "/", cuándo usarla e instrucciones en
- * Markdown, con vista previa de cómo se leen.
- */
 export function SkillFields({ skill, onChange, onRemove }: SkillFieldsProps) {
   const [preview, setPreview] = useState<"write" | "preview">("write")
 

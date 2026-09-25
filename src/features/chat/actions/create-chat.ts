@@ -3,8 +3,8 @@
 import { getSession } from "@/libs/supabase/session"
 
 /**
- * Crea una conversación, dentro de un proyecto si llega `projectId`.
- * `false` si no se pudo (p. ej. el id o el proyecto son de otra persona).
+ * Crea una conversación (en `projectId` si llega). `false` si el id o el
+ * proyecto son de otra persona.
  */
 export async function createChat(
   id: string,

@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react"
 
 /**
- * Interruptor de encendido/apagado. Es un checkbox (`role="switch"`), así que
- * funciona en formularios y dentro de un `<label>` que lo describa.
+ * Un checkbox con `role="switch"`: funciona en formularios y dentro de un
+ * `<label>`.
  */
 export function Switch({ className = "", ...props }: ComponentProps<"input">) {
   return (

@@ -1,10 +1,6 @@
 import type { ReactNode } from "react"
 import { ArrowRightIcon } from "lucide-react"
 
-/**
- * Un grupo de tarjetas con su título ("De May-O", "Nuevas"…) y, si hay más,
- * "Mostrar todo".
- */
 export function CardSection({
   title,
   onShowAll,
@@ -43,7 +39,6 @@ export function CardGrid({ children }: { children: ReactNode }) {
   )
 }
 
-/** Cuando no hay nada que mostrar. */
 export function EmptyNote({ children }: { children: ReactNode }) {
   return (
     <p className="rounded-[28px] bg-sidebar px-6 py-14 text-center text-sm text-muted-foreground">

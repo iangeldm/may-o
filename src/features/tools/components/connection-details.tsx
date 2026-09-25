@@ -18,16 +18,11 @@ import { testConnection } from "../actions/test-connection"
 import { APPROVAL_MODES, requiresApproval } from "../libs/tool-names"
 import type { ApprovalMode, Connection } from "../types"
 
-/**
- * Lo que se ve al desplegar una conexión: cuándo pide permiso, sus
- * herramientas (y qué pasará al usar cada una) y "Probar conexión".
- */
 export function ConnectionDetails({
   connection,
   onApprovalChange
 }: {
   connection: Connection
-  /** Devuelve el error, si hubo. */
   onApprovalChange: (approval: ApprovalMode) => Promise<string | undefined>
 }) {
   const [testing, setTesting] = useState(false)
@@ -119,7 +114,6 @@ function ToolItem({
   asks
 }: {
   tool: Connection["tools"][number]
-  /** Pedirá permiso antes de usarse. */
   asks: boolean
 }) {
   const Icon = asks ? ShieldQuestionIcon : EyeIcon

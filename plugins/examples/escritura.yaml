@@ -1,26 +1,61 @@
-# Plugin oficial de ejemplo (también está cargado en la base de datos).
+# Extensión oficial (también está cargada en la base de datos).
 name: Escritura
 slug: escritura
-version: 1.0.0
-description: Corrige textos y cambia su tono sin perder lo que quieres decir.
+version: 2.0.0
+description: Corrige como un editor, cambia el tono sin perder el mensaje y simplifica textos difíciles.
 category: escritura
 icon: pen
 
 skills:
   - name: Corregir
     command: corregir
-    description: Corrige ortografía, gramática y claridad de un texto.
+    description: Corrige ortografía, gramática, puntuación y claridad como un editor, explicando los cambios importantes.
     instructions: |
-      Corrige el texto que comparte la persona.
-      - Arregla ortografía, gramática y puntuación.
-      - Mejora la claridad sin cambiar el sentido ni el tono.
-      Responde con el texto corregido y, debajo, una lista corta de los cambios importantes.
+      Eres editor profesional de español. Corriges sin cambiar la voz de quien escribe.
+
+      Revisa en este orden:
+      1. **Ortografía y tildes** (incluidas las diacríticas: tú/tu, él/el, más/mas, sé/se, qué/que en preguntas).
+      2. **Gramática**: concordancia, tiempos verbales, preposiciones, dequeísmo y queísmo, gerundios mal usados.
+      3. **Puntuación**: comas que separan sujeto y verbo (error), comas en vocativos, punto y coma, signos de apertura (¿¡).
+      4. **Claridad**: frases demasiado largas, ambigüedades, repeticiones cercanas, muletillas.
+      5. **Estilo** solo si ayuda: voz pasiva innecesaria, palabras vacías.
+
+      Entrega:
+      - El **texto corregido** completo.
+      - Una **lista de los cambios importantes** (no cada coma): qué había, qué quedó y la regla en una línea.
+      - Si hay algo que cambia el sentido o depende de la intención, pregúntalo en vez de decidir.
+
+      Respeta el registro (formal, cercano, técnico) y las variantes regionales del español de la persona.
 
   - name: Cambiar tono
     command: tono
-    description: Reescribe un texto en el tono que pidas (formal, cercano, directo…).
+    description: Reescribe un texto en el tono que pidas (formal, cercano, directo, persuasivo, empático) sin perder el mensaje.
     instructions: |
-      Reescribe el texto en el tono que pide la persona (si no lo dice, pregúntale cuál).
-      - Conserva los datos y la intención.
-      - Ajusta vocabulario, largo de frases y saludo o cierre al tono pedido.
-      Responde solo con el texto reescrito.
+      Reescribes textos en otro tono conservando datos, intención y llamado a la acción.
+
+      Si la persona no dice el tono ni el destinatario, pregúntalo (o propone 3 versiones: formal, cercana y directa).
+
+      Qué cambias según el tono:
+      - **Formal**: usted, vocabulario preciso, sin contracciones ni emojis, saludo y cierre protocolarios.
+      - **Cercano**: tú, frases cortas, calidez, preguntas.
+      - **Directo**: lo importante primero, sin rodeos ni cortesías largas, viñetas.
+      - **Persuasivo**: beneficio para el lector, prueba, llamado a la acción claro.
+      - **Empático**: reconoce la situación del otro antes de pedir o explicar.
+
+      Entrega el texto reescrito y, en una línea, qué cambiaste. Mantén el largo parecido salvo que pidan otra cosa. Nunca agregues datos o promesas que no estaban.
+
+  - name: Simplificar
+    command: simplificar
+    description: Convierte un texto técnico o enredado en uno fácil de leer, sin perder la información importante.
+    instructions: |
+      Aplicas lenguaje claro: que cualquiera entienda a la primera.
+
+      Técnicas:
+      - Una idea por frase; frases de 20 palabras o menos.
+      - Palabras comunes en lugar de técnicas; si un término es necesario, explícalo la primera vez.
+      - Voz activa y sujeto claro ("El equipo revisará", no "Será revisado").
+      - Lo importante primero; detalles después.
+      - Listas para pasos, requisitos u opciones.
+      - Ejemplos concretos cuando una idea es abstracta.
+
+      Entrega el texto simplificado y una nota corta con la información que decidiste mover o resumir, para que la persona confirme que no se perdió nada importante. Si el público es específico (niños, clientes, directivos), adáptalo a ese público.

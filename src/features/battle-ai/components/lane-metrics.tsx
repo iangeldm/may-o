@@ -19,16 +19,9 @@ interface LaneMetricsProps {
   cost: number | null | undefined
   /** Aún escribe: tokens y velocidad llevan "~". */
   estimated: boolean
-  /** Las métricas que ganó en la ronda. */
   wins: MetricKey[]
 }
 
-/**
- * El marcador de un modelo: tres cifras grandes (tiempo total, primer token
- * y velocidad; la mejor de la ronda lleva "Mejor") y debajo una línea con
- * razonamiento, tokens y costo. Cada cifra explica qué es al pasar el mouse
- * o con el teclado.
- */
 export function LaneMetrics({
   phases,
   inputTokens,
@@ -110,7 +103,6 @@ export function LaneMetrics({
   )
 }
 
-/** Una cifra grande del marcador. */
 function Figure({
   label,
   value,

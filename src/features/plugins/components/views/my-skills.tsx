@@ -1,21 +1,18 @@
 import Link from "next/link"
 import { BookOpenIcon, PlusIcon } from "lucide-react"
 import { SITE } from "@/config/site"
+import type { Skill } from "@/features/skills"
 import { type PluginFilter, matches } from "../../libs/filter-plugins"
-import type { PluginSummary, SkillItem } from "../../types"
+import type { PluginSummary } from "../../types"
 import { CardGrid, EmptyNote } from "../discover/card-section"
 import { CommandChip, IconTile, ItemCard } from "../discover/item-card"
 
-/**
- * Mis skills: las de mis extensiones (creadas o instaladas), cada una con la
- * extensión de donde viene. Abrir una lleva a su extensión.
- */
 export function MySkills({
   skills,
   plugins,
   filter
 }: {
-  skills: SkillItem[]
+  skills: Skill[]
   plugins: PluginSummary[]
   filter: PluginFilter
 }) {

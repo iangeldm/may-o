@@ -92,8 +92,7 @@ function estimateCost(model: string, usage: LanguageModelUsage): number | null {
 }
 
 /**
- * Lleva el costo de una respuesta: OpenRouter informa el real en cada paso
- * (`addStep`); para los demás se estima al final con `estimateCost`.
+ * OpenRouter informa el costo real en cada paso; los demás se estiman al final.
  */
 export function createCostMeter(source: string, model: string) {
   let openRouterCost = 0

@@ -3,7 +3,6 @@
 import { getSession } from "@/libs/supabase/session"
 import type { ProjectChat } from "../types"
 
-/** Las conversaciones de un proyecto, de la más reciente a la más vieja. */
 export async function getProjectChats(
   projectId: string
 ): Promise<ProjectChat[]> {

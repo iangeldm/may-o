@@ -24,18 +24,19 @@ export interface ConnectionDraft {
   headerName: string
   /** Ya tiene una clave guardada ("…a1b2"). */
   secretHint: string | null
+  /** Del catálogo: cómo se llama la clave y dónde conseguirla. */
+  keyLabel?: string
+  keyUrl?: string
 }
 
 const AUTH_OPTIONS: { value: ConnectionAuth; label: string }[] = [
   { value: "none", label: "Sin clave" },
   { value: "bearer", label: "Token (Bearer)" },
-  { value: "header", label: "Header propio" }
+  { value: "header", label: "Header propio" },
+  { value: "oauth", label: "Iniciar sesión" }
 ]
 
-/**
- * Editor de una conexión MCP: nombre, dirección y cómo se autentica. Al
- * guardar, May-O se conecta y trae sus herramientas.
- */
+/** Al guardar, May-O se conecta y trae sus herramientas. */
 export function ConnectionDialog({
   draft,
   onClose
@@ -73,6 +74,11 @@ function ConnectionForm({
   const [result, formAction] = useActionState(
     async (previous: ActionResult, formData: FormData) => {
       const next = await saveConnection(draft.id, previous, formData)
+      // Con OAuth, a iniciar sesión en el servicio (vuelve sola).
+      if (next.redirect) {
+        window.location.assign(next.redirect)
+        return next
+      }
       // Con aviso también se guardó: la fila muestra por qué no respondió.
       if (!next.error) onSaved()
       return next
@@ -116,7 +122,7 @@ function ConnectionForm({
         <legend className="pb-1.5 text-xs font-medium text-muted-foreground">
           Autenticación
         </legend>
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-sidebar p-1">
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-sidebar p-1 sm:grid-cols-4">
           {AUTH_OPTIONS.map((option) => (
             <label
               key={option.value}
@@ -145,9 +151,15 @@ function ConnectionForm({
           required
         />
       )}
-      {authType !== "none" && (
+      {authType === "oauth" && (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Al guardar te llevamos al servicio para iniciar sesión. Sirve con los
+          servidores que siguen el inicio de sesión del estándar MCP.
+        </p>
+      )}
+      {(authType === "bearer" || authType === "header") && (
         <Field
-          label="Clave"
+          label={draft.keyLabel ?? "Clave"}
           name="secret"
           type="password"
           autoComplete="off"
@@ -159,10 +171,24 @@ function ConnectionForm({
           hint="Solo el servidor de May-O la usa; nunca vuelve al navegador."
         />
       )}
+      {draft.keyUrl && (authType === "bearer" || authType === "header") && (
+        <a
+          href={draft.keyUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="-mt-2 text-xs font-medium underline underline-offset-4"
+        >
+          Dónde conseguir la clave
+        </a>
+      )}
 
       {result.error && <FormMessage result={result} />}
       <div className="flex justify-end">
-        <SubmitButton>Guardar y conectar</SubmitButton>
+        <SubmitButton>
+          {authType === "oauth"
+            ? "Guardar e iniciar sesión"
+            : "Guardar y conectar"}
+        </SubmitButton>
       </div>
     </form>
   )

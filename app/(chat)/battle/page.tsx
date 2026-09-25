@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { loadFrame } from "@/connectors/load-frame"
-import { BattleConnector } from "@/connectors/pages/battle"
+import { Battle } from "@/features/battle-ai"
+import { loadShell } from "@/features/chat/server"
 import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({
@@ -11,8 +11,8 @@ export const metadata = buildMetadata({
 })
 
 export default async function BattlePage() {
-  const frame = await loadFrame()
-  if (!frame) redirect(SITE.routes.signIn)
+  const shell = await loadShell()
+  if (!shell) redirect(SITE.routes.signIn)
 
-  return <BattleConnector frame={frame} />
+  return <Battle shell={shell} />
 }

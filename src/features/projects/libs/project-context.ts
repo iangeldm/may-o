@@ -4,13 +4,12 @@ import { createClient } from "@/libs/supabase/server"
 import { buildProjectPrompt } from "./project-prompt"
 import { searchProject } from "./search-project"
 
-/** Títulos de otras conversaciones que se le cuentan al modelo. */
+// Títulos de otras conversaciones que se le cuentan al modelo.
 const SIBLING_CHATS = 15
 
 /**
- * La parte del system prompt de un chat de proyecto: carga el proyecto, sus
- * documentos listos, las otras conversaciones y los trozos que responden al
- * último mensaje. `null` si el proyecto ya no existe.
+ * Proyecto, documentos listos, otras conversaciones y trozos para el último
+ * mensaje. `null` si el proyecto ya no existe.
  */
 export async function buildProjectContext(
   projectId: string,

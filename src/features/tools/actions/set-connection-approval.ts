@@ -7,7 +7,6 @@ import type { ActionResult } from "@/types/action-result"
 import { APPROVAL_MODES } from "../libs/tool-names"
 import type { ApprovalMode } from "../types"
 
-/** Cambia cuándo pide permiso una conexión antes de usar sus herramientas. */
 export async function setConnectionApproval(
   connectionId: string,
   approval: ApprovalMode

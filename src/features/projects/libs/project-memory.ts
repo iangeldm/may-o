@@ -6,7 +6,7 @@ import { createClient } from "@/libs/supabase/server"
 
 const { memoryChars } = SITE.limits.projects
 
-/** Cuántos mensajes recientes se leen para actualizar la memoria. */
+// Cuántos mensajes recientes se leen para actualizar la memoria.
 const RECENT_MESSAGES = 12
 
 /** Un mensaje reducido a quién habló y qué dijo. */
@@ -15,11 +15,6 @@ export interface TranscriptLine {
   text: string
 }
 
-/**
- * Instrucciones para reescribir la memoria del proyecto con lo nuevo de la
- * conversación: hechos, decisiones y preferencias que valga la pena
- * recordar en las otras conversaciones.
- */
 export function buildMemoryPrompt(
   memory: string,
   transcript: TranscriptLine[]
@@ -52,19 +47,16 @@ ${conversation}
 }
 
 /**
- * ¿Toca actualizar la memoria tras esta respuesta? Tras la primera (así el
- * proyecto sabe pronto de qué va la conversación) y luego cada
- * `memoryEveryTurns` respuestas, para no gastar el cupo gratis.
+ * Tras la primera respuesta y luego cada `memoryEveryTurns`, para no gastar el
+ * cupo gratis.
  */
 export function isMemoryTurn(answers: number): boolean {
   return answers > 0 && (answers - 1) % SITE.ai.memoryEveryTurns === 0
 }
 
 /**
- * Deja lista la actualización de la memoria para después de responder
- * (`after`), así no retrasa la respuesta. Llama a `finish` con la
- * conversación cuando termine, o con `null` si no toca o falló. Si la
- * persona corta la respuesta (`signal`), no se actualiza.
+ * Actualiza la memoria después de responder (`after`). `finish(null)` si no
+ * toca o falló; se cancela con `signal`.
  */
 export function scheduleMemoryUpdate(
   projectId: string,
@@ -85,10 +77,7 @@ export function scheduleMemoryUpdate(
   return { finish }
 }
 
-/**
- * Reescribe la memoria del proyecto con el modelo de la conversación. Si el
- * modelo falla (p. ej. sin cupo), la memoria queda como estaba.
- */
+/** Si el modelo falla (p. ej. sin cupo), la memoria queda como estaba. */
 async function rewriteProjectMemory(
   projectId: string,
   model: LanguageModel,

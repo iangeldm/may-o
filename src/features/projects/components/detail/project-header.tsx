@@ -12,7 +12,6 @@ import type { Project } from "../../types"
 import { DeleteProjectDialog } from "./delete-project-dialog"
 import { EditProjectDialog } from "./edit-project-dialog"
 
-/** Nombre y descripción del proyecto, con el menú Editar / Eliminar. */
 export function ProjectHeader({ project }: { project: Project }) {
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null)
 

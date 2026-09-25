@@ -9,10 +9,7 @@ import { formatCost, formatTokens } from "@/libs/format"
 import { summarizeUsage } from "../../libs/usage"
 import type { ChatMessage } from "../../types"
 
-/**
- * Contador de la cabecera: contexto usado y costo de la conversación (las
- * cuentas están en `summarizeUsage`). Al pasar el mouse muestra el detalle.
- */
+/** Contexto usado y costo de la conversación; el detalle al pasar el mouse. */
 export function ContextMeter({
   messages,
   maxTokens

@@ -5,18 +5,13 @@ import { defineConfig, globalIgnores } from "eslint/config"
 import { readdirSync } from "node:fs"
 
 /*
- * Cómo se conectan las features (ver docs/arquitectura.md):
- * - una feature solo importa su carpeta y la base (src/components, libs,
- *   hooks, config, types);
- * - la base no importa features ni conectores;
- * - solo src/connectors y app/ unen features, y solo por sus puertas:
- *   `@/features/x` o `@/features/x/server`.
+ * Una feature usa otra solo por su puerta: @/features/<x>, @/features/<x>/server
+ * o una acción (@/features/<x>/actions/...). La base no importa features.
+ * Ver docs/arquitectura.md.
  */
 const FEATURES = readdirSync("src/features")
-const USE_A_CONNECTOR =
-  "Una feature no importa otra: únelas con un conector (src/connectors)."
 const USE_THE_DOOR =
-  "Importa la feature por su puerta: @/features/<x> o @/features/<x>/server."
+  "Importa otra feature por su puerta: @/features/<x>, @/features/<x>/server o una acción."
 
 const featureRules = FEATURES.map((feature) => ({
   files: [`src/features/${feature}/**`],
@@ -26,10 +21,9 @@ const featureRules = FEATURES.map((feature) => ({
       {
         patterns: [
           {
-            regex: `^@/features/(?!${feature}(/|$))`,
-            message: USE_A_CONNECTOR
-          },
-          { regex: "^@/connectors", message: USE_A_CONNECTOR }
+            regex: `^@/features/(?!${feature}/)[^/]+/(?!server$|actions/).+`,
+            message: USE_THE_DOOR
+          }
         ]
       }
     ]
@@ -68,8 +62,8 @@ const eslintConfig = defineConfig([
         {
           patterns: [
             {
-              regex: "^@/(features|connectors)",
-              message: "La base no importa features ni conectores."
+              regex: "^@/features",
+              message: "La base no importa features."
             }
           ]
         }
@@ -77,14 +71,14 @@ const eslintConfig = defineConfig([
     }
   },
   {
-    files: ["src/connectors/**", "app/**"],
+    files: ["app/**"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
           patterns: [
             {
-              regex: "^@/features/[^/]+/(?!server$).+",
+              regex: "^@/features/[^/]+/(?!server$|actions/).+",
               message: USE_THE_DOOR
             }
           ]

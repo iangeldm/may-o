@@ -1,19 +1,8 @@
 import type { Manifest } from "./libs/manifest"
 
-/** Una skill de la cuenta, como la muestra "Mías → Skills". */
-export interface SkillItem {
-  id: string
-  name: string
-  description: string
-  command: string | null
-  /** La extensión de donde viene; `null` si es suelta. */
-  pluginId: string | null
-}
-
 /** "draft" = privado: solo su autor lo ve y lo usa. */
 export type PluginStatus = "draft" | "pending" | "published" | "rejected"
 
-/** Un plugin en la grilla del marketplace. */
 export interface PluginSummary {
   id: string
   slug: string
@@ -26,9 +15,7 @@ export interface PluginSummary {
   official: boolean
   installs: number
   status: PluginStatus
-  /** La persona ya lo tiene instalado. */
   installed: boolean
-  /** Es suyo (lo publicó ella). */
   mine: boolean
   skillCount: number
   serverCount: number
@@ -40,7 +27,6 @@ export interface PluginSummary {
   publishedAt: string | null
 }
 
-/** Un plugin abierto: todo lo que trae, antes de instalar. */
 export interface PluginDetail extends PluginSummary {
   manifest: Manifest
   reviewNote: string | null

@@ -3,10 +3,8 @@ import type { IconName } from "./catalog"
 import type { Manifest } from "./manifest"
 
 /*
- * El borrador del editor de plugins: lo que se edita en el formulario. Se
- * convierte en el manifiesto YAML (pestaña "Código") y de vuelta, así las dos
- * vistas muestran siempre lo mismo. Todo es texto para que los campos sean
- * simples; la validación la hace `parseManifest` sobre el YAML.
+ * El borrador del formulario del editor, convertible a YAML y de vuelta. Todo
+ * es texto; la validación la hace `parseManifest` sobre el YAML.
  */
 
 export interface DraftSkill {
@@ -22,7 +20,7 @@ export interface DraftServer {
   key: string
   name: string
   url: string
-  auth: "none" | "bearer" | "header"
+  auth: "none" | "bearer" | "header" | "oauth"
   headerName: string
   /** Cómo se pide la clave a quien lo instale. */
   secretLabel: string
@@ -105,8 +103,8 @@ function draftToManifest(draft: PluginDraft): Record<string, unknown> {
         url: server.url,
         auth: server.auth,
         headerName: server.auth === "header" ? server.headerName : "",
-        secretLabel: server.auth === "none" ? "" : server.secretLabel,
-        secretUrl: server.auth === "none" ? "" : server.secretUrl
+        secretLabel: usesKey(server.auth) ? server.secretLabel : "",
+        secretUrl: usesKey(server.auth) ? server.secretUrl : ""
       })
     )
   })
@@ -118,9 +116,8 @@ export function draftToYaml(draft: PluginDraft): string {
 }
 
 /**
- * Lee un YAML (o JSON) escrito a mano y lo vuelve borrador. Conserva las
- * claves privadas de los servidores que se llamen igual en `previous`.
- * Devuelve el error de formato si el texto no se puede leer.
+ * YAML o JSON → borrador, conservando las claves privadas de `previous`.
+ * Devuelve el error si no se lee.
  */
 export function yamlToDraft(
   text: string,
@@ -175,7 +172,6 @@ export function yamlToDraft(
   }
 }
 
-/** Un manifiesto guardado → borrador para editarlo. */
 export function manifestToDraft(manifest: Manifest): PluginDraft {
   return {
     name: manifest.name,
@@ -241,7 +237,13 @@ function list(value: unknown): Record<string, unknown>[] {
 }
 
 function authOf(value: unknown): DraftServer["auth"] {
-  return value === "bearer" || value === "header" ? value : "none"
+  const known = ["bearer", "header", "oauth"] as const
+  return known.find((auth) => auth === value) ?? "none"
+}
+
+/** Con token o header propio, el servidor lleva una clave. */
+function usesKey(auth: DraftServer["auth"]): boolean {
+  return auth === "bearer" || auth === "header"
 }
 
 function newKey(): string {

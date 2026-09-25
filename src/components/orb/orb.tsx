@@ -22,9 +22,8 @@ interface OrbProps {
 }
 
 /**
- * El orbe de May-O (three.js): se anima según `state` y la voz.
- * La escena se crea un cuadro después de montar, para que el montaje de
- * prueba de React (Strict Mode) no gaste un contexto WebGL. Sin WebGL: CSS.
+ * El orbe (three.js). La escena se crea un cuadro después de montar: así el
+ * montaje de prueba de Strict Mode no gasta un contexto WebGL.
  */
 export function Orb({
   state = "idle",

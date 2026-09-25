@@ -5,13 +5,20 @@ import {
   ChartColumnIcon,
   CodeIcon,
   DatabaseIcon,
+  FileTextIcon,
   GlobeIcon,
   GraduationCapIcon,
   LanguagesIcon,
   MailIcon,
+  MegaphoneIcon,
+  PaletteIcon,
   PenLineIcon,
+  ScaleIcon,
   SearchIcon,
   SparklesIcon,
+  TargetIcon,
+  WalletIcon,
+  WorkflowIcon,
   WrenchIcon
 } from "lucide-react"
 import type { IconName } from "../libs/catalog"
@@ -30,10 +37,16 @@ const ICONS: Record<IconName, typeof SparklesIcon> = {
   calendar: CalendarIcon,
   mail: MailIcon,
   chart: ChartColumnIcon,
-  wrench: WrenchIcon
+  wrench: WrenchIcon,
+  megaphone: MegaphoneIcon,
+  wallet: WalletIcon,
+  palette: PaletteIcon,
+  target: TargetIcon,
+  workflow: WorkflowIcon,
+  scale: ScaleIcon,
+  "file-text": FileTextIcon
 }
 
-/** El ícono de un plugin en su cuadro (tinta sobre wash). */
 export function PluginIcon({
   name,
   size = "md"

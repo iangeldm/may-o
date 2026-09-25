@@ -3,7 +3,6 @@
 import { getSession } from "@/libs/supabase/session"
 import type { ProjectFile, ProjectFileStatus } from "../types"
 
-/** Los documentos de un proyecto, en el orden en que se subieron. */
 export async function getProjectFiles(
   projectId: string
 ): Promise<ProjectFile[]> {

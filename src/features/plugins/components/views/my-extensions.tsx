@@ -6,10 +6,6 @@ import type { PluginSummary } from "../../types"
 import { CardGrid, EmptyNote } from "../discover/card-section"
 import { PluginCard } from "../plugin-card"
 
-/**
- * Mis extensiones: las que creaste (privadas, en revisión o publicadas) y
- * las que instalaste, más una tarjeta para crear otra.
- */
 export function MyExtensions({
   plugins,
   filter

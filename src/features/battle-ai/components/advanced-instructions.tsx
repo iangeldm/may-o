@@ -17,10 +17,6 @@ interface AdvancedInstructionsProps {
   disabled: boolean
 }
 
-/**
- * Las instrucciones que reciben todos los modelos antes del reto, plegadas.
- * Se pueden editar y volver a las de siempre.
- */
 export function AdvancedInstructions({
   value,
   onChange,

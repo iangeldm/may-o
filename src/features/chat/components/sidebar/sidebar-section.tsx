@@ -4,9 +4,8 @@ import { type ReactNode, useState } from "react"
 import { ChevronRightIcon } from "lucide-react"
 
 /**
- * Un grupo del sidebar ("Tus proyectos", "Recientes"): título pequeño que
- * pliega o despliega su lista, con acciones a la derecha que aparecen al
- * pasar el mouse (siempre en móvil).
+ * Grupo plegable del sidebar; sus acciones aparecen al pasar el mouse (siempre
+ * en móvil).
  */
 export function SidebarSection({
   title,

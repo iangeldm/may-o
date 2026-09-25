@@ -12,8 +12,8 @@ import { processProjectFile } from "../libs/process-file"
 const { filesPerProject, fileSizeMb } = SITE.limits.projects
 
 /**
- * Sube un documento al proyecto. Responde en cuanto el archivo está en
- * Storage; la lectura (texto, trozos, embeddings) sigue después.
+ * Responde en cuanto el archivo está en Storage; la lectura sigue después
+ * (`after`).
  */
 export async function uploadProjectFile(
   projectId: string,

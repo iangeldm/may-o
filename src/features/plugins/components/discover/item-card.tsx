@@ -12,15 +12,12 @@ interface ItemCardProps {
   description: string
   /** La línea de abajo: "de May-O · 120 instalaciones". */
   meta: ReactNode
-  /** El botón de la derecha (instalar, conectar…). */
+  /** Un estado con color al inicio de la línea de abajo ("Activa"). */
+  status?: ReactNode
   action?: ReactNode
 }
 
-/**
- * Tarjeta de Extensiones (skill, conector o extensión): ícono, nombre, qué
- * hace, de dónde viene y una acción. Toda la tarjeta abre su página; la
- * acción queda por encima y funciona sola.
- */
+/** Toda la tarjeta es un enlace; la acción queda encima y funciona sola. */
 export function ItemCard({
   href,
   icon,
@@ -28,6 +25,7 @@ export function ItemCard({
   badge,
   description,
   meta,
+  status,
   action
 }: ItemCardProps) {
   return (
@@ -50,7 +48,10 @@ export function ItemCard({
         <p className="mt-0.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
           {description}
         </p>
-        <p className="mt-2 truncate text-xs text-muted-foreground">{meta}</p>
+        <div className="mt-2 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+          {status}
+          <span className="truncate">{meta}</span>
+        </div>
       </div>
       {action && (
         <div className="absolute top-3.5 right-3.5 z-10">{action}</div>

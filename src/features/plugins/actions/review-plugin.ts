@@ -7,9 +7,8 @@ import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 
 /**
- * Aprueba o rechaza un plugin en revisión (solo admins; RLS también lo
- * exige). Solo decide sobre la versión que el admin vio (`reviewedAt` =
- * su `updated_at`): si el autor la cambió después, hay que revisarla otra vez.
+ * Solo admins. Decide sobre la versión que vio (`reviewedAt`): si el autor la
+ * cambió, se revisa de nuevo.
  */
 export async function reviewPlugin(
   pluginId: string,

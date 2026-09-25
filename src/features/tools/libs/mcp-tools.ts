@@ -11,22 +11,23 @@ import type { ApprovalMode, ConnectionAuth } from "../types"
 import { requiresApproval, toolKey } from "./tool-names"
 
 /**
- * Las herramientas de las conexiones MCP activas, armadas con lo que se
- * guardó al probarlas: así el mensaje no espera a ningún servidor. Solo al
- * usar una herramienta se abre la conexión, se llama y se cierra. Cada
- * conexión decide cuándo pedir permiso (`approval`), salvo las herramientas
- * que la persona dejó permitidas siempre (`allowed`).
+ * Armadas con lo guardado al probarlas: el mensaje no espera a ningún servidor;
+ * la conexión se abre solo al usar una.
  */
 export async function loadMcpTools(allowed: Set<string>): Promise<ToolSet> {
   const supabase = await createClient()
   const { data: connections } = await supabase
     .from("mcp_connections")
-    .select("name, url, auth_type, header_name, secret, tools, approval")
+    .select(
+      "id, name, url, auth_type, header_name, secret, catalog_id, tools, approval"
+    )
     .eq("enabled", true)
 
   const tools: ToolSet = {}
   for (const connection of connections ?? []) {
     const target: ConnectionTarget = {
+      id: connection.id,
+      catalogId: connection.catalog_id,
       name: connection.name,
       url: connection.url,
       authType: connection.auth_type as ConnectionAuth,

@@ -22,7 +22,6 @@ interface EditProjectDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-/** Cuadro para cambiar el nombre y la descripción del proyecto. */
 export function EditProjectDialog({
   projectId,
   name,

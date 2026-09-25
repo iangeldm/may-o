@@ -3,7 +3,6 @@
 import { getSession } from "@/libs/supabase/session"
 import type { Skill } from "../types"
 
-/** Las skills del usuario, por nombre. */
 export async function getSkills(): Promise<Skill[]> {
   const { supabase, user } = await getSession()
   if (!user) return []

@@ -1,10 +1,8 @@
 import "server-only"
 
 /**
- * Cada caso de error: los códigos HTTP (`statusCode`) y/o el texto que lo
- * delatan, y el mensaje para la persona. Se revisan en orden: los límites de
- * OpenRouter van primero porque su texto dice "credits" y se confundiría con
- * la falta de saldo.
+ * Se revisan en orden: los límites de OpenRouter van primero porque su texto
+ * dice "credits".
  */
 const CASES: { status?: number[]; text?: RegExp; message: string }[] = [
   {
@@ -51,11 +49,7 @@ const CASES: { status?: number[]; text?: RegExp; message: string }[] = [
   }
 ]
 
-/**
- * Un error de un proveedor, en un mensaje entendible. Si no es un caso
- * conocido, muestra el motivo que dio el proveedor (sin él no hay forma de
- * saber qué pasó).
- */
+/** Si no es un caso conocido, muestra el motivo del proveedor. */
 export function toFriendlyError(error: unknown): string {
   const details = (error ?? {}) as {
     message?: string

@@ -54,7 +54,6 @@ export const MOMENTS = [
   }
 ] as const
 
-/** Lo que viene (se muestra como próximamente). */
 export const ROADMAP = [
   {
     title: "Generación de imágenes",

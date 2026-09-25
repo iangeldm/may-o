@@ -11,9 +11,8 @@ export interface ChatSkills {
 const COLUMNS = "id, name, description, instructions, command"
 
 /**
- * Carga las skills de una respuesta: las activas de la persona, las del
- * proyecto (aunque estén apagadas en general) y la del comando "/", si la
- * pidió (`skillId`).
+ * Las activas, las del proyecto (aunque estén apagadas) y la del "/"
+ * (`skillId`).
  */
 export async function loadChatSkills(
   projectId: string | null,

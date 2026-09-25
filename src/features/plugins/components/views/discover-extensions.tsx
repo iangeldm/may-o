@@ -16,10 +16,6 @@ interface DiscoverExtensionsProps {
   onShowAll: (sort: PluginFilter["sort"]) => void
 }
 
-/**
- * Descubrir extensiones: sin búsqueda, la destacada y las secciones (De
- * May-O, Populares, Nuevas); buscando, los resultados en una grilla.
- */
 export function DiscoverExtensions({
   plugins,
   filter,

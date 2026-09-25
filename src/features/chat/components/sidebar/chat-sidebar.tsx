@@ -20,7 +20,6 @@ interface ChatSidebarProps {
   open: boolean
   onClose: () => void
   onNewChat: () => void
-  /** Todos devuelven el error, si hubo. */
   onRename: (id: string, title: string) => Promise<string | undefined>
   onDelete: (id: string) => Promise<string | undefined>
   onMove: (id: string, projectId: string | null) => Promise<string | undefined>
@@ -30,11 +29,8 @@ interface ChatSidebarProps {
 }
 
 /**
- * Panel de la app, en cuatro bandas separadas por aire: la marca, las
- * secciones (nueva conversación, proyectos, batalla), lo que se desplaza
- * ("Tus proyectos" con sus ramas y "Recientes" con las conversaciones
- * sueltas) y el perfil al pie. Fijo en escritorio; en móvil se abre encima.
- * Una conversación se arrastra a un proyecto, o a "Recientes" para sacarla.
+ * Una conversación se arrastra a un proyecto, o a "Recientes" para sacarla. En
+ * móvil se abre encima.
  */
 export function ChatSidebar({
   chats,

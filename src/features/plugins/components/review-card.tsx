@@ -7,10 +7,7 @@ import type { PluginDetail } from "../types"
 import { PluginContents } from "./plugin-contents"
 import { PluginIcon } from "./plugin-icon"
 
-/**
- * Un plugin en la cola de revisión: quién lo envía, todo lo que trae y
- * Aprobar / Rechazar (rechazar pide una nota que el autor verá).
- */
+/** Rechazar pide una nota que el autor verá. */
 export function ReviewCard({
   plugin,
   onDone

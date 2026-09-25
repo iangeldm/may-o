@@ -1,24 +1,19 @@
 import "server-only"
 import type { ProjectChunk } from "../types"
 
-/** Lo que el modelo necesita saber del proyecto en cada respuesta. */
 interface ProjectPromptInput {
   name: string
   description: string
   instructions: string
   memory: string
-  /** Documentos ya leídos. */
   fileNames: string[]
-  /** Títulos de las otras conversaciones del proyecto. */
   chatTitles: string[]
-  /** Trozos de documentos encontrados para la pregunta. */
   chunks: ProjectChunk[]
 }
 
 /**
- * La parte del system prompt que pone la conversación dentro de su
- * proyecto: instrucciones, memoria compartida, documentos y los trozos
- * relevantes, con su cita "[archivo · parte n]".
+ * El proyecto en el system prompt: instrucciones, memoria, documentos y trozos
+ * citados como "[archivo · parte n]".
  */
 export function buildProjectPrompt({
   name,

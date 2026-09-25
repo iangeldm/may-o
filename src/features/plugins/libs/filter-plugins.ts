@@ -14,19 +14,16 @@ export interface PluginFilter {
   sort: PluginSort
 }
 
-/** Una skill de una extensión publicada, para mostrarla sola. */
 export interface PluginSkillItem {
   plugin: PluginSummary
   skill: PluginSummary["skills"][number]
 }
 
-/** Un servidor MCP de una extensión publicada, para mostrarlo solo. */
 export interface PluginServerItem {
   plugin: PluginSummary
   server: PluginSummary["servers"][number]
 }
 
-/** Las secciones de "Descubrir" cuando no se está buscando. */
 export interface DiscoverSections {
   /** La destacada: la oficial más instalada que la persona aún no tiene. */
   featured: PluginSummary | null

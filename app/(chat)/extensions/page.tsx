@@ -1,14 +1,15 @@
 import { redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { loadFrame } from "@/connectors/load-frame"
-import { ExtensionsConnector } from "@/connectors/pages/extensions"
+import { loadShell } from "@/features/chat/server"
 import {
+  Extensions,
   type ExtensionsKind,
   type ExtensionsScope,
   getPlugins
 } from "@/features/plugins"
 import { getSkills } from "@/features/skills"
 import { getConnections, getToolPermissions } from "@/features/tools"
+import { availableConnectors } from "@/libs/mcp/oauth-clients"
 import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({
@@ -19,33 +20,44 @@ export const metadata = buildMetadata({
 
 const KINDS: ExtensionsKind[] = ["skills", "connectors", "extensions"]
 
-// ?kind=skills|connectors|extensions y ?scope=mine|discover abren esa vista.
+/*
+ * ?kind=skills|connectors|extensions y ?scope=mine|discover abren esa vista.
+ * ?connected=<nombre> u ?oauth_error=<motivo> llegan al volver de iniciar
+ * sesión en un servicio (Notion, Gmail…).
+ */
 export default async function ExtensionsPage({
   searchParams
 }: {
-  searchParams: Promise<{ kind?: string; scope?: string }>
+  searchParams: Promise<{
+    kind?: string
+    scope?: string
+    connected?: string
+    oauth_error?: string
+  }>
 }) {
-  const frame = await loadFrame()
-  if (!frame) redirect(SITE.routes.signIn)
+  const shell = await loadShell()
+  if (!shell) redirect(SITE.routes.signIn)
 
-  const { kind, scope } = await searchParams
+  const { kind, scope, connected, oauth_error } = await searchParams
   const [plugins, skills, connections, permissions] = await Promise.all([
     getPlugins(),
     getSkills(),
     getConnections(),
     getToolPermissions()
   ])
-  const pendingCount = frame.profile.isAdmin
+  const pendingCount = shell.profile.isAdmin
     ? plugins.filter((plugin) => plugin.status === "pending").length
     : 0
 
   return (
-    <ExtensionsConnector
-      frame={frame}
+    <Extensions
+      shell={shell}
       plugins={plugins}
       skills={skills}
       connections={connections}
       permissions={permissions}
+      connectors={availableConnectors()}
+      notice={{ connected, error: oauth_error }}
       pendingCount={pendingCount}
       initialKind={KINDS.find((item) => item === kind) ?? "extensions"}
       initialScope={(scope === "mine" ? "mine" : "discover") as ExtensionsScope}

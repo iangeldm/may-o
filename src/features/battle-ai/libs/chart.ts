@@ -1,13 +1,11 @@
 import type { LaneResult, SeriesPoint } from "../types"
 import { formatSpeed } from "./metrics"
 
-/** Una línea de la gráfica: un modelo con sus puntos. */
 export interface ChartSeries {
   id: string
   name: string
   color: string
   points: SeriesPoint[]
-  /** Cómo le fue (para el estado y la velocidad del tooltip). */
   result?: LaneResult
 }
 
@@ -31,7 +29,6 @@ export function axisAnchor(step: number): "start" | "middle" | "end" {
   return "middle"
 }
 
-/** ¿Ya había escrito algo en ese instante? */
 export function hasWritten(item: HoverItem): boolean {
   return item.point.tokens > 0
 }
@@ -42,7 +39,6 @@ function isOver(item: HoverItem): boolean {
   return item.result?.status === "done" && end !== undefined && item.t >= end.t
 }
 
-/** Qué hacía el modelo en ese instante. */
 export function stateAt(item: HoverItem): string {
   if (isOver(item)) return "terminó"
   if (item.result?.status === "error" && !hasWritten(item)) return "falló"
@@ -53,10 +49,7 @@ export function stateAt(item: HoverItem): string {
   return "escribiendo"
 }
 
-/**
- * Tokens por segundo en ese instante, desde su primer token. Al terminar,
- * la velocidad exacta.
- */
+/** Tokens por segundo en ese instante; al terminar, la velocidad exacta. */
 export function speedAt(item: HoverItem): string {
   if (isOver(item) && item.result?.tokensPerSecond) {
     return formatSpeed(item.result.tokensPerSecond)
@@ -67,9 +60,8 @@ export function speedAt(item: HoverItem): string {
 }
 
 /**
- * Dónde va el nombre de cada línea: junto a su punto final, sin encimarse con
- * los demás (al menos 14 px de separación vertical). Las que siguen en 0
- * (esperando o fallidas) no llevan nombre: chocaría con el eje.
+ * El nombre de cada línea junto a su punto final, separados al menos 14 px. Las
+ * que siguen en 0 no llevan nombre.
  */
 export function endLabels(
   series: ChartSeries[],

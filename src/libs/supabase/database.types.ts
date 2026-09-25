@@ -56,6 +56,7 @@ export type Database = {
         Row: {
           approval: string
           auth_type: string
+          catalog_id: string | null
           checked_at: string | null
           created_at: string
           enabled: boolean
@@ -73,6 +74,7 @@ export type Database = {
         Insert: {
           approval?: string
           auth_type?: string
+          catalog_id?: string | null
           checked_at?: string | null
           created_at?: string
           enabled?: boolean
@@ -90,6 +92,7 @@ export type Database = {
         Update: {
           approval?: string
           auth_type?: string
+          catalog_id?: string | null
           checked_at?: string | null
           created_at?: string
           enabled?: boolean
@@ -110,6 +113,44 @@ export type Database = {
             columns: ["plugin_id"]
             isOneToOne: false
             referencedRelation: "plugins"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      mcp_oauth: {
+        Row: {
+          client_information: Json | null
+          code_verifier: string | null
+          connection_id: string
+          state: string | null
+          tokens: Json | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          client_information?: Json | null
+          code_verifier?: string | null
+          connection_id: string
+          state?: string | null
+          tokens?: Json | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          client_information?: Json | null
+          code_verifier?: string | null
+          connection_id?: string
+          state?: string | null
+          tokens?: Json | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mcp_oauth_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: true
+            referencedRelation: "mcp_connections"
             referencedColumns: ["id"]
           }
         ]

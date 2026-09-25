@@ -4,9 +4,8 @@ import { z } from "zod"
 import type { PromptSkill } from "./skill-prompt"
 
 /**
- * `load_skill`: el modelo carga las instrucciones completas de una skill
- * disponible cuando decide que le sirve (el prompt solo lista nombre y
- * descripción). Sin skills no hay herramienta.
+ * El modelo carga una skill completa cuando le sirve; el prompt solo lista
+ * nombre y descripción.
  */
 export function skillTools(available: PromptSkill[]): ToolSet {
   if (available.length === 0) return {}

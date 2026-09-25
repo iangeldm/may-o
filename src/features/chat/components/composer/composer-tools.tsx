@@ -22,10 +22,6 @@ interface ComposerToolsProps {
   onEffortChange: (effort: Effort) => void
 }
 
-/**
- * La parte izquierda de la barra del cuadro de texto: "+" para adjuntar,
- * el modelo y, si el modelo razona, el esfuerzo.
- */
 export function ComposerTools({
   models,
   failedProviders,

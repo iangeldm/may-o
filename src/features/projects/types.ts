@@ -1,17 +1,3 @@
-/** Una skill que se puede elegir para el proyecto. */
-export interface ProjectSkill {
-  id: string
-  name: string
-  command: string | null
-}
-
-/** Un proyecto por su nombre (sidebar y selectores). */
-export interface ProjectRef {
-  id: string
-  name: string
-}
-
-/** Un proyecto en la lista: lo justo para su tarjeta. */
 export interface ProjectSummary {
   id: string
   name: string
@@ -46,14 +32,12 @@ export interface ProjectFile {
   createdAt: string
 }
 
-/** Una conversación del proyecto (su página las lista). */
 export interface ProjectChat {
   id: string
   title: string
   updatedAt: string
 }
 
-/** Un trozo de documento encontrado para una pregunta. */
 export interface ProjectChunk {
   fileName: string
   position: number

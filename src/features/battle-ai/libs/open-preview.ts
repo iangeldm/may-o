@@ -4,9 +4,8 @@ function escapeAttribute(value: string): string {
 }
 
 /**
- * La página de la pestaña nueva: el resultado va en un iframe con
- * `sandbox="allow-scripts"`, así el código del modelo corre pero no puede leer
- * esta app (sus cookies ni su sesión).
+ * El resultado va en un iframe con `sandbox="allow-scripts"`: no puede leer las
+ * cookies de la app.
  */
 export function previewTabHtml(page: string, title: string): string {
   return `<!doctype html>
@@ -24,8 +23,8 @@ export function previewTabHtml(page: string, title: string): string {
 }
 
 /**
- * Abre la página que escribió el modelo en una pestaña nueva, aislada. El
- * enlace temporal se libera un minuto después (la pestaña ya cargó).
+ * Abre la página del modelo en una pestaña aislada. El enlace temporal se
+ * libera al minuto.
  */
 export function openPreviewTab(page: string, title: string): void {
   const blob = new Blob([previewTabHtml(page, title)], { type: "text/html" })

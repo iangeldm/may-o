@@ -1,8 +1,7 @@
 import { notFound, redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { loadFrame } from "@/connectors/load-frame"
-import { ChatConnector } from "@/connectors/pages/chat"
-import { getChat, getMessages } from "@/features/chat"
+import { Chat, getChat, getMessages } from "@/features/chat"
+import { loadShell } from "@/features/chat/server"
 import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({
@@ -19,8 +18,8 @@ export default async function ChatPage({
 }) {
   const { id } = await params
 
-  const frame = await loadFrame()
-  if (!frame) redirect(SITE.routes.signIn)
+  const shell = await loadShell()
+  if (!shell) redirect(SITE.routes.signIn)
 
   const chat = await getChat(id)
   if (!chat) notFound()
@@ -28,9 +27,9 @@ export default async function ChatPage({
   const messages = await getMessages(id)
 
   return (
-    <ChatConnector
+    <Chat
       key={chat.id}
-      frame={frame}
+      shell={shell}
       chatId={chat.id}
       initialMessages={messages}
       project={chat.project}

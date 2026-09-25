@@ -9,11 +9,7 @@ import type { ProjectFile } from "../types"
 // Cada cuánto se pregunta por los documentos que se están leyendo.
 const POLL_MS = 2000
 
-/**
- * Los documentos del proyecto: sube uno por uno, borra y, mientras alguno
- * se está leyendo, vuelve a preguntar su estado. Toma la lista nueva del
- * servidor sin `useEffect` (patrón de la prop anterior guardada).
- */
+/** Sube uno por uno y, mientras alguno se lee, vuelve a preguntar su estado. */
 export function useProjectFiles(
   projectId: string,
   initialFiles: ProjectFile[]

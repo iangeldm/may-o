@@ -3,8 +3,8 @@ import type { ProviderCredential, ProviderId } from "@/libs/ai/providers"
 import { getSession } from "@/libs/supabase/session"
 
 /**
- * Las claves completas del usuario, solo para el servidor.
- * No es una action a propósito: las actions se pueden llamar desde el navegador.
+ * No es una action a propósito: las actions se pueden llamar desde el
+ * navegador.
  */
 export async function getProviderCredentials(): Promise<ProviderCredential[]> {
   const { supabase, user } = await getSession()

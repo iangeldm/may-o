@@ -52,8 +52,10 @@ float outline(vec2 dir) {
   return uRadius * uScale * (1.0 + n * uAmp);
 }
 
-// Plasma en un punto: x = veta, y = su resplandor, z = nube. Las vetas son
-// donde un ruido torcido vale cero.
+/*
+ * Plasma en un punto: x = veta, y = su resplandor, z = nube. Las vetas son
+ * donde un ruido torcido vale cero.
+ */
 vec3 plasma(vec3 s, float t) {
   // Torcer el espacio hace que las vetas giren en espiral.
   float twist = s.y * 1.1 + t * 0.15;

@@ -21,17 +21,11 @@ import { SITE } from "@/config/site"
 import type { ChatProject } from "../../types"
 
 interface ProjectSelectProps {
-  /** `null` si la conversación no está en un proyecto. */
   project: ChatProject | null
   projects: ChatProject[]
-  /** Devuelve el error, si hubo. */
   onChange: (projectId: string | null) => Promise<string | undefined>
 }
 
-/**
- * Selector de proyecto en la barra de la conversación: muestra dónde está y
- * permite meterla en un proyecto, cambiarla o sacarla.
- */
 export function ProjectSelect({
   project,
   projects,

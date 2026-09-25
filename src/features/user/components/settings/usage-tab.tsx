@@ -10,7 +10,6 @@ import type { ModelOption } from "../../types"
 import { TabSection } from "./tab-section"
 import { TabEmpty, TabLoading } from "./tab-status"
 
-/** Uso: tokens y costo en total y por modelo. */
 export function UsageTab({ models }: { models: ModelOption[] }) {
   const { data: usage, failed } = useActionData(getUsage)
 

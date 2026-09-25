@@ -9,7 +9,6 @@ interface ModelChipsProps {
   disabled: boolean
 }
 
-/** Los modelos elegidos para la batalla, cada uno con su "x" para quitarlo. */
 export function ModelChips({
   models,
   selected,

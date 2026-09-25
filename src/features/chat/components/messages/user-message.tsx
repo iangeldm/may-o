@@ -3,7 +3,6 @@ import { FileTextIcon } from "lucide-react"
 import { messageText } from "@/libs/ai/messages"
 import type { ChatMessage } from "../../types"
 
-/** Tu mensaje: adjuntos encima y el texto tal cual, a la derecha. */
 export function UserMessage({ message }: { message: ChatMessage }) {
   const files = message.parts.filter((part) => part.type === "file")
   const text = messageText(message)

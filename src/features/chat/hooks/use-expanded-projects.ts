@@ -2,10 +2,7 @@
 
 import { useState } from "react"
 
-/**
- * Qué proyectos del sidebar muestran sus conversaciones. Empieza abierto el
- * proyecto de la conversación o de la página actual.
- */
+/** Empieza abierto el proyecto de la conversación o de la página actual. */
 export function useExpandedProjects(initialOpen: string | null) {
   const [open, setOpen] = useState<string[]>(initialOpen ? [initialOpen] : [])
 
@@ -30,5 +27,4 @@ export function useExpandedProjects(initialOpen: string | null) {
   }
 }
 
-/** Lo que devuelve `useExpandedProjects`. */
 export type ExpandedProjects = ReturnType<typeof useExpandedProjects>

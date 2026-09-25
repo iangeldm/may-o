@@ -11,9 +11,8 @@ const ROUND =
   "grid size-8 place-items-center rounded-full transition-colors disabled:cursor-wait"
 
 /**
- * El "+" de una tarjeta: instala la extensión en un clic. Si ya está
- * instalada muestra un check; si algún servidor pide clave, lleva a su
- * página para pedirla.
+ * Instala en un clic; si un servidor pide clave, lleva a la página de la
+ * extensión.
  */
 export function InstallButton({ plugin }: { plugin: PluginSummary }) {
   const [installing, setInstalling] = useState(false)
@@ -24,7 +23,7 @@ export function InstallButton({ plugin }: { plugin: PluginSummary }) {
       <span
         title="Instalada"
         aria-label="Instalada"
-        className={`${ROUND} bg-foreground text-background`}
+        className={`${ROUND} bg-success/15 text-success`}
       >
         <CheckIcon className="size-4" />
       </span>

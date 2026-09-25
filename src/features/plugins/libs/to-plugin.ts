@@ -1,6 +1,6 @@
 import type { Json } from "@/libs/supabase/database.types"
 import type { PluginDetail, PluginStatus, PluginSummary } from "../types"
-import type { Manifest } from "./manifest"
+import { type Manifest, serverNeedsKey } from "./manifest"
 
 /** Las columnas de `plugins` que usan las actions. */
 export const PLUGIN_COLUMNS =
@@ -57,7 +57,7 @@ export function toPluginSummary(
     servers: (manifest.mcp ?? []).map((server) => ({
       name: server.name,
       url: server.url,
-      needsKey: server.auth !== "none"
+      needsKey: serverNeedsKey(server)
     })),
     publishedAt: row.published_at
   }

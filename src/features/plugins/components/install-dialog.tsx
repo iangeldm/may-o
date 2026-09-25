@@ -12,12 +12,13 @@ import {
 } from "@/components/ui/dialog"
 import { type ActionResult } from "@/types/action-result"
 import { installPlugin } from "../actions/install-plugin"
+import { serverNeedsKey } from "../libs/manifest"
 import type { PluginDetail } from "../types"
 import { contentsLabel } from "./plugin-card"
 
 /**
- * Confirmación para instalar (o actualizar) un plugin: dice qué se agrega a
- * la cuenta y pide la clave de cada servidor MCP que la necesita.
+ * Dice qué se agrega a la cuenta y pide la clave de cada servidor MCP que la
+ * necesita.
  */
 export function InstallDialog({
   plugin,
@@ -30,8 +31,8 @@ export function InstallDialog({
 }) {
   const [result, setResult] = useState<ActionResult>({})
   const [installing, setInstalling] = useState(false)
-  const needsKey = plugin.manifest.mcp.filter(
-    (server) => server.auth !== "none"
+  const needsKey = plugin.manifest.mcp.filter((server) =>
+    serverNeedsKey(server)
   )
   const updating = plugin.installed
 

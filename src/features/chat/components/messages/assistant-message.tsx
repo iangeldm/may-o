@@ -35,10 +35,11 @@ import {
 import { Markdown } from "@/components/markdown"
 import { ModelMark } from "@/components/models/model-mark"
 import { Orb } from "@/components/orb"
+import { ToolCall } from "@/features/tools"
+import type { ReadAloud } from "@/features/voice"
 import { messageText } from "@/libs/ai/messages"
 import type { ModelInfo } from "@/libs/ai/models"
-import { useChatPlugs } from "../../hooks/use-chat-plugs"
-import type { ChatMessage, ReadAloud } from "../../types"
+import type { ChatMessage } from "../../types"
 
 interface AssistantMessageProps {
   message: ChatMessage
@@ -46,7 +47,6 @@ interface AssistantMessageProps {
   files: FileUIPart[]
   isWriting: boolean
   onRegenerate?: () => void
-  /** Responde a una herramienta que pide permiso. */
   onToolApproval?: (approvalId: string, approved: boolean) => void
   readAloud: ReadAloud
 }
@@ -61,7 +61,6 @@ export function AssistantMessage({
   onToolApproval,
   readAloud
 }: AssistantMessageProps) {
-  const { ToolCall } = useChatPlugs()
   const speaking = readAloud.speakingId === message.id
 
   const text = messageText(message)

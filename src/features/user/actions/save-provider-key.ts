@@ -6,10 +6,7 @@ import { availableProviders } from "@/libs/ai/providers"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 
-/**
- * Guarda o reemplaza la clave de un proveedor (`providerId` llega con `.bind`).
- * Los locales piden su dirección; en ellos la clave es opcional.
- */
+/** Los locales piden su dirección y la clave es opcional. */
 export async function saveProviderKey(
   providerId: string,
   _previous: ActionResult,

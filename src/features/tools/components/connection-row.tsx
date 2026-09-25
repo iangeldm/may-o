@@ -3,30 +3,28 @@
 import { useState } from "react"
 import {
   ChevronDownIcon,
-  CircleAlertIcon,
+  LogInIcon,
   PencilIcon,
   PuzzleIcon,
   Trash2Icon
 } from "lucide-react"
 import { ConfirmDialog } from "@/components/confirm-dialog"
+import { StatusPill } from "@/components/status-pill"
 import { Switch } from "@/components/switch"
 import { formatRelativeDate } from "@/libs/format"
+import { reconnectConnection } from "../actions/reconnect-connection"
+import { connectionStatus } from "../libs/connection-status"
 import type { ApprovalMode, Connection } from "../types"
 import { ConnectionDetails } from "./connection-details"
 
 interface ConnectionRowProps {
   connection: Connection
-  /** Todos devuelven el error, si hubo. */
   onToggle: (enabled: boolean) => Promise<string | undefined>
   onApprovalChange: (approval: ApprovalMode) => Promise<string | undefined>
   onEdit: () => void
   onDelete: () => Promise<string | undefined>
 }
 
-/**
- * Una conexión MCP: nombre, dirección, estado, interruptor, editar y
- * eliminar. Al desplegarla muestra `ConnectionDetails`.
- */
 export function ConnectionRow({
   connection,
   onToggle,
@@ -37,6 +35,13 @@ export function ConnectionRow({
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState("")
+
+  // Iniciar sesión en el servicio (la primera vez o si venció).
+  async function login() {
+    const result = await reconnectConnection(connection.id)
+    if (result.redirect) return window.location.assign(result.redirect)
+    setError(result.error ?? "")
+  }
 
   async function toggle(enabled: boolean) {
     setError((await onToggle(enabled)) ?? "")
@@ -78,6 +83,16 @@ export function ConnectionRow({
         </button>
 
         <div className="flex shrink-0 items-center gap-1">
+          {connection.needsLogin && (
+            <button
+              type="button"
+              onClick={login}
+              className="flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-xs font-medium text-background transition-opacity hover:opacity-85"
+            >
+              <LogInIcon className="size-3.5" />
+              Conectar
+            </button>
+          )}
           <button
             type="button"
             onClick={onEdit}
@@ -132,22 +147,31 @@ export function ConnectionRow({
   )
 }
 
-/** Cuántas herramientas tiene, o por qué falló la última prueba. */
+/** Su estado con color y el detalle: herramientas, el error o qué falta. */
 function StatusLine({ connection }: { connection: Connection }) {
-  if (connection.lastError) {
-    return (
-      <span className="mt-1.5 flex items-center gap-1.5 text-xs text-destructive">
-        <CircleAlertIcon className="size-3.5 shrink-0" />
-        {connection.lastError}
-      </span>
-    )
-  }
+  const status = connectionStatus(connection)
   const count = connection.tools.length
+
+  let detail = count === 1 ? "1 herramienta" : `${count} herramientas`
+  if (connection.checkedAt) {
+    detail += ` · probada ${formatRelativeDate(connection.checkedAt)}`
+  }
+  if (connection.needsLogin)
+    detail = `Inicia sesión en ${connection.name} para usarla.`
+  else if (connection.lastError) detail = connection.lastError
+
   return (
-    <span className="mt-1.5 block text-xs text-muted-foreground">
-      {count === 1 ? "1 herramienta" : `${count} herramientas`}
-      {connection.checkedAt &&
-        ` · probada ${formatRelativeDate(connection.checkedAt)}`}
+    <span className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <StatusPill tone={status.tone}>{status.label}</StatusPill>
+      <span
+        className={
+          connection.lastError && !connection.needsLogin
+            ? "text-destructive"
+            : ""
+        }
+      >
+        {detail}
+      </span>
     </span>
   )
 }

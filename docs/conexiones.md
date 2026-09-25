@@ -48,25 +48,46 @@ En el **modo voz** no se ofrecen las herramientas que aún piden permiso, porque
 
 MCP es un estándar abierto para darle herramientas a la IA. Muchos servicios ofrecen un **servidor MCP**; al conectarlo, sus herramientas quedan disponibles para May-O.
 
-### Conectar un servidor
+### Conectar un servicio (Notion, Canva, Gmail…)
 
-1. En el menú lateral, entra a **Extensiones** y elige **Mías → Conectores** (o **+ Agregar → Conectar servidor MCP**).
-2. Pulsa **Nueva conexión** (o elige uno de los sugeridos si aún no tienes ninguna).
-3. Completa:
+En **Extensiones → Mías → Conectores** (o **Descubrir → Conectores**) está el catálogo, por grupos:
+
+| Grupo             | Servicios                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| Google            | Gmail, Google Calendar, Google Drive, Google Docs, Google Sheets (si quien administra May-O configuró Google) |
+| Trabajo en equipo | Notion, Slack (si está configurado), Linear, Asana, monday.com, Jira y Confluence, Todoist                    |
+| Diseño            | Canva, Figma, Miro, Webflow                                                                                   |
+| Desarrollo        | GitHub (con token), Vercel, Sentry, DeepWiki, Context7                                                        |
+| Negocio           | Stripe, PayPal, Intercom, HubSpot (con token)                                                                 |
+| Conocimiento      | Airtable                                                                                                      |
+| Todo en uno       | Zapier: Microsoft 365 (Outlook, Teams, OneDrive, Excel) y miles de apps más                                   |
+
+Cada tarjeta dice cómo se conecta:
+
+- **Inicias sesión:** pulsa el **+** y luego **Iniciar sesión en…**. Te llevamos al servicio, inicias sesión, autorizas a May-O y vuelves solo a Conectores. No copias ninguna clave.
+- **Con clave:** se abre el editor con la dirección puesta y un enlace a dónde conseguir la clave.
+- **Sin clave:** se conecta en el acto.
+
+Si la sesión de un servicio vence, su conexión dice **Falta iniciar sesión** con un botón **Conectar**.
+
+Algunos servicios solo dejan conectarse a apps que ellos aprobaron. Si uno te dice que no deja iniciar sesión, no es un error tuyo: ese servicio aún no acepta a May-O.
+
+### Conectar un servidor propio
+
+1. En **Extensiones → Mías → Conectores**, pulsa **Servidor propio** (o **+ Agregar → Conectar servidor MCP**).
+2. Completa:
    - **Nombre:** cómo lo verás, por ejemplo "DeepWiki".
    - **Dirección del servidor:** debe empezar con `https://`.
    - **Autenticación:**
      - **Sin clave:** servidores públicos.
      - **Token (Bearer):** pega el token que te da el servicio.
      - **Header propio:** escribe el nombre del header (por ejemplo `X-Api-Key`) y la clave.
-4. Pulsa **Guardar y conectar**. May-O se conecta, pide la lista de herramientas y la guarda.
+     - **Iniciar sesión:** para servidores que usan el inicio de sesión del estándar MCP (OAuth). Al guardar, te lleva al servicio.
+3. Pulsa **Guardar y conectar**. May-O se conecta, pide la lista de herramientas y la guarda.
 
 ### Para probar sin configurar nada
 
-Estos servidores son públicos y no piden clave:
-
-- **DeepWiki** (`https://mcp.deepwiki.com/mcp`): pregunta por cualquier repositorio público de GitHub.
-- **Context7** (`https://mcp.context7.com/mcp`): documentación al día de librerías y frameworks.
+**DeepWiki** y **Context7**, en el grupo Desarrollo del catálogo, son públicos y no piden clave.
 
 ### Administrar tus conexiones
 

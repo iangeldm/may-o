@@ -2,21 +2,23 @@ import { type MCPClient, createMCPClient } from "@ai-sdk/mcp"
 import "server-only"
 import { SITE } from "@/config/site"
 import { guardedFetch } from "@/libs/mcp/network-guard"
+import { createOAuthProvider } from "./oauth"
 import type { ConnectionAuth, ConnectionTool } from "./types"
 
 /** Lo que hace falta para hablar con un servidor MCP. */
 export interface ConnectionTarget {
+  id: string
   name: string
   url: string
   authType: ConnectionAuth
   headerName: string | null
   secret: string
+  catalogId: string | null
 }
 
 /**
- * Abre una sesión con un servidor MCP remoto: primero por HTTP (el
- * transporte actual) y, si no responde así, por SSE (el anterior). Todas las
- * peticiones pasan por la guarda de red. Hay que cerrarla (`close`).
+ * HTTP y, si no responde, SSE. Todo pasa por la guarda de red. Hay que cerrarla
+ * (`close`).
  */
 export async function openConnection(
   target: ConnectionTarget
@@ -24,6 +26,9 @@ export async function openConnection(
   const base = {
     url: target.url,
     headers: authHeaders(target),
+    ...(target.authType === "oauth"
+      ? { authProvider: createOAuthProvider(target).provider }
+      : {}),
     fetch: guardedFetch,
     redirect: "error" as const
   }
@@ -50,9 +55,7 @@ export async function openConnection(
 }
 
 /**
- * Una herramienta como se guarda en la conexión: lo que se muestra más su
- * esquema de entrada (JSON Schema), para ofrecerla al modelo sin tener que
- * conectarse en cada mensaje.
+ * Con su JSON Schema, para ofrecerla al modelo sin conectarse en cada mensaje.
  */
 export interface StoredTool extends ConnectionTool {
   inputSchema: Record<string, unknown>
@@ -76,7 +79,7 @@ export async function describeTools(client: MCPClient): Promise<StoredTool[]> {
 export function connectionError(error: unknown): string {
   const message = error instanceof Error ? error.message : ""
   if (/401|403|unauthori[sz]ed|forbidden/i.test(message)) {
-    return "El servidor rechazó la clave. Revísala."
+    return "El servidor no aceptó la sesión o la clave. Vuelve a conectar."
   }
   if (/timeout|timed out|aborted/i.test(message)) {
     return "El servidor tardó demasiado en responder."

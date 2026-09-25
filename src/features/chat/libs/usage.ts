@@ -1,18 +1,15 @@
 import type { LanguageModelUsage } from "ai"
 import type { ChatMessage } from "../types"
 
-/** Lo que muestra el contador de la cabecera. */
 export interface ChatUsage {
   /** Tokens de la última respuesta (el contexto que ocupa la charla). */
   used: number
-  /** El uso completo de la última respuesta, tal como lo dio el modelo. */
   lastUsage: LanguageModelUsage | undefined
   /** De 0 a 1: cuánto del contexto del modelo está ocupado. */
   percent: number
   input: number
   output: number
   reasoning: number
-  /** Tokens de todas las respuestas juntas. */
   totalTokens: number
   /** Costo de todas las respuestas, en dólares. */
   cost: number
@@ -20,7 +17,6 @@ export interface ChatUsage {
   hasUnknownCost: boolean
 }
 
-/** Suma los tokens y el costo de las respuestas de una conversación. */
 export function summarizeUsage(
   messages: ChatMessage[],
   maxTokens: number

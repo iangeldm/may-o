@@ -5,10 +5,7 @@ import { SITE } from "@/config/site"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 
-/**
- * Envía un plugin propio (privado o rechazado) a revisión. Cuando un
- * administrador lo aprueba, aparece en el marketplace para todos.
- */
+/** Envía una extensión propia (privada o rechazada) a revisión. */
 export async function submitPlugin(pluginId: string): Promise<ActionResult> {
   const { supabase, user } = await getSession()
   if (!user) return { error: NO_SESSION }

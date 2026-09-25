@@ -16,12 +16,14 @@ import {
   usePromptInputController
 } from "@/components/ai-elements/prompt-input"
 import { SITE } from "@/config/site"
+import type { SkillCommand } from "@/features/skills"
+import { getSkillCommands } from "@/features/skills/actions/get-skill-commands"
+import { VoiceControls } from "@/features/voice"
+import { useActionData } from "@/hooks/use-action-data"
 import type { Effort } from "@/libs/ai/efforts"
 import type { ModelInfo } from "@/libs/ai/models"
 import { parseCommand } from "@/libs/commands"
-import { useChatPlugs } from "../../hooks/use-chat-plugs"
 import { useCommandMenu } from "../../hooks/use-command-menu"
-import { useCommands } from "../../hooks/use-commands"
 import type { QueuedMessage } from "../../types"
 import { Attachments } from "./attachments"
 import { CommandMenu } from "./command-menu"
@@ -29,6 +31,7 @@ import { ComposerTools } from "./composer-tools"
 import { MessageQueue } from "./message-queue"
 
 const { maxFiles, maxFileMb } = SITE.limits.attachments
+const NO_COMMANDS: SkillCommand[] = []
 
 // Errores de PromptInput traducidos.
 const FILE_ERRORS = {
@@ -54,14 +57,13 @@ interface ChatFormProps {
   onSend: (text: string, files: FileUIPart[], skillId?: string) => void
   onStop: () => void
   onListeningChange: (listening: boolean) => void
-  onStartCall: () => void
+  /** Sin él no hay botón de llamada (solo dictado). */
+  onStartCall?: () => void
 }
 
 /**
- * El cuadro para escribir (Prompt Input). El provider guarda el texto fuera
- * del formulario para que el dictado escriba en él. Si `onSubmit` lanza un
- * error, lo escrito no se borra. Al escribir "/" se abre el menú de
- * comandos de las skills.
+ * El cuadro para escribir. El provider guarda el texto fuera del formulario
+ * para que el dictado escriba en él.
  */
 export function ChatForm(props: ChatFormProps) {
   return (
@@ -90,8 +92,7 @@ function Composer({
 }: ChatFormProps) {
   const controller = usePromptInputController()
   const [notice, setNotice] = useState("")
-  const { VoiceControls } = useChatPlugs()
-  const commands = useCommands()
+  const commands = useActionData(getSkillCommands).data ?? NO_COMMANDS
 
   const text = controller.textInput.value
   const menu = useCommandMenu(text, commands, controller.textInput.setInput)
@@ -193,7 +194,7 @@ function Composer({
               <VoiceControls
                 onTranscript={addTranscript}
                 onListeningChange={onListeningChange}
-                onStartCall={needsKey ? onNeedKey : onStartCall}
+                onStartCall={needsKey && onStartCall ? onNeedKey : onStartCall}
               />
 
               <PromptInputSubmit
@@ -204,7 +205,7 @@ function Composer({
                 className="ml-1 size-9 rounded-full bg-foreground text-background hover:bg-foreground/85 disabled:opacity-25"
               >
                 {isBusy ? (
-                  <span className="size-3 rounded-[3px] bg-current" />
+                  <span className="size-3 rounded-md bg-current" />
                 ) : (
                   <ArrowUpIcon className="size-4" />
                 )}

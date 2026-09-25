@@ -8,7 +8,6 @@ export interface VoiceOption {
   previewUrl?: string
 }
 
-/** El estado del botón "Leer en voz alta". */
 export interface ReadAloud {
   speakingId: string | null
   error: string

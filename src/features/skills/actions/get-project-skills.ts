@@ -2,7 +2,6 @@
 
 import { getSession } from "@/libs/supabase/session"
 
-/** Los ids de las skills elegidas para un proyecto. */
 export async function getProjectSkills(projectId: string): Promise<string[]> {
   const { supabase, user } = await getSession()
   if (!user) return []

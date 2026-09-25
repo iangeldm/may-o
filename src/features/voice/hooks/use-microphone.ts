@@ -4,10 +4,7 @@ import { useEffect, useState } from "react"
 import { trackMicrophone } from "@/components/orb"
 import { MIC_ERRORS } from "../libs/recognition"
 
-/**
- * Abre el micrófono elegido y devuelve su pista de audio.
- * Sin esa pista, Chrome a veces no le pasa audio al reconocimiento.
- */
+/** Sin esta pista, Chrome a veces no le pasa audio al reconocimiento. */
 export function useMicrophone(micId: string, enabled: boolean) {
   const [track, setTrack] = useState<MediaStreamTrack | null>(null)
   const [error, setError] = useState("")

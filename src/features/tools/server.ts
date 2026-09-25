@@ -1,4 +1,4 @@
-// Lo que el servidor (conectores) usa de herramientas.
+// Lo que el servidor (el chat) usa de herramientas.
 import "server-only"
 
 export { loadMcpTools } from "./libs/mcp-tools"

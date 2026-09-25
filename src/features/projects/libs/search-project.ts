@@ -6,8 +6,7 @@ import type { ProjectChunk } from "../types"
 import { embedQuery, pickEmbedder, toVector } from "./embeddings"
 
 /**
- * Los trozos de documentos más relacionados con una pregunta: texto
- * completo siempre y, si hay clave de embeddings, también por significado.
+ * Texto completo siempre y, con clave de embeddings, también por significado.
  */
 export async function searchProject(
   projectId: string,

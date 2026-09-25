@@ -6,8 +6,8 @@ import { NO_SESSION, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 
 /**
- * Borra un proyecto con sus documentos (los trozos se borran en cascada).
- * Sus conversaciones no se pierden: quedan fuera de todo proyecto.
+ * Borra un proyecto con sus documentos; sus conversaciones quedan fuera de todo
+ * proyecto.
  */
 export async function deleteProject(projectId: string): Promise<ActionResult> {
   const { supabase, user } = await getSession()

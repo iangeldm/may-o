@@ -5,7 +5,6 @@ import { CATEGORIES, ICON_NAMES } from "../../libs/catalog"
 import { PluginIcon } from "../plugin-icon"
 import { Labeled, TextArea, TextInput } from "./inputs"
 
-/** Lo general del plugin: nombre, qué hace, categoría, ícono y detalles técnicos. */
 export function GeneralFields({ editor }: { editor: PluginDraftState }) {
   const { draft, setField } = editor
 

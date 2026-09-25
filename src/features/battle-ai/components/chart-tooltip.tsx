@@ -2,11 +2,6 @@ import { formatCost, formatTokens } from "@/libs/format"
 import { type HoverItem, speedAt, stateAt } from "../libs/chart"
 import { formatMs } from "../libs/metrics"
 
-/**
- * El cuadro que sigue al mouse sobre la gráfica: para cada modelo en ese
- * instante, si esperaba, escribía o terminó y, si ya escribía, sus tokens,
- * costo y velocidad (`~` = aproximado).
- */
 export function ChartTooltip({
   t,
   items,

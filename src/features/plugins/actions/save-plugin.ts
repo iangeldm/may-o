@@ -17,10 +17,8 @@ const DUPLICATE = "23505"
 type Supabase = Awaited<ReturnType<typeof createClient>>
 
 /**
- * Guarda una extensión propia (nueva con `pluginId` = `null`) como privada y
- * la deja funcionando en la cuenta de su autor. `secrets` trae la clave del
- * autor para cada servidor MCP (por nombre); vacía conserva la que ya tenía.
- * Si estaba publicada, vuelve a privada hasta que se publique de nuevo.
+ * Guarda una extensión propia como privada y la reinstala en la cuenta del
+ * autor. Una clave vacía conserva la guardada.
  */
 export async function savePlugin(
   pluginId: string | null,
@@ -110,8 +108,7 @@ async function authorName(supabase: Supabase, userId: string) {
 }
 
 /**
- * Quita lo que la versión anterior instaló y vuelve a instalar. Las claves
- * que ya tenía el autor se conservan si no escribió otras. Devuelve los avisos.
+ * Reinstala conservando las claves que el autor no cambió. Devuelve los avisos.
  */
 async function reinstallForAuthor(
   supabase: Supabase,

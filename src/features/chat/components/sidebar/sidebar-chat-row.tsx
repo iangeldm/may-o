@@ -16,16 +16,13 @@ interface DragProps {
 interface SidebarChatRowProps {
   chat: ChatSummary
   active: boolean
-  /** Se está arrastrando esta conversación. */
   dragging: boolean
   dragProps: DragProps
   onNavigate: () => void
-  /** Devuelven el error, si hubo. */
   onRename: (title: string) => Promise<string | undefined>
   onDelete: () => Promise<string | undefined>
 }
 
-/** Una conversación del sidebar: enlace arrastrable y su menú "⋯". */
 export function SidebarChatRow({
   chat,
   active,

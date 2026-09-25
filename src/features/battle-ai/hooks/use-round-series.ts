@@ -24,11 +24,8 @@ interface RoundSeries {
 }
 
 /**
- * Tokens y costo de cada modelo a lo largo del tiempo, para la gráfica. Lee
- * los chats de la ronda cada 250 ms mientras alguno corre (aproximado
- * mientras escribe, con los precios del modelo si los hay; al terminar la
- * línea se ajusta a las cifras exactas) y una vez más al acabar. Cada línea
- * guarda como mucho 80 puntos.
+ * Tokens y costo de cada modelo en el tiempo: lee los chats cada 250 ms
+ * mientras alguno corre.
  */
 export function useRoundSeries(
   run: BattleRun | null,
@@ -81,9 +78,8 @@ export function useRoundSeries(
 }
 
 /**
- * La línea de un modelo con el punto de ahora: estimada mientras escribe
- * (tokens contados del texto y precio del modelo) o, cuando ya terminó,
- * ajustada a los tokens y el costo exactos.
+ * Estimada mientras escribe; al terminar, ajustada a los tokens y el costo
+ * exactos.
  */
 function nextLine(
   previous: SeriesPoint[],

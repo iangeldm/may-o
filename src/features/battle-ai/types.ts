@@ -19,11 +19,8 @@ export interface BattleRun {
   prompt: string
   /** Pide una página web en un solo documento HTML. */
   webMode: boolean
-  /** Instrucciones avanzadas de la ronda (vacío = las de siempre). */
   instructions: string
-  /** Los modelos que entraron en esta ronda, en orden. */
   modelIds: string[]
-  /** El chat de cada modelo, ya enviado. */
   chats: Record<string, Chat<BattleMessage>>
   /** Cuándo se pulsó Pelear: el cronómetro de todos parte de aquí. */
   startedAt: number

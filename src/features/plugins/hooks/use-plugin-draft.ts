@@ -16,10 +16,8 @@ import { parseManifest } from "../libs/manifest"
 export type EditorMode = "form" | "code"
 
 /**
- * El estado del editor de plugins: el borrador del formulario y el YAML de la
- * pestaña "Código", siempre en sincronía. Al escribir el nombre de un plugin
- * nuevo se propone su slug (hasta que se edite a mano). `validation` es el
- * resultado de validar lo que hay en pantalla.
+ * El formulario y el YAML de "Código", siempre en sincronía. Propone el slug
+ * desde el nombre hasta que se edite a mano.
  */
 export function usePluginDraft(
   initial: PluginDraft,
@@ -93,7 +91,7 @@ export function usePluginDraft(
     }))
   }
 
-  /** Escribir en "Código" actualiza también el formulario si el YAML se lee. */
+  // Escribir en "Código" actualiza también el formulario si el YAML se lee.
   function changeCode(value: string) {
     setCode(value)
     const result = yamlToDraft(value, draft)
@@ -103,7 +101,7 @@ export function usePluginDraft(
     setSlugTouched(true)
   }
 
-  /** Cambia de pestaña. Del código al formulario solo si el YAML se lee. */
+  // Cambia de pestaña. Del código al formulario solo si el YAML se lee.
   function switchMode(next: EditorMode) {
     if (next === mode) return
     if (next === "code") {
@@ -115,7 +113,7 @@ export function usePluginDraft(
     setMode(next)
   }
 
-  /** La clave privada de cada servidor (por nombre), para guardar. */
+  // La clave privada de cada servidor (por nombre), para guardar.
   function secrets(): Record<string, string> {
     return Object.fromEntries(
       draft.mcp.map((server) => [server.name, server.secret])
@@ -142,5 +140,4 @@ export function usePluginDraft(
   }
 }
 
-/** Lo que devuelve `usePluginDraft` (lo reciben las piezas del editor). */
 export type PluginDraftState = ReturnType<typeof usePluginDraft>

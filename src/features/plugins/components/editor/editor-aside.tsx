@@ -20,10 +20,6 @@ interface EditorAsideProps {
   wasPublished: boolean
 }
 
-/**
- * La columna del editor: si está listo o qué falta, cómo se verá la tarjeta
- * y el botón para guardar.
- */
 export function EditorAside({
   validation,
   result,

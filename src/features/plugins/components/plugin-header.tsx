@@ -9,10 +9,6 @@ import { InstallDialog } from "./install-dialog"
 import { PluginIcon } from "./plugin-icon"
 import { StatusBadge } from "./status-badge"
 
-/**
- * Cabecera de la página de un plugin: ícono, nombre, autor, versión,
- * instalaciones y los botones para instalar, actualizar o desinstalar.
- */
 export function PluginHeader({ plugin }: { plugin: PluginDetail }) {
   const [installing, setInstalling] = useState(false)
   const [busy, setBusy] = useState(false)

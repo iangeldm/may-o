@@ -73,4 +73,4 @@ El esquema del manifiesto está publicado en `/plugins/schema.json` de tu instal
 
 ## Ejemplos
 
-En [`plugins/examples/`](../plugins/examples) están las tres extensiones oficiales: `escritura.yaml` y `tutor-de-idiomas.yaml` (solo skills) y `deepwiki.yaml` (una skill y un servidor MCP). En la app, la pestaña **Código** de cualquier extensión muestra su YAML completo.
+En [`plugins/examples/`](../plugins/examples) están las 13 extensiones oficiales (marketing, ventas, finanzas, operaciones, legal, diseño, ingeniería, aprender, lector de PDF, productividad, escritura, tutor de idiomas y DeepWiki). Úsalas como modelo: cada skill sigue un método claro, dice qué preguntar si falta información y entrega un formato fijo. Las de solo skills son, por ejemplo, `escritura.yaml` y `tutor-de-idiomas.yaml` y `deepwiki.yaml` (una skill y un servidor MCP). En la app, la pestaña **Código** de cualquier extensión muestra su YAML completo.

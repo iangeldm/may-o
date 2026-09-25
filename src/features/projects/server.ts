@@ -1,4 +1,4 @@
-// Lo que el servidor (rutas de `app/api` y conectores) usa de proyectos.
+// Lo que el servidor (rutas de `app/api` y otras features) usa de proyectos.
 import "server-only"
 
 export { buildProjectContext } from "./libs/project-context"

@@ -11,11 +11,8 @@ export interface InstallReport {
 }
 
 /**
- * Copia lo que trae el plugin a la cuenta de la persona: sus skills y sus
- * conexiones MCP, marcadas con `plugin_id` (desinstalar las borra). Un
- * comando que la persona ya usa se instala sin comando. Las conexiones se
- * prueban para traer sus herramientas. Si algo falla, deshace lo copiado y
- * lanza un error en español.
+ * Copia skills y conexiones con `plugin_id` (desinstalar las borra). Si algo
+ * falla, deshace todo y lanza un error en español.
  */
 export async function installManifest(
   supabase: Supabase,
@@ -79,12 +76,22 @@ export async function installManifest(
       .insert({ plugin_id: pluginId, version: manifest.version })
     if (error) throw error
 
-    const checks = await Promise.all(connectionIds.map(checkConnection))
-    checks.forEach((check, index) => {
-      if ("error" in check) {
-        warnings.push(`${connections[index].name} no respondió: ${check.error}`)
-      }
-    })
+    // Con OAuth no se puede probar todavía: falta que la persona inicie sesión.
+    await Promise.all(
+      connectionIds.map(async (id, index) => {
+        const connection = connections[index]
+        if (connection.auth_type === "oauth") {
+          warnings.push(
+            `Para usar ${connection.name}, conéctalo en Extensiones → Mías → Conectores (inicias sesión).`
+          )
+          return
+        }
+        const check = await checkConnection(id)
+        if ("error" in check) {
+          warnings.push(`${connection.name} no respondió: ${check.error}`)
+        }
+      })
+    )
   } catch {
     await removeInstalled(supabase, userId, pluginId)
     throw new Error("No pudimos instalar la extensión. Intenta de nuevo.")

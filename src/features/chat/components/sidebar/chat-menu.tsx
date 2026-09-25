@@ -21,9 +21,7 @@ import { MoveChatDialog } from "./move-chat-dialog"
 interface ChatMenuProps {
   chatId: string
   title: string
-  /** El proyecto de la conversación, si tiene. */
   projectId: string | null
-  /** Devuelve el error, si hubo. */
   onRename: (title: string) => Promise<string | undefined>
   onDelete: () => Promise<string | undefined>
   triggerClassName?: string

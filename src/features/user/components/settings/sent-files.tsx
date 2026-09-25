@@ -4,7 +4,6 @@ import { FileTextIcon } from "lucide-react"
 import { SITE } from "@/config/site"
 import type { SentFile } from "../../types"
 
-/** Las imágenes enviadas en los chats, en cuadrícula (se abren en otra pestaña). */
 export function SentImages({ files }: { files: SentFile[] }) {
   return (
     <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -32,7 +31,6 @@ export function SentImages({ files }: { files: SentFile[] }) {
   )
 }
 
-/** Los documentos enviados, cada uno con el chat donde se envió. */
 export function SentDocuments({ files }: { files: SentFile[] }) {
   return (
     <ul className="flex flex-col gap-1">

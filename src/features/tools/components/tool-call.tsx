@@ -32,17 +32,12 @@ const ICONS: Record<string, typeof PlugIcon> = {
   current_datetime: ClockIcon
 }
 
-/**
- * Una herramienta que usó la IA: nombre, estado y, al abrirla, lo que envió
- * y lo que recibió. Si pide permiso, muestra qué quiere hacer con "No",
- * "Sí, siempre" (se recuerda para esa herramienta) y "Sí".
- */
+/** Si pide permiso: "No", "Sí, siempre" (se recuerda) y "Sí". */
 export function ToolCall({
   part,
   onApproval
 }: {
   part: ToolPart
-  /** Responde a un pedido de permiso (`approval.id`). */
   onApproval?: (approvalId: string, approved: boolean) => void
 }) {
   const [open, setOpen] = useState(false)

@@ -13,7 +13,6 @@ interface SidebarProjectsProps {
   projects: ChatProject[]
   chats: ChatSummary[]
   activeChatId?: string
-  /** El proyecto cuya página está abierta. */
   pageProjectId?: string
   expanded: ExpandedProjects
   drag: ChatDrag
@@ -27,10 +26,6 @@ interface SidebarProjectsProps {
 const ACTION =
   "grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 
-/**
- * "Tus proyectos": cada proyecto con su rama de conversaciones. Sin
- * proyectos no ocupa lugar (se crean desde "Proyectos" arriba).
- */
 export function SidebarProjects({
   projects,
   chats,

@@ -4,23 +4,22 @@ import { useState } from "react"
 import Link from "next/link"
 import { CheckIcon } from "lucide-react"
 import { SITE } from "@/config/site"
-import type { ActionResult } from "@/types/action-result"
-import type { ProjectSkill } from "../../types"
+import type { Skill } from "@/features/skills"
+import { setProjectSkills } from "@/features/skills/actions/set-project-skills"
 import { PanelCard } from "./panel-card"
 
 /**
- * Skills del proyecto: las marcadas están siempre disponibles en sus
- * conversaciones, aunque estén apagadas en general. Guarda al tocar con
- * `onSave` (guardar skills es cosa de la feature skills).
+ * Las marcadas están disponibles en el proyecto aunque estén apagadas en
+ * general. Guarda al tocar.
  */
 export function SkillsCard({
+  projectId,
   skills,
-  initialSelected,
-  onSave
+  initialSelected
 }: {
-  skills: ProjectSkill[]
+  projectId: string
+  skills: Skill[]
   initialSelected: string[]
-  onSave: (skillIds: string[]) => Promise<ActionResult>
 }) {
   const [selected, setSelected] = useState(initialSelected)
   const [error, setError] = useState("")
@@ -31,7 +30,7 @@ export function SkillsCard({
       ? selected.filter((id) => id !== skillId)
       : [...selected, skillId]
     setSelected(next)
-    const result = await onSave(next)
+    const result = await setProjectSkills(projectId, next)
     if (result.error) {
       setSelected(before)
       setError(result.error)

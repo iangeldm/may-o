@@ -7,10 +7,8 @@ import { createClient } from "@/libs/supabase/server"
 import { searchProject } from "./search-project"
 
 /**
- * Herramientas de un chat de proyecto: buscar en sus documentos (además de
- * la búsqueda automática de cada mensaje) y guardar un dato en su memoria.
- * Guardar escribe, así que pide permiso antes (salvo que la persona la haya
- * permitido siempre).
+ * Buscar en los documentos y guardar en la memoria (esta escribe, así que pide
+ * permiso).
  */
 export function projectTools(
   projectId: string,

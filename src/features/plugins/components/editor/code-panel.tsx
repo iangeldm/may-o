@@ -3,10 +3,6 @@
 import { FileCode2Icon } from "lucide-react"
 import { SITE } from "@/config/site"
 
-/**
- * La pestaña "Código": el manifiesto en YAML, editable. Lo que se escribe
- * aquí cambia también el formulario (si el YAML se puede leer).
- */
 export function CodePanel({
   code,
   error,

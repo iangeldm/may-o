@@ -1,4 +1,5 @@
 import { BookOpenIcon } from "lucide-react"
+import { StatusPill } from "@/components/status-pill"
 import { SITE } from "@/config/site"
 import { type PluginFilter, pluginSkills } from "../../libs/filter-plugins"
 import type { PluginSummary } from "../../types"
@@ -6,10 +7,6 @@ import { CardGrid, EmptyNote } from "../discover/card-section"
 import { InstallButton } from "../discover/install-button"
 import { CommandChip, IconTile, ItemCard } from "../discover/item-card"
 
-/**
- * Descubrir skills: cada skill de las extensiones publicadas, sola, con la
- * extensión de donde viene. El "+" instala esa extensión.
- */
 export function DiscoverSkills({
   plugins,
   filter
@@ -37,6 +34,9 @@ export function DiscoverSkills({
           badge={skill.command && <CommandChip command={skill.command} />}
           description={skill.description || plugin.description}
           meta={`de ${plugin.name} · ${plugin.official ? SITE.brand.name : plugin.authorName || "Anónimo"}`}
+          status={
+            plugin.installed && <StatusPill tone="success">Activa</StatusPill>
+          }
           action={<InstallButton plugin={plugin} />}
         />
       ))}

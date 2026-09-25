@@ -11,28 +11,24 @@ import {
 } from "@/components/ui/dialog"
 import { SITE } from "@/config/site"
 import { useActionData } from "@/hooks/use-action-data"
-import { getProjectOptions } from "../../actions/get-project-options"
+import { getProjectList } from "../../actions/get-project-list"
 import { moveChatToProject } from "../../actions/move-chat-to-project"
 
 interface MoveChatDialogProps {
   chatId: string
-  /** El proyecto actual de la conversación, si tiene. */
   projectId: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-/**
- * Elegir a qué proyecto va una conversación (o sacarla del suyo). Se monta
- * solo al abrirlo, así la lista de proyectos se pide en ese momento.
- */
+/** Se monta solo al abrirlo: la lista de proyectos se pide en ese momento. */
 export function MoveChatDialog({
   chatId,
   projectId,
   open,
   onOpenChange
 }: MoveChatDialogProps) {
-  const { data: projects, failed } = useActionData(getProjectOptions)
+  const { data: projects, failed } = useActionData(getProjectList)
   const [error, setError] = useState("")
   const [moving, setMoving] = useState(false)
 

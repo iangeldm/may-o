@@ -1,4 +1,4 @@
-// Lo que el servidor (conectores) usa de skills.
+// Lo que el servidor (el chat) usa de skills.
 import "server-only"
 
 export { loadChatSkills } from "./libs/chat-skills"

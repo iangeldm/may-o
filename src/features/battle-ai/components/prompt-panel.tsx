@@ -21,10 +21,6 @@ interface PromptPanelProps {
   onStop: () => void
 }
 
-/**
- * El reto: el texto, ideas que lo rellenan, el modo página web y Pelear
- * (también con Ctrl/⌘ + Enter). Mientras corre, el botón detiene la ronda.
- */
 export function PromptPanel({
   webMode,
   onWebModeChange,

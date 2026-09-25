@@ -36,8 +36,8 @@ interface ModelListProps {
 }
 
 /**
- * Buscador y lista de modelos agrupados por servicio, con lo que sabe hacer
- * cada uno. Va dentro de un `ModelSelectorContent`.
+ * Buscador de modelos agrupados por servicio. Va dentro de un
+ * `ModelSelectorContent`.
  */
 export function ModelList({
   models,

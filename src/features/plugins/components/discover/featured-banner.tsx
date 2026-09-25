@@ -9,10 +9,7 @@ import { installPlugin } from "../../actions/install-plugin"
 import type { PluginSummary } from "../../types"
 import { contentsLabel } from "../plugin-card"
 
-/**
- * La extensión destacada de Descubrir, con el orbe de May-O: la oficial más
- * instalada que la persona aún no tiene. El orbe escucha al pasar el mouse.
- */
+/** La oficial más instalada que la persona aún no tiene. */
 export function FeaturedBanner({ plugin }: { plugin: PluginSummary }) {
   const [hover, setHover] = useState(false)
   const [installing, setInstalling] = useState(false)

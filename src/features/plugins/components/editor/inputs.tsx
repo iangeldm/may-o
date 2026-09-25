@@ -3,7 +3,6 @@ import type { ComponentProps, ReactNode } from "react"
 const BOX =
   "w-full rounded-lg bg-sidebar px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:bg-muted"
 
-/** Etiqueta arriba y el campo debajo, con una pista opcional. */
 export function Labeled({
   label,
   hint,
@@ -22,7 +21,6 @@ export function Labeled({
   )
 }
 
-/** Campo de una línea (controlado). */
 export function TextInput({
   className = "",
   ...props
@@ -35,7 +33,6 @@ export function TextInput({
   )
 }
 
-/** Campo de varias líneas (controlado). */
 export function TextArea({
   className = "",
   ...props

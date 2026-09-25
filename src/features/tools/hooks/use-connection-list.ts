@@ -7,9 +7,8 @@ import { toggleConnection } from "../actions/toggle-connection"
 import type { ApprovalMode, Connection } from "../types"
 
 /**
- * Las conexiones de la página. Toma la lista nueva del servidor sin
- * `useEffect`; `toggle` y `setApproval` cambian la lista antes de guardar
- * y la devuelven si falla. Todas devuelven el error, si hubo.
+ * `toggle` y `setApproval` cambian la lista antes de guardar y la devuelven si
+ * falla.
  */
 export function useConnectionList(initialConnections: Connection[]) {
   const [connections, setConnections] = useState(initialConnections)
@@ -33,7 +32,7 @@ export function useConnectionList(initialConnections: Connection[]) {
     setConnections((current) => current.filter((item) => item.id !== id))
   }
 
-  /** Aplica el cambio en la lista, guarda y lo deshace si falla. */
+  // Aplica el cambio en la lista, guarda y lo deshace si falla.
   async function change(
     id: string,
     patch: Partial<Connection>,

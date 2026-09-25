@@ -5,9 +5,8 @@ import { PLUGIN_COLUMNS, toPluginSummary } from "../libs/to-plugin"
 import type { PluginSummary } from "../types"
 
 /**
- * Los plugins que la persona puede ver (publicados y los suyos; todos si es
- * admin), marcando los que tiene instalados. Las pestañas y la búsqueda
- * filtran en el navegador.
+ * Publicados y los propios (todos si es admin), marcando los instalados. Se
+ * filtra en el navegador.
  */
 export async function getPlugins(): Promise<PluginSummary[]> {
   const { supabase, user } = await getSession()

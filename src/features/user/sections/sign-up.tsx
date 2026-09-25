@@ -10,7 +10,6 @@ import { signUp } from "../actions/sign-up"
 import { AuthShell } from "../components/auth/auth-shell"
 import { GoogleButton } from "../components/auth/google-button"
 
-/** Registro: Google o nombre, correo y contraseña. */
 export function SignUp() {
   const [result, formAction] = useActionState(signUp, {})
 

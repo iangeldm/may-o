@@ -31,11 +31,12 @@ function readSiteUrl(): string {
 const SITE_URL = readSiteUrl()
 
 export const SITE = {
-  // ---------------------------------------------------------------------------
-  // 1. Identidad
-  // ---------------------------------------------------------------------------
+  /*
+   * ---------------------------------------------------------------------------
+   * 1. Identidad
+   * ---------------------------------------------------------------------------
+   */
 
-  /** Quién es May-O. */
   brand: {
     name: "May-O",
     legalName: "May-O",
@@ -100,9 +101,11 @@ export const SITE = {
     { day: "Domingo", open: null, close: null }
   ],
 
-  // ---------------------------------------------------------------------------
-  // 2. La app
-  // ---------------------------------------------------------------------------
+  /*
+   * ---------------------------------------------------------------------------
+   * 2. La app
+   * ---------------------------------------------------------------------------
+   */
 
   /** Las páginas de la app (las usan enlaces, redirecciones y el proxy). */
   routes: {
@@ -121,11 +124,12 @@ export const SITE = {
     api: {
       chat: "/api/chat",
       battle: "/api/battle",
-      speech: "/api/speech"
+      speech: "/api/speech",
+      /** Adonde vuelve el inicio de sesión (OAuth) de un conector MCP. */
+      mcpOAuthCallback: "/api/mcp/oauth/callback"
     }
   },
 
-  /** Modelos de IA. */
   ai: {
     /** "openrouter/free": OpenRouter elige un modelo gratuito disponible. */
     defaultModelId: "openrouter:openrouter/free",
@@ -160,7 +164,6 @@ export const SITE = {
     projectFilesBucket: "project-files"
   },
 
-  /** Límites del producto (largos, cantidades y tamaños). */
   limits: {
     chat: {
       /** El título automático: el inicio del primer mensaje. */
@@ -225,7 +228,6 @@ export const SITE = {
     }
   },
 
-  /** Modo voz y lectura en voz alta. */
   voice: {
     /** Idioma en el que hablas, si no eliges otro. */
     defaultLanguage: "es-CO",
@@ -243,9 +245,11 @@ export const SITE = {
     }
   },
 
-  // ---------------------------------------------------------------------------
-  // 3. SEO
-  // ---------------------------------------------------------------------------
+  /*
+   * ---------------------------------------------------------------------------
+   * 3. SEO
+   * ---------------------------------------------------------------------------
+   */
 
   seo: {
     title: "May-O — Tu asistente personal de IA",

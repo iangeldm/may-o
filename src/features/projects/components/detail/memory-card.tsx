@@ -11,10 +11,7 @@ import { type ActionResult } from "@/types/action-result"
 import { updateProjectMemory } from "../../actions/update-project-memory"
 import { PanelCard } from "./panel-card"
 
-/**
- * Lo que May-O recuerda del proyecto. Se escribe sola al conversar y se
- * puede corregir o borrar a mano.
- */
+/** Se escribe sola al conversar y se puede corregir a mano. */
 export function MemoryCard({
   projectId,
   memory,

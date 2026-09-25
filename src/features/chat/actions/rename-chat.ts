@@ -5,7 +5,6 @@ import { SITE } from "@/config/site"
 import { NO_SESSION, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 
-/** Cambia el nombre de una conversación del usuario. */
 export async function renameChat(
   chatId: string,
   title: string

@@ -1,6 +1,5 @@
 import "server-only"
 
-/** Lo que el prompt necesita de una skill. */
 export interface PromptSkill {
   name: string
   description: string
@@ -9,11 +8,8 @@ export interface PromptSkill {
 }
 
 /**
- * La parte del system prompt sobre skills.
- * - Las disponibles se listan con nombre y descripción; el modelo carga las
- *   instrucciones completas con la herramienta `load_skill` cuando le sirven
- *   (solo si el modelo usa herramientas: `canLoad`).
- * - La elegida con "/comando" va completa: hay que seguirla en este turno.
+ * Lista las disponibles (se cargan con `load_skill`) y pone completa la del
+ * "/comando".
  */
 export function buildSkillsPrompt(
   available: PromptSkill[],

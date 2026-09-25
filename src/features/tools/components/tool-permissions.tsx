@@ -7,10 +7,7 @@ import { revokeToolPermission } from "../actions/revoke-tool-permission"
 import { connectionKey, toolLabel } from "../libs/tool-names"
 import type { Connection, ToolPermission } from "../types"
 
-/**
- * "Permisos": las herramientas que la persona dejó permitidas siempre desde
- * el chat ("Sí, siempre"). Quitar una hace que vuelva a pedir permiso.
- */
+/** Quitar una hace que vuelva a pedir permiso. */
 export function ToolPermissions({
   permissions,
   connections

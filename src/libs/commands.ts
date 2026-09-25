@@ -15,10 +15,7 @@ export function parseCommand(
   return { command: match[1], rest: (match[2] ?? "").trim() }
 }
 
-/**
- * Lo que se está escribiendo como comando, para filtrar el menú: "/res" →
- * "res"; `null` si el texto no es solo "/algo" (sin espacio todavía).
- */
+/** "/res" → "res"; `null` si el texto no es solo "/algo". */
 export function commandQuery(text: string): string | null {
   const match = /^\/([a-z0-9-]*)$/.exec(text)
   return match ? match[1] : null

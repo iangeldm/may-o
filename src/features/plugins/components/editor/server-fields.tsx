@@ -7,7 +7,8 @@ import { Labeled, Segmented, TextInput } from "./inputs"
 const AUTH_OPTIONS: { value: DraftServer["auth"]; label: string }[] = [
   { value: "none", label: "Sin clave" },
   { value: "bearer", label: "Token" },
-  { value: "header", label: "Header" }
+  { value: "header", label: "Header" },
+  { value: "oauth", label: "Iniciar sesión" }
 ]
 
 interface ServerFieldsProps {
@@ -17,9 +18,8 @@ interface ServerFieldsProps {
 }
 
 /**
- * Un servidor MCP del plugin: nombre, dirección y autenticación. Si pide
- * clave: cómo se le pide a quien instale el plugin y la clave propia del
- * autor (privada, no se publica).
+ * Si pide clave: cómo se le pide a quien instale y la clave del autor (privada,
+ * no se publica).
  */
 export function ServerFields({
   server,
@@ -75,7 +75,7 @@ export function ServerFields({
         />
       </div>
 
-      {server.auth !== "none" && (
+      {(server.auth === "bearer" || server.auth === "header") && (
         <>
           {server.auth === "header" && (
             <Labeled label="Nombre del header">

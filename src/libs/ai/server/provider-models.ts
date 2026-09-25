@@ -58,9 +58,11 @@ function listForProvider(
   }
 }
 
-// ---------------------------------------------------------------------------
-// OpenRouter: su lista es pública (no necesita la clave).
-// ---------------------------------------------------------------------------
+/*
+ * ---------------------------------------------------------------------------
+ * OpenRouter: su lista es pública (no necesita la clave).
+ * ---------------------------------------------------------------------------
+ */
 
 interface OpenRouterModel {
   id: string
@@ -122,9 +124,11 @@ async function listOpenRouter(showPaidModels: boolean): Promise<ModelInfo[]> {
   return [DEFAULT_MODEL, ...models]
 }
 
-// ---------------------------------------------------------------------------
-// Anthropic: los Claude 3 y 3.5 no razonan; desde 3.7 sí.
-// ---------------------------------------------------------------------------
+/*
+ * ---------------------------------------------------------------------------
+ * Anthropic: los Claude 3 y 3.5 no razonan; desde 3.7 sí.
+ * ---------------------------------------------------------------------------
+ */
 
 async function listAnthropic(
   credential: ProviderCredential
@@ -158,9 +162,11 @@ async function listAnthropic(
   }))
 }
 
-// ---------------------------------------------------------------------------
-// Google: Gemini 2.5 en adelante razona.
-// ---------------------------------------------------------------------------
+/*
+ * ---------------------------------------------------------------------------
+ * Google: Gemini 2.5 en adelante razona.
+ * ---------------------------------------------------------------------------
+ */
 
 interface GoogleModel {
   name: string // "models/gemini-2.5-flash"
@@ -207,10 +213,12 @@ async function listGoogle(
     })
 }
 
-// ---------------------------------------------------------------------------
-// Compatibles con OpenAI. De OpenAI solo los de chat; solo esos ven
-// imágenes (4o, 4.1, 5, o-series) y razonan (o-series, gpt-5).
-// ---------------------------------------------------------------------------
+/*
+ * ---------------------------------------------------------------------------
+ * Compatibles con OpenAI. De OpenAI solo los de chat; solo esos ven
+ * imágenes (4o, 4.1, 5, o-series) y razonan (o-series, gpt-5).
+ * ---------------------------------------------------------------------------
+ */
 
 interface OpenAIModel {
   id: string
