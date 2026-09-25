@@ -1,5 +1,5 @@
+import { pulse, trackAudio } from "@/components/orb"
 import { SITE } from "@/config/site"
-import { pulse, trackAudio } from "@/features/may-o"
 import { canSpeak, getVoices } from "./browser-voices"
 import { toSpeechText } from "./speech-text"
 
@@ -8,7 +8,7 @@ import { toSpeechText } from "./speech-text"
  * o "elevenlabs:<id>"; los de la nube pasan por /api/speech.
  */
 
-export function isCloudVoice(voiceId: string): boolean {
+function isCloudVoice(voiceId: string): boolean {
   return voiceId.startsWith("openai:") || voiceId.startsWith("elevenlabs:")
 }
 
@@ -16,10 +16,7 @@ export function browserVoiceURI(voiceId: string): string {
   return voiceId.replace(/^browser:/, "")
 }
 
-/**
- * Lee una respuesta mientras se escribe: `add` pone en cola cada frase
- * completa y `finish` lee lo que falte. Nunca corta una frase.
- */
+/** `add` pone en cola cada frase completa y `finish` lee lo que falte. */
 export interface Speaker {
   /** Todo el texto recibido hasta ahora. */
   add: (text: string) => void

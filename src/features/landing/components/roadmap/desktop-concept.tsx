@@ -3,8 +3,8 @@
 import { useRef } from "react"
 import { ShieldCheckIcon } from "lucide-react"
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react"
+import { Orb } from "@/components/orb"
 import { SITE } from "@/config/site"
-import { Orb } from "@/features/may-o"
 import { useRevealCount } from "../../hooks/use-demo-progress"
 import { DESKTOP_CONCEPT } from "../../libs/content"
 

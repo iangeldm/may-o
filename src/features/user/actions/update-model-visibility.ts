@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
-import type { ActionResult } from "../types"
+import type { ActionResult } from "@/types/action-result"
 
 /** Muestra u oculta los modelos de pago de OpenRouter (el checkbox solo llega si está marcado). */
 export async function updateModelVisibility(

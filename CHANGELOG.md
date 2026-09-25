@@ -7,6 +7,78 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-09-25
+
+Conectores con inicio de sesión (Notion, Canva, Figma…), 13 extensiones
+oficiales con 46 skills profesionales, estados con color y un código más
+simple de leer.
+
+### Added
+
+- **Catálogo de conectores** con inicio de sesión (OAuth 2.1 del estándar MCP): Notion, Canva, Figma, Miro, Webflow, Linear, Asana, monday.com, Jira y Confluence, Todoist, Airtable, Vercel, Sentry, Stripe, PayPal e Intercom se conectan pulsando **Conectar** e iniciando sesión en el servicio, sin copiar claves; los tokens se renuevan solos y, si vencen, la conexión pide **Conectar** de nuevo. Gmail, Google Calendar, Drive, Docs y Sheets, y Slack, aparecen cuando el despliegue configura su cliente OAuth (`GOOGLE_MCP_CLIENT_ID`, `SLACK_MCP_CLIENT_ID`). GitHub y HubSpot con token, y Microsoft 365 y miles de apps más por Zapier. Los servidores propios y las extensiones también pueden usar `auth: oauth`.
+- 13 extensiones oficiales con 46 skills de nivel profesional, cada una con un método de trabajo real: **Marketing** (`/campana`, `/copy`, `/seo`, `/redes`), **Productividad** (`/prioridades`, `/acta`, `/correo`, `/resumen`), **Finanzas** (`/presupuesto`, `/analizar-finanzas`, `/flujo-caja`, `/evaluar-inversion`), **Ventas** (`/prospectar`, `/descubrimiento`, `/objeciones`, `/propuesta`), **Operaciones** (`/sop`, `/okr`, `/riesgos`, `/postmortem`), **Legal** (`/revisar-contrato`, `/lenguaje-claro`, `/privacidad`), **Diseño** (`/critica-ux`, `/ux-copy`, `/paleta`, `/brief`), **Ingeniería** (`/revisar-codigo`, `/depurar`, `/adr`, `/tests` + Context7), **Aprender** (`/explicar`, `/quiz`, `/plan-estudio`, `/tarjetas`), **Lector de PDF** (`/pdf-resumen`, `/pdf-datos`, `/pdf-preguntas`, `/comparar`), **Escritura** (`/corregir`, `/tono`, `/simplificar`), **Tutor de idiomas** (`/practicar`, `/gramatica`, `/vocabulario`) y **DeepWiki** (`/repo`). Nuevas categorías: Marketing, Ventas, Finanzas, Operaciones, Legal, Diseño y Documentos. Revisión en `/extensions/review` para administradores (el rol solo se cambia desde la base de datos).
+- Estados con color en todas partes: conectores (Conectada en verde, Falta iniciar sesión en ámbar, Con error en rojo, también en Descubrir), extensiones y skills instaladas (Instalada / Activa en verde, con el botón en check verde) y proveedores (Conectado en verde, No responde en rojo cuando su lista de modelos falla).
+- Cuadro de la página del proyecto igual al del chat: modelo, razonamiento, adjuntos, comandos `/` y dictado. Al enviar, se abre una conversación nueva dentro del proyecto con tu mensaje, tus archivos y el modelo elegido (antes era un cuadro rápido solo de texto).
+- Variables de entorno opcionales `GOOGLE_MCP_CLIENT_ID` / `_SECRET` y `SLACK_MCP_CLIENT_ID` / `_SECRET` (ver `.env.example` y el README).
+
+### Changed
+
+- Código más simple de leer: una base compartida (`src/components`, `src/libs`, `src/types`) y features que se usan entre sí solo por su puerta (`index.ts`, `server.ts` o una acción); cada pantalla envuelve su propio marco. Las piezas pequeñas de un solo uso viven dentro de su archivo, las acciones y rutas siguen los mismos pasos y los comentarios son más cortos. `pnpm lint` y un test hacen cumplir la regla; la guía está en `docs/arquitectura.md`. No cambia nada para quien usa la app.
+- `docs/arquitectura.md` y `AGENTS.md` reescritos más cortos: la regla de imports, qué hay en una feature, la plantilla de una acción y por dónde empezar a leer.
+
+### Fixed
+
+- Al volver de Descubrir a Mías ya no se abre sola la ventana de un conector que no pediste.
+- Descubrir → Conectores muestra como conectados los servicios que ya conectaste (antes Canva seguía pidiendo conectarse).
+
+### Security
+
+- Los tokens de inicio de sesión de los conectores (OAuth) se guardan en una tabla propia (`mcp_oauth`) con RLS, solo los lee el servidor y nunca vuelven al navegador. Las peticiones de OAuth pasan por la misma guarda de red (solo servidores públicos por https).
+- Los clientes OAuth de Google y Slack viven en variables de entorno del servidor, nunca en `NEXT_PUBLIC_`.
+
+## [0.4.0] - 2026-09-24
+
+May-O deja de solo conversar: proyectos con documentos y memoria,
+extensiones con skills y comandos `/`, y herramientas con conexiones MCP
+que piden permiso antes de cambiar algo.
+
+### Added
+
+- **Extensiones** en `/extensions`: un solo lugar para sumarle habilidades a May-O, con pestañas Skills · Conectores · Extensiones, un cambio Mías / Descubrir, buscador, filtros e instalación en un clic desde cada tarjeta. Una extensión reúne skills (instrucciones con comando `/` opcional) y, si quieres, servidores MCP; no ejecuta código.
+- **Crear extensiones** con un formulario (nombre, categoría, ícono, skills con instrucciones en Markdown y vista previa, servidores MCP con su autenticación) o escribiendo su código YAML; las dos pestañas muestran siempre lo mismo y validan en vivo en español. Al guardar queda **Privada** y funciona al instante en tu cuenta.
+- **Publicar** una extensión la envía a revisión; un administrador la aprueba (aparece en Descubrir) o la rechaza con una nota que ves en su página, con "Enviar de nuevo". Editar una publicada la vuelve privada hasta publicarla otra vez; quien la instaló conserva su versión.
+- La página de cada extensión muestra todo antes de instalar: **Contenido** (skills con sus instrucciones, servidores con su dirección) y **Código** (su YAML completo, con resaltado y botón para copiar). Instalar pide la clave de los servidores que la necesitan; desinstalar quita todo; si hay versión nueva aparece "Actualizar".
+- **Comandos con `/`** en el cuadro de texto: al escribir `/` aparece el menú de las skills de tus extensiones (flechas, Enter o Tab); el mensaje usa esa skill completa. Sin comando, la IA ve la lista de skills y carga la que le sirve.
+- **Conexiones MCP** en Mías → Conectores: conecta servidores remotos (sin clave, con token o con un header propio) y May-O usa sus herramientas. Al guardar se prueba la conexión; con dos servidores públicos sugeridos (DeepWiki y Context7). Los servidores de tus extensiones aparecen ahí con la marca "Extensión".
+- Tres extensiones oficiales: Escritura (`/corregir`, `/tono`), Tutor de idiomas (`/practicar`, `/gramatica`) y DeepWiki (`/repo` + su servidor MCP). Revisión en `/extensions/review` para administradores (el rol solo se cambia desde la base de datos).
+- Guías en `docs/`: extensiones, skills, conexiones y el formato (`plugins.md`), más el esquema en `/plugins/schema.json` para autocompletar en el editor.
+
+- **Herramientas**: con los modelos que las soportan, May-O puede leer una página web, consultar la fecha y la hora, buscar en los documentos del proyecto y guardar un dato en su memoria. Cada herramienta usada aparece en la respuesta con lo que envió y lo que recibió.
+- Las herramientas que pueden cambiar algo fuera del chat piden permiso antes, con **No / Sí, siempre / Sí** en la respuesta; al responder, la IA sigue sola. "Sí, siempre" se recuerda por herramienta y se quita en Conectores → **Permisos**. Cada conexión elige cuándo preguntar: solo si cambia algo (por defecto), siempre o nunca. En el modo voz solo se ofrecen las que no piden permiso.
+- Un mensaje escrito mientras la IA responde conserva su comando `/`, y espera si la respuesta quedó pidiendo un permiso.
+- El selector de modelos marca cuáles "Usan herramientas".
+
+- **Proyectos** en `/projects`: agrupan conversaciones que comparten instrucciones, documentos y memoria. Cada proyecto tiene su página con sus conversaciones, un acceso para empezar una nueva dentro de él y un panel con instrucciones, documentos y memoria editables.
+- Documentos del proyecto: sube PDF, Markdown, CSV, JSON o código (arrastrando o eligiendo, hasta 20 de 10 MB). May-O los lee en segundo plano, busca en ellos lo relacionado con cada mensaje y cita la fuente como [archivo · parte n]. La búsqueda es de texto completo y, si conectaste OpenAI o Google, también por significado.
+- Memoria del proyecto: tras la primera respuesta y luego cada 4, May-O anota decisiones, datos y pendientes, y los tiene presentes en todas las conversaciones del proyecto. Se puede corregir o borrar.
+- Los proyectos aparecen en el sidebar como ramas: la flecha despliega sus conversaciones, "+" abre una nueva dentro del proyecto y "⋯" lo renombra o lo elimina. Las conversaciones de un proyecto viven en su rama; abajo quedan las sueltas.
+- Arrastra una conversación sobre un proyecto para meterla en él (la rama se abre sola), o a la lista de conversaciones para sacarla. También con "Mover a proyecto" en el menú de cada conversación.
+- Cuadro rápido en la página del proyecto: escribe, pulsa Enter y se abre una conversación nueva dentro del proyecto con tu mensaje ya enviado.
+- Selector de proyecto arriba de la conversación, en cuanto tiene una respuesta: para meterla en un proyecto, cambiarla, sacarla o abrir su proyecto.
+- El nombre del proyecto junto a cada chat en el sidebar y la ruta "Proyecto › Chat" arriba de la conversación.
+
+### Changed
+
+- Código ordenado en tres capas: la base compartida (`src/components`, `src/libs`, `src/types`), las features (que ya no se importan entre sí) y los conectores (`src/connectors`) que las unen. `pnpm lint` hace cumplir la regla; la guía está en `docs/arquitectura.md`. No cambia nada para quien usa la app.
+- La batalla de modelos queda aislada: cada modelo responde solo con el reto, sin skills, herramientas, proyectos ni extensiones (un test lo revisa).
+- Auditoría del código: se borró lo que nadie usaba (componentes generados sin uso, el cliente de Supabase del navegador, `@streamdown/code`, exports sueltos), los diálogos de eliminar y renombrar son uno solo (`ConfirmDialog`, `RenameDialog`), la lógica del chat vive en `useConversation`, y las partes más enredadas (guardar conexiones y extensiones, errores de proveedores, la gráfica de la batalla, las conexiones MCP) se dividieron en pasos y piezas pequeñas. Guía para empezar en `docs/arquitectura.md`.
+
+### Security
+
+- May-O solo se conecta a servidores públicos por https (revisa también a qué IP apunta el nombre y no sigue redirecciones); las claves de las conexiones nunca vuelven al navegador.
+- La revisión de extensiones no se puede saltar. Cambiar el contenido de una extensión (incluso sin el editor) la devuelve a privada; el administrador solo aprueba la versión que revisó, e instalar vuelve a validar el manifiesto.
+- Todas las tablas nuevas (proyectos, documentos, skills, conexiones, extensiones y permisos) tienen RLS: cada persona solo ve y cambia lo suyo; el rol de administrador solo se cambia desde la base de datos.
+
 ## [0.3.0] - 2026-09-23
 
 Batalla de modelos: un mismo reto a varios modelos a la vez, con sus
@@ -149,7 +221,9 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/iangelmanuel/may-o/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/iangelmanuel/may-o/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/iangelmanuel/may-o/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/iangelmanuel/may-o/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/iangelmanuel/may-o/releases/tag/v0.1.0

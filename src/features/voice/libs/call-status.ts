@@ -1,10 +1,9 @@
-import type { OrbState } from "@/features/may-o"
+import type { OrbState } from "@/components/orb"
 
 export interface CallStatus {
   orb: OrbState
   label: string
   caption: string
-  /** Color de `caption`. */
   tone: "error" | "heard" | "muted"
 }
 

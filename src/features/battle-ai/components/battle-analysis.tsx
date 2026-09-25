@@ -1,4 +1,5 @@
-import { type ModelInfo, ModelMark, findModel } from "@/features/chat"
+import { ModelMark } from "@/components/models/model-mark"
+import { type ModelInfo, findModel } from "@/libs/ai/models"
 import { formatCost, formatTokens } from "@/libs/format"
 import { formatMs, formatSpeed, placements, winners } from "../libs/metrics"
 import { seriesColor } from "../libs/series"
@@ -13,11 +14,6 @@ interface BattleAnalysisProps {
   series: Record<string, SeriesPoint[]>
 }
 
-/**
- * Cómo terminó la ronda: el podio (orden de llegada, con la ventaja sobre
- * el primero), la gráfica de tokens y costo en el tiempo, y la tabla con
- * todas las cifras.
- */
 export function BattleAnalysis({
   models,
   run,

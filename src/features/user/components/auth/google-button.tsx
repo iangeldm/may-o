@@ -1,5 +1,5 @@
+import { SubmitButton } from "@/components/form/submit-button"
 import { signInWithGoogle } from "../../actions/sign-in-with-google"
-import { SubmitButton } from "../forms/submit-button"
 
 /** "Continuar con Google": un formulario que llama a la action. */
 export function GoogleButton() {

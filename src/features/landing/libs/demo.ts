@@ -1,4 +1,4 @@
-import type { OrbState } from "@/features/may-o"
+import type { OrbState } from "@/components/orb"
 import type { DemoStage } from "../types"
 import { DEMO_TIMELINE } from "./content"
 

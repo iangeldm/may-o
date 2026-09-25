@@ -1,14 +1,14 @@
 "use client"
 
-import type { Profile } from "@/features/user"
 import { useActionData } from "@/hooks/use-action-data"
+import { DEFAULT_MODEL, type ModelInfo } from "@/libs/ai/models"
+import type { Profile } from "@/types/profile"
 import { getModels } from "../actions/get-models"
-import { DEFAULT_MODEL, type ModelInfo } from "../libs/models"
 
 // Mientras cargan (o sin ninguno): el automático.
 const FALLBACK: ModelInfo[] = [DEFAULT_MODEL]
 
-/** Los modelos del usuario. Se vuelven a pedir al cambiar sus claves o los de pago. */
+/** Se vuelven a pedir al cambiar las claves o los de pago. */
 export function useModels(profile: Profile) {
   const modelsKey = [
     profile.showPaidModels,
@@ -20,5 +20,5 @@ export function useModels(profile: Profile) {
   const models = data?.models.length ? data.models : FALLBACK
   const failedProviders: string[] = data?.failed ?? []
 
-  return { models, failedProviders }
+  return { models, failedProviders, loading: data === null }
 }

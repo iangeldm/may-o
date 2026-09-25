@@ -2,14 +2,9 @@
 
 import { useState } from "react"
 import type { ChatStatus, FileUIPart } from "ai"
-import { ArrowUpIcon, PlusIcon } from "lucide-react"
+import { ArrowUpIcon, BookOpenIcon } from "lucide-react"
 import {
   PromptInput,
-  PromptInputActionAddAttachments,
-  PromptInputActionAddScreenshot,
-  PromptInputActionMenu,
-  PromptInputActionMenuContent,
-  PromptInputActionMenuTrigger,
   PromptInputBody,
   PromptInputFooter,
   PromptInputHeader,
@@ -21,15 +16,22 @@ import {
   usePromptInputController
 } from "@/components/ai-elements/prompt-input"
 import { SITE } from "@/config/site"
-import type { Effort } from "@/features/user"
+import type { SkillCommand } from "@/features/skills"
+import { getSkillCommands } from "@/features/skills/actions/get-skill-commands"
 import { VoiceControls } from "@/features/voice"
-import type { ModelInfo } from "../../libs/models"
+import { useActionData } from "@/hooks/use-action-data"
+import type { Effort } from "@/libs/ai/efforts"
+import type { ModelInfo } from "@/libs/ai/models"
+import { parseCommand } from "@/libs/commands"
+import { useCommandMenu } from "../../hooks/use-command-menu"
 import type { QueuedMessage } from "../../types"
-import { EffortPicker, ModelPicker } from "../models/model-picker"
 import { Attachments } from "./attachments"
+import { CommandMenu } from "./command-menu"
+import { ComposerTools } from "./composer-tools"
 import { MessageQueue } from "./message-queue"
 
 const { maxFiles, maxFileMb } = SITE.limits.attachments
+const NO_COMMANDS: SkillCommand[] = []
 
 // Errores de PromptInput traducidos.
 const FILE_ERRORS = {
@@ -51,16 +53,17 @@ interface ChatFormProps {
   /** Sin clave, enviar abre Proveedores. */
   needsKey: boolean
   onNeedKey: () => void
-  onSend: (text: string, files: FileUIPart[]) => void
+  /** `skillId`: la skill del "/comando" con que empieza el texto, si hay. */
+  onSend: (text: string, files: FileUIPart[], skillId?: string) => void
   onStop: () => void
   onListeningChange: (listening: boolean) => void
-  onStartCall: () => void
+  /** Sin él no hay botón de llamada (solo dictado). */
+  onStartCall?: () => void
 }
 
 /**
- * El cuadro para escribir (Prompt Input). El provider guarda el texto fuera
- * del formulario para que el dictado escriba en él. Si `onSubmit` lanza un
- * error, lo escrito no se borra.
+ * El cuadro para escribir. El provider guarda el texto fuera del formulario
+ * para que el dictado escriba en él.
  */
 export function ChatForm(props: ChatFormProps) {
   return (
@@ -89,8 +92,14 @@ function Composer({
 }: ChatFormProps) {
   const controller = usePromptInputController()
   const [notice, setNotice] = useState("")
+  const commands = useActionData(getSkillCommands).data ?? NO_COMMANDS
 
   const text = controller.textInput.value
+  const menu = useCommandMenu(text, commands, controller.textInput.setInput)
+  const command = parseCommand(text)
+  const skill = command
+    ? commands.find((item) => item.command === command.command)
+    : undefined
   const files = controller.attachments.files
   const isBusy = status === "submitted" || status === "streaming"
   const imagesBlocked =
@@ -105,7 +114,7 @@ function Composer({
     if (!canSend) throw new Error("Nada que enviar")
 
     setNotice("")
-    onSend(text.trim(), files)
+    onSend(text.trim(), files, skill?.id)
   }
 
   function addTranscript(transcript: string) {
@@ -122,100 +131,89 @@ function Composer({
         onRemove={onRemoveQueued}
       />
 
-      <PromptInput
-        onSubmit={handleSubmit}
-        accept={model.vision ? "image/*,application/pdf" : "application/pdf"}
-        multiple
-        maxFiles={maxFiles}
-        maxFileSize={maxFileMb * 1024 * 1024}
-        onError={(error) => setNotice(FILE_ERRORS[error.code])}
-      >
-        {files.length > 0 && (
-          <PromptInputHeader className="px-3 pt-3">
-            <Attachments />
-          </PromptInputHeader>
-        )}
-
-        <PromptInputBody>
-          <PromptInputTextarea
-            placeholder={placeholderFor(needsKey, isBusy)}
-            aria-label="Mensaje"
-            className="max-h-60 min-h-12 px-4 pt-3.5 pb-1 text-base md:text-base"
+      <div className="relative">
+        {menu.open && (
+          <CommandMenu
+            matches={menu.matches}
+            active={menu.active}
+            onChoose={menu.choose}
           />
-        </PromptInputBody>
-
-        {(notice || imagesBlocked) && (
-          <p
-            role="status"
-            className="w-full px-4 pb-1 text-xs font-medium text-warning"
-          >
-            {imagesBlocked
-              ? `${model.name} no ve imágenes. Quítalas o elige otro modelo.`
-              : notice}
-          </p>
         )}
+        <PromptInput
+          onSubmit={handleSubmit}
+          accept={model.vision ? "image/*,application/pdf" : "application/pdf"}
+          multiple
+          maxFiles={maxFiles}
+          maxFileSize={maxFileMb * 1024 * 1024}
+          onError={(error) => setNotice(FILE_ERRORS[error.code])}
+        >
+          {files.length > 0 && (
+            <PromptInputHeader className="px-3 pt-3">
+              <Attachments />
+            </PromptInputHeader>
+          )}
 
-        <PromptInputFooter className="p-2">
-          <PromptInputTools>
-            <PromptInputActionMenu>
-              <PromptInputActionMenuTrigger
-                aria-label="Adjuntar"
-                tooltip="Adjuntar"
-                className="text-muted-foreground"
-              >
-                <PlusIcon className="size-4" />
-              </PromptInputActionMenuTrigger>
-              <PromptInputActionMenuContent
-                side="top"
-                sideOffset={8}
-                className="w-60 rounded-xl"
-              >
-                <PromptInputActionAddAttachments
-                  label={model.vision ? "Imagen o PDF" : "Archivo PDF"}
-                />
-                {model.vision && (
-                  <PromptInputActionAddScreenshot label="Captura de pantalla" />
-                )}
-              </PromptInputActionMenuContent>
-            </PromptInputActionMenu>
+          <PromptInputBody>
+            <PromptInputTextarea
+              placeholder={placeholderFor(needsKey, isBusy)}
+              aria-label="Mensaje"
+              onKeyDown={menu.onKeyDown}
+              className="max-h-60 min-h-12 px-4 pt-3.5 pb-1 text-base md:text-base"
+            />
+          </PromptInputBody>
 
-            <ModelPicker
+          {skill && !menu.open && (
+            <p className="flex w-full items-center gap-1.5 px-4 pb-1 text-xs font-medium text-muted-foreground">
+              <BookOpenIcon className="size-3.5" />
+              Usará la skill “{skill.name}”
+            </p>
+          )}
+
+          {(notice || imagesBlocked) && (
+            <p
+              role="status"
+              className="w-full px-4 pb-1 text-xs font-medium text-warning"
+            >
+              {imagesBlocked
+                ? `${model.name} no ve imágenes. Quítalas o elige otro modelo.`
+                : notice}
+            </p>
+          )}
+
+          <PromptInputFooter className="p-2">
+            <ComposerTools
               models={models}
               failedProviders={failedProviders}
               model={model}
-              onChange={onModelChange}
+              onModelChange={onModelChange}
+              effort={effort}
+              onEffortChange={onEffortChange}
             />
-            {model.reasoning && (
-              <EffortPicker
-                effort={effort}
-                onChange={onEffortChange}
+
+            <PromptInputTools className="gap-0.5">
+              <VoiceControls
+                onTranscript={addTranscript}
+                onListeningChange={onListeningChange}
+                onStartCall={needsKey && onStartCall ? onNeedKey : onStartCall}
               />
-            )}
-          </PromptInputTools>
 
-          <PromptInputTools className="gap-0.5">
-            <VoiceControls
-              onTranscript={addTranscript}
-              onListeningChange={onListeningChange}
-              onStartCall={needsKey ? onNeedKey : onStartCall}
-            />
-
-            <PromptInputSubmit
-              status={status}
-              onStop={onStop}
-              disabled={!isBusy && !needsKey && !canSend}
-              aria-label={isBusy ? "Detener respuesta" : "Enviar"}
-              className="ml-1 size-9 rounded-full bg-foreground text-background hover:bg-foreground/85 disabled:opacity-25"
-            >
-              {isBusy ? (
-                <span className="size-3 rounded-[3px] bg-current" />
-              ) : (
-                <ArrowUpIcon className="size-4" />
-              )}
-            </PromptInputSubmit>
-          </PromptInputTools>
-        </PromptInputFooter>
-      </PromptInput>
+              <PromptInputSubmit
+                status={status}
+                onStop={onStop}
+                disabled={!isBusy && !needsKey && !canSend}
+                aria-label={isBusy ? "Detener respuesta" : "Enviar"}
+                className="ml-1 size-9 rounded-full bg-foreground text-background hover:bg-foreground/85 disabled:opacity-25"
+              >
+                {isBusy ? (
+                  <span className="size-3 rounded-md bg-current" />
+                ) : (
+                  <ArrowUpIcon className="size-4" />
+                )}
+              </PromptInputSubmit>
+            </PromptInputTools>
+          </PromptInputFooter>
+        </PromptInput>
+      </div>
     </div>
   )
 }
@@ -223,5 +221,5 @@ function Composer({
 function placeholderFor(needsKey: boolean, isBusy: boolean): string {
   if (needsKey) return "Conecta un proveedor de IA para empezar…"
   if (isBusy) return "Escribe el siguiente mensaje; esperará su turno…"
-  return "Pregunta lo que quieras…"
+  return "Pregunta lo que quieras o escribe / para usar una skill…"
 }

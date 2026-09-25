@@ -1,5 +1,6 @@
 import { XIcon } from "lucide-react"
-import { type ModelInfo, ModelMark, findModel } from "@/features/chat"
+import { ModelMark } from "@/components/models/model-mark"
+import { type ModelInfo, findModel } from "@/libs/ai/models"
 
 interface ModelChipsProps {
   models: ModelInfo[]
@@ -8,7 +9,6 @@ interface ModelChipsProps {
   disabled: boolean
 }
 
-/** Los modelos elegidos para la batalla, cada uno con su "x" para quitarlo. */
 export function ModelChips({
   models,
   selected,

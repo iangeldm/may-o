@@ -1,5 +1,5 @@
 import { SITE } from "@/config/site"
-import type { ModelInfo } from "@/features/chat"
+import type { ModelInfo } from "@/libs/ai/models"
 import { AddModelsButton } from "./add-models-button"
 import { AdvancedInstructions } from "./advanced-instructions"
 import { ModelChips } from "./model-chips"

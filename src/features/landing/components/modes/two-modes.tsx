@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useRef, useState, useSyncExternalStore } from "react"
 import {
   type MotionValue,
   motion,
@@ -9,9 +9,8 @@ import {
   useReducedMotion,
   useScroll
 } from "motion/react"
-import { Orb } from "@/features/may-o"
+import { Orb } from "@/components/orb"
 import { useDemoStage } from "../../hooks/use-demo-progress"
-import { useMediaQuery } from "../../hooks/use-media-query"
 import { ORB_BY_STAGE } from "../../libs/demo"
 import type { DemoStage } from "../../types"
 import { ChatDemo } from "./chat-demo"
@@ -28,8 +27,8 @@ const CAPTION: Record<DemoStage, string> = {
 }
 
 /**
- * "Escríbele o háblale": en escritorio queda fija mientras el scroll mueve la
- * demo del chat y de la llamada. En móvil cada panel se anima solo.
+ * En escritorio queda fija mientras el scroll mueve la demo; en móvil cada
+ * panel se anima solo.
  */
 export function TwoModes() {
   const desktop = useMediaQuery("(min-width: 1024px)")
@@ -187,5 +186,18 @@ function StackedPanel({ kind }: { kind: "chat" | "voice" }) {
         />
       )}
     </div>
+  )
+}
+
+/** ¿Se cumple la media query? En el servidor, `false` (versión móvil). */
+function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const media = window.matchMedia(query)
+      media.addEventListener("change", onChange)
+      return () => media.removeEventListener("change", onChange)
+    },
+    () => window.matchMedia(query).matches,
+    () => false
   )
 }

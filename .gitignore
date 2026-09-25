@@ -49,3 +49,6 @@ next-env.d.ts
 /.claude/scheduled_tasks.lock
 /.claude/agents/
 /.claude/skills/
+
+# guías internas de administración (no se publican)
+/docs/admin/

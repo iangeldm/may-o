@@ -1,5 +1,5 @@
 import { RotateCcwIcon, TriangleAlertIcon } from "lucide-react"
-import { Markdown } from "@/features/chat"
+import { Markdown } from "@/components/markdown"
 import { type CodeBlocks, buildPreview } from "../libs/preview"
 import { withScrollBridge } from "../libs/scroll-sync"
 import type { LaneStatus, LaneView } from "../types"
@@ -17,11 +17,8 @@ interface LaneContentProps {
 }
 
 /**
- * Lo que se ve de un modelo, sin marcos propios: su página (iframe con
- * `sandbox="allow-scripts"`: corre pero no puede leer la app), su código o la
- * respuesta completa. Si falló sin escribir, el motivo al centro y
- * Reintentar; si falló a la mitad o puede estar incompleta, lo escrito se
- * conserva con un aviso encima.
+ * Iframe con `sandbox="allow-scripts"`: la página del modelo corre pero no
+ * puede leer la app.
  */
 export function LaneContent({
   view,

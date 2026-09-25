@@ -15,15 +15,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
+import type { Profile } from "@/types/profile"
 import { signOut } from "../actions/sign-out"
 import { SettingsDialog } from "../components/settings/settings-dialog"
-import type { ModelOption, Profile, SettingsTab } from "../types"
+import type { ModelOption, SettingsTab } from "../types"
 
 interface UserMenuProps {
   profile: Profile
   models: ModelOption[]
   settingsTab: SettingsTab | null
   onSettingsTabChange: (tab: SettingsTab | null) => void
+  failedProviders: string[]
 }
 
 /** El usuario al pie del sidebar: menú y modal de configuración (la pestaña la controla el chat). */
@@ -31,7 +33,8 @@ export function UserMenu({
   profile,
   models,
   settingsTab,
-  onSettingsTabChange
+  onSettingsTabChange,
+  failedProviders
 }: UserMenuProps) {
   const name = profile.fullName || profile.email
 
@@ -85,6 +88,7 @@ export function UserMenu({
         onTabChange={onSettingsTabChange}
         profile={profile}
         models={models}
+        failedProviders={failedProviders}
       />
     </>
   )

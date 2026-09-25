@@ -1,16 +1,15 @@
 "use client"
 
 import { useState } from "react"
-import Image from "next/image"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { FileTextIcon, LoaderCircleIcon } from "lucide-react"
+import { LoaderCircleIcon } from "lucide-react"
+import { FormMessage } from "@/components/form/form-message"
 import { SITE } from "@/config/site"
 import { deleteChats } from "@/features/chat/actions/delete-chats"
 import { useActionData } from "@/hooks/use-action-data"
+import type { ActionResult } from "@/types/action-result"
 import { getSentFiles } from "../../actions/get-sent-files"
-import type { ActionResult } from "../../types"
-import { FormMessage } from "../forms/form-message"
+import { SentDocuments, SentImages } from "./sent-files"
 import { TabSection } from "./tab-section"
 import { TabEmpty, TabLoading } from "./tab-status"
 
@@ -56,28 +55,7 @@ export function DataTab() {
         ) : images.length === 0 ? (
           <TabEmpty>Aún no has enviado imágenes.</TabEmpty>
         ) : (
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {images.map((file, index) => (
-              <li key={`${file.url}-${index}`}>
-                <a
-                  href={file.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={`${file.filename} · ${file.chatTitle}`}
-                  className="block overflow-hidden rounded-xl bg-sidebar transition-opacity hover:opacity-85"
-                >
-                  <Image
-                    src={file.url}
-                    alt={file.filename}
-                    width={160}
-                    height={160}
-                    unoptimized
-                    className="aspect-square w-full object-cover"
-                  />
-                </a>
-              </li>
-            ))}
-          </ul>
+          <SentImages files={images} />
         )}
       </TabSection>
 
@@ -87,30 +65,7 @@ export function DataTab() {
         ) : documents.length === 0 ? (
           <TabEmpty>Aún no has enviado documentos.</TabEmpty>
         ) : (
-          <ul className="flex flex-col gap-1">
-            {documents.map((file, index) => (
-              <li
-                key={`${file.url}-${index}`}
-                className="flex items-center gap-3 rounded-xl bg-sidebar p-3"
-              >
-                <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
-                <a
-                  href={file.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="min-w-0 flex-1 truncate text-sm font-medium hover:underline"
-                >
-                  {file.filename}
-                </a>
-                <Link
-                  href={`${SITE.routes.chat}/${file.chatId}`}
-                  className="max-w-40 shrink-0 truncate text-xs text-muted-foreground hover:text-foreground"
-                >
-                  {file.chatTitle}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <SentDocuments files={documents} />
         )}
       </TabSection>
 

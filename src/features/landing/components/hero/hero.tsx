@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react"
 import { motion, useScroll, useTransform } from "motion/react"
+import { Orb } from "@/components/orb"
 import { SITE } from "@/config/site"
-import { Orb } from "@/features/may-o"
 import { ChatCta } from "../chat-cta"
 import { OrbField } from "./orb-field"
 

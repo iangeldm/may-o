@@ -1,9 +1,9 @@
 "use server"
 
-import { getProfile } from "@/features/user/actions/get-profile"
-import { getProviderCredentials } from "@/features/user/libs/provider-credentials"
-import type { ModelInfo } from "../libs/models"
-import { listModels } from "../libs/provider-models"
+import type { ModelInfo } from "@/libs/ai/models"
+import { getProviderCredentials } from "@/libs/ai/server/credentials"
+import { listModels } from "@/libs/ai/server/provider-models"
+import { getProfile } from "@/libs/profile"
 
 /** Los modelos de todas las claves del usuario. `failed`: proveedores que no respondieron. */
 export async function getModels(): Promise<{

@@ -5,7 +5,6 @@ import type { FileUIPart } from "ai"
 import { FileTextIcon, XIcon } from "lucide-react"
 import { usePromptInputAttachments } from "@/components/ai-elements/prompt-input"
 
-/** Los adjuntos que aún no se envían, con su botón para quitarlos. */
 export function Attachments() {
   const attachments = usePromptInputAttachments()
 

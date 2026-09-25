@@ -1,15 +1,10 @@
-import { getProfile } from "@/features/user/actions/get-profile"
-import { getProviderCredentials } from "@/features/user/libs/provider-credentials"
-import {
-  speechErrorMessage,
-  synthesize
-} from "@/features/voice/libs/cloud-voices"
+import { speechErrorMessage, synthesize } from "@/features/voice/server"
+import { getProviderCredentials } from "@/libs/ai/server/credentials"
+import { getProfile } from "@/libs/profile"
 
-/**
- * Convierte texto en audio mp3 con una voz de la nube ("openai:nova").
- * El id de la voz va en la URL del proveedor: solo letras, números, _ y -.
- */
+/** El id de la voz va en la URL del proveedor: solo letras, números, _ y -. */
 export async function POST(request: Request) {
+  // 1. Quién pide y qué voz.
   const profile = await getProfile()
   if (!profile) {
     return new Response("Inicia sesión para usar las voces.", { status: 401 })
@@ -22,6 +17,7 @@ export async function POST(request: Request) {
     return new Response("Falta la voz o el texto.", { status: 400 })
   }
 
+  // 2. La clave de ese proveedor de voces.
   const credentials = await getProviderCredentials()
   const credential = credentials.find(
     (item) =>
@@ -34,6 +30,7 @@ export async function POST(request: Request) {
     })
   }
 
+  // 3. El audio, tal cual llega del proveedor.
   const audio = await synthesize(credential, voiceId, text)
   if (!audio.ok || !audio.body) {
     return new Response(speechErrorMessage(audio.status), { status: 502 })

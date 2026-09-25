@@ -1,13 +1,13 @@
 "use client"
 
 import { useActionState } from "react"
+import { Field } from "@/components/form/field"
+import { FormMessage } from "@/components/form/form-message"
+import { SubmitButton } from "@/components/form/submit-button"
 import { SITE } from "@/config/site"
+import type { Profile } from "@/types/profile"
 import { updateName } from "../../actions/update-name"
 import { updateUsername } from "../../actions/update-username"
-import type { Profile } from "../../types"
-import { Field } from "../forms/field"
-import { FormMessage } from "../forms/form-message"
-import { SubmitButton } from "../forms/submit-button"
 import { TabSection } from "./tab-section"
 import { ThemeTabs } from "./theme-tabs"
 

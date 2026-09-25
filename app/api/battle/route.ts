@@ -1,43 +1,39 @@
 import { streamText } from "ai"
 import { SITE } from "@/config/site"
+import type { BattleMessage } from "@/features/battle-ai"
 import {
   INSTRUCTIONS_MAX_LENGTH,
-  buildInstructions
-} from "@/features/battle-ai/libs/instructions"
-import { tokensPerSecond } from "@/features/battle-ai/libs/metrics"
-import type { BattleMessage } from "@/features/battle-ai/types"
-import { recordUsage } from "@/features/chat/actions/record-usage"
-import { toFriendlyError } from "@/features/chat/libs/friendly-error"
+  buildInstructions,
+  tokensPerSecond
+} from "@/features/battle-ai/server"
+import {
+  availableProviders,
+  findProvider,
+  parseModelId
+} from "@/libs/ai/providers"
+import { getProviderCredentials } from "@/libs/ai/server/credentials"
+import { toFriendlyError } from "@/libs/ai/server/friendly-error"
 import {
   createCostMeter,
   createLanguageModel
-} from "@/features/chat/libs/language-model"
-import { availableProviders, findProvider, parseModelId } from "@/features/user"
-import { getProfile } from "@/features/user/actions/get-profile"
-import { getProviderCredentials } from "@/features/user/libs/provider-credentials"
+} from "@/libs/ai/server/language-model"
+import { recordUsage } from "@/libs/ai/server/record-usage"
+import { getProfile } from "@/libs/profile"
 
 // Hasta 60 s por respuesta. Next.js exige aquí un número escrito, no `SITE`.
 export const maxDuration = 60
 
-/** Lo que manda cada carril de la batalla. */
 interface BattleRequest {
   /** "<proveedor>:<modelo>". */
   model: string
   prompt: string
   webMode?: boolean
-  /** Instrucciones avanzadas (vacío = las de siempre). */
   instructions?: string
 }
 
-/**
- * Responde el prompt de una batalla con un modelo, sin guardar conversación.
- * Al terminar manda el uso, el costo y los tokens por segundo (medidos aquí,
- * desde el primer token). Si el navegador corta (Detener), se corta también
- * la petición al proveedor. Sin reintentos automáticos: gastarían el cupo
- * gratis (cada uno cuenta) y falsearían el tiempo; para eso está Reintentar. Los tiempos de cada fase los mide la card en vivo.
- * El uso cuenta en la pestaña Uso.
- */
+/** Una batalla con un modelo, sin guardar. Mide aquí los tokens por segundo. */
 export async function POST(request: Request) {
+  // 1. Quién pide y qué pide.
   const profile = await getProfile()
   if (!profile) {
     return new Response("Inicia sesión para usar la batalla.", { status: 401 })
@@ -56,6 +52,7 @@ export async function POST(request: Request) {
     })
   }
 
+  // 2. La clave del proveedor del modelo elegido.
   const { source, modelId } = parseModelId(model)
   const credentials = await getProviderCredentials()
   const credential = credentials.find((item) => item.provider === source)
@@ -68,6 +65,10 @@ export async function POST(request: Request) {
     )
   }
 
+  /*
+   * 3. Responder en streaming. Sin reintentos automáticos: gastarían el cupo
+   * gratis y falsearían el tiempo (para eso está Reintentar en la card).
+   */
   let firstTokenAt: number | null = null
   const cost = createCostMeter(source, model)
 
@@ -101,6 +102,7 @@ export async function POST(request: Request) {
         }
       }
     },
+    // Lo que se cortó con Detener no cuenta en Uso.
     onFinish: async ({ responseMessage, isAborted }) => {
       if (!isAborted) await recordUsage(model, responseMessage.metadata)
     },

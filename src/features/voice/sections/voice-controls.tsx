@@ -5,7 +5,7 @@ import { SpeechInput } from "@/components/ai-elements/speech-input"
 import { MicPicker } from "../components/mic-picker"
 import { useVoiceSetting } from "../hooks/use-voice-setting"
 
-/** Dictar, hablar con la IA y elegir micrófono, en un solo grupo. */
+/** Sin `onStartCall` no hay botón de llamada (solo dictado). */
 export function VoiceControls({
   onTranscript,
   onListeningChange,
@@ -13,7 +13,7 @@ export function VoiceControls({
 }: {
   onTranscript: (text: string) => void
   onListeningChange: (listening: boolean) => void
-  onStartCall: () => void
+  onStartCall?: () => void
 }) {
   const [micId, setMicId] = useVoiceSetting("mic")
   const [language] = useVoiceSetting("language")
@@ -32,15 +32,17 @@ export function VoiceControls({
         onTranscriptionChange={onTranscript}
         onListeningChange={onListeningChange}
       />
-      <button
-        type="button"
-        onClick={onStartCall}
-        aria-label="Hablar con la IA"
-        title="Modo voz: habla con la IA y te responde en voz alta"
-        className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-      >
-        <AudioLinesIcon className="size-4" />
-      </button>
+      {onStartCall && (
+        <button
+          type="button"
+          onClick={onStartCall}
+          aria-label="Hablar con la IA"
+          title="Modo voz: habla con la IA y te responde en voz alta"
+          className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+        >
+          <AudioLinesIcon className="size-4" />
+        </button>
+      )}
       <MicPicker
         value={micId}
         onChange={setMicId}

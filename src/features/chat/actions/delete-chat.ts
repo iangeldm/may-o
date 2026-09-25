@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
-import type { ActionResult } from "@/features/user"
 import { NO_SESSION, getSession } from "@/libs/supabase/session"
+import type { ActionResult } from "@/types/action-result"
 import { deleteAttachments } from "../libs/attachments"
 
 /** Borra una conversación con sus adjuntos (los mensajes se borran en cascada). */

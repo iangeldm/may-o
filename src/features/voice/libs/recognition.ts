@@ -42,8 +42,7 @@ function toWords(text: string): string[] {
 }
 
 /**
- * ¿Eres tú o el eco de la IA? Eres tú si dices sobre todo palabras que ella
- * no dijo, o una palabra como "para" o "espera".
+ * Eres tú si dices sobre todo palabras que ella no dijo, o "para" / "espera".
  */
 export function isUserTalking(heard: string, answer: string): boolean {
   const words = toWords(heard)

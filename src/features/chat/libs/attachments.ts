@@ -63,7 +63,6 @@ export async function signAttachments(
   )
 }
 
-/** Borra los adjuntos de un chat. */
 export async function deleteAttachments(
   userId: string,
   chatId: string

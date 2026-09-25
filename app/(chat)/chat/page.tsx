@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { Chat, getChats } from "@/features/chat"
-import { getProfile } from "@/features/user"
+import { Chat } from "@/features/chat"
+import { loadShell } from "@/features/chat/server"
+import { getProject } from "@/features/projects"
 import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({
@@ -10,18 +11,27 @@ export const metadata = buildMetadata({
   noindex: true
 })
 
-// Conversación nueva: se guarda al llegar la primera respuesta.
-export default async function NewChatPage() {
-  const profile = await getProfile()
-  if (!profile) redirect(SITE.routes.signIn)
+/*
+ * Conversación nueva: se guarda al llegar la primera respuesta.
+ * Con ?project=<id> nace dentro de ese proyecto (y, si se empezó en la página
+ * del proyecto, envía ese primer mensaje).
+ */
+export default async function NewChatPage({
+  searchParams
+}: {
+  searchParams: Promise<{ project?: string }>
+}) {
+  const shell = await loadShell()
+  if (!shell) redirect(SITE.routes.signIn)
 
-  const chats = await getChats()
+  const { project: projectId } = await searchParams
+  const project = projectId ? await getProject(projectId) : null
 
   return (
     <Chat
+      shell={shell}
       initialMessages={[]}
-      chats={chats}
-      profile={profile}
+      project={project && { id: project.id, name: project.name }}
     />
   )
 }

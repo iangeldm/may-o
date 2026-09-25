@@ -3,12 +3,11 @@ export interface Timeline {
   startedAt: number
   /** Primer token de razonamiento (`null` si el modelo no razonó). */
   reasoningAt: number | null
-  /** Primera palabra de la respuesta. */
   textAt: number | null
   finishedAt: number | null
 }
 
-export type Phase = "waiting" | "reasoning" | "responding" | "finished"
+type Phase = "waiting" | "reasoning" | "responding" | "finished"
 
 /** Cuánto duró cada fase hasta `now` (o hasta el final, si ya terminó). */
 export interface Phases {
@@ -22,14 +21,13 @@ export interface Phases {
   firstTokenMs: number | null
 }
 
-/** Una respuesta que empieza ahora. */
 export function startTimeline(now: number): Timeline {
   return { startedAt: now, reasoningAt: null, textAt: null, finishedAt: null }
 }
 
 /**
- * Marca lo que acaba de pasar: el primer razonamiento, la primera palabra o
- * el final. Cada marca se pone una sola vez.
+ * Marca el primer razonamiento, la primera palabra o el final; cada marca una
+ * sola vez.
  */
 export function advanceTimeline(
   timeline: Timeline,
@@ -46,7 +44,6 @@ export function advanceTimeline(
   }
 }
 
-/** Las fases de una respuesta vistas en `now`. */
 export function measurePhases(timeline: Timeline, now: number): Phases {
   const end = timeline.finishedAt ?? now
   const { startedAt, reasoningAt, textAt } = timeline

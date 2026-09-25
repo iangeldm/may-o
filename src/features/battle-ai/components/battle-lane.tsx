@@ -2,7 +2,7 @@
 
 import { type Ref, useEffect, useEffectEvent } from "react"
 import type { Chat } from "@ai-sdk/react"
-import type { ModelInfo } from "@/features/chat"
+import type { ModelInfo } from "@/libs/ai/models"
 import { useBattleLane } from "../hooks/use-battle-lane"
 import { estimateTokens } from "../libs/metrics"
 import type { BattleMessage, LaneResult, LaneView, MetricKey } from "../types"
@@ -24,8 +24,7 @@ interface BattleLaneProps {
 }
 
 /**
- * Un modelo en la ronda: sigue su chat, calcula las cifras en vivo (con `~`
- * mientras escribe) y le cuenta su resultado a la batalla.
+ * Un modelo en la ronda: sigue su chat y le cuenta su resultado a la batalla.
  */
 export function BattleLane({
   model,

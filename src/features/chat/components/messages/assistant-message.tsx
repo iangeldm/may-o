@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import type { FileUIPart } from "ai"
+import { type FileUIPart, isToolUIPart } from "ai"
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -32,13 +32,14 @@ import {
   TaskItemFile,
   TaskTrigger
 } from "@/components/ai-elements/task"
-import { Orb } from "@/features/may-o"
+import { Markdown } from "@/components/markdown"
+import { ModelMark } from "@/components/models/model-mark"
+import { Orb } from "@/components/orb"
+import { ToolCall } from "@/features/tools"
 import type { ReadAloud } from "@/features/voice"
-import { messageText } from "../../libs/messages"
-import type { ModelInfo } from "../../libs/models"
+import { messageText } from "@/libs/ai/messages"
+import type { ModelInfo } from "@/libs/ai/models"
 import type { ChatMessage } from "../../types"
-import { ModelMark } from "../models/model-mark"
-import { Markdown } from "./markdown"
 
 interface AssistantMessageProps {
   message: ChatMessage
@@ -46,16 +47,18 @@ interface AssistantMessageProps {
   files: FileUIPart[]
   isWriting: boolean
   onRegenerate?: () => void
+  onToolApproval?: (approvalId: string, approved: boolean) => void
   readAloud: ReadAloud
 }
 
-/** Respuesta de la IA: firma, archivos leídos, razonamiento, texto, fuentes y botones. */
+/** Respuesta de la IA: firma, archivos leídos, razonamiento, herramientas, texto, fuentes y botones. */
 export function AssistantMessage({
   message,
   model,
   files,
   isWriting,
   onRegenerate,
+  onToolApproval,
   readAloud
 }: AssistantMessageProps) {
   const speaking = readAloud.speakingId === message.id
@@ -87,6 +90,15 @@ export function AssistantMessage({
                 key={index}
                 text={part.text}
                 isThinking={part.state === "streaming"}
+              />
+            )
+          }
+          if (isToolUIPart(part)) {
+            return (
+              <ToolCall
+                key={part.toolCallId}
+                part={part}
+                onApproval={onToolApproval}
               />
             )
           }
@@ -154,7 +166,7 @@ export function AssistantMessage({
   )
 }
 
-export function Signature({ model }: { model: ModelInfo }) {
+function Signature({ model }: { model: ModelInfo }) {
   return (
     <p className="flex items-center gap-2 text-sm">
       <ModelMark

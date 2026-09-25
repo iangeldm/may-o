@@ -4,7 +4,7 @@ import {
   PaperclipIcon,
   ShuffleIcon
 } from "lucide-react"
-import { Orb } from "@/features/may-o"
+import { Orb } from "@/components/orb"
 
 // Piezas de la app en pequeño para cada momento (ilustraciones, no se usan).
 

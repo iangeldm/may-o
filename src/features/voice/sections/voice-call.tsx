@@ -8,7 +8,7 @@ import {
   RotateCcwIcon,
   SquareIcon
 } from "lucide-react"
-import { Orb } from "@/features/may-o"
+import { Orb } from "@/components/orb"
 import { CallOptions } from "../components/call-options"
 import { useAnswerSpeaker } from "../hooks/use-answer-speaker"
 import { useListening } from "../hooks/use-listening"
@@ -24,7 +24,6 @@ const CAPTION_TONES = {
 }
 
 interface VoiceCallProps {
-  /** La IA está respondiendo. */
   busy: boolean
   /** La última respuesta (se lee mientras se escribe). */
   answer?: { id: string; text: string }
@@ -35,8 +34,7 @@ interface VoiceCallProps {
 }
 
 /**
- * El modo voz: un panel en lugar del cuadro de texto. Hablas, la IA responde
- * en voz alta y vuelve a escucharte; si hablas mientras responde, se calla.
+ * Un panel en lugar del cuadro de texto. Si hablas mientras responde, se calla.
  */
 export function VoiceCall({
   busy,

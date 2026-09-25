@@ -10,7 +10,7 @@ import {
   ShuffleIcon
 } from "lucide-react"
 import type { MotionValue } from "motion/react"
-import { Orb } from "@/features/may-o"
+import { Orb } from "@/components/orb"
 import { cn } from "@/libs/utils"
 import { useDemoStage, useRevealCount } from "../../hooks/use-demo-progress"
 import { DEMO, DEMO_TIMELINE } from "../../libs/content"

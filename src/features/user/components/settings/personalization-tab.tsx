@@ -1,13 +1,14 @@
 "use client"
 
 import { useActionState } from "react"
+import { Field } from "@/components/form/field"
+import { FormMessage } from "@/components/form/form-message"
+import { SubmitButton } from "@/components/form/submit-button"
 import { SITE } from "@/config/site"
+import { EFFORTS } from "@/libs/ai/efforts"
+import type { Profile } from "@/types/profile"
 import { updatePreferences } from "../../actions/update-preferences"
-import { EFFORTS } from "../../libs/efforts"
-import type { ModelOption, Profile } from "../../types"
-import { Field } from "../forms/field"
-import { FormMessage } from "../forms/form-message"
-import { SubmitButton } from "../forms/submit-button"
+import type { ModelOption } from "../../types"
 import { TabSection } from "./tab-section"
 
 /** Personalización: sobre ti, instrucciones y los valores por defecto del chat. */

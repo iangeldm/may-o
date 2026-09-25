@@ -1,14 +1,7 @@
-// Lo que `app/` y otras features pueden usar del chat.
-export { Chat } from "./sections/chat"
+// Lo que `app/` y otras features usan del chat.
 export { AppShell, type Shell } from "./sections/app-shell"
+export { Chat } from "./sections/chat"
+export { ChatStarter } from "./sections/chat-starter"
 export { getChat } from "./actions/get-chat"
-export { getChats } from "./actions/get-chats"
 export { getMessages } from "./actions/get-messages"
-export { Markdown } from "./components/messages/markdown"
-export { ModelList } from "./components/models/model-list"
-export { ModelMark } from "./components/models/model-mark"
-export { useModels } from "./hooks/use-models"
-export { messageText } from "./libs/messages"
-export { findModel } from "./libs/models"
-export type { ModelInfo } from "./libs/models"
-export type { ChatSummary } from "./types"
+export type { ChatMessage, ChatProject, ChatSummary, ShellData } from "./types"

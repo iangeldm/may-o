@@ -25,8 +25,8 @@ const HIGHER_WINS: MetricKey[] = ["tokensPerSecond"]
 const KEYS: MetricKey[] = ["firstTokenMs", "totalMs", "tokensPerSecond", "cost"]
 
 /**
- * El modelo que gana cada métrica, solo entre los que terminaron bien. Con
- * un solo modelo terminado, o con un empate en el mejor valor, no hay ganador.
+ * Ganador de cada métrica entre los que terminaron bien. Con un solo modelo o
+ * con empate, no hay ganador.
  */
 export function winners(
   results: LaneResult[]
@@ -62,8 +62,7 @@ export function formatSpeed(tokensPerSecond: number | null): string {
 }
 
 /**
- * El puesto de cada modelo que terminó bien, por tiempo total (1 = el más
- * rápido). Los que fallaron o siguen corriendo no tienen puesto.
+ * Puesto por tiempo total (1 = el más rápido), solo de los que terminaron bien.
  */
 export function placements(results: LaneResult[]): Record<string, number> {
   const ranked = results

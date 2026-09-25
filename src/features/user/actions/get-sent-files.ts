@@ -6,10 +6,7 @@ import type { SentFile } from "../types"
 
 const { bucket, prefix: PREFIX, signedUrlSeconds } = SITE.storage
 
-/**
- * Imágenes y documentos enviados, del más nuevo al más viejo, con URL firmada.
- * Filtra con `contains` sobre `parts` (jsonb) y firma todo en una llamada.
- */
+/** Filtra con `contains` sobre `parts` (jsonb) y firma todo en una llamada. */
 export async function getSentFiles(): Promise<SentFile[]> {
   const { supabase, user } = await getSession()
   if (!user) return []

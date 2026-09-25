@@ -1,0 +1,23 @@
+# Plugin oficial de ejemplo (también está cargado en la base de datos).
+# Muestra un servidor MCP público (sin clave) junto a una skill que lo usa.
+name: DeepWiki
+slug: deepwiki
+version: 1.0.0
+description: Pregunta por cualquier repositorio público de GitHub y lee su documentación.
+category: programacion
+icon: code
+
+skills:
+  - name: Explorar repositorio
+    command: repo
+    description: Explica cómo funciona un repositorio de GitHub usando DeepWiki.
+    instructions: |
+      La persona quiere entender un repositorio público de GitHub (formato dueño/repo).
+      - Usa las herramientas de DeepWiki: primero la estructura, luego lo que haga falta.
+      - Explica la arquitectura, las piezas principales y dónde empezar a leer.
+      - Cita las secciones de la wiki que usaste.
+
+mcp:
+  - name: DeepWiki
+    url: https://mcp.deepwiki.com/mcp
+    auth: none

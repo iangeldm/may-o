@@ -1,5 +1,5 @@
 import type { Ref } from "react"
-import { type ModelInfo, findModel } from "@/features/chat"
+import { type ModelInfo, findModel } from "@/libs/ai/models"
 import { placements, winners } from "../libs/metrics"
 import { seriesColor } from "../libs/series"
 import type {
@@ -13,7 +13,6 @@ import { BattleAnalysis } from "./battle-analysis"
 import { BattleLane } from "./battle-lane"
 import { LaneCard } from "./lane-card"
 import { ResultsToolbar } from "./results-toolbar"
-import { RoundHeader } from "./round-header"
 
 interface BattleResultsProps {
   models: ModelInfo[]
@@ -34,11 +33,6 @@ interface BattleResultsProps {
   onRetry: (modelId: string) => void
 }
 
-/**
- * Los resultados en un marco gris: el reto de la ronda, la barra de
- * controles, una card por modelo y, debajo, el análisis. Antes de la primera
- * ronda, los modelos elegidos esperan en sus cards.
- */
 export function BattleResults({
   models,
   selected,
@@ -159,5 +153,26 @@ function winsOf(
 ): MetricKey[] {
   return (Object.keys(best) as MetricKey[]).filter(
     (key) => best[key] === modelId
+  )
+}
+
+function RoundHeader({ run }: { run: BattleRun }) {
+  const details = [
+    `${run.modelIds.length} ${run.modelIds.length === 1 ? "modelo" : "modelos"}`,
+    run.webMode ? "Página web" : "Respuesta libre"
+  ]
+
+  return (
+    <header className="flex flex-col gap-2">
+      <h2
+        title={run.prompt}
+        className="line-clamp-4 text-xl font-semibold tracking-tight text-balance whitespace-pre-wrap md:text-2xl"
+      >
+        {run.prompt}
+      </h2>
+      <p className="text-xs font-medium text-muted-foreground">
+        {details.join(" · ")}
+      </p>
+    </header>
   )
 }

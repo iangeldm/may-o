@@ -2,10 +2,7 @@
 
 import { useEffect, useState } from "react"
 
-/**
- * Llama a una server action al montar (y cuando cambia `key`).
- * `data` es `null` mientras carga; `failed` avisa si falló.
- */
+/** `data` es `null` mientras carga; `failed` avisa si falló. */
 export function useActionData<T>(action: () => Promise<T>, key = "") {
   const [data, setData] = useState<T | null>(null)
   const [failed, setFailed] = useState(false)

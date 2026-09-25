@@ -1,0 +1,87 @@
+import type { ToolSet } from "ai"
+import "server-only"
+import { SITE } from "@/config/site"
+import { buildProjectContext, projectTools } from "@/features/projects/server"
+import {
+  buildSkillsPrompt,
+  loadChatSkills,
+  skillTools
+} from "@/features/skills/server"
+import {
+  loadAllowedTools,
+  loadMcpTools,
+  webTools
+} from "@/features/tools/server"
+import { VOICE_PROMPT } from "@/features/voice/server"
+import type { ProviderCredential } from "@/libs/ai/providers"
+import type { Profile } from "@/types/profile"
+import { buildSystemPrompt } from "./system-prompt"
+
+/** Todo lo que cambia las instrucciones y las herramientas de una respuesta. */
+interface AssistantContextInput {
+  profile: Profile
+  chatId: string
+  projectId: string | null
+  skillId: string | null
+  /** El último mensaje de la persona (para buscar en los documentos). */
+  question: string
+  credentials: ProviderCredential[]
+  canUseTools: boolean
+  /** Viene del modo voz: respuesta corta y en texto plano. */
+  voice: boolean
+}
+
+export interface AssistantContext {
+  system: string
+  /** `undefined` si el modelo no usa herramientas o no hay ninguna. */
+  tools: ToolSet | undefined
+}
+
+/**
+ * Instrucciones: May-O → proyecto → skills → voz. Herramientas: web, skills,
+ * proyecto y MCP; en voz, sin las que piden permiso (nadie ve el botón).
+ */
+export async function buildAssistantContext({
+  profile,
+  chatId,
+  projectId,
+  skillId,
+  question,
+  credentials,
+  canUseTools,
+  voice
+}: AssistantContextInput): Promise<AssistantContext> {
+  const allowed = canUseTools ? await loadAllowedTools() : new Set<string>()
+  const [project, skills, mcp] = await Promise.all([
+    projectId
+      ? buildProjectContext(projectId, chatId, question, credentials)
+      : null,
+    loadChatSkills(projectId, skillId),
+    canUseTools ? loadMcpTools(allowed) : {}
+  ])
+
+  const system = [
+    buildSystemPrompt(profile),
+    project,
+    buildSkillsPrompt(skills.available, skills.forced, canUseTools),
+    voice && VOICE_PROMPT
+  ]
+    .filter(Boolean)
+    .join("\n\n")
+
+  if (!canUseTools) return { system, tools: undefined }
+
+  const all: ToolSet = {
+    ...webTools(),
+    ...skillTools(skills.available),
+    ...(projectId ? projectTools(projectId, credentials, allowed) : {}),
+    ...mcp
+  }
+  const tools = Object.fromEntries(
+    Object.entries(all)
+      .filter(([, tool]) => !voice || !tool.needsApproval)
+      .slice(0, SITE.ai.maxTools)
+  )
+
+  return { system, tools }
+}

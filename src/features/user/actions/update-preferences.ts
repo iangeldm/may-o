@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
+import { EFFORTS, type Effort } from "@/libs/ai/efforts"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
-import { EFFORTS } from "../libs/efforts"
-import type { ActionResult, Effort } from "../types"
+import type { ActionResult } from "@/types/action-result"
 
 const { nicknameMaxLength, occupationMaxLength, textMaxLength } =
   SITE.limits.personalization

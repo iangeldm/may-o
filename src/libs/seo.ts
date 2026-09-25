@@ -19,7 +19,7 @@ export interface SeoOptions {
   keywords?: string[]
 }
 
-export function absoluteUrl(path: string): string {
+function absoluteUrl(path: string): string {
   return /^https?:\/\//i.test(path)
     ? path
     : new URL(path, `${SITE.site.url}/`).href
@@ -208,20 +208,5 @@ export function buildWebsiteSchema(): Record<string, unknown> {
     description: SITE.seo.description,
     inLanguage: SITE.site.locale,
     publisher: { "@id": `${SITE.site.url}/#organization` }
-  }
-}
-
-export function buildBreadcrumbSchema(
-  crumbs: { label: string; href: string }[]
-): Record<string, unknown> {
-  return {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: crumbs.map((crumb, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      name: crumb.label,
-      item: absoluteUrl(crumb.href)
-    }))
   }
 }

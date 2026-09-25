@@ -2,34 +2,39 @@
 
 import type { ReactNode } from "react"
 import { useState } from "react"
+import { usePathname, useRouter } from "next/navigation"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import {
-  type Profile,
-  type SettingsTab,
-  UserMenu,
-  findProvider
-} from "@/features/user"
+import { SITE } from "@/config/site"
+import { type SettingsTab, UserMenu } from "@/features/user"
+import type { ModelInfo } from "@/libs/ai/models"
+import { findProvider } from "@/libs/ai/providers"
 import { ChatSidebar } from "../components/sidebar/chat-sidebar"
 import { useChatList } from "../hooks/use-chat-list"
 import { useModels } from "../hooks/use-models"
-import type { ModelInfo } from "../libs/models"
-import type { ChatSummary } from "../types"
+import { useProjectList } from "../hooks/use-project-list"
+import type { ChatProject, ChatSummary, ShellData } from "../types"
 
 /** Lo que el marco le pasa a la pantalla de adentro. */
 export interface Shell {
   models: ModelInfo[]
   failedProviders: string[]
+  modelsLoading: boolean
   chats: ChatSummary[]
-  moveToTop: (id: string, title: string) => void
+  projects: ChatProject[]
+  moveToTop: (id: string, title: string, project?: ChatProject | null) => void
   rename: (id: string, title: string) => Promise<string | undefined>
   remove: (id: string) => Promise<string | undefined>
+  /** Mete una conversación en un proyecto (o la saca con `null`). */
+  moveChat: (
+    id: string,
+    projectId: string | null
+  ) => Promise<string | undefined>
   openSidebar: () => void
   openSettings: (tab: SettingsTab) => void
 }
 
 interface AppShellProps {
-  profile: Profile
-  chats: ChatSummary[]
+  data: ShellData
   /** La conversación abierta (se resalta en el sidebar). */
   activeChatId?: string
   onNewChat?: () => void
@@ -39,19 +44,23 @@ interface AppShellProps {
 }
 
 /**
- * El marco de la app: sidebar con las conversaciones, menú de usuario y
- * configuración. El chat y la batalla van dentro.
+ * El marco de la app (sidebar, menú de usuario y configuración). Cada página
+ * privada va dentro.
  */
 export function AppShell({
-  profile,
-  chats: initialChats,
+  data,
   activeChatId,
   onNewChat,
   onChatDeleted,
   children
 }: AppShellProps) {
-  const { chats, moveToTop, rename, remove } = useChatList(initialChats)
-  const { models, failedProviders } = useModels(profile)
+  const { profile } = data
+  const { chats, moveToTop, rename, remove, move } = useChatList(data.chats)
+  const projectList = useProjectList(data.projects)
+  const { projects } = projectList
+  const { models, failedProviders, loading } = useModels(profile)
+  const router = useRouter()
+  const pathname = usePathname()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
 
@@ -71,17 +80,36 @@ export function AppShell({
     onChatDeleted?.(id)
   }
 
+  function moveChat(id: string, projectId: string | null) {
+    return move(
+      id,
+      projects.find((project) => project.id === projectId) ?? null
+    )
+  }
+
+  async function removeProject(id: string) {
+    const error = await projectList.remove(id)
+    if (error) return error
+    if (pathname === `${SITE.routes.projects}/${id}`) {
+      router.push(SITE.routes.projects)
+    }
+  }
+
   return (
     <TooltipProvider delayDuration={300}>
       <div className="flex h-dvh">
         <ChatSidebar
           chats={chats}
+          projects={projects}
           activeId={activeChatId}
           open={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           onNewChat={startNewChat}
           onRename={rename}
           onDelete={removeChat}
+          onMove={moveChat}
+          onRenameProject={projectList.rename}
+          onDeleteProject={removeProject}
           footer={
             <UserMenu
               profile={profile}
@@ -91,6 +119,7 @@ export function AppShell({
               }))}
               settingsTab={settingsTab}
               onSettingsTabChange={openSettings}
+              failedProviders={failedProviders}
             />
           }
         />
@@ -98,10 +127,13 @@ export function AppShell({
         {children({
           models,
           failedProviders,
+          modelsLoading: loading,
           chats,
+          projects,
           moveToTop,
           rename,
           remove: removeChat,
+          moveChat,
           openSidebar: () => setSidebarOpen(true),
           openSettings
         })}

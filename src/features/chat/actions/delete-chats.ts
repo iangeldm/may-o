@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
-import type { ActionResult } from "@/features/user"
 import { NO_SESSION, getSession } from "@/libs/supabase/session"
+import type { ActionResult } from "@/types/action-result"
 import { deleteAttachments } from "../libs/attachments"
 
 /** Borra TODAS las conversaciones del usuario, con sus mensajes y archivos. */

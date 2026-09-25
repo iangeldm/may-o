@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation"
 import { SITE } from "@/config/site"
 import { Battle } from "@/features/battle-ai"
-import { getChats } from "@/features/chat"
-import { getProfile } from "@/features/user"
+import { loadShell } from "@/features/chat/server"
 import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({
@@ -12,15 +11,8 @@ export const metadata = buildMetadata({
 })
 
 export default async function BattlePage() {
-  const profile = await getProfile()
-  if (!profile) redirect(SITE.routes.signIn)
+  const shell = await loadShell()
+  if (!shell) redirect(SITE.routes.signIn)
 
-  const chats = await getChats()
-
-  return (
-    <Battle
-      profile={profile}
-      chats={chats}
-    />
-  )
+  return <Battle shell={shell} />
 }

@@ -4,13 +4,17 @@ import { SITE } from "@/config/site"
 import type { Database } from "./database.types"
 
 // Rutas que exigen sesión y rutas solo para quien no la tiene.
-const PRIVATE_ROUTES = [SITE.routes.chat, SITE.routes.battle]
+const PRIVATE_ROUTES = [
+  SITE.routes.chat,
+  SITE.routes.battle,
+  SITE.routes.projects,
+  SITE.routes.extensions
+]
 const AUTH_ROUTES = [SITE.routes.signIn, SITE.routes.signUp]
 
 /**
- * Corre antes de cada página (ver `proxy.ts`): refresca la sesión con
- * `getUser()` (la valida con Supabase, no solo la cookie) y redirige:
- * sin sesión en /chat → /signin; con sesión en /signin o /signup → /chat.
+ * Refresca la sesión con `getUser()` (la valida con Supabase) y redirige según
+ * haya sesión.
  */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request })

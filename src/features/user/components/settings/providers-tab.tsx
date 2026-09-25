@@ -8,23 +8,31 @@ import {
   EyeOffIcon
 } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
+import { FormMessage } from "@/components/form/form-message"
+import { SubmitButton } from "@/components/form/submit-button"
+import { StatusPill, type StatusTone } from "@/components/status-pill"
 import { Switch } from "@/components/switch"
 import { SITE } from "@/config/site"
-import { removeProviderKey } from "../../actions/remove-provider-key"
-import { saveProviderKey } from "../../actions/save-provider-key"
-import { updateModelVisibility } from "../../actions/update-model-visibility"
 import {
   LOCAL_MODELS_ENABLED,
   type Provider,
+  type ProviderId,
   availableProviders
-} from "../../libs/providers"
-import type { ConnectedProvider, Profile, ProviderId } from "../../types"
-import { FormMessage } from "../forms/form-message"
-import { SubmitButton } from "../forms/submit-button"
+} from "@/libs/ai/providers"
+import type { ConnectedProvider, Profile } from "@/types/profile"
+import { removeProviderKey } from "../../actions/remove-provider-key"
+import { saveProviderKey } from "../../actions/save-provider-key"
+import { updateModelVisibility } from "../../actions/update-model-visibility"
 import { TabSection } from "./tab-section"
 
 /** Proveedores: conectar cada clave (solo se muestran sus últimos 4 caracteres). */
-export function ProvidersTab({ profile }: { profile: Profile }) {
+export function ProvidersTab({
+  profile,
+  failedProviders
+}: {
+  profile: Profile
+  failedProviders: string[]
+}) {
   const [openId, setOpenId] = useState<ProviderId | null>(
     profile.providers.length === 0 ? "openrouter" : null
   )
@@ -44,6 +52,7 @@ export function ProvidersTab({ profile }: { profile: Profile }) {
         key={provider.id}
         provider={provider}
         connected={connected}
+        failing={failedProviders.includes(provider.id)}
         open={openId === provider.id}
         onToggle={() => setOpenId(openId === provider.id ? null : provider.id)}
       />
@@ -119,6 +128,8 @@ function ModelVisibility({ showPaidModels }: { showPaidModels: boolean }) {
 interface ProviderRowProps {
   provider: Provider
   connected?: ConnectedProvider
+  /** Está conectado pero no respondió al pedir sus modelos. */
+  failing: boolean
   open: boolean
   onToggle: () => void
 }
@@ -126,6 +137,7 @@ interface ProviderRowProps {
 function ProviderRow({
   provider,
   connected,
+  failing,
   open,
   onToggle
 }: ProviderRowProps) {
@@ -160,15 +172,9 @@ function ProviderRow({
             {provider.description}
           </span>
         </span>
-        <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
-            connected
-              ? "bg-foreground text-background"
-              : "bg-muted text-muted-foreground"
-          }`}
-        >
-          {connectionLabel(connected)}
-        </span>
+        <StatusPill tone={providerTone(connected, failing)}>
+          {failing ? "No responde" : connectionLabel(connected)}
+        </StatusPill>
         <ChevronDownIcon
           className={`size-4 shrink-0 text-muted-foreground transition-transform ${
             open ? "rotate-180" : ""
@@ -262,4 +268,13 @@ function connectionLabel(connected?: ConnectedProvider): string {
   if (!connected) return "Sin conectar"
   if (connected.keyHint) return `Conectado · …${connected.keyHint}`
   return "Conectado"
+}
+
+/** Verde si está conectado, rojo si no respondió, neutro si falta la clave. */
+function providerTone(
+  connected: ConnectedProvider | undefined,
+  failing: boolean
+): StatusTone {
+  if (failing) return "danger"
+  return connected ? "success" : "neutral"
 }

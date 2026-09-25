@@ -3,9 +3,8 @@ import { createServerClient } from "@supabase/ssr"
 import type { Database } from "./database.types"
 
 /**
- * Cliente de Supabase para el servidor, con la sesión de las cookies (RLS
- * filtra las filas del usuario). Crea uno por función. En un Server
- * Component no se pueden escribir cookies: se ignora, el proxy las renueva.
+ * En un Server Component no se escriben cookies: se ignora y el proxy las
+ * renueva.
  */
 export async function createClient() {
   const cookieStore = await cookies()

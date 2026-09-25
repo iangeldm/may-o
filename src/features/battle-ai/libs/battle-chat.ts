@@ -3,13 +3,12 @@ import { DefaultChatTransport } from "ai"
 import { SITE } from "@/config/site"
 import type { BattleMessage } from "../types"
 
-/** Cada carril manda solo su modelo y el prompt de la ronda. */
+// Cada carril manda solo su modelo y el prompt de la ronda.
 const transport = new DefaultChatTransport<BattleMessage>({
   api: SITE.routes.api.battle,
   prepareSendMessagesRequest: ({ body }) => ({ body: body ?? {} })
 })
 
-/** Lo que recibe /api/battle de cada modelo. */
 interface BattleRequest {
   modelId: string
   prompt: string
@@ -28,8 +27,8 @@ function requestBody({
 }
 
 /**
- * Crea el chat de un modelo y le manda el reto en el acto. Se llama desde el
- * clic (no desde un efecto), así cada modelo recibe una sola petición.
+ * Crea el chat de un modelo y envía el reto. Se llama desde el clic, no desde
+ * un efecto: una sola petición por modelo.
  */
 export function startBattleChat(request: BattleRequest): Chat<BattleMessage> {
   const chat = new Chat<BattleMessage>({ transport })

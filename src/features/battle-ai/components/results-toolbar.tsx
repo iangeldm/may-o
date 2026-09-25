@@ -12,15 +12,9 @@ interface ResultsToolbarProps {
   onViewChange: (view: LaneView) => void
   syncScroll: boolean
   onSyncScrollChange: (value: boolean) => void
-  /** Cada modelo de la ronda con su color y cómo va. */
   lanes: { id: string; name: string; color: string; status: LaneStatus }[]
 }
 
-/**
- * Controles de todas las cards: qué se ve, el scroll enlazado (un botón que
- * se queda en tinta mientras está activo) y cuántos terminaron, con un
- * segmento por modelo que se llena de su color al terminar (rojo si falló).
- */
 export function ResultsToolbar({
   view,
   onViewChange,

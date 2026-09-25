@@ -11,9 +11,19 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { useVoiceSetting } from "../hooks/use-voice-setting"
-import { LANGUAGES } from "../libs/languages"
 import { MicPicker } from "./mic-picker"
 import { VoicePicker } from "./voice-picker"
+
+// Idiomas en los que se puede hablar.
+const LANGUAGES = [
+  { id: "es-CO", name: "Español (Colombia)", short: "Español · CO" },
+  { id: "es-MX", name: "Español (México)", short: "Español · MX" },
+  { id: "es-AR", name: "Español (Argentina)", short: "Español · AR" },
+  { id: "es-ES", name: "Español (España)", short: "Español · ES" },
+  { id: "es-US", name: "Español (Estados Unidos)", short: "Español · US" },
+  { id: "en-US", name: "English (US)", short: "English · US" },
+  { id: "pt-BR", name: "Português (Brasil)", short: "Português · BR" }
+]
 
 const CHIP =
   "flex h-8 max-w-44 items-center gap-1.5 rounded-full bg-background px-3 text-sm font-medium transition-colors hover:bg-muted aria-expanded:bg-muted"

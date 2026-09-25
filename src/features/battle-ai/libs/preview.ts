@@ -26,15 +26,13 @@ export function extractCode(markdown: string): CodeBlocks {
   return blocks
 }
 
-/** ¿Hay algo que se pueda ver en la vista previa? */
 export function hasPreview(blocks: CodeBlocks): boolean {
   return Boolean(blocks.html.trim() || blocks.css.trim())
 }
 
 /**
- * Un documento HTML listo para el iframe. Si el HTML ya es un documento
- * completo, mete el CSS antes de </head> y el JS antes de </body>. Escapa
- * "</script>" dentro del JS para que no cierre la etiqueta antes de tiempo.
+ * Mete el CSS y el JS en el HTML. Escapa "</script>" para que no cierre la
+ * etiqueta antes de tiempo.
  */
 export function buildPreview({ html, css, js }: CodeBlocks): string {
   const style = css.trim() ? `<style>\n${css}</style>` : ""

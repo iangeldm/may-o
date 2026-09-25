@@ -10,7 +10,7 @@ export async function getChat(id: string): Promise<ChatSummary | null> {
 
   const { data } = await supabase
     .from("chats")
-    .select("id, title")
+    .select("id, title, project:projects(id, name)")
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle()

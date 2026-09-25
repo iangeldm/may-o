@@ -9,6 +9,7 @@ import {
   UserIcon,
   UserRoundCogIcon
 } from "lucide-react"
+import { SubmitButton } from "@/components/form/submit-button"
 import {
   Dialog,
   DialogContent,
@@ -16,12 +17,14 @@ import {
   DialogTitle
 } from "@/components/ui/dialog"
 import { SITE } from "@/config/site"
-import type { ModelOption, Profile, SettingsTab } from "../../types"
-import { AccountTab } from "./account-tab"
+import type { Profile } from "@/types/profile"
+import { signOut } from "../../actions/sign-out"
+import type { ModelOption, SettingsTab } from "../../types"
 import { DataTab } from "./data-tab"
 import { GeneralTab } from "./general-tab"
 import { PersonalizationTab } from "./personalization-tab"
 import { ProvidersTab } from "./providers-tab"
+import { TabSection } from "./tab-section"
 import { UsageTab } from "./usage-tab"
 
 const TABS: { value: SettingsTab; label: string; icon: LucideIcon }[] = [
@@ -42,6 +45,7 @@ interface SettingsDialogProps {
   onTabChange: (tab: SettingsTab | null) => void
   profile: Profile
   models: ModelOption[]
+  failedProviders: string[]
 }
 
 /** Modal de configuración con pestañas. `tab` en `null` = cerrado. */
@@ -49,7 +53,8 @@ export function SettingsDialog({
   tab,
   onTabChange,
   profile,
-  models
+  models,
+  failedProviders
 }: SettingsDialogProps) {
   const current = TABS.find((item) => item.value === tab) ?? TABS[0]
 
@@ -101,7 +106,10 @@ export function SettingsDialog({
               />
             )}
             {current.value === "providers" && (
-              <ProvidersTab profile={profile} />
+              <ProvidersTab
+                profile={profile}
+                failedProviders={failedProviders}
+              />
             )}
             {current.value === "usage" && <UsageTab models={models} />}
             {current.value === "data" && <DataTab />}
@@ -110,5 +118,18 @@ export function SettingsDialog({
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function AccountTab({ profile }: { profile: Profile }) {
+  return (
+    <TabSection
+      title="Sesión"
+      description={`Entraste como ${profile.email}.`}
+    >
+      <form action={signOut}>
+        <SubmitButton>Cerrar sesión</SubmitButton>
+      </form>
+    </TabSection>
   )
 }

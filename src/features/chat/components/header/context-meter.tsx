@@ -6,12 +6,10 @@ import {
   ContextTrigger
 } from "@/components/ai-elements/context"
 import { formatCost, formatTokens } from "@/libs/format"
+import { summarizeUsage } from "../../libs/usage"
 import type { ChatMessage } from "../../types"
 
-/**
- * Contador de la cabecera. Contexto = tokens de la última respuesta;
- * costo = suma de todas. Al pasar el mouse muestra el detalle.
- */
+/** Contexto usado y costo de la conversación; el detalle al pasar el mouse. */
 export function ContextMeter({
   messages,
   maxTokens
@@ -19,23 +17,14 @@ export function ContextMeter({
   messages: ChatMessage[]
   maxTokens: number
 }) {
-  const answers = messages.filter((item) => item.role === "assistant")
-  const usage = answers.at(-1)?.metadata?.usage
-  const used = usage?.totalTokens ?? 0
-  let totalTokens = 0
-  let cost = 0
-  for (const answer of answers) {
-    totalTokens += answer.metadata?.usage?.totalTokens ?? 0
-    cost += answer.metadata?.cost ?? 0
-  }
-  const hasUnknownCost = answers.some((item) => item.metadata?.cost === null)
-  const percent = maxTokens > 0 ? Math.min(used / maxTokens, 1) : 0
+  const usage = summarizeUsage(messages, maxTokens)
+  const { used, percent, cost } = usage
 
   return (
     <Context
       usedTokens={used}
       maxTokens={maxTokens || 1}
-      usage={usage}
+      usage={usage.lastUsage}
     >
       <ContextTrigger>
         <button
@@ -86,21 +75,19 @@ export function ContextMeter({
         <dl className="mt-4 grid grid-cols-2 gap-2 text-xs tabular-nums">
           <Stat
             label="Entrada"
-            value={formatTokens(usage?.inputTokens ?? 0)}
+            value={formatTokens(usage.input)}
           />
           <Stat
             label="Salida"
-            value={formatTokens(usage?.outputTokens ?? 0)}
+            value={formatTokens(usage.output)}
           />
           <Stat
             label="Razonamiento"
-            value={formatTokens(
-              usage?.outputTokenDetails?.reasoningTokens ?? 0
-            )}
+            value={formatTokens(usage.reasoning)}
           />
           <Stat
             label="Toda la charla"
-            value={formatTokens(totalTokens)}
+            value={formatTokens(usage.totalTokens)}
           />
         </dl>
 
@@ -112,7 +99,7 @@ export function ContextMeter({
             {formatCost(cost)}
           </span>
         </div>
-        {hasUnknownCost && (
+        {usage.hasUnknownCost && (
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             Algún modelo no informa su precio: el costo real puede ser mayor.
           </p>

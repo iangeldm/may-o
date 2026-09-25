@@ -2,7 +2,8 @@
 
 import { type ReactNode, type Ref, useState } from "react"
 import { ExternalLinkIcon, Maximize2Icon, RotateCcwIcon } from "lucide-react"
-import { type ModelInfo, ModelMark } from "@/features/chat"
+import { ModelMark } from "@/components/models/model-mark"
+import { type ModelInfo } from "@/libs/ai/models"
 import { formatMs } from "../libs/metrics"
 import { openPreviewTab } from "../libs/open-preview"
 import { buildPreview, extractCode, hasPreview } from "../libs/preview"
@@ -37,19 +38,10 @@ interface LaneCardProps {
   wins: MetricKey[]
   /** Lo que eligió la barra de resultados para todas las cards. */
   view: LaneView
-  /** Caja con scroll que se sincroniza con las demás cards. */
   scrollRef?: Ref<HTMLDivElement>
   onRetry?: () => void
 }
 
-/**
- * La card de un modelo, una sola superficie: arriba su pista (una barra de
- * su color que avanza con lo que escribe frente al que va primero); la
- * cabecera con su puesto al terminar, estado y acciones; su marcador; y el
- * resultado sin marcos. La vista la
- * decide la barra de resultados; si pide la página y aún no hay, muestra el
- * código mientras se escribe. Se puede ampliar o abrir la página aparte.
- */
 export function LaneCard({
   model,
   color,
