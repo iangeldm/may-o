@@ -7,6 +7,31 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-09-26
+
+Artefactos: páginas, juegos y documentos completos en un panel con vista
+previa, código y descarga, también como PDF o Word.
+
+### Added
+
+- **Artefactos**: cuando pides algo completo —una landing, un juego, una app interactiva o un documento largo— May-O lo abre en un panel a la derecha (a pantalla completa en el celular) con **Vista previa** y **Código**, copiar, descargar y pantalla completa (sin recargar la página: un juego sigue donde iba; Esc para salir). Mientras lo escribe ves el código; al terminar, la página funcionando. Queda guardado en la conversación como una tarjeta que lo vuelve a abrir. Los ejemplos de código y las respuestas cortas siguen como siempre, en el chat.
+- **Documentos en PDF y Word**: un documento se ve como una hoja (blanca y en negro, sin importar el tema) y se descarga como PDF (desde la impresión del navegador: "Guardar como PDF"), Word (.docx) o Markdown. Se arma en tu navegador, con títulos, listas, tablas, citas, código y enlaces; pídele a May-O "hazme un PDF…" o "un Word con…".
+- Funciona con todos los modelos: los que usan herramientas entregan el artefacto con la herramienta `artifact` (en streaming); los demás lo escriben en su respuesta. Si una llamada llega vacía o cortada, el modelo la repite en vez de fallar. En el modo voz no se usan.
+- Nuevas dependencias: `marked` (leer el Markdown de un documento) y `docx` (crear el archivo de Word; se carga solo al descargarlo).
+
+### Changed
+
+- Para una página, un juego o un documento, May-O lo crea como artefacto en vez de usar herramientas de diseño de un conector (Canva, Figma…), salvo que se lo pidas con ese servicio.
+
+### Security
+
+- La vista previa corre aislada: la página del modelo no puede leer tu sesión ni la app, y si guarda datos (por ejemplo, el récord de un juego) no se rompe. Un documento no ejecuta scripts, ni al verlo ni al imprimirlo.
+
+### Fixed
+
+- Cuando una herramienta de un conector falla, el chat dice cuál y por qué ("Canva tardó más de 30 s en responder") en vez de "El modelo no pudo responder".
+- Las herramientas de los conectores tienen hasta 30 s para responder (antes 10 s, poco para generar un diseño).
+
 ## [0.5.0] - 2026-09-25
 
 Conectores con inicio de sesión (Notion, Canva, Figma…), 13 extensiones
@@ -221,7 +246,8 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/iangelmanuel/may-o/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/iangelmanuel/may-o/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/iangelmanuel/may-o/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/iangelmanuel/may-o/compare/v0.2.0...v0.3.0

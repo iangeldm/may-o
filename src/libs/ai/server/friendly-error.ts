@@ -49,8 +49,21 @@ const CASES: { status?: number[]; text?: RegExp; message: string }[] = [
   }
 ]
 
+/** El fallo de una herramienta, con un mensaje ya listo para la persona. */
+export class ToolError extends Error {
+  override name = "ToolError"
+}
+
 /** Si no es un caso conocido, muestra el motivo del proveedor. */
 export function toFriendlyError(error: unknown): string {
+  // Una herramienta que falla no es el modelo: su mensaje va tal cual.
+  const cause = (error as { cause?: unknown } | null)?.cause
+  for (const item of [error, cause]) {
+    if ((item as Error | null)?.name === "ToolError") {
+      return (item as Error).message
+    }
+  }
+
   const details = (error ?? {}) as {
     message?: string
     statusCode?: number

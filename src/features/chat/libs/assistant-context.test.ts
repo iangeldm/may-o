@@ -15,6 +15,11 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("./system-prompt", () => ({ buildSystemPrompt: () => "BASE" }))
+vi.mock("./artifact-tool", () => ({
+  artifactPrompt: (withTool: boolean) =>
+    withTool ? "ARTEFACTOS-HERRAMIENTA" : "ARTEFACTOS-ETIQUETA",
+  artifactTool: () => ({ artifact: fakeTool(false) })
+}))
 vi.mock("@/features/projects/server", () => ({
   buildProjectContext: mocks.buildProjectContext,
   projectTools: mocks.projectTools
@@ -66,6 +71,7 @@ describe("buildAssistantContext", () => {
       canUseTools: false
     })
     expect(context.tools).toBeUndefined()
+    expect(context.system).toContain("ARTEFACTOS-ETIQUETA")
     expect(mocks.loadMcpTools).not.toHaveBeenCalled()
     expect(mocks.loadAllowedTools).not.toHaveBeenCalled()
   })
@@ -76,21 +82,22 @@ describe("buildAssistantContext", () => {
       projectId: "p1"
     })
     expect(Object.keys(context.tools ?? {}).sort()).toEqual([
+      "artifact",
       "mcp__write",
       "read_url",
       "remember"
     ])
-    expect(context.system).toBe("BASE\n\nPROYECTO")
+    expect(context.system).toBe("BASE\n\nARTEFACTOS-HERRAMIENTA\n\nPROYECTO")
   })
 
   it("fuera de un proyecto no usa sus herramientas ni su contexto", async () => {
     const context = await buildAssistantContext(INPUT)
     expect(mocks.projectTools).not.toHaveBeenCalled()
     expect(mocks.buildProjectContext).not.toHaveBeenCalled()
-    expect(context.system).toBe("BASE")
+    expect(context.system).toBe("BASE\n\nARTEFACTOS-HERRAMIENTA")
   })
 
-  it("en modo voz quita las que piden permiso y agrega el prompt de voz", async () => {
+  it("en modo voz quita las que piden permiso y cambia artefactos por voz", async () => {
     const context = await buildAssistantContext({
       ...INPUT,
       projectId: "p1",
@@ -98,6 +105,7 @@ describe("buildAssistantContext", () => {
     })
     expect(Object.keys(context.tools ?? {})).toEqual(["read_url"])
     expect(context.system).toContain("VOZ")
+    expect(context.system).not.toContain("ARTEFACTOS")
   })
 
   it("no pasa del máximo de herramientas", async () => {
@@ -110,5 +118,6 @@ describe("buildAssistantContext", () => {
     mocks.loadMcpTools.mockResolvedValue(many)
     const context = await buildAssistantContext(INPUT)
     expect(Object.keys(context.tools ?? {})).toHaveLength(SITE.ai.maxTools)
+    expect(context.tools).toHaveProperty("artifact")
   })
 })

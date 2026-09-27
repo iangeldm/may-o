@@ -1,6 +1,6 @@
 {
   "name": "may-o",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "May-O: asistente personal de IA por texto y por voz, con modelos gratuitos o tus propias claves",
   "license": "MIT",
@@ -60,8 +60,10 @@
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.3.0",
+    "docx": "^9.7.2",
     "embla-carousel-react": "^8.6.0",
     "lucide-react": "^1.46.0",
+    "marked": "^18.0.14",
     "motion": "^13.4.0",
     "nanoid": "^6.0.1",
     "next": "16.3.5",

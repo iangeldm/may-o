@@ -1,6 +1,7 @@
 import { type JSONSchema7, type ToolSet, dynamicTool, jsonSchema } from "ai"
 import "server-only"
 import { SITE } from "@/config/site"
+import { ToolError } from "@/libs/ai/server/friendly-error"
 import {
   type ConnectionTarget,
   type StoredTool,
@@ -64,14 +65,26 @@ function mcpTool(
         const result = await client.callTool({
           name: stored.name,
           arguments: (input ?? {}) as Record<string, unknown>,
-          options: { timeout: SITE.ai.mcpTimeoutMs }
+          options: { timeout: SITE.ai.mcpToolTimeoutMs }
         })
         return summarize(result)
+      } catch (error) {
+        throw new ToolError(toolFailure(target.name, error))
       } finally {
         await client.close()
       }
     }
   })
+}
+
+/** Por qué falló una herramienta, en palabras de la persona. */
+function toolFailure(connection: string, error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error)
+  if (/timed? ?out|timeout/i.test(message)) {
+    return `${connection} tardó más de ${SITE.ai.mcpToolTimeoutMs / 1000} s en responder.`
+  }
+  const detail = message.replace(/\s+/g, " ").trim().slice(0, 160)
+  return `${connection} no pudo completar la acción: ${detail || "sin detalle"}`
 }
 
 /** El resultado de un servidor MCP, reducido a texto para el modelo. */

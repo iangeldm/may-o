@@ -20,6 +20,8 @@ interface MessageListProps {
   onRegenerate: () => void
   onToolApproval: (approvalId: string, approved: boolean) => void
   readAloud: ReadAloud
+  openArtifactId: string | null
+  onOpenArtifact: (id: string) => void
 }
 
 /** Mientras la respuesta no muestra nada, solo aparece "está pensando…". */
@@ -31,7 +33,9 @@ export function MessageList({
   error,
   onRegenerate,
   onToolApproval,
-  readAloud
+  readAloud,
+  openArtifactId,
+  onOpenArtifact
 }: MessageListProps) {
   const { scrollRef, contentRef, isAtBottom, scrollToBottom } =
     useStickToBottom()
@@ -96,6 +100,8 @@ export function MessageList({
                   onRegenerate={isLast && !isBusy ? onRegenerate : undefined}
                   onToolApproval={onToolApproval}
                   readAloud={readAloud}
+                  openArtifactId={openArtifactId}
+                  onOpenArtifact={onOpenArtifact}
                 />
               </div>
             )

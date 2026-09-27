@@ -1,5 +1,8 @@
+import { isStepCount, streamText, tool } from "ai"
+import { MockLanguageModelV4, convertArrayToReadableStream } from "ai/test"
 import { describe, expect, it } from "vitest"
-import { toFriendlyError } from "@/libs/ai/server/friendly-error"
+import { z } from "zod"
+import { ToolError, toFriendlyError } from "@/libs/ai/server/friendly-error"
 
 // Un error como los de las APIs de los proveedores (código en `statusCode`).
 function apiError(statusCode: number, message = "error") {
@@ -61,5 +64,64 @@ describe("toFriendlyError", () => {
         )
       )
     ).toMatch(/saturado/)
+  })
+})
+
+describe("errores de herramientas", () => {
+  it("muestran su mensaje tal cual, sin culpar al modelo", () => {
+    expect(toFriendlyError(new ToolError("Canva tardó más de 30 s."))).toBe(
+      "Canva tardó más de 30 s."
+    )
+    const wrapped = Object.assign(new Error("envoltorio"), {
+      cause: new ToolError("Canva tardó más de 30 s.")
+    })
+    expect(toFriendlyError(wrapped)).toBe("Canva tardó más de 30 s.")
+  })
+
+  it("llegan así al chat cuando la herramienta falla en streamText", async () => {
+    const usage = {
+      inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+      outputTokens: { total: 1, text: 1, reasoning: 0 }
+    }
+    const finish = (reason: string) => ({
+      type: "finish",
+      finishReason: { unified: reason, raw: reason },
+      usage
+    })
+    const steps = [
+      [
+        { type: "stream-start", warnings: [] },
+        { type: "tool-call", toolCallId: "c1", toolName: "canva", input: "{}" },
+        finish("tool-calls")
+      ],
+      [{ type: "stream-start", warnings: [] }, finish("stop")]
+    ]
+    let call = 0
+    const result = streamText({
+      model: new MockLanguageModelV4({
+        doStream: async () =>
+          ({ stream: convertArrayToReadableStream(steps[call++]) }) as never
+      }),
+      prompt: "hola",
+      stopWhen: isStepCount(3),
+      tools: {
+        canva: tool({
+          inputSchema: z.object({}),
+          execute: async (): Promise<string> => {
+            throw new ToolError("Canva tardó más de 30 s en responder.")
+          }
+        })
+      }
+    })
+
+    const chunks: { type: string; errorText?: string }[] = []
+    for await (const chunk of result.toUIMessageStream({
+      onError: toFriendlyError
+    })) {
+      chunks.push(chunk as { type: string; errorText?: string })
+    }
+    expect(
+      chunks.find((chunk) => chunk.type === "tool-output-error")?.errorText
+    ).toBe("Canva tardó más de 30 s en responder.")
   })
 })

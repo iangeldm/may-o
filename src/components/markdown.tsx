@@ -65,6 +65,34 @@ export function Markdown({
   )
 }
 
+/** Solo el código resaltado: sin terminal ni vista previa (p. ej. un archivo entero). */
+export function CodeView({
+  code,
+  language,
+  isWriting
+}: {
+  code: string
+  language: string
+  isWriting: boolean
+}) {
+  // Una cerca con más ` que las que haya dentro, para que no se corte antes.
+  const longest = Math.max(
+    0,
+    ...(code.match(/`+/g) ?? []).map((run) => run.length)
+  )
+  const fence = "`".repeat(Math.max(3, longest + 1))
+
+  return (
+    <Streamdown
+      className="markdown"
+      isAnimating={isWriting}
+      controls={false}
+    >
+      {`${fence}${language}\n${code}\n${fence}`}
+    </Streamdown>
+  )
+}
+
 const COMPONENTS = { a: Link, code: Code, pre: Pre } as Components
 
 // `true` dentro de un bloque ``` (`<pre>`); fuera, el código va en línea.

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { type FileUIPart, isToolUIPart } from "ai"
 import {
   CheckIcon,
@@ -39,7 +39,14 @@ import { ToolCall } from "@/features/tools"
 import type { ReadAloud } from "@/features/voice"
 import { messageText } from "@/libs/ai/messages"
 import type { ModelInfo } from "@/libs/ai/models"
+import {
+  isArtifactCall,
+  splitArtifacts,
+  toolArtifact,
+  withoutArtifacts
+} from "../../libs/artifacts"
 import type { ChatMessage } from "../../types"
+import { ArtifactCard } from "../artifacts/artifact-card"
 
 interface AssistantMessageProps {
   message: ChatMessage
@@ -49,6 +56,8 @@ interface AssistantMessageProps {
   onRegenerate?: () => void
   onToolApproval?: (approvalId: string, approved: boolean) => void
   readAloud: ReadAloud
+  openArtifactId: string | null
+  onOpenArtifact: (id: string) => void
 }
 
 /** Respuesta de la IA: firma, archivos leídos, razonamiento, herramientas, texto, fuentes y botones. */
@@ -59,18 +68,22 @@ export function AssistantMessage({
   isWriting,
   onRegenerate,
   onToolApproval,
-  readAloud
+  readAloud,
+  openArtifactId,
+  onOpenArtifact
 }: AssistantMessageProps) {
   const speaking = readAloud.speakingId === message.id
 
   const text = messageText(message)
+  // Sin el código de los artefactos: para leer en voz alta y buscar fuentes.
+  const readable = withoutArtifacts(text)
 
   const sources = [
     ...new Set([
       ...message.parts.flatMap((part) =>
         part.type === "source-url" ? [part.url] : []
       ),
-      ...(text.match(/https?:\/\/[^\s)\]>"'`]+/g) ?? []).map((url) =>
+      ...(readable.match(/https?:\/\/[^\s)\]>"'`]+/g) ?? []).map((url) =>
         url.replace(/[.,;:!?]+$/, "")
       )
     ])
@@ -93,6 +106,19 @@ export function AssistantMessage({
               />
             )
           }
+          // Una llamada a `artifact` sin contenido no se dibuja: el modelo la repite.
+          if (isArtifactCall(part)) {
+            const artifact = toolArtifact(part)
+            if (!artifact) return null
+            return (
+              <ArtifactCard
+                key={artifact.id}
+                artifact={artifact}
+                active={artifact.id === openArtifactId}
+                onOpen={() => onOpenArtifact(artifact.id)}
+              />
+            )
+          }
           if (isToolUIPart(part)) {
             return (
               <ToolCall
@@ -104,11 +130,25 @@ export function AssistantMessage({
           }
           if (part.type === "text") {
             return (
-              <Markdown
-                key={index}
-                text={part.text}
-                isWriting={isWriting}
-              />
+              <Fragment key={index}>
+                {splitArtifacts(part.text, `${message.id}:${index}`).map(
+                  (segment, n) =>
+                    segment.kind === "text" ? (
+                      <Markdown
+                        key={n}
+                        text={segment.text}
+                        isWriting={isWriting}
+                      />
+                    ) : (
+                      <ArtifactCard
+                        key={n}
+                        artifact={segment.artifact}
+                        active={segment.artifact.id === openArtifactId}
+                        onOpen={() => onOpenArtifact(segment.artifact.id)}
+                      />
+                    )
+                )}
+              </Fragment>
             )
           }
           return null
@@ -135,7 +175,7 @@ export function AssistantMessage({
           <CopyButton text={text} />
           <button
             type="button"
-            onClick={() => readAloud.toggle(message.id, text)}
+            onClick={() => readAloud.toggle(message.id, readable)}
             aria-pressed={speaking}
             aria-label={speaking ? "Dejar de leer" : "Leer en voz alta"}
             title={speaking ? "Dejar de leer" : "Leer en voz alta"}

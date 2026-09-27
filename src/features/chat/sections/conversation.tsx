@@ -1,15 +1,17 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { ReadAloudBar, VoiceCall, useReadAloud } from "@/features/voice"
 import type { Effort } from "@/libs/ai/efforts"
 import { messageText } from "@/libs/ai/messages"
 import { DEFAULT_MODEL, type ModelInfo } from "@/libs/ai/models"
+import { ArtifactPanel } from "../components/artifacts/artifact-panel"
 import { ChatForm } from "../components/composer/chat-form"
 import { EmptyState } from "../components/empty-state"
 import { ConversationHeader } from "../components/header/conversation-header"
 import { MessageList } from "../components/messages/message-list"
 import { useConversation } from "../hooks/use-conversation"
+import { messageArtifacts, withoutArtifacts } from "../libs/artifacts"
 import { type PendingStart, clearPendingStart } from "../libs/pending-start"
 import type { ChatMessage, ChatProject } from "../types"
 
@@ -89,6 +91,7 @@ export function Conversation({
   })
 
   useInitialPrompt(initialStart, !modelsLoading, send)
+  const artifacts = useArtifactPanel(messages, status === "streaming")
 
   const lastAnswer = messages.findLast((item) => item.role === "assistant")
 
@@ -96,7 +99,10 @@ export function Conversation({
     <VoiceCall
       busy={isBusy}
       answer={
-        lastAnswer && { id: lastAnswer.id, text: messageText(lastAnswer) }
+        lastAnswer && {
+          id: lastAnswer.id,
+          text: withoutArtifacts(messageText(lastAnswer))
+        }
       }
       error={error?.message}
       onSend={sendFromCall}
@@ -130,53 +136,65 @@ export function Conversation({
   )
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col">
-      <ConversationHeader
-        chatId={chatId}
-        title={title}
-        project={project}
-        projects={projects}
-        onMoveToProject={onMoveToProject}
-        messages={messages}
-        maxTokens={model.contextLength}
-        onRename={onRename}
-        onDelete={onDelete}
-        onOpenSidebar={onOpenSidebar}
-        onNewChat={onNewChat}
-      />
+    <main className="flex min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ConversationHeader
+          chatId={chatId}
+          title={title}
+          project={project}
+          projects={projects}
+          onMoveToProject={onMoveToProject}
+          messages={messages}
+          maxTokens={model.contextLength}
+          onRename={onRename}
+          onDelete={onDelete}
+          onOpenSidebar={onOpenSidebar}
+          onNewChat={onNewChat}
+        />
 
-      {messages.length === 0 ? (
-        <EmptyState
-          model={model}
-          hasProvider={hasProvider}
-          listening={listening}
-          showOrb={!inCall}
-          onNeedKey={onNeedKey}
-          onSuggestion={send}
-        >
-          {composer}
-        </EmptyState>
-      ) : (
-        <>
-          <MessageList
-            messages={messages}
-            models={models}
-            modelId={modelId}
-            status={status}
-            error={error}
-            onRegenerate={regenerate}
-            onToolApproval={answerApproval}
-            readAloud={readAloud}
-          />
-          <div className="mx-auto w-full max-w-3xl px-4 pb-4">
-            {!inCall && <ReadAloudBar readAloud={readAloud} />}
+        {messages.length === 0 ? (
+          <EmptyState
+            model={model}
+            hasProvider={hasProvider}
+            listening={listening}
+            showOrb={!inCall}
+            onNeedKey={onNeedKey}
+            onSuggestion={send}
+          >
             {composer}
-            <p className="mt-2 text-center text-xs text-muted-foreground">
-              Los modelos gratuitos pueden equivocarse. Verifica la información
-              importante.
-            </p>
-          </div>
-        </>
+          </EmptyState>
+        ) : (
+          <>
+            <MessageList
+              messages={messages}
+              models={models}
+              modelId={modelId}
+              status={status}
+              error={error}
+              onRegenerate={regenerate}
+              onToolApproval={answerApproval}
+              readAloud={readAloud}
+              openArtifactId={artifacts.openId}
+              onOpenArtifact={artifacts.show}
+            />
+            <div className="mx-auto w-full max-w-3xl px-4 pb-4">
+              {!inCall && <ReadAloudBar readAloud={readAloud} />}
+              {composer}
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Los modelos gratuitos pueden equivocarse. Verifica la
+                información importante.
+              </p>
+            </div>
+          </>
+        )}
+      </div>
+
+      {artifacts.open && (
+        <ArtifactPanel
+          key={artifacts.open.id}
+          artifact={artifacts.open}
+          onClose={artifacts.close}
+        />
       )}
     </main>
   )
@@ -199,4 +217,37 @@ function useInitialPrompt(
     clearPendingStart()
     send(start.text, start.files, start.skillId)
   }, [start, ready, send])
+}
+
+/**
+ * Qué artefacto está abierto en el panel. Se abre solo cuando la IA empieza a
+ * escribir uno (una vez: si lo cierras, no vuelve a abrirse).
+ */
+function useArtifactPanel(messages: ChatMessage[], isWriting: boolean) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [autoOpenedId, setAutoOpenedId] = useState<string | null>(null)
+
+  const artifacts = useMemo(
+    () =>
+      messages.flatMap((message) =>
+        message.role === "assistant" ? messageArtifacts(message) : []
+      ),
+    [messages]
+  )
+
+  // Se ajusta al renderizar (sin efecto), como `useChatList` con la lista nueva.
+  const writing = isWriting
+    ? artifacts.findLast((artifact) => !artifact.complete)
+    : undefined
+  if (writing && writing.id !== autoOpenedId) {
+    setAutoOpenedId(writing.id)
+    setOpenId(writing.id)
+  }
+
+  return {
+    open: artifacts.find((artifact) => artifact.id === openId) ?? null,
+    openId,
+    show: setOpenId,
+    close: () => setOpenId(null)
+  }
 }

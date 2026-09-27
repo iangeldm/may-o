@@ -9,6 +9,7 @@ import {
   getChat,
   getMessages,
   hasContent,
+  repairArtifactCall,
   saveMessage,
   uploadAttachments
 } from "@/features/chat/server"
@@ -136,6 +137,8 @@ export async function POST(request: Request) {
     // Con herramientas, varios pasos: llamar, leer el resultado y seguir.
     stopWhen: tools ? isStepCount(SITE.ai.maxToolSteps) : undefined,
     abortSignal: request.signal,
+    // Una llamada rota a `artifact` se repara en vez de cortar la respuesta.
+    experimental_repairToolCall: repairArtifactCall,
     providerOptions: effort ? reasoningOptions(source, effort) : undefined
   })
 

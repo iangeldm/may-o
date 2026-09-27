@@ -15,6 +15,7 @@ import {
 import { VOICE_PROMPT } from "@/features/voice/server"
 import type { ProviderCredential } from "@/libs/ai/providers"
 import type { Profile } from "@/types/profile"
+import { artifactPrompt, artifactTool } from "./artifact-tool"
 import { buildSystemPrompt } from "./system-prompt"
 
 /** Todo lo que cambia las instrucciones y las herramientas de una respuesta. */
@@ -38,7 +39,7 @@ export interface AssistantContext {
 }
 
 /**
- * Instrucciones: May-O → proyecto → skills → voz. Herramientas: web, skills,
+ * Instrucciones: May-O → artefactos (no en voz) → proyecto → skills → voz. Herramientas: web, skills,
  * proyecto y MCP; en voz, sin las que piden permiso (nadie ve el botón).
  */
 export async function buildAssistantContext({
@@ -62,6 +63,7 @@ export async function buildAssistantContext({
 
   const system = [
     buildSystemPrompt(profile),
+    !voice && artifactPrompt(canUseTools),
     project,
     buildSkillsPrompt(skills.available, skills.forced, canUseTools),
     voice && VOICE_PROMPT
@@ -71,7 +73,9 @@ export async function buildAssistantContext({
 
   if (!canUseTools) return { system, tools: undefined }
 
+  // Los artefactos van primero, para que el tope de herramientas no los deje fuera.
   const all: ToolSet = {
+    ...(voice ? {} : artifactTool()),
     ...webTools(),
     ...skillTools(skills.available),
     ...(projectId ? projectTools(projectId, credentials, allowed) : {}),

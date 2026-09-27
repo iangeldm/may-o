@@ -149,6 +149,8 @@ export const SITE = {
     maxTools: 40,
     /** Si un servidor MCP no responde en este tiempo, se omite. */
     mcpTimeoutMs: 10_000,
+    /** Lo que puede tardar una herramienta MCP (generar un diseño tarda más que conectarse). */
+    mcpToolTimeoutMs: 30_000,
     /** Texto máximo que devuelve la herramienta "leer página". */
     readUrlChars: 20_000
   },
