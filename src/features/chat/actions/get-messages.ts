@@ -11,7 +11,7 @@ export async function getMessages(chatId: string): Promise<ChatMessage[]> {
 
   const { data } = await supabase
     .from("messages")
-    .select("id, role, parts, metadata")
+    .select("id, role, parts, metadata, created_at")
     .eq("chat_id", chatId)
     .eq("user_id", user.id)
     .order("created_at", { ascending: true })
@@ -20,7 +20,10 @@ export async function getMessages(chatId: string): Promise<ChatMessage[]> {
     id: row.id,
     role: row.role as ChatMessage["role"],
     parts: row.parts as ChatMessage["parts"],
-    metadata: (row.metadata ?? undefined) as ChatMessage["metadata"]
+    metadata: {
+      ...(row.metadata as ChatMessage["metadata"]),
+      createdAt: row.created_at
+    }
   }))
 
   return signAttachments(messages)

@@ -1,10 +1,12 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import type { ChatProject, Shell } from "@/features/shell"
 import { ReadAloudBar, VoiceCall, useReadAloud } from "@/features/voice"
 import type { Effort } from "@/libs/ai/efforts"
 import { messageText } from "@/libs/ai/messages"
-import { DEFAULT_MODEL, type ModelInfo } from "@/libs/ai/models"
+import { DEFAULT_MODEL } from "@/libs/ai/models"
+import { setPermissionMode } from "../actions/set-permission-mode"
 import { ArtifactPanel } from "../components/artifacts/artifact-panel"
 import { ChatForm } from "../components/composer/chat-form"
 import { EmptyState } from "../components/empty-state"
@@ -13,59 +15,47 @@ import { MessageList } from "../components/messages/message-list"
 import { useConversation } from "../hooks/use-conversation"
 import { messageArtifacts, withoutArtifacts } from "../libs/artifacts"
 import { type PendingStart, clearPendingStart } from "../libs/pending-start"
-import type { ChatMessage, ChatProject } from "../types"
+import type { ChatMessage, PermissionMode } from "../types"
 
 interface ConversationProps {
   chatId: string
+  /** El marco: modelos, proyectos, sidebar, Configuración y la lista de chats. */
+  frame: Shell
+  /** El proyecto de la conversación (o donde nace la nueva). */
   project: ChatProject | null
-  projects: ChatProject[]
-  onMoveToProject: (projectId: string | null) => Promise<string | undefined>
   initialMessages: ChatMessage[]
   /** El primer mensaje, si se empezó fuera del chat (se envía al abrir). */
   initialStart: PendingStart | null
-  models: ModelInfo[]
-  modelsLoading: boolean
-  failedProviders: string[]
   modelId: string
   onModelChange: (modelId: string) => void
   effort: Effort
   onEffortChange: (effort: Effort) => void
   hasProvider: boolean
-  onNeedKey: () => void
-  onFinished: (chatId: string, title: string) => void
-  onOpenSidebar: () => void
   onNewChat: () => void
-  title?: string
-  onRename: (title: string) => Promise<string | undefined>
-  onDelete: () => Promise<string | undefined>
+  /** El modo de permisos guardado de la conversación (una nueva: "manual"). */
+  initialPermissionMode: PermissionMode
 }
 
 export function Conversation({
   chatId,
+  frame,
   project,
-  projects,
-  onMoveToProject,
   initialMessages,
   initialStart,
-  models,
-  modelsLoading,
-  failedProviders,
   modelId,
   onModelChange,
   effort,
   onEffortChange,
   hasProvider,
-  onNeedKey,
-  onFinished,
-  onOpenSidebar,
   onNewChat,
-  title,
-  onRename,
-  onDelete
+  initialPermissionMode
 }: ConversationProps) {
+  const { models, modelsLoading, failedProviders } = frame
+  const onNeedKey = () => frame.openSettings("providers")
   const [listening, setListening] = useState(false)
   const [inCall, setInCall] = useState(false)
   const readAloud = useReadAloud()
+  const [permissionMode, setMode] = useState(initialPermissionMode)
 
   const model = models.find((item) => item.id === modelId) ?? DEFAULT_MODEL
   const {
@@ -85,15 +75,24 @@ export function Conversation({
     model,
     effort,
     projectId: project?.id,
+    permissionMode,
     hasProvider,
     onNeedKey,
-    onFinished
+    onFinished: (id, title) => frame.moveToTop(id, title, project)
   })
 
   useInitialPrompt(initialStart, !modelsLoading, send)
   const artifacts = useArtifactPanel(messages, status === "streaming")
 
   const lastAnswer = messages.findLast((item) => item.role === "assistant")
+
+  // Se ve al instante; si la conversación ya existe, queda guardado en ella.
+  async function changePermissionMode(mode: PermissionMode) {
+    const previous = permissionMode
+    setMode(mode)
+    const result = await setPermissionMode(chatId, mode)
+    if (result.error) setMode(previous)
+  }
 
   const composer = inCall ? (
     <VoiceCall
@@ -112,14 +111,15 @@ export function Conversation({
   ) : (
     <ChatForm
       status={status}
-      models={models}
-      failedProviders={failedProviders}
-      model={model}
-      onModelChange={onModelChange}
-      effort={effort}
-      onEffortChange={onEffortChange}
-      queue={queue.queue}
-      onRemoveQueued={queue.remove}
+      choice={{
+        models,
+        failedProviders,
+        model,
+        onModelChange,
+        effort,
+        onEffortChange
+      }}
+      queue={queue}
       needsKey={!hasProvider}
       onNeedKey={onNeedKey}
       onSend={send}
@@ -132,6 +132,8 @@ export function Conversation({
         readAloud.stop()
         setInCall(true)
       }}
+      onOpenSettings={frame.openSettings}
+      permission={{ mode: permissionMode, onChange: changePermissionMode }}
     />
   )
 
@@ -140,15 +142,10 @@ export function Conversation({
       <div className="flex min-w-0 flex-1 flex-col">
         <ConversationHeader
           chatId={chatId}
-          title={title}
+          frame={frame}
           project={project}
-          projects={projects}
-          onMoveToProject={onMoveToProject}
           messages={messages}
           maxTokens={model.contextLength}
-          onRename={onRename}
-          onDelete={onDelete}
-          onOpenSidebar={onOpenSidebar}
           onNewChat={onNewChat}
         />
 

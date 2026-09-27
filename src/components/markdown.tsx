@@ -1,6 +1,7 @@
 "use client"
 
 import { type ComponentProps, createContext, useContext, useState } from "react"
+import { createCodePlugin } from "@streamdown/code"
 import { EyeIcon, XIcon } from "lucide-react"
 import {
   CodeBlock,
@@ -31,6 +32,11 @@ import {
   WebPreviewNavigationButton
 } from "@/components/ai-elements/web-preview"
 
+// Resaltado de código: el de Vercel en claro, Tokyo Night en oscuro.
+const PLUGINS = {
+  code: createCodePlugin({ themes: ["github-light", "tokyo-night"] })
+}
+
 // Lenguajes que se muestran como terminal.
 const SHELL = [
   "bash",
@@ -58,6 +64,7 @@ export function Markdown({
       className="markdown"
       isAnimating={isWriting}
       controls={false}
+      plugins={PLUGINS}
       components={COMPONENTS}
     >
       {text}
@@ -87,6 +94,7 @@ export function CodeView({
       className="markdown"
       isAnimating={isWriting}
       controls={false}
+      plugins={PLUGINS}
     >
       {`${fence}${language}\n${code}\n${fence}`}
     </Streamdown>

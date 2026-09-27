@@ -5,30 +5,19 @@ import Link from "next/link"
 import { ShieldCheckIcon } from "lucide-react"
 import { PageBar } from "@/components/page-bar"
 import { SITE } from "@/config/site"
-import { AppShell, type ShellData } from "@/features/chat"
+import { AppShell, type ShellData } from "@/features/shell"
 import type { Skill } from "@/features/skills"
-import {
-  type ConnectStart,
-  type Connection,
-  ConnectionsPanel,
-  type ToolPermission,
-  catalogStatuses
-} from "@/features/tools"
+import type { Connection, ToolPermission } from "@/features/tools"
 import type { CatalogConnector } from "@/libs/mcp/catalog"
 import {
-  type ExtensionsKind,
-  type ExtensionsScope,
-  ExtensionsToolbar
+  type ConnectNotice,
+  ExtensionsBrowser
+} from "../components/extensions-browser"
+import type {
+  ExtensionsKind,
+  ExtensionsScope
 } from "../components/extensions-toolbar"
-import { DiscoverConnectors } from "../components/views/discover-connectors"
-import { DiscoverExtensions } from "../components/views/discover-extensions"
-import { DiscoverSkills } from "../components/views/discover-skills"
-import { MyExtensions } from "../components/views/my-extensions"
-import { MySkills } from "../components/views/my-skills"
-import type { PluginFilter } from "../libs/filter-plugins"
 import type { PluginSummary } from "../types"
-
-type ConnectNotice = { connected?: string; error?: string }
 
 interface ExtensionsProps {
   shell: ShellData
@@ -44,18 +33,6 @@ interface ExtensionsProps {
   initialScope: ExtensionsScope
 }
 
-/**
- * Qué abrir en Mías → Conectores. `key` vuelve a montar el panel; se borra al
- * cambiar de vista a mano.
- */
-type ConnectRequest = {
-  value?: ConnectStart
-  notice?: ConnectNotice
-  key: number
-}
-
-const NO_FILTER: PluginFilter = { query: "", category: null, sort: "popular" }
-
 export function Extensions({
   shell,
   plugins,
@@ -69,42 +46,6 @@ export function Extensions({
   initialScope
 }: ExtensionsProps) {
   const [kind, setKind] = useState(initialKind)
-  const [scope, setScope] = useState(initialScope)
-  const [filter, setFilter] = useState(NO_FILTER)
-  const [showAll, setShowAll] = useState(false)
-  // Abrir el editor de conexión: el número vuelve a montar el panel.
-  const [connect, setConnect] = useState<ConnectRequest | null>(
-    notice?.connected || notice?.error ? { notice, key: 0 } : null
-  )
-
-  const counts = {
-    skills: skills.length,
-    connectors: connections.length,
-    extensions: plugins.filter((plugin) => plugin.mine || plugin.installed)
-      .length
-  }
-  const listing = showAll || filter.query !== "" || filter.category !== null
-
-  /*
-   * Al cambiar de vista a mano, lo que se pidió abrir ("Conectar Canva") ya
-   * se usó: si no se borra, el panel lo vuelve a abrir al regresar.
-   */
-  function changeKind(next: ExtensionsKind) {
-    setKind(next)
-    setShowAll(false)
-    setConnect(null)
-  }
-
-  function changeScope(next: ExtensionsScope) {
-    setScope(next)
-    setConnect(null)
-  }
-
-  function openConnection(value: ConnectStart = { name: "", url: "" }) {
-    setKind("connectors")
-    setScope("mine")
-    setConnect({ value, key: Date.now() })
-  }
 
   return (
     <AppShell data={shell}>
@@ -141,66 +82,18 @@ export function Extensions({
               )}
             </header>
 
-            <ExtensionsToolbar
+            <ExtensionsBrowser
               kind={kind}
-              onKindChange={changeKind}
-              scope={scope}
-              onScopeChange={changeScope}
-              counts={counts}
-              filter={filter}
-              onFilterChange={setFilter}
-              onConnect={() => openConnection()}
+              onKindChange={setKind}
+              showKinds
+              initialScope={initialScope}
+              plugins={plugins}
+              skills={skills}
+              connections={connections}
+              permissions={permissions}
+              connectors={connectors}
+              notice={notice}
             />
-
-            {scope === "mine" && kind === "skills" && (
-              <MySkills
-                skills={skills}
-                plugins={plugins}
-                filter={filter}
-              />
-            )}
-            {scope === "mine" && kind === "connectors" && (
-              <ConnectionsPanel
-                key={connect?.key}
-                connections={connections}
-                permissions={permissions}
-                connectors={connectors}
-                startWith={connect?.value ?? null}
-                notice={connect?.notice}
-              />
-            )}
-            {scope === "mine" && kind === "extensions" && (
-              <MyExtensions
-                plugins={plugins}
-                filter={filter}
-              />
-            )}
-            {scope === "discover" && kind === "skills" && (
-              <DiscoverSkills
-                plugins={plugins}
-                filter={filter}
-              />
-            )}
-            {scope === "discover" && kind === "connectors" && (
-              <DiscoverConnectors
-                plugins={plugins}
-                connectors={connectors}
-                statuses={catalogStatuses(connections)}
-                filter={filter}
-                onConnect={openConnection}
-              />
-            )}
-            {scope === "discover" && kind === "extensions" && (
-              <DiscoverExtensions
-                plugins={plugins}
-                filter={filter}
-                listing={listing}
-                onShowAll={(sort) => {
-                  setFilter({ ...filter, sort })
-                  setShowAll(true)
-                }}
-              />
-            )}
           </div>
         </main>
       )}

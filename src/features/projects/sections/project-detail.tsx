@@ -4,7 +4,8 @@ import Link from "next/link"
 import { ChevronRightIcon } from "lucide-react"
 import { PageBar } from "@/components/page-bar"
 import { SITE } from "@/config/site"
-import { AppShell, ChatStarter, type ShellData } from "@/features/chat"
+import { ChatStarter } from "@/features/chat"
+import { AppShell, type ShellData } from "@/features/shell"
 import type { Skill } from "@/features/skills"
 import { FilesCard } from "../components/detail/files-card"
 import { InstructionsCard } from "../components/detail/instructions-card"
@@ -55,6 +56,7 @@ export function ProjectDetail({
                 models={frame.models}
                 failedProviders={frame.failedProviders}
                 onNeedKey={() => frame.openSettings("providers")}
+                onOpenSettings={frame.openSettings}
               />
               <section>
                 <h2 className="px-3 pb-2 text-xs font-medium text-muted-foreground">

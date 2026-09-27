@@ -18,16 +18,15 @@ import {
 import { SITE } from "@/config/site"
 import type { SkillCommand } from "@/features/skills"
 import { getSkillCommands } from "@/features/skills/actions/get-skill-commands"
+import type { SettingsScope, SettingsTab } from "@/features/user"
 import { VoiceControls } from "@/features/voice"
 import { useActionData } from "@/hooks/use-action-data"
-import type { Effort } from "@/libs/ai/efforts"
-import type { ModelInfo } from "@/libs/ai/models"
 import { parseCommand } from "@/libs/commands"
 import { useCommandMenu } from "../../hooks/use-command-menu"
-import type { QueuedMessage } from "../../types"
+import type { ModelChoice, PermissionMode, QueuedMessage } from "../../types"
 import { Attachments } from "./attachments"
 import { CommandMenu } from "./command-menu"
-import { ComposerTools } from "./composer-tools"
+import { ComposerTools, PermissionPicker } from "./composer-tools"
 import { MessageQueue } from "./message-queue"
 
 const { maxFiles, maxFileMb } = SITE.limits.attachments
@@ -42,14 +41,9 @@ const FILE_ERRORS = {
 
 interface ChatFormProps {
   status: ChatStatus
-  models: ModelInfo[]
-  failedProviders: string[]
-  model: ModelInfo
-  onModelChange: (modelId: string) => void
-  effort: Effort
-  onEffortChange: (effort: Effort) => void
-  queue: QueuedMessage[]
-  onRemoveQueued: (id: string) => void
+  choice: ModelChoice
+  /** Los mensajes que esperan turno mientras la IA responde. */
+  queue: { queue: QueuedMessage[]; remove: (id: string) => void }
   /** Sin clave, enviar abre Proveedores. */
   needsKey: boolean
   onNeedKey: () => void
@@ -59,6 +53,13 @@ interface ChatFormProps {
   onListeningChange: (listening: boolean) => void
   /** Sin él no hay botón de llamada (solo dictado). */
   onStartCall?: () => void
+  /** Abre esa sección de Configuración (habilidades, conectores…). */
+  onOpenSettings?: (tab: SettingsTab, scope?: SettingsScope) => void
+  /** Sin él no se ve el selector de permisos (p. ej. en un proyecto). */
+  permission?: {
+    mode: PermissionMode
+    onChange: (mode: PermissionMode) => void
+  }
 }
 
 /**
@@ -75,21 +76,18 @@ export function ChatForm(props: ChatFormProps) {
 
 function Composer({
   status,
-  models,
-  failedProviders,
-  model,
-  onModelChange,
-  effort,
-  onEffortChange,
+  choice,
   queue,
-  onRemoveQueued,
   needsKey,
   onNeedKey,
   onSend,
   onStop,
   onListeningChange,
-  onStartCall
+  onStartCall,
+  onOpenSettings,
+  permission
 }: ChatFormProps) {
+  const { model } = choice
   const controller = usePromptInputController()
   const [notice, setNotice] = useState("")
   const commands = useActionData(getSkillCommands).data ?? NO_COMMANDS
@@ -117,6 +115,12 @@ function Composer({
     onSend(text.trim(), files, skill?.id)
   }
 
+  // "/comando " al inicio del cuadro, conservando lo que ya se escribió.
+  function pickCommand(name: string) {
+    const rest = text.replace(/^\/\S*\s*/, "")
+    controller.textInput.setInput(`/${name} ${rest}`)
+  }
+
   function addTranscript(transcript: string) {
     const current = controller.textInput.value
     controller.textInput.setInput(
@@ -127,8 +131,8 @@ function Composer({
   return (
     <div>
       <MessageQueue
-        queue={queue}
-        onRemove={onRemoveQueued}
+        queue={queue.queue}
+        onRemove={queue.remove}
       />
 
       <div className="relative">
@@ -182,15 +186,19 @@ function Composer({
 
           <PromptInputFooter className="p-2">
             <ComposerTools
-              models={models}
-              failedProviders={failedProviders}
-              model={model}
-              onModelChange={onModelChange}
-              effort={effort}
-              onEffortChange={onEffortChange}
+              choice={choice}
+              commands={commands}
+              onPickCommand={pickCommand}
+              onOpenSettings={onOpenSettings}
             />
 
             <PromptInputTools className="gap-0.5">
+              {model.tools && permission && (
+                <PermissionPicker
+                  mode={permission.mode}
+                  onChange={permission.onChange}
+                />
+              )}
               <VoiceControls
                 onTranscript={addTranscript}
                 onListeningChange={onListeningChange}

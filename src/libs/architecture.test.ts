@@ -70,7 +70,7 @@ describe("arquitectura", () => {
   })
 
   it("la batalla no usa skills, herramientas, proyectos ni extensiones", () => {
-    // Solo toma el marco (AppShell) del chat.
+    // Solo toma el marco (AppShell).
     const featureProblems = filesIn(join(SRC, "features", "battle-ai")).flatMap(
       (file) =>
         importsOf(file)
@@ -78,7 +78,7 @@ describe("arquitectura", () => {
             (target) =>
               target.startsWith("features/") &&
               !target.startsWith("features/battle-ai") &&
-              target !== "features/chat"
+              target !== "features/shell"
           )
           .map((target) => `${relative(ROOT, file)} → ${target}`)
     )

@@ -2,8 +2,11 @@
 
 import {
   BlocksIcon,
+  BookOpenIcon,
   ChevronsUpDownIcon,
   LogOutIcon,
+  PlugIcon,
+  PuzzleIcon,
   SettingsIcon,
   SlidersHorizontalIcon
 } from "lucide-react"
@@ -18,13 +21,14 @@ import {
 import type { Profile } from "@/types/profile"
 import { signOut } from "../actions/sign-out"
 import { SettingsDialog } from "../components/settings/settings-dialog"
-import type { ModelOption, SettingsTab } from "../types"
+import type { ModelOption, SettingsScope, SettingsTab } from "../types"
 
 interface UserMenuProps {
   profile: Profile
   models: ModelOption[]
   settingsTab: SettingsTab | null
   onSettingsTabChange: (tab: SettingsTab | null) => void
+  settingsScope: SettingsScope
   failedProviders: string[]
 }
 
@@ -34,6 +38,7 @@ export function UserMenu({
   models,
   settingsTab,
   onSettingsTabChange,
+  settingsScope,
   failedProviders
 }: UserMenuProps) {
   const name = profile.fullName || profile.email
@@ -76,6 +81,19 @@ export function UserMenu({
             Proveedores
           </DropdownMenuItem>
           <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => onSettingsTabChange("skills")}>
+            <BookOpenIcon />
+            Habilidades
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onSettingsTabChange("connectors")}>
+            <PlugIcon />
+            Conectores
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onSettingsTabChange("extensions")}>
+            <PuzzleIcon />
+            Extensiones
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => signOut()}>
             <LogOutIcon />
             Cerrar sesión
@@ -86,6 +104,7 @@ export function UserMenu({
       <SettingsDialog
         tab={settingsTab}
         onTabChange={onSettingsTabChange}
+        scope={settingsScope}
         profile={profile}
         models={models}
         failedProviders={failedProviders}

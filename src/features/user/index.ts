@@ -2,4 +2,4 @@
 export { SignIn } from "./sections/sign-in"
 export { SignUp } from "./sections/sign-up"
 export { UserMenu } from "./sections/user-menu"
-export type { SettingsTab } from "./types"
+export type { SettingsScope, SettingsTab } from "./types"

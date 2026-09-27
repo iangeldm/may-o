@@ -9,35 +9,20 @@ import {
 } from "@/components/ai-elements/model-selector"
 import { ModelList } from "@/components/models/model-list"
 import { ModelMark } from "@/components/models/model-mark"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger
-} from "@/components/ui/dropdown-menu"
 import { EFFORTS, type Effort } from "@/libs/ai/efforts"
 import type { ModelInfo } from "@/libs/ai/models"
+import type { ModelChoice } from "../../types"
 
-interface ModelPickerProps {
-  models: ModelInfo[]
-  failedProviders: string[]
-  model: ModelInfo
-  onChange: (modelId: string) => void
-}
-
-/** Botón del modelo elegido; abre el buscador agrupado por servicio. */
-export function ModelPicker({
-  models,
-  failedProviders,
-  model,
-  onChange
-}: ModelPickerProps) {
+/**
+ * Botón del modelo elegido; abre el buscador agrupado por servicio. Si el
+ * modelo razona, arriba se elige cuánto (y el botón lo muestra con barras).
+ */
+export function ModelPicker({ choice }: { choice: ModelChoice }) {
+  const { models, failedProviders, model, effort, onEffortChange } = choice
   const [open, setOpen] = useState(false)
 
   function pick(modelId: string) {
-    onChange(modelId)
+    choice.onModelChange(modelId)
     setOpen(false)
   }
 
@@ -55,6 +40,11 @@ export function ModelPicker({
           provider={model.provider}
         />
         <span className="max-w-28 truncate sm:max-w-48">{model.name}</span>
+        {model.reasoning && (
+          <span className="text-muted-foreground">
+            <EffortMeter level={effortLevel(effort)} />
+          </span>
+        )}
         <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
       </ModelSelectorTrigger>
 
@@ -62,6 +52,13 @@ export function ModelPicker({
         title="Elegir modelo"
         className="rounded-2xl! shadow-lg sm:max-w-md"
       >
+        {model.reasoning && (
+          <EffortChoice
+            model={model}
+            effort={effort}
+            onChange={onEffortChange}
+          />
+        )}
         <ModelList
           models={models}
           failedProviders={failedProviders}
@@ -70,58 +67,6 @@ export function ModelPicker({
         />
       </ModelSelectorContent>
     </ModelSelector>
-  )
-}
-
-/** Esfuerzo de razonamiento. Solo en modelos que lo permiten. */
-export function EffortPicker({
-  effort,
-  onChange
-}: {
-  effort: Effort
-  onChange: (effort: Effort) => void
-}) {
-  const current = EFFORTS.find((item) => item.value === effort) ?? EFFORTS[1]
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`Esfuerzo de razonamiento: ${current.label}`}
-        className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground"
-      >
-        <EffortMeter level={EFFORTS.indexOf(current) + 1} />
-        <span className="hidden sm:inline">{current.label}</span>
-      </DropdownMenuTrigger>
-
-      <DropdownMenuContent
-        side="top"
-        align="start"
-        sideOffset={8}
-        className="w-56 rounded-xl p-1"
-      >
-        <DropdownMenuLabel>Esfuerzo de razonamiento</DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={effort}
-          onValueChange={(value) => onChange(value as Effort)}
-        >
-          {EFFORTS.map((item, index) => (
-            <DropdownMenuRadioItem
-              key={item.value}
-              value={item.value}
-              className="gap-3 rounded-lg py-2"
-            >
-              <EffortMeter level={index + 1} />
-              <span className="flex flex-col">
-                <span className="font-medium">{item.label}</span>
-                <span className="text-xs text-muted-foreground">
-                  {item.hint}
-                </span>
-              </span>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }
 
@@ -146,4 +91,59 @@ function EffortMeter({ level }: { level: number }) {
       ))}
     </svg>
   )
+}
+
+/**
+ * Cuánto razona el modelo elegido: Bajo, Medio o Alto, con la pista del
+ * elegido debajo. Solo aparece en modelos que lo permiten.
+ */
+function EffortChoice({
+  model,
+  effort,
+  onChange
+}: {
+  model: ModelInfo
+  effort: Effort
+  onChange: (effort: Effort) => void
+}) {
+  const current = EFFORTS.find((item) => item.value === effort) ?? EFFORTS[1]
+
+  return (
+    <div className="flex flex-col gap-2 bg-sidebar px-4 py-3">
+      {/* A la derecha queda espacio para la X de cerrar el cuadro. */}
+      <div className="flex items-center justify-between gap-3 pr-8">
+        <p className="min-w-0 truncate text-xs font-medium text-muted-foreground">
+          Razonamiento de {model.name}
+        </p>
+        <div
+          role="radiogroup"
+          aria-label="Esfuerzo de razonamiento"
+          className="flex shrink-0 rounded-lg bg-background p-0.5"
+        >
+          {EFFORTS.map((item, index) => (
+            <button
+              key={item.value}
+              type="button"
+              role="radio"
+              aria-checked={item.value === current.value}
+              onClick={() => onChange(item.value)}
+              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                item.value === current.value
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <EffortMeter level={index + 1} />
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">{current.hint}</p>
+    </div>
+  )
+}
+
+function effortLevel(effort: Effort): number {
+  return EFFORTS.findIndex((item) => item.value === effort) + 1 || 2
 }

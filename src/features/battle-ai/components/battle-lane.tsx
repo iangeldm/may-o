@@ -5,18 +5,20 @@ import type { Chat } from "@ai-sdk/react"
 import type { ModelInfo } from "@/libs/ai/models"
 import { useBattleLane } from "../hooks/use-battle-lane"
 import { estimateTokens } from "../libs/metrics"
-import type { BattleMessage, LaneResult, LaneView, MetricKey } from "../types"
+import type {
+  BattleMessage,
+  LaneResult,
+  LaneStanding,
+  LaneView
+} from "../types"
 import { LaneCard } from "./lane-card"
 
 interface BattleLaneProps {
   model: ModelInfo
-  color: string
-  place?: number
-  track: number
+  standing: LaneStanding
   chat: Chat<BattleMessage>
   startedAt: number
   stopped: boolean
-  wins: MetricKey[]
   view: LaneView
   scrollRef?: Ref<HTMLDivElement>
   onResult: (result: LaneResult) => void
@@ -28,13 +30,10 @@ interface BattleLaneProps {
  */
 export function BattleLane({
   model,
-  color,
-  place,
-  track,
+  standing,
   chat,
   startedAt,
   stopped,
-  wins,
   view,
   scrollRef,
   onResult,
@@ -70,19 +69,18 @@ export function BattleLane({
   return (
     <LaneCard
       model={model}
-      color={color}
-      place={place}
-      track={track}
-      status={lane.status}
-      phases={lane.phases}
-      text={lane.text}
-      error={lane.error}
-      warning={lane.warning}
-      inputTokens={usage?.inputTokens ?? null}
-      outputTokens={outputTokens}
-      tokensPerSecond={lane.metadata?.tokensPerSecond ?? liveSpeed}
-      cost={lane.metadata?.cost}
-      wins={wins}
+      lane={{
+        status: lane.status,
+        phases: lane.phases,
+        text: lane.text,
+        error: lane.error,
+        warning: lane.warning,
+        inputTokens: usage?.inputTokens ?? null,
+        outputTokens,
+        tokensPerSecond: lane.metadata?.tokensPerSecond ?? liveSpeed,
+        cost: lane.metadata?.cost
+      }}
+      standing={standing}
       view={view}
       scrollRef={scrollRef}
       onRetry={finished && lane.status !== "done" ? onRetry : undefined}

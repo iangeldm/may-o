@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { loadShell } from "@/features/chat/server"
 import { PluginEditor, getPlugin, manifestToDraft } from "@/features/plugins"
+import { loadShell } from "@/features/shell/server"
 import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({

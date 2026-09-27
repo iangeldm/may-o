@@ -104,3 +104,10 @@ function summarize(result: object) {
     .slice(0, SITE.ai.readUrlChars)
   return isError ? { error: text || "La herramienta falló." } : { text }
 }
+
+/** Por nombre: "remember" o "<conexión>__<herramienta>". */
+export async function loadAllowedTools(): Promise<Set<string>> {
+  const supabase = await createClient()
+  const { data } = await supabase.from("tool_permissions").select("tool")
+  return new Set((data ?? []).map((row) => row.tool))
+}

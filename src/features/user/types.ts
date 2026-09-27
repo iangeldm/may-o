@@ -25,4 +25,15 @@ export interface SentFile {
 }
 
 export type SettingsTab =
-  "general" | "personalization" | "providers" | "usage" | "data" | "account"
+  | "general"
+  | "personalization"
+  | "providers"
+  | "usage"
+  | "data"
+  | "account"
+  | "skills"
+  | "connectors"
+  | "extensions"
+
+/** En Habilidades, Conectores y Extensiones: lo tuyo o descubrir. */
+export type SettingsScope = "mine" | "discover"

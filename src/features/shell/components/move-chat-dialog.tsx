@@ -10,9 +10,9 @@ import {
   DialogTitle
 } from "@/components/ui/dialog"
 import { SITE } from "@/config/site"
+import { getProjectList } from "@/features/chat/actions/get-project-list"
+import { moveChatToProject } from "@/features/chat/actions/move-chat-to-project"
 import { useActionData } from "@/hooks/use-action-data"
-import { getProjectList } from "../../actions/get-project-list"
-import { moveChatToProject } from "../../actions/move-chat-to-project"
 
 interface MoveChatDialogProps {
   chatId: string

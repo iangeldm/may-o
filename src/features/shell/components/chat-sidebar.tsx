@@ -5,9 +5,14 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { XIcon } from "lucide-react"
 import { SITE } from "@/config/site"
-import { useChatDrag } from "../../hooks/use-chat-drag"
-import { useExpandedProjects } from "../../hooks/use-expanded-projects"
-import type { ChatProject, ChatSummary } from "../../types"
+import { useChatDrag } from "../hooks/use-chat-drag"
+import { useExpandedProjects } from "../hooks/use-expanded-projects"
+import type {
+  ChatActions,
+  ChatProject,
+  ChatSummary,
+  ProjectActions
+} from "../types"
 import { SidebarChatRow } from "./sidebar-chat-row"
 import { SidebarNav } from "./sidebar-nav"
 import { SidebarProjects } from "./sidebar-projects"
@@ -20,11 +25,8 @@ interface ChatSidebarProps {
   open: boolean
   onClose: () => void
   onNewChat: () => void
-  onRename: (id: string, title: string) => Promise<string | undefined>
-  onDelete: (id: string) => Promise<string | undefined>
-  onMove: (id: string, projectId: string | null) => Promise<string | undefined>
-  onRenameProject: (id: string, name: string) => Promise<string | undefined>
-  onDeleteProject: (id: string) => Promise<string | undefined>
+  chatActions: ChatActions
+  projectActions: ProjectActions
   footer: ReactNode
 }
 
@@ -39,11 +41,8 @@ export function ChatSidebar({
   open,
   onClose,
   onNewChat,
-  onRename,
-  onDelete,
-  onMove,
-  onRenameProject,
-  onDeleteProject,
+  chatActions,
+  projectActions,
   footer
 }: ChatSidebarProps) {
   const pathname = usePathname()
@@ -59,7 +58,7 @@ export function ChatSidebar({
     const chat = chats.find((item) => item.id === chatId)
     if (!chat || (chat.project?.id ?? null) === projectId) return
     if (projectId) expanded.expand(projectId)
-    setMoveError((await onMove(chatId, projectId)) ?? "")
+    setMoveError((await chatActions.move(chatId, projectId)) ?? "")
   })
 
   const projectIds = new Set(projects.map((project) => project.id))
@@ -117,10 +116,8 @@ export function ChatSidebar({
             expanded={expanded}
             drag={drag}
             onNavigate={onClose}
-            onRenameChat={onRename}
-            onDeleteChat={onDelete}
-            onRenameProject={onRenameProject}
-            onDeleteProject={onDeleteProject}
+            chatActions={chatActions}
+            projectActions={projectActions}
           />
 
           {(looseChats.length > 0 || canLeaveProject) && (
@@ -153,8 +150,8 @@ export function ChatSidebar({
                       dragging={drag.draggedId === chat.id}
                       dragProps={drag.draggable(chat.id)}
                       onNavigate={onClose}
-                      onRename={(title) => onRename(chat.id, title)}
-                      onDelete={() => onDelete(chat.id)}
+                      onRename={(title) => chatActions.rename(chat.id, title)}
+                      onDelete={() => chatActions.remove(chat.id)}
                     />
                   ))}
                 </ul>

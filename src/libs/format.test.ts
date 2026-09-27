@@ -3,6 +3,7 @@ import {
   formatBytes,
   formatCost,
   formatRelativeDate,
+  formatShortDate,
   formatTokens
 } from "./format"
 
@@ -52,5 +53,27 @@ describe("formatRelativeDate", () => {
       "hace 5 minutos"
     )
     expect(formatRelativeDate("2026-09-22T12:00:00Z", now)).toBe("ayer")
+  })
+})
+
+describe("formatShortDate", () => {
+  const now = new Date(2026, 8, 27, 18, 0)
+
+  it("hoy muestra la hora", () => {
+    expect(
+      formatShortDate(new Date(2026, 8, 27, 15, 5).toISOString(), now)
+    ).toMatch(/^3:05/)
+  })
+
+  it("este año, día y mes corto", () => {
+    expect(formatShortDate(new Date(2026, 8, 17).toISOString(), now)).toBe(
+      "17 sept"
+    )
+  })
+
+  it("otro año, con el año", () => {
+    expect(formatShortDate(new Date(2025, 0, 5).toISOString(), now)).toBe(
+      "5 ene 2025"
+    )
   })
 })

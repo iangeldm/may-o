@@ -1,7 +1,7 @@
 "use server"
 
+import type { ChatProject } from "@/features/shell"
 import { getSession } from "@/libs/supabase/session"
-import type { ChatProject } from "../types"
 
 /** Nombre e id de cada proyecto, del más reciente al más viejo (sidebar y "Mover a proyecto"). */
 export async function getProjectList(): Promise<ChatProject[]> {

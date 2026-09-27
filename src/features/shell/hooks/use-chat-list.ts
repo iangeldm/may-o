@@ -1,9 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import { deleteChat } from "../actions/delete-chat"
-import { moveChatToProject } from "../actions/move-chat-to-project"
-import { renameChat } from "../actions/rename-chat"
+import { deleteChat } from "@/features/chat/actions/delete-chat"
+import { moveChatToProject } from "@/features/chat/actions/move-chat-to-project"
+import { renameChat } from "@/features/chat/actions/rename-chat"
 import type { ChatProject, ChatSummary } from "../types"
 
 /**

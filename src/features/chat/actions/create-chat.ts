@@ -1,6 +1,7 @@
 "use server"
 
 import { getSession } from "@/libs/supabase/session"
+import type { PermissionMode } from "../types"
 
 /**
  * Crea una conversación (en `projectId` si llega). `false` si el id o el
@@ -9,7 +10,8 @@ import { getSession } from "@/libs/supabase/session"
 export async function createChat(
   id: string,
   title: string,
-  projectId: string | null = null
+  projectId: string | null = null,
+  permissionMode: PermissionMode = "manual"
 ): Promise<boolean> {
   const { supabase, user } = await getSession()
   if (!user) return false
@@ -24,8 +26,11 @@ export async function createChat(
     if (!project) return false
   }
 
-  const { error } = await supabase
-    .from("chats")
-    .insert({ id, title, project_id: projectId })
+  const { error } = await supabase.from("chats").insert({
+    id,
+    title,
+    project_id: projectId,
+    permission_mode: permissionMode === "auto" ? "auto" : "manual"
+  })
   return !error
 }

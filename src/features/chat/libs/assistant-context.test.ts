@@ -108,6 +108,19 @@ describe("buildAssistantContext", () => {
     expect(context.system).not.toContain("ARTEFACTOS")
   })
 
+  it("en modo automático ninguna herramienta pide permiso", async () => {
+    const context = await buildAssistantContext({
+      ...INPUT,
+      projectId: "p1",
+      autoApprove: true
+    })
+    const asking = Object.values(context.tools ?? {}).filter(
+      (tool) => tool.needsApproval
+    )
+    expect(asking).toEqual([])
+    expect(context.tools).toHaveProperty("mcp__write")
+  })
+
   it("no pasa del máximo de herramientas", async () => {
     const many = Object.fromEntries(
       Array.from({ length: SITE.ai.maxTools + 5 }, (_, index) => [

@@ -1,24 +1,19 @@
 import Link from "next/link"
 import { FolderIcon, MenuIcon, SquarePenIcon } from "lucide-react"
 import { SITE } from "@/config/site"
+import { ChatMenu, type ChatProject, type Shell } from "@/features/shell"
 import { buildTitle } from "../../libs/messages"
-import type { ChatMessage, ChatProject } from "../../types"
-import { ChatMenu } from "../sidebar/chat-menu"
+import type { ChatMessage } from "../../types"
 import { ContextMeter } from "./context-meter"
 import { ProjectSelect } from "./project-select"
 
 interface ConversationHeaderProps {
   chatId: string
-  /** `undefined` mientras la conversación no existe. */
-  title?: string
+  /** El marco: la lista de chats (título, renombrar, borrar) y los proyectos. */
+  frame: Shell
   project: ChatProject | null
-  projects: ChatProject[]
-  onMoveToProject: (projectId: string | null) => Promise<string | undefined>
   messages: ChatMessage[]
   maxTokens: number
-  onRename: (title: string) => Promise<string | undefined>
-  onDelete: () => Promise<string | undefined>
-  onOpenSidebar: () => void
   onNewChat: () => void
 }
 
@@ -28,24 +23,21 @@ interface ConversationHeaderProps {
  */
 export function ConversationHeader({
   chatId,
-  title,
+  frame,
   project,
-  projects,
-  onMoveToProject,
   messages,
   maxTokens,
-  onRename,
-  onDelete,
-  onOpenSidebar,
   onNewChat
 }: ConversationHeaderProps) {
+  // `undefined` mientras la conversación no existe.
+  const title = frame.chats.find((chat) => chat.id === chatId)?.title
   const canMove = Boolean(title) && messages.some((m) => m.role === "assistant")
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-2 px-3 md:px-6">
       <button
         type="button"
-        onClick={onOpenSidebar}
+        onClick={frame.openSidebar}
         aria-label="Abrir menú"
         className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
       >
@@ -56,8 +48,8 @@ export function ConversationHeader({
         {canMove ? (
           <ProjectSelect
             project={project}
-            projects={projects}
-            onChange={onMoveToProject}
+            projects={frame.projects}
+            onChange={(projectId) => frame.moveChat(chatId, projectId)}
           />
         ) : (
           project && (
@@ -84,8 +76,8 @@ export function ConversationHeader({
             chatId={chatId}
             title={title}
             projectId={project?.id ?? null}
-            onRename={onRename}
-            onDelete={onDelete}
+            onRename={(name) => frame.rename(chatId, name)}
+            onDelete={() => frame.remove(chatId)}
             triggerClassName="shrink-0 hover:bg-muted aria-expanded:bg-muted"
           />
         )}

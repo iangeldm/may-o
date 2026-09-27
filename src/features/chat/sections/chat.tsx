@@ -3,10 +3,15 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { SITE } from "@/config/site"
+import {
+  AppShell,
+  type ChatProject,
+  type Shell,
+  type ShellData
+} from "@/features/shell"
 import type { Effort } from "@/libs/ai/efforts"
 import { peekPendingStart } from "../libs/pending-start"
-import type { ChatMessage, ChatProject, ShellData } from "../types"
-import { AppShell, type Shell } from "./app-shell"
+import type { ChatMessage, PermissionMode } from "../types"
 import { Conversation } from "./conversation"
 
 interface ChatProps {
@@ -16,6 +21,8 @@ interface ChatProps {
   shell: ShellData
   /** El proyecto de la conversación (o donde nace la nueva). */
   project?: ChatProject | null
+  /** El modo de permisos guardado (una nueva empieza en "manual"). */
+  permissionMode?: PermissionMode
 }
 
 /** El marco + la conversación, con el modelo y el esfuerzo elegidos. */
@@ -23,7 +30,8 @@ export function Chat({
   chatId,
   initialMessages,
   shell,
-  project = null
+  project = null,
+  permissionMode = "manual"
 }: ChatProps) {
   const router = useRouter()
   const [newChatId, setNewChatId] = useState(() => crypto.randomUUID())
@@ -61,26 +69,17 @@ export function Chat({
         <Conversation
           key={activeId}
           chatId={activeId}
+          frame={frame}
           project={liveProject(frame, activeId, project)}
-          projects={frame.projects}
-          onMoveToProject={(projectId) => frame.moveChat(activeId, projectId)}
-          initialStart={start}
-          modelsLoading={frame.modelsLoading}
           initialMessages={initialMessages}
-          models={frame.models}
-          failedProviders={frame.failedProviders}
+          initialStart={start}
           modelId={modelId}
           onModelChange={setModelId}
           effort={effort}
           onEffortChange={setEffort}
           hasProvider={shell.profile.providers.length > 0}
-          onNeedKey={() => frame.openSettings("providers")}
-          onFinished={(id, title) => frame.moveToTop(id, title, project)}
-          onOpenSidebar={frame.openSidebar}
           onNewChat={startNewChat}
-          title={frame.chats.find((chat) => chat.id === activeId)?.title}
-          onRename={(title) => frame.rename(activeId, title)}
-          onDelete={() => frame.remove(activeId)}
+          initialPermissionMode={permissionMode}
         />
       )}
     </AppShell>

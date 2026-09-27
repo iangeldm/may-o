@@ -1,12 +1,12 @@
 import { notFound, redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { loadShell } from "@/features/chat/server"
 import {
   ProjectDetail,
   getProject,
   getProjectChats,
   getProjectFiles
 } from "@/features/projects"
+import { loadShell } from "@/features/shell/server"
 import { getSkills } from "@/features/skills"
 import { getProjectSkills } from "@/features/skills/server"
 import { buildMetadata } from "@/libs/seo"

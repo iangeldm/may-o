@@ -281,7 +281,7 @@ A 20px-radius box on the shelf tint (same as the sidebar), with no border and th
 
 1. **Attachment tray** (only with files): 56px thumbnails for images, 56px-tall wash chips (icon, name, "PDF") for documents, each with a 20px ink remove circle on its corner. Up to 4 files, 5 MB each; images only when the model sees images.
 2. **Textarea:** auto-growing (48px to 240px), 16px side padding. Enter sends, Shift+Enter breaks the line; pasting or dropping images attaches them. A graphite caption row appears under it for notices (model cannot see images, size limits).
-3. **Toolbar:** attach (paperclip), a 16px hairline divider, the **model picker** (mark + 600-weight name + chevron, 32px tall, wash on hover/open), the **effort picker** (three-bar meter glyph + level in graphite; icon only on mobile; only for models that accept `reasoning_effort`), and the send button at the far right.
+3. **Toolbar:** attach (paperclip), a 16px hairline divider, the **model picker** (mark + 600-weight name + the three-bar effort meter in graphite when the model reasons + chevron, 32px tall, wash on hover/open), and the send button at the far right. The effort is chosen inside the model picker, so the toolbar stays light.
 
 Focus draws no border or outline; the caret and the shelf tint are enough.
 
@@ -289,9 +289,27 @@ Focus draws no border or outline; the caret and the shelf tint are enough.
 
 Opens as a centered dialog: a searchable command list (paper, hairline border, 12px radius, overlay shadow), "Recomendado" (Automático) first, then groups by provider. Each row: 28px mark, name in 500, and a graphite caption of traits ("262K contexto · Ve imágenes · Razona"); the selected row shows a check. A hairline footer counts the free models. Height follows the available space.
 
-### Effort menu
+### Effort (inside the model picker)
 
-Dropdown with a caption label and three radio rows (Bajo / Medio / Alto), each with its meter glyph and a graphite hint.
+Only for models that reason: a shelf band at the top of the picker, "Razonamiento de {modelo}" in caption graphite and a segmented radio group on paper (Bajo / Medio / Alto, each with its meter glyph; the chosen one on wash, ink), with the chosen level's hint below. It leaves room on the right for the dialog's close button.
+
+### Composer "+" menu and permission mode
+
+- **"+"** (ghost icon button): attach and screenshot, a separator, then two submenus in the same popover style: **Habilidades** (each skill with a book icon, name and its `/command` in graphite; "Administrar" and "Explorar" below a separator) and **Conectores** ("Explorar", "Administrar", then each connection with the shared switch), and **Agregar extensiones**. Links open the right section of the settings dialog.
+- **Permission mode** (right side of the toolbar, only for models that use tools): ghost button with a shield (Manual, graphite) or a bolt (Automático, in the warning amber because it acts without asking); the menu has a caption label and two rows with icon, name, a graphite hint and a check on the current one.
+
+### Settings dialog
+
+Up to 64rem wide. A shelf sidebar with two groups under caption labels: **Configuración** (General, Personalización, Proveedores, Uso, Control de datos, Cuenta) and **Personalizar** (Habilidades, Conectores, Extensiones). The marketplace sections show the page's own toolbar and views without the type tabs (the sidebar is the type); forms stay capped at 42rem.
+
+### Message actions
+
+Under each message, a row of 32px ghost icon buttons (copy, read aloud, regenerate on answers; copy on the person's own) followed by the short date in caption graphite with tabular figures (today "3:05 p. m.", this year "17 sept", older "5 ene 2025"; the full date on hover). On desktop the row appears when the pointer is over the message or focus is inside it; the latest answer's row and every row on mobile stay visible.
+
+### Files and artifacts in the conversation
+
+- **Sent files** (not images): 128×112 shelf tiles with the name (two lines, 500) and a wash extension badge ("PDF", "DOCX") at the bottom; wash on hover. Clicking opens a small dialog to download the file; there is no viewer.
+- **Artifact cards:** shelf rows (12px radius) with a small paper tile holding two stacked sheets (globe for pages, document icon for documents), the title (500) over "Código · HTML" / "Documento · MD" in caption graphite, and a paper "Descargar" button on the right (documents add a chevron: PDF, Word, Markdown). The row opens the side panel; the open one sits on wash. With two or more, a shelf "Descargar todo" button follows and downloads a .zip.
 
 ### AI Elements in the system
 
@@ -300,10 +318,11 @@ Every AI Elements piece wears the same tokens: shelf frames without borders and 
 - **Queue:** a shelf, 20px-radius box above the composer; caption row “N mensajes en cola”, hollow ring per item, remove on hover (always visible on mobile).
 - **Context:** percentage + ring in graphite in the composer toolbar (desktop only); hover card with the progress bar, input/output/reasoning tokens and a shelf footer “Costo · Gratis”.
 - **Speech Input + Mic Selector:** ghost mic icon button; while listening it becomes an ink circle with a stop square and soft ink pulse rings. The mic button and a small chevron (microphone picker) sit together in one wash pill so they read as one control.
-- **Chain of Thought:** “Razonó en N pasos” header in graphite with a brain icon; each paragraph is a step on a hairline rail; the live step is ink.
-- **Task:** “Leyó N archivos” collapsible with paperclip icon; file chips on wash.
+- **Thinking trail** (rebuilt Chain of Thought): consecutive reasoning, tool calls and the question's files fold into one line per stretch of work, with no box. The line starts with May-O's mark, a 10px dot of the orb's blues (the orb's exception to the No Hue Rule) that breathes while working. While busy the line says the current step in ink ("Cargando la skill «Corregir»…"); when done, a graphite summary ("Leyó 1 archivo, pensó y usó 2 herramientas") with "· 1 falló" in the error red, never truncated. Opened, each step sits on a 1px hairline rail: a Lucide icon (or a dot for reasoning), past-tense natural language ("Leyó ejemplo.com", "Buscó «precios» en los documentos"), file chips on wash, the error text in red. Only connector (MCP) tools offer "Ver detalles": a shelf box with what they sent and received as readable fields, never raw JSON.
+- **Tool approval:** shelf, 12px radius, shield icon, the fields it will send as a key/value list, and No / Sí, siempre / Sí (ink).
 - **Inline Citation:** small full-radius wash badge with the domain after each link; hover card shows title and URL.
-- **Sources:** “Usó N fuentes” graphite trigger; indented list, no rule.
+- **Sources:** “N fuentes” graphite trigger that opens a row of full-radius wash chips with each page's domain and a small arrow.
+- **Code blocks:** syntax highlighting with Shiki (`@streamdown/code`): `github-light` in light, `tokyo-night` in dark.
 - **Snippet / Terminal:** shelf frames like code blocks; Snippet prefixes `$` and a copy button; Terminal has a caption header with copy.
 - **Web Preview:** “Ver vista previa” shelf button under HTML code; the preview is a 320px shelf frame with a caption bar and close button.
 - **Voice mode (call):** in the composer toolbar, dictation (mic), “Hablar con la IA” (audio-lines) and the mic chevron sit together in one wash pill. Starting a call swaps the composer for a call panel in the same place (shelf, `rounded-3xl`, fades and slides up), so the conversation stays visible above: a 64px Persona (listening → thinking → speaking; asleep when muted or failing; tapping it interrupts while the AI is busy) next to a Funnel Display status line ("Te escucho", "Pensando…", "Hablando…", "Micrófono en pausa") and one caption (what it heard in ink; errors in the error red). Bottom row: paper chips on the left — language (globe, "Español · CO", dropdown with radio items), microphone (Mic Selector) and voice (Voice Selector: OpenAI / ElevenLabs with logos / Navegador groups, wash preview circles) —; on the right two 40px paper circles (mute, ink when muted; stop answer, filled square, disabled when idle) and the red "Terminar" pill (phone-off). Chips wrap on mobile. Outside a call, each answer's action row has a speaker button; while it reads, a shelf pill above the composer shows a small Persona, "Hablando…" and "Detener".

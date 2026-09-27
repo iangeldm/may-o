@@ -9,8 +9,10 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@/libs/profile", () => ({ getProfile: mocks.getProfile }))
-vi.mock("../actions/get-chats", () => ({ getChats: mocks.getChats }))
-vi.mock("../actions/get-project-list", () => ({
+vi.mock("@/features/chat/actions/get-chats", () => ({
+  getChats: mocks.getChats
+}))
+vi.mock("@/features/chat/actions/get-project-list", () => ({
   getProjectList: mocks.getProjectList
 }))
 

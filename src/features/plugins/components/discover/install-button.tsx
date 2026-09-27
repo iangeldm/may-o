@@ -17,8 +17,10 @@ const ROUND =
 export function InstallButton({ plugin }: { plugin: PluginSummary }) {
   const [installing, setInstalling] = useState(false)
   const [error, setError] = useState("")
+  // En Configuración la lista no se recarga sola: se recuerda aquí.
+  const [installed, setInstalled] = useState(plugin.installed)
 
-  if (plugin.installed) {
+  if (installed) {
     return (
       <span
         title="Instalada"
@@ -48,6 +50,7 @@ export function InstallButton({ plugin }: { plugin: PluginSummary }) {
     const result = await installPlugin(plugin.id, {})
     setInstalling(false)
     setError(result.error ?? "")
+    if (!result.error) setInstalled(true)
   }
 
   return (

@@ -1,5 +1,7 @@
 import type { FileUIPart, LanguageModelUsage, UIMessage } from "ai"
-import type { Profile } from "@/types/profile"
+import type { ChatSummary } from "@/features/shell"
+import type { Effort } from "@/libs/ai/efforts"
+import type { ModelInfo } from "@/libs/ai/models"
 
 /** Mensaje del chat. Cada respuesta lleva su modelo, uso de tokens y costo. */
 export type ChatMessage = UIMessage<{
@@ -7,24 +9,29 @@ export type ChatMessage = UIMessage<{
   usage?: LanguageModelUsage
   /** En dólares; `null` si el proveedor no lo informa. */
   cost?: number | null
+  /** Cuándo se escribió (ISO): la fecha corta bajo cada mensaje. */
+  createdAt?: string
 }>
 
-export interface ChatProject {
-  id: string
-  name: string
+/**
+ * Cuándo pide permiso la IA en esta conversación: "manual" sigue lo que dice
+ * cada conexión; "auto" usa las herramientas sin preguntar.
+ */
+export type PermissionMode = "manual" | "auto"
+
+/** Una conversación abierta: lo del sidebar y su modo de permisos. */
+export interface ChatDetail extends ChatSummary {
+  permissionMode: PermissionMode
 }
 
-/** Lo que carga toda página privada para su marco (`loadShell`). */
-export interface ShellData {
-  profile: Profile
-  chats: ChatSummary[]
-  projects: ChatProject[]
-}
-
-export interface ChatSummary {
-  id: string
-  title: string
-  project: ChatProject | null
+/** El modelo elegido y cómo cambiarlo: lo comparten el cuadro de texto y su selector. */
+export interface ModelChoice {
+  models: ModelInfo[]
+  failedProviders: string[]
+  model: ModelInfo
+  onModelChange: (modelId: string) => void
+  effort: Effort
+  onEffortChange: (effort: Effort) => void
 }
 
 export interface QueuedMessage {

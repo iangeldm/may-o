@@ -5,10 +5,10 @@ import { useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { SITE } from "@/config/site"
-import { type SettingsTab, UserMenu } from "@/features/user"
+import { type SettingsScope, type SettingsTab, UserMenu } from "@/features/user"
 import type { ModelInfo } from "@/libs/ai/models"
 import { findProvider } from "@/libs/ai/providers"
-import { ChatSidebar } from "../components/sidebar/chat-sidebar"
+import { ChatSidebar } from "../components/chat-sidebar"
 import { useChatList } from "../hooks/use-chat-list"
 import { useModels } from "../hooks/use-models"
 import { useProjectList } from "../hooks/use-project-list"
@@ -30,7 +30,8 @@ export interface Shell {
     projectId: string | null
   ) => Promise<string | undefined>
   openSidebar: () => void
-  openSettings: (tab: SettingsTab) => void
+  /** Abre Configuración en esa sección (en el marketplace, con Mías o Descubrir). */
+  openSettings: (tab: SettingsTab, scope?: SettingsScope) => void
 }
 
 interface AppShellProps {
@@ -63,9 +64,14 @@ export function AppShell({
   const pathname = usePathname()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
+  const [settingsScope, setSettingsScope] = useState<SettingsScope>("mine")
 
-  function openSettings(tab: SettingsTab | null) {
+  function openSettings(
+    tab: SettingsTab | null,
+    scope: SettingsScope = "mine"
+  ) {
     setSettingsTab(tab)
+    setSettingsScope(scope)
     setSidebarOpen(false)
   }
 
@@ -105,11 +111,8 @@ export function AppShell({
           open={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           onNewChat={startNewChat}
-          onRename={rename}
-          onDelete={removeChat}
-          onMove={moveChat}
-          onRenameProject={projectList.rename}
-          onDeleteProject={removeProject}
+          chatActions={{ rename, remove: removeChat, move: moveChat }}
+          projectActions={{ rename: projectList.rename, remove: removeProject }}
           footer={
             <UserMenu
               profile={profile}
@@ -118,7 +121,12 @@ export function AppShell({
                 name: `${item.name} · ${findProvider(item.source)?.name ?? item.source}`
               }))}
               settingsTab={settingsTab}
-              onSettingsTabChange={openSettings}
+              onSettingsTabChange={(tab) => {
+                // Cambiar de sección dentro del modal conserva la vista.
+                setSettingsTab(tab)
+                setSidebarOpen(false)
+              }}
+              settingsScope={settingsScope}
               failedProviders={failedProviders}
             />
           }

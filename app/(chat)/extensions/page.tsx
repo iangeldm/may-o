@@ -1,15 +1,15 @@
 import { redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { loadShell } from "@/features/chat/server"
 import {
   Extensions,
   type ExtensionsKind,
   type ExtensionsScope,
   getPlugins
 } from "@/features/plugins"
+import { loadShell } from "@/features/shell/server"
 import { getSkills } from "@/features/skills"
 import { getConnections, getToolPermissions } from "@/features/tools"
-import { availableConnectors } from "@/libs/mcp/oauth-clients"
+import { getConnectors } from "@/features/tools/actions/get-connectors"
 import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({
@@ -39,12 +39,15 @@ export default async function ExtensionsPage({
   if (!shell) redirect(SITE.routes.signIn)
 
   const { kind, scope, connected, oauth_error } = await searchParams
-  const [plugins, skills, connections, permissions] = await Promise.all([
-    getPlugins(),
-    getSkills(),
-    getConnections(),
-    getToolPermissions()
-  ])
+  // Las mismas acciones que usa el marketplace dentro de Configuración.
+  const [plugins, skills, connections, permissions, connectors] =
+    await Promise.all([
+      getPlugins(),
+      getSkills(),
+      getConnections(),
+      getToolPermissions(),
+      getConnectors()
+    ])
   const pendingCount = shell.profile.isAdmin
     ? plugins.filter((plugin) => plugin.status === "pending").length
     : 0
@@ -56,7 +59,7 @@ export default async function ExtensionsPage({
       skills={skills}
       connections={connections}
       permissions={permissions}
-      connectors={availableConnectors()}
+      connectors={connectors}
       notice={{ connected, error: oauth_error }}
       pendingCount={pendingCount}
       initialKind={KINDS.find((item) => item === kind) ?? "extensions"}

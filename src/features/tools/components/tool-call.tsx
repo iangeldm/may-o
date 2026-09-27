@@ -9,27 +9,153 @@ import {
 import {
   BookOpenIcon,
   BrainIcon,
-  CheckIcon,
-  ChevronDownIcon,
   ClockIcon,
   GlobeIcon,
   LoaderCircleIcon,
+  type LucideIcon,
   PlugIcon,
   SearchIcon,
-  ShieldQuestionIcon,
-  XIcon
+  ShieldQuestionIcon
 } from "lucide-react"
 import { allowTool } from "../actions/allow-tool"
 import { toolLabel } from "../libs/tool-names"
 
 type ToolPart = ToolUIPart | DynamicToolUIPart
 
-const ICONS: Record<string, typeof PlugIcon> = {
-  load_skill: BookOpenIcon,
-  search_documents: SearchIcon,
-  remember: BrainIcon,
-  read_url: GlobeIcon,
-  current_datetime: ClockIcon
+export interface ToolCallInfo {
+  Icon: LucideIcon
+  /** Lo que hizo, en pasado: "Cargó la skill «Corregir»". */
+  label: string
+  /** Lo que está haciendo: "Cargando la skill «Corregir»…". */
+  runningLabel: string
+  status: "running" | "done" | "failed" | "denied"
+}
+
+/** Una llamada a una herramienta, contada como la contaría una persona. */
+export function describeToolCall(part: ToolPart): ToolCallInfo {
+  const name = getToolOrDynamicToolName(part)
+  const input = (part.input ?? {}) as Record<string, unknown>
+  const text = (key: string) =>
+    typeof input[key] === "string" ? (input[key] as string).trim() : ""
+  const status = callStatus(part)
+
+  switch (name) {
+    case "load_skill": {
+      const skill = text("name") ? `la skill «${text("name")}»` : "una skill"
+      return {
+        Icon: BookOpenIcon,
+        label: `Cargó ${skill}`,
+        runningLabel: `Cargando ${skill}…`,
+        status
+      }
+    }
+    case "read_url": {
+      const page = hostOf(text("url")) || "una página"
+      return {
+        Icon: GlobeIcon,
+        label: `Leyó ${page}`,
+        runningLabel: `Leyendo ${page}…`,
+        status
+      }
+    }
+    case "search_documents": {
+      const query = text("query") ? ` «${text("query")}»` : ""
+      return {
+        Icon: SearchIcon,
+        label: `Buscó${query} en los documentos`,
+        runningLabel: `Buscando${query} en los documentos…`,
+        status
+      }
+    }
+    case "remember":
+      return {
+        Icon: BrainIcon,
+        label: "Guardó un dato en la memoria",
+        runningLabel: "Guardando en la memoria…",
+        status
+      }
+    case "current_datetime":
+      return {
+        Icon: ClockIcon,
+        label: "Consultó la fecha y la hora",
+        runningLabel: "Consultando la fecha y la hora…",
+        status
+      }
+    default: {
+      const tool = toolLabel(name)
+      return {
+        Icon: PlugIcon,
+        label: `Usó ${tool}`,
+        runningLabel: `Usando ${tool}…`,
+        status
+      }
+    }
+  }
+}
+
+/**
+ * El paso de una herramienta dentro del hilo: qué hizo y, si falló, por qué.
+ * Solo las de conectores (MCP) tienen detalles: lo que envió y lo que recibió.
+ */
+export function ToolStep({ part }: { part: ToolPart }) {
+  const [open, setOpen] = useState(false)
+  const info = describeToolCall(part)
+  const name = getToolOrDynamicToolName(part)
+  const isConnector = name.includes("__")
+  const fact =
+    name === "remember" ? (part.input as { fact?: string })?.fact : ""
+
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="flex items-center gap-2">
+        <span
+          className={
+            info.status === "running"
+              ? "text-foreground"
+              : "text-muted-foreground"
+          }
+        >
+          {info.status === "running" ? info.runningLabel : info.label}
+        </span>
+        {info.status === "running" && (
+          <LoaderCircleIcon className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+        )}
+        {isConnector && info.status !== "running" && (
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {open ? "Ocultar detalles" : "Ver detalles"}
+          </button>
+        )}
+      </p>
+
+      {fact && <p className="text-xs text-muted-foreground">«{fact}»</p>}
+      {info.status === "denied" && (
+        <p className="text-xs text-muted-foreground">No la permitiste.</p>
+      )}
+      {part.state === "output-error" && (
+        <p className="text-xs text-destructive">{part.errorText}</p>
+      )}
+
+      {open && (
+        <div className="mt-1 flex flex-col gap-3 rounded-lg bg-sidebar p-3">
+          <Fields
+            title="Envió"
+            value={part.input}
+          />
+          {part.state === "output-available" && (
+            <Fields
+              title="Recibió"
+              value={part.output}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  )
 }
 
 /** Si pide permiso: "No", "Sí, siempre" (se recuerda) y "Sí". */
@@ -40,178 +166,121 @@ export function ToolCall({
   part: ToolPart
   onApproval?: (approvalId: string, approved: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  if (part.state !== "approval-requested") return null
+
   const name = getToolOrDynamicToolName(part)
-  const Icon = ICONS[name] ?? PlugIcon
-  const label = callLabel(name, part.input)
+  const approvalId = part.approval.id
 
-  if (part.state === "approval-requested") {
-    const approvalId = part.approval.id
+  async function allowAlways() {
+    setSaving(true)
+    const result = await allowTool(name)
+    setSaving(false)
+    if (result.error) return setError(result.error)
+    onApproval?.(approvalId, true)
+  }
 
-    async function allowAlways() {
-      setSaving(true)
-      const result = await allowTool(name)
-      setSaving(false)
-      if (result.error) {
-        setError(result.error)
-        return
-      }
-      onApproval?.(approvalId, true)
-    }
-
-    return (
-      <div className="flex flex-col gap-3 rounded-xl bg-sidebar p-3">
-        <div className="flex items-start gap-2.5">
-          <ShieldQuestionIcon className="mt-0.5 size-4 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">¿Permites que use “{label}”?</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Revisa lo que va a enviar. Puede cambiar cosas fuera del chat.
-            </p>
-          </div>
-        </div>
-        <Payload value={part.input} />
-        {error && <p className="text-xs text-destructive">{error}</p>}
-        <div className="flex flex-wrap justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => onApproval?.(approvalId, false)}
-            disabled={saving}
-            className="h-8 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
-          >
-            No
-          </button>
-          <button
-            type="button"
-            onClick={allowAlways}
-            disabled={saving}
-            title="No volverá a preguntar por esta herramienta"
-            className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-60"
-          >
-            {saving && <LoaderCircleIcon className="size-3.5 animate-spin" />}
-            Sí, siempre
-          </button>
-          <button
-            type="button"
-            onClick={() => onApproval?.(approvalId, true)}
-            disabled={saving}
-            className="h-8 rounded-lg bg-foreground px-3 text-sm font-medium text-background transition-opacity hover:opacity-85 disabled:opacity-60"
-          >
-            Sí
-          </button>
+  return (
+    <div className="flex flex-col gap-3 rounded-xl bg-sidebar p-4">
+      <div className="flex items-start gap-2.5">
+        <ShieldQuestionIcon className="mt-0.5 size-4 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">
+            ¿Permites que use {toolLabel(name)}?
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Puede cambiar cosas fuera del chat. Esto es lo que va a enviar:
+          </p>
         </div>
       </div>
-    )
-  }
-
-  const status = toolStatus(part)
-
-  return (
-    <div className="rounded-xl bg-sidebar">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm"
-      >
-        <Icon className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        <span
-          className={`flex shrink-0 items-center gap-1.5 text-xs ${status.tone}`}
+      <Fields value={part.input} />
+      {error && <p className="text-xs text-destructive">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => onApproval?.(approvalId, false)}
+          disabled={saving}
+          className="h-8 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
         >
-          {status.icon}
-          {status.text}
-        </span>
-        <ChevronDownIcon
-          className={`size-4 shrink-0 text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-        />
-      </button>
-      {open && (
-        <div className="flex flex-col gap-2 px-3 pb-3">
-          <Payload
-            title="Envió"
-            value={part.input}
-          />
-          {part.state === "output-available" && (
-            <Payload
-              title="Recibió"
-              value={part.output}
-            />
-          )}
-          {part.state === "output-error" && (
-            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              {part.errorText}
-            </p>
-          )}
-        </div>
-      )}
+          No
+        </button>
+        <button
+          type="button"
+          onClick={allowAlways}
+          disabled={saving}
+          title="No volverá a preguntar por esta herramienta"
+          className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-60"
+        >
+          {saving && <LoaderCircleIcon className="size-3.5 animate-spin" />}
+          Sí, siempre
+        </button>
+        <button
+          type="button"
+          onClick={() => onApproval?.(approvalId, true)}
+          disabled={saving}
+          className="h-8 rounded-lg bg-foreground px-3 text-sm font-medium text-background transition-opacity hover:opacity-85 disabled:opacity-60"
+        >
+          Sí
+        </button>
+      </div>
     </div>
   )
 }
 
-/** El nombre de la herramienta; con `load_skill`, también qué skill cargó. */
-function callLabel(name: string, input: unknown) {
-  const skill = (input as { name?: unknown } | undefined)?.name
-  if (name === "load_skill" && typeof skill === "string" && skill.trim()) {
-    return `Usó la skill «${skill.trim()}»`
-  }
-  return toolLabel(name)
-}
-
-/** Datos de la herramienta en JSON, legibles y con scroll si son largos. */
-function Payload({ title, value }: { title?: string; value: unknown }) {
-  if (value === undefined) return null
-  const text = JSON.stringify(value, null, 2)
-  if (!text || text === "{}") return null
+/**
+ * Los datos de una herramienta como campos que se leen ("query: precios"), no
+ * como JSON. Lo que tiene más niveles se muestra compacto.
+ */
+function Fields({ title, value }: { title?: string; value: unknown }) {
+  const entries =
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.entries(value)
+      : value === undefined
+        ? []
+        : [["", value] as const]
+  if (entries.length === 0) return null
 
   return (
-    <div>
+    <div className="flex flex-col gap-1.5">
       {title && (
-        <p className="pb-1 text-xs font-medium text-muted-foreground">
-          {title}
-        </p>
+        <p className="text-xs font-medium text-muted-foreground">{title}</p>
       )}
-      <pre className="max-h-48 overflow-auto rounded-lg bg-background px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap">
-        {text}
-      </pre>
+      <dl className="flex max-h-56 flex-col gap-1.5 overflow-auto text-xs">
+        {entries.map(([key, item]) => (
+          <div
+            key={key}
+            className="flex min-w-0 gap-3"
+          >
+            {key && (
+              <dt className="w-24 shrink-0 truncate text-muted-foreground">
+                {key}
+              </dt>
+            )}
+            <dd className="min-w-0 flex-1 break-words whitespace-pre-wrap">
+              {typeof item === "string" ? item : JSON.stringify(item)}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   )
 }
 
-function toolStatus(part: ToolPart) {
-  if (part.state === "output-available") {
-    return {
-      text: "Listo",
-      tone: "text-muted-foreground",
-      icon: <CheckIcon className="size-3.5" />
-    }
+function callStatus(part: ToolPart): ToolCallInfo["status"] {
+  if (part.state === "output-available") return "done"
+  if (part.state === "output-error") return "failed"
+  if (part.state === "output-denied") return "denied"
+  if (part.state === "approval-responded" && !part.approval.approved) {
+    return "denied"
   }
-  if (part.state === "output-error") {
-    return {
-      text: "Falló",
-      tone: "text-destructive",
-      icon: <XIcon className="size-3.5" />
-    }
-  }
-  if (part.state === "output-denied") {
-    return {
-      text: "No permitida",
-      tone: "text-muted-foreground",
-      icon: <XIcon className="size-3.5" />
-    }
-  }
-  if (part.state === "approval-responded") {
-    return {
-      text: part.approval.approved ? "Permitida" : "No permitida",
-      tone: "text-muted-foreground",
-      icon: <LoaderCircleIcon className="size-3.5 animate-spin" />
-    }
-  }
-  return {
-    text: "Usando…",
-    tone: "text-muted-foreground",
-    icon: <LoaderCircleIcon className="size-3.5 animate-spin" />
+  return "running"
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "")
+  } catch {
+    return ""
   }
 }

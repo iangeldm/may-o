@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation"
 import { SITE } from "@/config/site"
 import { Chat, getChat, getMessages } from "@/features/chat"
-import { loadShell } from "@/features/chat/server"
+import { loadShell } from "@/features/shell/server"
 import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({
@@ -33,6 +33,7 @@ export default async function ChatPage({
       chatId={chat.id}
       initialMessages={messages}
       project={chat.project}
+      permissionMode={chat.permissionMode}
     />
   )
 }

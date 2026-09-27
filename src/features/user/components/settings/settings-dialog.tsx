@@ -1,10 +1,14 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import {
   BlocksIcon,
+  BookOpenIcon,
   ChartColumnIcon,
   DatabaseIcon,
   type LucideIcon,
+  PlugIcon,
+  PuzzleIcon,
   SlidersHorizontalIcon,
   UserIcon,
   UserRoundCogIcon
@@ -19,7 +23,7 @@ import {
 import { SITE } from "@/config/site"
 import type { Profile } from "@/types/profile"
 import { signOut } from "../../actions/sign-out"
-import type { ModelOption, SettingsTab } from "../../types"
+import type { ModelOption, SettingsScope, SettingsTab } from "../../types"
 import { DataTab } from "./data-tab"
 import { GeneralTab } from "./general-tab"
 import { PersonalizationTab } from "./personalization-tab"
@@ -27,7 +31,21 @@ import { ProvidersTab } from "./providers-tab"
 import { TabSection } from "./tab-section"
 import { UsageTab } from "./usage-tab"
 
-const TABS: { value: SettingsTab; label: string; icon: LucideIcon }[] = [
+/*
+ * El marketplace se carga al abrir su sección: así no pesa en el chat y no
+ * forma un ciclo (Extensiones usa el marco del chat, que usa este menú).
+ */
+const ExtensionsTab = dynamic(
+  () => import("@/features/plugins").then((module) => module.ExtensionsTab),
+  {
+    ssr: false,
+    loading: () => <p className="text-sm text-muted-foreground">Cargando…</p>
+  }
+)
+
+type Tab = { value: SettingsTab; label: string; icon: LucideIcon }
+
+const TABS: Tab[] = [
   { value: "general", label: "General", icon: UserIcon },
   {
     value: "personalization",
@@ -40,9 +58,23 @@ const TABS: { value: SettingsTab; label: string; icon: LucideIcon }[] = [
   { value: "account", label: "Cuenta", icon: UserRoundCogIcon }
 ]
 
+// Lo que suma habilidades a May-O: el mismo marketplace de /extensions.
+const MARKETPLACE: Tab[] = [
+  { value: "skills", label: "Habilidades", icon: BookOpenIcon },
+  { value: "connectors", label: "Conectores", icon: PlugIcon },
+  { value: "extensions", label: "Extensiones", icon: PuzzleIcon }
+]
+
+const GROUPS = [
+  { title: "Configuración", tabs: TABS },
+  { title: "Personalizar", tabs: MARKETPLACE }
+]
+
 interface SettingsDialogProps {
   tab: SettingsTab | null
   onTabChange: (tab: SettingsTab | null) => void
+  /** En el marketplace: con qué vista abre (Mías o Descubrir). */
+  scope: SettingsScope
   profile: Profile
   models: ModelOption[]
   failedProviders: string[]
@@ -52,40 +84,51 @@ interface SettingsDialogProps {
 export function SettingsDialog({
   tab,
   onTabChange,
+  scope,
   profile,
   models,
   failedProviders
 }: SettingsDialogProps) {
-  const current = TABS.find((item) => item.value === tab) ?? TABS[0]
+  const current =
+    [...TABS, ...MARKETPLACE].find((item) => item.value === tab) ?? TABS[0]
+  const isMarketplace = MARKETPLACE.includes(current)
 
   return (
     <Dialog
       open={tab !== null}
       onOpenChange={(open) => !open && onTabChange(null)}
     >
-      <DialogContent className="flex h-[min(40rem,90dvh)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-3xl md:flex-row">
+      <DialogContent className="flex h-[min(46rem,90dvh)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-5xl md:flex-row">
         <nav
           aria-label="Secciones de configuración"
           className="flex shrink-0 gap-1 overflow-x-auto bg-sidebar p-3 md:w-56 md:flex-col"
         >
-          <DialogTitle className="hidden px-3 pt-2 pb-3 font-heading text-lg font-semibold tracking-tight md:block">
-            Configuración
-          </DialogTitle>
-          {TABS.map(({ value, label, icon: Icon }) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => onTabChange(value)}
-              aria-current={value === current.value ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
-                value === current.value
-                  ? "bg-background font-medium text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
+          <DialogTitle className="sr-only">Configuración</DialogTitle>
+          {GROUPS.map((group) => (
+            <div
+              key={group.title}
+              className="flex shrink-0 gap-1 md:flex-col"
             >
-              <Icon className="size-4" />
-              {label}
-            </button>
+              <p className="hidden px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground md:block">
+                {group.title}
+              </p>
+              {group.tabs.map(({ value, label, icon: Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => onTabChange(value)}
+                  aria-current={value === current.value ? "page" : undefined}
+                  className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                    value === current.value
+                      ? "bg-background font-medium text-foreground shadow-xs"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  <Icon className="size-4" />
+                  {label}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
 
@@ -97,7 +140,18 @@ export function SettingsDialog({
             Ajustes de tu cuenta en {SITE.brand.name}
           </DialogDescription>
 
-          <div className="mt-6 flex flex-col gap-8">
+          {isMarketplace && (
+            <div className="mt-6">
+              <ExtensionsTab
+                key={scope}
+                kind={current.value as "skills" | "connectors" | "extensions"}
+                onKindChange={onTabChange}
+                initialScope={scope}
+              />
+            </div>
+          )}
+
+          <div className="mt-6 flex max-w-2xl flex-col gap-8">
             {current.value === "general" && <GeneralTab profile={profile} />}
             {current.value === "personalization" && (
               <PersonalizationTab

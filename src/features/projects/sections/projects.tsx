@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { PlusIcon } from "lucide-react"
 import { PageBar } from "@/components/page-bar"
-import { AppShell, type ShellData } from "@/features/chat"
+import { AppShell, type ShellData } from "@/features/shell"
 import { NewProjectDialog } from "../components/list/new-project-dialog"
 import { ProjectCard } from "../components/list/project-card"
 import { ProjectsEmpty } from "../components/list/projects-empty"

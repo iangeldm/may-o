@@ -1,7 +1,7 @@
 "use client"
 
 import type { ComponentProps } from "react"
-import { BookIcon, ChevronDownIcon } from "lucide-react"
+import { ArrowUpRightIcon, ChevronDownIcon } from "lucide-react"
 import {
   Collapsible,
   CollapsibleContent,
@@ -9,72 +9,52 @@ import {
 } from "@/components/ui/collapsible"
 import { cn } from "@/libs/utils"
 
-export type SourcesProps = ComponentProps<"div">
+/*
+ * Las fuentes de una respuesta: una línea discreta ("3 fuentes") que abre una
+ * fila de chips con el dominio de cada página. Rehecho sobre Sources de AI
+ * Elements con el diseño de May-O.
+ */
 
-export const Sources = ({ className, ...props }: SourcesProps) => (
+export const Sources = ({
+  className,
+  ...props
+}: ComponentProps<typeof Collapsible>) => (
   <Collapsible
-    className={cn("not-prose text-sm", className)}
+    className={cn("text-sm", className)}
     {...props}
   />
 )
 
-export type SourcesTriggerProps = ComponentProps<typeof CollapsibleTrigger> & {
-  count: number
-}
-
-export const SourcesTrigger = ({
-  className,
-  count,
-  children,
-  ...props
-}: SourcesTriggerProps) => (
-  <CollapsibleTrigger
-    className={cn(
-      "group flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground",
-      className
-    )}
-    {...props}
-  >
-    {children ?? (
-      <>
-        <p>{count === 1 ? "Usó 1 fuente" : "Usó " + count + " fuentes"}</p>
-        <ChevronDownIcon className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
-      </>
-    )}
+export const SourcesTrigger = ({ count }: { count: number }) => (
+  <CollapsibleTrigger className="group flex items-center gap-1.5 rounded-lg py-1 text-muted-foreground transition-colors hover:text-foreground">
+    {count === 1 ? "1 fuente" : `${count} fuentes`}
+    <ChevronDownIcon className="size-3.5 opacity-60 transition-transform duration-200 group-data-[state=open]:rotate-180" />
   </CollapsibleTrigger>
 )
-
-export type SourcesContentProps = ComponentProps<typeof CollapsibleContent>
 
 export const SourcesContent = ({
   className,
   ...props
-}: SourcesContentProps) => (
+}: ComponentProps<typeof CollapsibleContent>) => (
   <CollapsibleContent
     className={cn(
-      "mt-2 flex w-full flex-col gap-1.5 pl-5",
-      "outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:animate-in data-[state=open]:slide-in-from-top-2",
+      "mt-1.5 flex flex-wrap gap-1.5 outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0",
       className
     )}
     {...props}
   />
 )
 
-export type SourceProps = ComponentProps<"a">
-
-export const Source = ({ href, title, children, ...props }: SourceProps) => (
+/** Una fuente: su dominio en un chip; abre la página en otra pestaña. */
+export const Source = ({ href, title }: { href: string; title: string }) => (
   <a
-    className="flex min-w-0 items-center gap-2 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
     href={href}
-    rel="noreferrer"
+    title={href}
     target="_blank"
-    {...props}
+    rel="noreferrer"
+    className="group/source inline-flex max-w-64 items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
   >
-    {children ?? (
-      <>
-        <BookIcon className="size-3.5 shrink-0" />
-        <span className="block truncate">{title}</span>
-      </>
-    )}
+    <span className="truncate">{title}</span>
+    <ArrowUpRightIcon className="size-3 shrink-0 opacity-50 transition-opacity group-hover/source:opacity-100" />
   </a>
 )

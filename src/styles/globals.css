@@ -123,6 +123,21 @@
   /* Barras de voz de la landing: suben y bajan mientras alguien habla. */
   --animate-voice-bar: voice-bar 0.9s ease-in-out infinite;
 
+  /* La marca del hilo de trabajo respira mientras la IA piensa. */
+  --animate-thinking: thinking 1.6s ease-in-out infinite;
+
+  @keyframes thinking {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    50% {
+      transform: scale(0.7);
+      opacity: 0.55;
+    }
+  }
+
   @keyframes voice-bar {
     0%,
     100% {
@@ -221,5 +236,30 @@
 
   .markdown blockquote {
     @apply border-l border-foreground pl-4 text-muted-foreground;
+  }
+}
+
+@layer components {
+  /*
+   * La marca del hilo de trabajo: un punto del orbe de May-O, con sus mismos
+   * azules (el orbe es lo único con color fuera de los estados). Más claro en
+   * el tema claro para que no se lea negro sobre blanco.
+   */
+  .thinking-mark {
+    background: radial-gradient(
+      circle at 35% 30%,
+      #bccbff,
+      #5b7ff5 45%,
+      #3450d8
+    );
+  }
+
+  .dark .thinking-mark {
+    background: radial-gradient(
+      circle at 35% 30%,
+      #87a3ff,
+      #5b7ff5 45%,
+      #19288f
+    );
   }
 }

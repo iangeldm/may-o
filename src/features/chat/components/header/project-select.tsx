@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { SITE } from "@/config/site"
-import type { ChatProject } from "../../types"
+import type { ChatProject } from "@/features/shell"
 
 interface ProjectSelectProps {
   project: ChatProject | null

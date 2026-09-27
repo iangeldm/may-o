@@ -1,5 +1,6 @@
 import type { Chat } from "@ai-sdk/react"
 import type { LanguageModelUsage, UIMessage } from "ai"
+import type { Phases } from "./libs/timeline"
 
 /** La respuesta de un modelo; al terminar trae uso, costo y velocidad. */
 export type BattleMessage = UIMessage<{
@@ -58,3 +59,31 @@ export type LaneView = "answer" | "code" | "preview"
 
 /** Las métricas en las que se premia a un ganador. */
 export type MetricKey = "firstTokenMs" | "totalMs" | "tokensPerSecond" | "cost"
+
+/** Cómo va un modelo en la ronda: lo que su card muestra. */
+export interface LaneState {
+  status: LaneStatus
+  phases: Phases | null
+  text: string
+  error?: string
+  /** La respuesta terminó pero puede estar incompleta. */
+  warning?: string | null
+  inputTokens: number | null
+  /** Exactos al terminar; aproximados mientras escribe. */
+  outputTokens: number | null
+  tokensPerSecond: number | null
+  /** `undefined` = aún no hay costo; `null` = el proveedor no lo informa. */
+  cost: number | null | undefined
+}
+
+/** Dónde va un modelo frente a los demás. */
+export interface LaneStanding {
+  /** El color del modelo (el mismo de su línea en la gráfica). */
+  color: string
+  /** Su puesto al terminar bien (1 = el más rápido). */
+  place?: number
+  /** Cuánto lleva escrito frente al que más lleva (0 a 1). */
+  track?: number
+  /** Las métricas que ganó en la ronda. */
+  wins: MetricKey[]
+}

@@ -5,7 +5,7 @@ import Link from "next/link"
 import { ChevronRightIcon } from "lucide-react"
 import { PageBar } from "@/components/page-bar"
 import { SITE } from "@/config/site"
-import { AppShell, type ShellData } from "@/features/chat"
+import { AppShell, type ShellData } from "@/features/shell"
 import { ReviewCard } from "../components/review-card"
 import type { PluginDetail } from "../types"
 

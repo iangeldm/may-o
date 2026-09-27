@@ -35,11 +35,24 @@ Todo lo demás de la carpeta es privado. La base nunca importa features.
 
 Los tests (`*.test.ts`) van junto al archivo que prueban. Lo que se puede probar sin React va en `libs/` justamente para poder probarlo. Una pieza pequeña que usa un solo archivo vive dentro de ese archivo.
 
+## El marco de la app (`shell`)
+
+La feature `shell` es lo que rodea a cada página privada: el sidebar (conversaciones y proyectos), el menú de usuario, Configuración y la lista de modelos. Las demás features (chat, proyectos, extensiones, batalla) solo ponen su pantalla adentro.
+
 ## Cómo se arma una página privada
 
-1. `app/(chat)/projects/page.tsx` llama a `loadShell()` (de `@/features/chat/server`): perfil, conversaciones y proyectos del sidebar. Sin sesión, redirige a `/signin`.
+1. `app/(chat)/projects/page.tsx` llama a `loadShell()` (de `@/features/shell/server`): perfil, conversaciones y proyectos del sidebar. Sin sesión, redirige a `/signin`.
 2. Carga sus propios datos y dibuja la pantalla: `<Projects shell={shell} projects={…} />`.
-3. La pantalla se envuelve en el marco: `<AppShell data={shell}>{(frame) => …}</AppShell>`. `frame` trae los modelos, abrir el sidebar y abrir Configuración.
+3. La pantalla se envuelve en el marco: `<AppShell data={shell}>{(frame) => …}</AppShell>`. `frame` trae los modelos, los proyectos, la lista de chats (renombrar, borrar, mover), abrir el sidebar y abrir Configuración. Si una pieza necesita varias de esas cosas, recibe `frame` entero en vez de cada una por separado.
+
+## Cómo se cargan los datos
+
+Hay dos formas, y cada una tiene su lugar:
+
+- **Una página** carga en el servidor, en su `page.tsx`, y se los pasa a la pantalla como props (llega lista, sin "Cargando…").
+- **Algo que se abre dentro de una página** (un menú, el modal de Configuración, un selector) carga al abrirse con `useActionData(acción)`, que devuelve `{ data, failed }`.
+
+Las dos usan las mismas server actions: nunca hay dos caminos para el mismo dato.
 
 ## La plantilla de una acción
 
@@ -79,7 +92,7 @@ Las lecturas (`get-*`) devuelven datos, y `[]` o `null` sin sesión. Las escritu
 
 ## La batalla va sola
 
-La batalla (`battle-ai`) prueba a los modelos **sin ayuda**: nada de skills, herramientas, proyectos, extensiones, memoria ni personalización. Del resto solo toma el marco (`AppShell` del chat), y `/api/battle` solo usa `battle-ai/server` y la base. `architecture.test.ts` falla si alguien le conecta otra feature.
+La batalla (`battle-ai`) prueba a los modelos **sin ayuda**: nada de skills, herramientas, proyectos, extensiones, memoria ni personalización. Del resto solo toma el marco (`AppShell` de `shell`), y `/api/battle` solo usa `battle-ai/server` y la base. `architecture.test.ts` falla si alguien le conecta otra feature.
 
 ## Por dónde empezar
 
@@ -87,7 +100,14 @@ La batalla (`battle-ai`) prueba a los modelos **sin ayuda**: nada de skills, her
 2. **Una página**, por ejemplo `app/(chat)/projects/page.tsx`.
 3. **Su pantalla**, `src/features/projects/sections/projects.tsx`.
 4. **Una acción**, por ejemplo `src/features/projects/actions/create-project.ts`.
-5. **El chat:** `app/api/chat/route.ts` está numerado paso a paso; `src/features/chat/libs/assistant-context.ts` junta instrucciones y herramientas de proyectos, skills, tools y voz; `src/features/chat/hooks/use-conversation.ts` tiene todo lo que hace la conversación en el navegador.
+5. **El marco:** `src/features/shell/sections/app-shell.tsx` (qué le da `frame` a cada pantalla).
+6. **El chat:** `app/api/chat/route.ts` está numerado paso a paso; `src/features/chat/libs/assistant-context.ts` junta instrucciones y herramientas de proyectos, skills, tools y voz; `src/features/chat/hooks/use-conversation.ts` tiene todo lo que hace la conversación en el navegador.
+
+## Props: cuántas y cómo
+
+- Si un componente recibe más de ~8 props, agrúpalas en un objeto con nombre: `choice: ModelChoice` (el modelo elegido y cómo cambiarlo), `chatActions: ChatActions` (renombrar, borrar, mover), `lane: LaneState` y `standing: LaneStanding` en la batalla.
+- Si las props salen todas del marco, pasa `frame` entero.
+- Si un archivo pasa de ~250 líneas y hace dos cosas distintas, ordénalo por secciones o sepáralo en dos.
 
 ## Comentarios
 

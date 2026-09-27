@@ -1,5 +1,6 @@
 // Lo que `app/` y otras features pueden usar de Extensiones (plugins).
 export { Extensions } from "./sections/extensions"
+export { ExtensionsTab } from "./sections/extensions-tab"
 export { PluginEditor } from "./sections/plugin-editor"
 export { PluginPage } from "./sections/plugin-page"
 export { Review } from "./sections/review"

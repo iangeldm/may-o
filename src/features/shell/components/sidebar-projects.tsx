@@ -3,9 +3,14 @@
 import Link from "next/link"
 import { LayoutGridIcon, PlusIcon } from "lucide-react"
 import { SITE } from "@/config/site"
-import type { ChatDrag } from "../../hooks/use-chat-drag"
-import type { ExpandedProjects } from "../../hooks/use-expanded-projects"
-import type { ChatProject, ChatSummary } from "../../types"
+import type { ChatDrag } from "../hooks/use-chat-drag"
+import type { ExpandedProjects } from "../hooks/use-expanded-projects"
+import type {
+  ChatActions,
+  ChatProject,
+  ChatSummary,
+  ProjectActions
+} from "../types"
 import { SidebarProject } from "./sidebar-project"
 import { SidebarSection } from "./sidebar-section"
 
@@ -17,10 +22,8 @@ interface SidebarProjectsProps {
   expanded: ExpandedProjects
   drag: ChatDrag
   onNavigate: () => void
-  onRenameChat: (id: string, title: string) => Promise<string | undefined>
-  onDeleteChat: (id: string) => Promise<string | undefined>
-  onRenameProject: (id: string, name: string) => Promise<string | undefined>
-  onDeleteProject: (id: string) => Promise<string | undefined>
+  chatActions: ChatActions
+  projectActions: ProjectActions
 }
 
 const ACTION =
@@ -34,10 +37,8 @@ export function SidebarProjects({
   expanded,
   drag,
   onNavigate,
-  onRenameChat,
-  onDeleteChat,
-  onRenameProject,
-  onDeleteProject
+  chatActions,
+  projectActions
 }: SidebarProjectsProps) {
   if (projects.length === 0) return null
 
@@ -77,10 +78,9 @@ export function SidebarProjects({
             onToggle={() => expanded.toggle(project.id)}
             drag={drag}
             onNavigate={onNavigate}
-            onRenameChat={onRenameChat}
-            onDeleteChat={onDeleteChat}
-            onRename={(name) => onRenameProject(project.id, name)}
-            onDelete={() => onDeleteProject(project.id)}
+            chatActions={chatActions}
+            onRename={(name) => projectActions.rename(project.id, name)}
+            onDelete={() => projectActions.remove(project.id)}
           />
         ))}
       </ul>

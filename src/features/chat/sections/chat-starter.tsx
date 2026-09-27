@@ -4,11 +4,15 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import type { FileUIPart } from "ai"
 import { SITE } from "@/config/site"
+import type { SettingsScope, SettingsTab } from "@/features/user"
 import type { Effort } from "@/libs/ai/efforts"
 import { DEFAULT_MODEL, type ModelInfo } from "@/libs/ai/models"
 import type { Profile } from "@/types/profile"
 import { ChatForm } from "../components/composer/chat-form"
 import { savePendingStart } from "../libs/pending-start"
+
+// Aquí no hay cola: el mensaje se envía en la conversación nueva.
+const NO_QUEUE = { queue: [], remove: () => {} }
 
 interface ChatStarterProps {
   projectId: string
@@ -16,6 +20,7 @@ interface ChatStarterProps {
   models: ModelInfo[]
   failedProviders: string[]
   onNeedKey: () => void
+  onOpenSettings: (tab: SettingsTab, scope?: SettingsScope) => void
 }
 
 /**
@@ -27,7 +32,8 @@ export function ChatStarter({
   profile,
   models,
   failedProviders,
-  onNeedKey
+  onNeedKey,
+  onOpenSettings
 }: ChatStarterProps) {
   const router = useRouter()
   const [modelId, setModelId] = useState(profile.defaultModel)
@@ -45,16 +51,18 @@ export function ChatStarter({
   return (
     <ChatForm
       status={sent ? "submitted" : "ready"}
-      models={models}
-      failedProviders={failedProviders}
-      model={model}
-      onModelChange={setModelId}
-      effort={effort}
-      onEffortChange={setEffort}
-      queue={[]}
-      onRemoveQueued={() => {}}
+      choice={{
+        models,
+        failedProviders,
+        model,
+        onModelChange: setModelId,
+        effort,
+        onEffortChange: setEffort
+      }}
+      queue={NO_QUEUE}
       needsKey={profile.providers.length === 0}
       onNeedKey={onNeedKey}
+      onOpenSettings={onOpenSettings}
       onSend={start}
       onStop={() => {}}
       onListeningChange={() => {}}

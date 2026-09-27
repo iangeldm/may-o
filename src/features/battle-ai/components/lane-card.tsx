@@ -8,7 +8,7 @@ import { formatMs } from "../libs/metrics"
 import { openPreviewTab } from "../libs/open-preview"
 import { buildPreview, extractCode, hasPreview } from "../libs/preview"
 import type { Phases } from "../libs/timeline"
-import type { LaneStatus, LaneView, MetricKey } from "../types"
+import type { LaneStanding, LaneState, LaneStatus, LaneView } from "../types"
 import { LaneContent } from "./lane-content"
 import { LaneMetrics } from "./lane-metrics"
 import { LaneTabs } from "./lane-tabs"
@@ -19,23 +19,8 @@ const ALL_VIEWS: LaneView[] = ["answer", "code", "preview"]
 
 interface LaneCardProps {
   model: ModelInfo
-  /** El color del modelo (el mismo de su línea en la gráfica). */
-  color: string
-  /** Su puesto al terminar bien (1 = el más rápido). */
-  place?: number
-  /** Cuánto lleva escrito frente al que más lleva (0 a 1). */
-  track?: number
-  status: LaneStatus
-  phases: Phases | null
-  text: string
-  error?: string
-  /** La respuesta terminó pero puede estar incompleta. */
-  warning?: string | null
-  inputTokens: number | null
-  outputTokens: number | null
-  tokensPerSecond: number | null
-  cost: number | null | undefined
-  wins: MetricKey[]
+  lane: LaneState
+  standing: LaneStanding
   /** Lo que eligió la barra de resultados para todas las cards. */
   view: LaneView
   scrollRef?: Ref<HTMLDivElement>
@@ -44,23 +29,15 @@ interface LaneCardProps {
 
 export function LaneCard({
   model,
-  color,
-  place,
-  track = 0,
-  status,
-  phases,
-  text,
-  error,
-  warning,
-  inputTokens,
-  outputTokens,
-  tokensPerSecond,
-  cost,
-  wins,
+  lane,
+  standing,
   view,
   scrollRef,
   onRetry
 }: LaneCardProps) {
+  const { status, phases, text, error, warning } = lane
+  const { inputTokens, outputTokens, tokensPerSecond, cost } = lane
+  const { color, place, track = 0, wins } = standing
   const [expanded, setExpanded] = useState(false)
   const [viewerView, setViewerView] = useState<LaneView>(view)
 

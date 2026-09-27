@@ -1,6 +1,6 @@
 {
   "name": "may-o",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "May-O: asistente personal de IA por texto y por voz, con modelos gratuitos o tus propias claves",
   "license": "MIT",
@@ -53,6 +53,7 @@
     "@ai-sdk/react": "^4.0.111",
     "@openrouter/ai-sdk-provider": "^3.0.0",
     "@radix-ui/react-use-controllable-state": "^1.2.6",
+    "@streamdown/code": "^1.1.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.116.0",
     "ai": "^7.0.108",
@@ -62,6 +63,7 @@
     "cn": "^0.3.0",
     "docx": "^9.7.2",
     "embla-carousel-react": "^8.6.0",
+    "jszip": "^3.10.2",
     "lucide-react": "^1.46.0",
     "marked": "^18.0.14",
     "motion": "^13.4.0",

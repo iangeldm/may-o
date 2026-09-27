@@ -1,13 +1,26 @@
-import { AppWindowIcon, FileTextIcon, LoaderCircleIcon } from "lucide-react"
+"use client"
+
+import { useState } from "react"
+import {
+  AppWindowIcon,
+  ChevronDownIcon,
+  FileTextIcon,
+  GlobeIcon,
+  LoaderCircleIcon
+} from "lucide-react"
 import type { Artifact } from "../../libs/artifacts"
+import { DownloadMenu } from "./download-menu"
 
 // Qué es, en la tarjeta y en el panel.
 export const ARTIFACT_KINDS = {
-  html: { label: "Página web", Icon: AppWindowIcon },
-  markdown: { label: "Documento", Icon: FileTextIcon }
+  html: { label: "Código · HTML", Icon: AppWindowIcon, Sheet: GlobeIcon },
+  markdown: { label: "Documento · MD", Icon: FileTextIcon, Sheet: FileTextIcon }
 }
 
-/** El artefacto dentro del mensaje: al hacer clic se abre en el panel. */
+/**
+ * El artefacto dentro del mensaje: su hoja en miniatura, el título y
+ * "Descargar". Tocar la tarjeta lo abre en el panel.
+ */
 export function ArtifactCard({
   artifact,
   active,
@@ -17,31 +30,61 @@ export function ArtifactCard({
   active: boolean
   onOpen: () => void
 }) {
-  const { label, Icon } = ARTIFACT_KINDS[artifact.type]
+  const [error, setError] = useState("")
+  const { label, Sheet } = ARTIFACT_KINDS[artifact.type]
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-pressed={active}
-      className={`flex w-full max-w-md items-center gap-3 rounded-xl p-3 text-left transition-colors hover:bg-muted ${
-        active ? "bg-muted" : "bg-sidebar"
-      }`}
-    >
-      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-background text-muted-foreground">
-        {artifact.complete ? (
-          <Icon className="size-5" />
-        ) : (
-          <LoaderCircleIcon className="size-5 animate-spin" />
+    <div className="flex max-w-xl flex-col gap-1">
+      <div
+        className={`flex items-center gap-3 rounded-xl p-2 pr-3 transition-colors ${
+          active ? "bg-muted" : "bg-sidebar hover:bg-muted/70"
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-pressed={active}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          {/* Una hoja sobre otra: el archivo en miniatura. */}
+          <span className="relative grid h-12 w-14 shrink-0 place-items-center rounded-lg bg-background">
+            <span className="absolute top-2 left-3 h-9 w-7 rounded-md bg-muted/60" />
+            <span className="relative grid h-9 w-7 translate-x-1 -translate-y-0.5 place-items-center rounded-md bg-muted text-muted-foreground">
+              {artifact.complete ? (
+                <Sheet className="size-3.5" />
+              ) : (
+                <LoaderCircleIcon className="size-3.5 animate-spin" />
+              )}
+            </span>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">
+              {artifact.title}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {artifact.complete ? label : "Creando…"}
+            </span>
+          </span>
+        </button>
+
+        {artifact.complete && (
+          <DownloadMenu
+            artifact={artifact}
+            onError={setError}
+          >
+            <button
+              type="button"
+              className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-background px-3 text-sm font-medium transition-colors hover:bg-muted aria-expanded:bg-muted"
+            >
+              Descargar
+              {artifact.type === "markdown" && (
+                <ChevronDownIcon className="size-3.5 text-muted-foreground" />
+              )}
+            </button>
+          </DownloadMenu>
         )}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{artifact.title}</span>
-        <span className="text-xs text-muted-foreground">
-          {label} ·{" "}
-          {!artifact.complete ? "Creando…" : active ? "Abierto" : "Abrir"}
-        </span>
-      </span>
-    </button>
+      </div>
+      {error && <p className="px-2 text-xs text-destructive">{error}</p>}
+    </div>
   )
 }

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { loadShell } from "@/features/chat/server"
 import { Projects, getProjects } from "@/features/projects"
+import { loadShell } from "@/features/shell/server"
 import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({

@@ -1,14 +1,27 @@
+"use client"
+
+import { useState } from "react"
 import Image from "next/image"
-import { FileTextIcon } from "lucide-react"
+import type { FileUIPart } from "ai"
+import { LoaderCircleIcon } from "lucide-react"
+import { DialogButton } from "@/components/dialog-button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle
+} from "@/components/ui/dialog"
 import { messageText } from "@/libs/ai/messages"
 import type { ChatMessage } from "../../types"
+import { CopyButton, MessageActions } from "./message-actions"
 
+/** Tu mensaje: adjuntos encima, el texto a la derecha y, al pasar el mouse, copiar y la fecha. */
 export function UserMessage({ message }: { message: ChatMessage }) {
   const files = message.parts.filter((part) => part.type === "file")
   const text = messageText(message)
 
   return (
-    <div className="ml-auto flex max-w-[85%] flex-col items-end gap-2">
+    <div className="group/message ml-auto flex max-w-[85%] flex-col items-end gap-2">
       {files.length > 0 && (
         <div className="flex flex-wrap justify-end gap-2">
           {files.map((file, index) =>
@@ -23,13 +36,10 @@ export function UserMessage({ message }: { message: ChatMessage }) {
                 className="size-40 rounded-2xl object-cover"
               />
             ) : (
-              <span
+              <FileCard
                 key={index}
-                className="flex max-w-60 items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm"
-              >
-                <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate">{file.filename}</span>
-              </span>
+                file={file}
+              />
             )
           )}
         </div>
@@ -39,6 +49,99 @@ export function UserMessage({ message }: { message: ChatMessage }) {
           {text}
         </p>
       )}
+      {text && (
+        <MessageActions
+          createdAt={message.metadata?.createdAt}
+          align="end"
+        >
+          <CopyButton text={text} />
+        </MessageActions>
+      )}
     </div>
   )
+}
+
+/**
+ * Un documento que enviaste: su nombre y la extensión. Al tocarlo se abre un
+ * cuadro para descargarlo (no hay visor).
+ */
+function FileCard({ file }: { file: FileUIPart }) {
+  const [open, setOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState("")
+  const name = file.filename ?? "archivo"
+  const extension = extensionOf(file)
+
+  async function download() {
+    setSaving(true)
+    setError("")
+    try {
+      // El enlace es de otro dominio (Storage): se baja y se guarda desde aquí.
+      const response = await fetch(file.url)
+      if (!response.ok) throw new Error()
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement("a")
+      link.href = url
+      link.download = name
+      link.click()
+      URL.revokeObjectURL(url)
+      setOpen(false)
+    } catch {
+      setError("No se pudo descargar. Recarga la página e intenta de nuevo.")
+    }
+    setSaving(false)
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        title={name}
+        className="flex h-28 w-32 flex-col justify-between rounded-xl bg-sidebar p-3 text-left transition-colors hover:bg-muted"
+      >
+        <span className="line-clamp-2 text-xs leading-snug font-medium break-all">
+          {name}
+        </span>
+        <span className="w-fit rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+          {extension}
+        </span>
+      </button>
+
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+      >
+        <DialogContent className="gap-0 rounded-2xl p-6 sm:max-w-sm">
+          <DialogTitle className="font-heading text-lg font-semibold break-all">
+            {name}
+          </DialogTitle>
+          <DialogDescription className="mt-2 text-sm leading-relaxed">
+            Archivo {extension} que enviaste en esta conversación. Descárgalo
+            para abrirlo en tu equipo.
+          </DialogDescription>
+          {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+          <div className="mt-5 flex justify-end gap-2">
+            <DialogButton onClick={() => setOpen(false)}>Cancelar</DialogButton>
+            <DialogButton
+              tone="primary"
+              disabled={saving}
+              onClick={download}
+              className="flex items-center gap-2"
+            >
+              {saving && <LoaderCircleIcon className="size-4 animate-spin" />}
+              Descargar
+            </DialogButton>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+// "informe.pdf" → "PDF"; sin extensión, la del tipo ("application/pdf" → "PDF").
+function extensionOf(file: FileUIPart): string {
+  const fromName = file.filename?.split(".").at(-1)
+  if (fromName && fromName !== file.filename) return fromName.toUpperCase()
+  return (file.mediaType.split("/").at(-1) ?? "archivo").toUpperCase()
 }

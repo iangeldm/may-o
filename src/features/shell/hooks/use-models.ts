@@ -1,9 +1,9 @@
 "use client"
 
+import { getModels } from "@/features/chat/actions/get-models"
 import { useActionData } from "@/hooks/use-action-data"
 import { DEFAULT_MODEL, type ModelInfo } from "@/libs/ai/models"
 import type { Profile } from "@/types/profile"
-import { getModels } from "../actions/get-models"
 
 // Mientras cargan (o sin ninguno): el automático.
 const FALLBACK: ModelInfo[] = [DEFAULT_MODEL]

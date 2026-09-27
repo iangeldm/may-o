@@ -23,6 +23,27 @@ export function formatBytes(bytes: number): string {
   return `${oneDecimal(bytes / (1024 * 1024))} MB`
 }
 
+/** Hoy "3:05 p. m."; este año "17 sept"; antes "17 sept 2025". */
+export function formatShortDate(iso: string, now = new Date()): string {
+  const date = new Date(iso)
+  const sameDay = date.toDateString() === now.toDateString()
+  if (sameDay) {
+    return new Intl.DateTimeFormat("es-CO", {
+      hour: "numeric",
+      minute: "2-digit"
+    }).format(date)
+  }
+  const sameYear = date.getFullYear() === now.getFullYear()
+  return new Intl.DateTimeFormat("es-CO", {
+    day: "numeric",
+    month: "short",
+    year: sameYear ? undefined : "numeric"
+  })
+    .format(date)
+    .replaceAll(" de ", " ")
+    .replace(".", "")
+}
+
 /** "hace 5 minutos", "ayer", "hace 3 semanas"… (en español). */
 export function formatRelativeDate(iso: string, now = Date.now()): string {
   const seconds = Math.round((new Date(iso).getTime() - now) / 1000)

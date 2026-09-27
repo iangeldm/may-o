@@ -1,37 +1,14 @@
 "use client"
 
-import { Fragment, useState } from "react"
+import { Fragment } from "react"
 import { type FileUIPart, isToolUIPart } from "ai"
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  CopyIcon,
-  FileTextIcon,
-  ImageIcon,
-  PaperclipIcon,
-  RotateCcwIcon,
-  SquareIcon,
-  Volume2Icon
-} from "lucide-react"
-import {
-  ChainOfThought,
-  ChainOfThoughtContent,
-  ChainOfThoughtHeader,
-  ChainOfThoughtStep
-} from "@/components/ai-elements/chain-of-thought"
+import { RotateCcwIcon, SquareIcon, Volume2Icon } from "lucide-react"
 import {
   Source,
   Sources,
   SourcesContent,
   SourcesTrigger
 } from "@/components/ai-elements/sources"
-import {
-  Task,
-  TaskContent,
-  TaskItem,
-  TaskItemFile,
-  TaskTrigger
-} from "@/components/ai-elements/task"
 import { Markdown } from "@/components/markdown"
 import { ModelMark } from "@/components/models/model-mark"
 import { Orb } from "@/components/orb"
@@ -41,12 +18,16 @@ import { messageText } from "@/libs/ai/messages"
 import type { ModelInfo } from "@/libs/ai/models"
 import {
   isArtifactCall,
+  messageArtifacts,
   splitArtifacts,
   toolArtifact,
   withoutArtifacts
 } from "../../libs/artifacts"
 import type { ChatMessage } from "../../types"
 import { ArtifactCard } from "../artifacts/artifact-card"
+import { DownloadAll } from "../artifacts/download-menu"
+import { ActionButton, CopyButton, MessageActions } from "./message-actions"
+import { ThinkingTrail, messageBlocks } from "./thinking-trail"
 
 interface AssistantMessageProps {
   message: ChatMessage
@@ -60,7 +41,7 @@ interface AssistantMessageProps {
   onOpenArtifact: (id: string) => void
 }
 
-/** Respuesta de la IA: firma, archivos leídos, razonamiento, herramientas, texto, fuentes y botones. */
+/** Respuesta de la IA: firma, hilo de trabajo, texto, artefactos, fuentes y botones. */
 export function AssistantMessage({
   message,
   model,
@@ -75,6 +56,10 @@ export function AssistantMessage({
   const speaking = readAloud.speakingId === message.id
 
   const text = messageText(message)
+  const blocks = messageBlocks(message.parts, files)
+  const finished = messageArtifacts(message).filter(
+    (artifact) => artifact.complete
+  )
   // Sin el código de los artefactos: para leer en voz alta y buscar fuentes.
   const readable = withoutArtifacts(text)
 
@@ -90,22 +75,22 @@ export function AssistantMessage({
   ]
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="group/message flex flex-col gap-3">
       <Signature model={model} />
 
       <div className="flex flex-col gap-4">
-        {files.length > 0 && <FilesRead files={files} />}
-
-        {message.parts.map((part, index) => {
-          if (part.type === "reasoning" && part.text.trim()) {
+        {blocks.map((block, blockIndex) => {
+          if (block.kind === "trail") {
             return (
-              <Reasoning
-                key={index}
-                text={part.text}
-                isThinking={part.state === "streaming"}
+              <ThinkingTrail
+                key={`trail-${blockIndex}`}
+                steps={block.steps}
+                active={isWriting && blockIndex === blocks.length - 1}
               />
             )
           }
+
+          const { part, index } = block
           // Una llamada a `artifact` sin contenido no se dibuja: el modelo la repite.
           if (isArtifactCall(part)) {
             const artifact = toolArtifact(part)
@@ -119,6 +104,7 @@ export function AssistantMessage({
               />
             )
           }
+          // La tarjeta para permitir (o no) una herramienta.
           if (isToolUIPart(part)) {
             return (
               <ToolCall
@@ -154,6 +140,10 @@ export function AssistantMessage({
           return null
         })}
 
+        {!isWriting && finished.length > 1 && (
+          <DownloadAll artifacts={finished} />
+        )}
+
         {!isWriting && sources.length > 0 && (
           <Sources>
             <SourcesTrigger count={sources.length} />
@@ -162,7 +152,7 @@ export function AssistantMessage({
                 <Source
                   key={url}
                   href={url}
-                  title={url.replace(/^https?:\/\/(www\.)?/, "")}
+                  title={url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]}
                 />
               ))}
             </SourcesContent>
@@ -171,36 +161,32 @@ export function AssistantMessage({
       </div>
 
       {!isWriting && text && (
-        <div className="-ml-2 flex gap-0.5">
+        <MessageActions
+          createdAt={message.metadata?.createdAt}
+          pinned={Boolean(onRegenerate)}
+        >
           <CopyButton text={text} />
-          <button
-            type="button"
+          <ActionButton
+            label={speaking ? "Dejar de leer" : "Leer en voz alta"}
             onClick={() => readAloud.toggle(message.id, readable)}
             aria-pressed={speaking}
-            aria-label={speaking ? "Dejar de leer" : "Leer en voz alta"}
-            title={speaking ? "Dejar de leer" : "Leer en voz alta"}
-            className={`grid size-8 place-items-center rounded-lg transition-colors hover:bg-muted hover:text-foreground ${
-              speaking ? "text-foreground" : "text-muted-foreground"
-            }`}
+            className={speaking ? "text-foreground" : ""}
           >
             {speaking ? (
               <SquareIcon className="size-3.5 fill-current" />
             ) : (
               <Volume2Icon className="size-4" />
             )}
-          </button>
+          </ActionButton>
           {onRegenerate && (
-            <button
-              type="button"
+            <ActionButton
+              label="Regenerar"
               onClick={onRegenerate}
-              aria-label="Regenerar respuesta"
-              title="Regenerar"
-              className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <RotateCcwIcon className="size-4" />
-            </button>
+            </ActionButton>
           )}
-        </div>
+        </MessageActions>
       )}
     </div>
   )
@@ -246,106 +232,5 @@ export function Thinking({ model }: { model: ModelInfo }) {
         <span className="animate-pulse">{model.name} está pensando…</span>
       </div>
     </div>
-  )
-}
-
-/** Los archivos que el modelo recibió con la pregunta. */
-function FilesRead({ files }: { files: FileUIPart[] }) {
-  return (
-    <Task defaultOpen={false}>
-      <TaskTrigger title="Archivos">
-        <button
-          type="button"
-          className="flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <PaperclipIcon className="size-4" />
-          {files.length === 1
-            ? "Leyó 1 archivo"
-            : `Leyó ${files.length} archivos`}
-          <ChevronDownIcon className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
-        </button>
-      </TaskTrigger>
-      <TaskContent>
-        {files.map((file, index) => (
-          <TaskItem key={index}>
-            Leyó{" "}
-            <TaskItemFile>
-              {file.mediaType.startsWith("image/") ? (
-                <ImageIcon className="size-3" />
-              ) : (
-                <FileTextIcon className="size-3" />
-              )}
-              {file.filename ?? "adjunto"}
-            </TaskItemFile>
-          </TaskItem>
-        ))}
-      </TaskContent>
-    </Task>
-  )
-}
-
-/** El razonamiento como pasos (uno por párrafo), plegado. */
-function Reasoning({
-  text,
-  isThinking
-}: {
-  text: string
-  isThinking: boolean
-}) {
-  const steps = text
-    .split(/\n\s*\n/)
-    .map((step) => step.trim())
-    .filter(Boolean)
-
-  return (
-    <ChainOfThought>
-      <ChainOfThoughtHeader className="w-fit font-medium">
-        <span className={isThinking ? "animate-pulse" : undefined}>
-          {isThinking
-            ? "Razonando…"
-            : steps.length === 1
-              ? "Razonó en 1 paso"
-              : `Razonó en ${steps.length} pasos`}
-        </span>
-      </ChainOfThoughtHeader>
-      <ChainOfThoughtContent className="space-y-4">
-        {steps.map((step, index) => (
-          <ChainOfThoughtStep
-            key={index}
-            label={step}
-            status={
-              isThinking && index === steps.length - 1 ? "active" : "complete"
-            }
-            className="leading-relaxed whitespace-pre-wrap"
-          />
-        ))}
-      </ChainOfThoughtContent>
-    </ChainOfThought>
-  )
-}
-
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false)
-
-  function copy() {
-    navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-label={copied ? "Copiado" : "Copiar respuesta"}
-      title={copied ? "Copiado" : "Copiar"}
-      className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-    >
-      {copied ? (
-        <CheckIcon className="size-4" />
-      ) : (
-        <CopyIcon className="size-4" />
-      )}
-    </button>
   )
 }

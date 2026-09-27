@@ -7,6 +7,32 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-09-27
+
+Un hilo de trabajo propio en cada respuesta, un "+" con habilidades y
+conectores, modo de permisos por conversación y el marketplace dentro de
+Configuración.
+
+### Added
+
+- El **"+"** del cuadro de texto ahora tiene **Habilidades** (tus skills con comando: al elegir una escribe `/comando`; y enlaces para administrarlas o explorar nuevas), **Conectores** (explorar, administrar y un interruptor para activar o apagar cada conexión) y **Agregar extensiones**. Los enlaces abren la sección exacta de Configuración.
+- **Modo de permisos por conversación**, junto al cuadro de texto (solo en modelos que usan herramientas): **Manual** (por defecto: pregunta antes de lo que puede cambiar algo, según cada conexión) o **Automático** (usa las herramientas sin preguntar). Queda guardado en la conversación.
+- **Habilidades, Conectores y Extensiones dentro de Configuración** (y en el menú de tu usuario): el mismo marketplace de `/extensions`, con Mías / Descubrir, buscador, filtros y Agregar; cada tipo es una sección del menú del modal en lugar de una pestaña.
+
+### Changed
+
+- El **razonamiento** se elige dentro del selector de modelos (solo en los que razonan) y el cuadro de texto queda más limpio; el botón del modelo muestra el nivel con tres barras.
+- **Tarjetas de artefacto** con su hoja en miniatura, "Código · HTML" o "Documento · MD" y un botón **Descargar** (los documentos, con PDF, Word o Markdown). Con varios en una respuesta aparece **Descargar todo** (un .zip).
+- Los **documentos que envías** se ven como tarjetas con su nombre y extensión; al tocarlas se abre un cuadro para descargarlos.
+- Los botones de cada mensaje (copiar, leer en voz alta, regenerar) aparecen al pasar el mouse, con la **fecha corta** al lado ("3:05 p. m." si fue hoy, "17 sept" si no); en el celular y en la última respuesta se ven siempre. Tus mensajes también se pueden copiar.
+- **Hilo de trabajo** propio en cada respuesta: el razonamiento, las herramientas y los archivos leídos se juntan en una sola línea plegable con la marca de May-O (un punto de su orbe que respira mientras trabaja). Mientras trabaja dice qué hace ("Cargando la skill «Corregir»…", "Leyendo ejemplo.com…"); al terminar, un resumen ("Pensó y usó 2 herramientas", con "· 1 falló" si algo falló). Cada paso se cuenta en palabras, sin JSON; solo los conectores muestran "Ver detalles" con lo que enviaron y recibieron como campos legibles. El permiso para una herramienta también muestra campos en vez de JSON.
+- Las fuentes se ven como chips con el dominio de cada página.
+- **Código más simple de leer** (sin cambios visibles): el marco de la app (sidebar, menú de usuario, Configuración y modelos) es su propia feature, `shell`; los componentes reciben menos props, agrupadas en objetos con nombre (`frame`, `choice`, `chatActions` / `projectActions`, `lane` / `standing` en la batalla); los archivos pequeños que iban juntos se unieron; y los datos se cargan siempre por el mismo camino. La guía `docs/arquitectura.md` lo explica.
+
+### Fixed
+
+- El código de las respuestas tiene colores otra vez: tema de Vercel en claro y Tokyo Night en oscuro (`@streamdown/code`).
+
 ## [0.6.0] - 2026-09-26
 
 Artefactos: páginas, juegos y documentos completos en un panel con vista
@@ -246,7 +272,8 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/iangelmanuel/may-o/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/iangelmanuel/may-o/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/iangelmanuel/may-o/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/iangelmanuel/may-o/compare/v0.3.0...v0.4.0

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { KeyRoundIcon, MenuIcon } from "lucide-react"
 import { SITE } from "@/config/site"
-import { AppShell, type ShellData } from "@/features/chat"
+import { AppShell, type ShellData } from "@/features/shell"
 import type { ModelInfo } from "@/libs/ai/models"
 import { BattleResults } from "../components/battle-results"
 import { ModelsPanel } from "../components/models-panel"

@@ -30,6 +30,8 @@ interface AssistantContextInput {
   canUseTools: boolean
   /** Viene del modo voz: respuesta corta y en texto plano. */
   voice: boolean
+  /** Modo de permisos "auto": las herramientas se usan sin preguntar. */
+  autoApprove?: boolean
 }
 
 export interface AssistantContext {
@@ -50,7 +52,8 @@ export async function buildAssistantContext({
   question,
   credentials,
   canUseTools,
-  voice
+  voice,
+  autoApprove = false
 }: AssistantContextInput): Promise<AssistantContext> {
   const allowed = canUseTools ? await loadAllowedTools() : new Set<string>()
   const [project, skills, mcp] = await Promise.all([
@@ -83,6 +86,10 @@ export async function buildAssistantContext({
   }
   const tools = Object.fromEntries(
     Object.entries(all)
+      .map(([name, tool]): [string, typeof tool] => [
+        name,
+        autoApprove ? { ...tool, needsApproval: false } : tool
+      ])
       .filter(([, tool]) => !voice || !tool.needsApproval)
       .slice(0, SITE.ai.maxTools)
   )

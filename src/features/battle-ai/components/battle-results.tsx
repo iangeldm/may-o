@@ -5,6 +5,7 @@ import { seriesColor } from "../libs/series"
 import type {
   BattleRun,
   LaneResult,
+  LaneState,
   LaneView,
   MetricKey,
   SeriesPoint
@@ -13,6 +14,17 @@ import { BattleAnalysis } from "./battle-analysis"
 import { BattleLane } from "./battle-lane"
 import { LaneCard } from "./lane-card"
 import { ResultsToolbar } from "./results-toolbar"
+
+// Antes de la primera ronda, cada modelo elegido espera en su card.
+const IDLE_LANE: LaneState = {
+  status: "idle",
+  phases: null,
+  text: "",
+  inputTokens: null,
+  outputTokens: null,
+  tokensPerSecond: null,
+  cost: undefined
+}
 
 interface BattleResultsProps {
   models: ModelInfo[]
@@ -102,15 +114,8 @@ export function BattleResults({
               <LaneCard
                 key={id}
                 model={model}
-                color={seriesColor(index)}
-                status="idle"
-                phases={null}
-                text=""
-                inputTokens={null}
-                outputTokens={null}
-                tokensPerSecond={null}
-                cost={undefined}
-                wins={[]}
+                lane={IDLE_LANE}
+                standing={{ color: seriesColor(index), wins: [] }}
                 view={view}
               />
             )
@@ -119,13 +124,15 @@ export function BattleResults({
             <BattleLane
               key={`${run.id}-${id}-${restarts[id] ?? 0}`}
               model={model}
-              color={seriesColor(index)}
-              place={places[id]}
-              track={written(id) / leader}
+              standing={{
+                color: seriesColor(index),
+                place: places[id],
+                track: written(id) / leader,
+                wins: winsOf(best, id)
+              }}
               chat={chat}
               startedAt={restarts[id] ?? run.startedAt}
               stopped={stopped}
-              wins={winsOf(best, id)}
               view={view}
               scrollRef={registerScroll}
               onResult={onResult}

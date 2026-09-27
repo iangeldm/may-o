@@ -1,6 +1,6 @@
 import { convertToModelMessages, isStepCount, streamText } from "ai"
 import { SITE } from "@/config/site"
-import type { ChatMessage } from "@/features/chat"
+import type { ChatMessage, PermissionMode } from "@/features/chat"
 import {
   buildAssistantContext,
   buildTitle,
@@ -49,6 +49,8 @@ interface ChatRequest {
   skillId?: string
   /** El modelo sabe usar herramientas (lo dice su ficha en el selector). */
   tools?: boolean
+  /** Solo cuenta al crear la conversación: su modo de permisos. */
+  permissionMode?: PermissionMode
 }
 
 /** Responde un mensaje en streaming. OpenRouter informa su costo real; los demás se estiman. */
@@ -68,7 +70,8 @@ export async function POST(request: Request) {
     voice,
     projectId,
     skillId,
-    tools: canUseTools
+    tools: canUseTools,
+    permissionMode
   }: ChatRequest = await request.json()
 
   // 2. La clave del proveedor del modelo elegido.
@@ -90,8 +93,14 @@ export async function POST(request: Request) {
    */
   const chat = await getChat(id)
   const chatProjectId = chat ? (chat.project?.id ?? null) : (projectId ?? null)
+  const mode = chat ? chat.permissionMode : (permissionMode ?? "manual")
   if (!chat) {
-    const created = await createChat(id, buildTitle(message), chatProjectId)
+    const created = await createChat(
+      id,
+      buildTitle(message),
+      chatProjectId,
+      mode
+    )
     if (!created) {
       return new Response("No encontramos esta conversación.", { status: 404 })
     }
@@ -115,7 +124,8 @@ export async function POST(request: Request) {
     question: messageText(messages.findLast((item) => item.role === "user")),
     credentials,
     canUseTools: Boolean(canUseTools),
-    voice: Boolean(voice)
+    voice: Boolean(voice),
+    autoApprove: mode === "auto"
   })
 
   // 6. Responder en streaming.
@@ -148,7 +158,9 @@ export async function POST(request: Request) {
     originalMessages: messages,
     generateMessageId: () => crypto.randomUUID(),
     messageMetadata: ({ part }) => {
-      if (part.type === "start") return { model }
+      if (part.type === "start") {
+        return { model, createdAt: new Date().toISOString() }
+      }
       if (part.type === "finish-step") cost.addStep(part.providerMetadata)
       if (part.type === "finish") {
         return { usage: part.totalUsage, cost: cost.total(part.totalUsage) }

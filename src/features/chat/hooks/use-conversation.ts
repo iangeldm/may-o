@@ -12,7 +12,7 @@ import { SITE } from "@/config/site"
 import type { Effort } from "@/libs/ai/efforts"
 import type { ModelInfo } from "@/libs/ai/models"
 import { buildTitle } from "../libs/messages"
-import type { ChatMessage, QueuedMessage } from "../types"
+import type { ChatMessage, PermissionMode, QueuedMessage } from "../types"
 
 /** Lo que agrega el modo voz a cada mensaje: `voice` (respuesta hablada) y esfuerzo bajo (más rápido). */
 function voiceRequest(reasoning: boolean) {
@@ -26,6 +26,7 @@ interface ConversationOptions {
   effort: Effort
   /** El proyecto de la conversación (solo cuenta al crearla). */
   projectId: string | undefined
+  permissionMode: PermissionMode
   hasProvider: boolean
   onNeedKey: () => void
   /** La IA terminó de responder (para subir el chat en el sidebar). */
@@ -42,6 +43,7 @@ export function useConversation({
   model,
   effort,
   projectId,
+  permissionMode,
   hasProvider,
   onNeedKey,
   onFinished
@@ -58,7 +60,8 @@ export function useConversation({
     effort: model.reasoning ? effort : undefined,
     projectId,
     skillId,
-    tools: model.tools
+    tools: model.tools,
+    permissionMode
   })
 
   const chat = useChat<ChatMessage>({
@@ -85,7 +88,10 @@ export function useConversation({
 
   function sendNow(text: string, files: FileUIPart[], skill?: string) {
     setSkillId(skill)
-    chat.sendMessage({ text, files }, { body: { skillId: skill } })
+    chat.sendMessage(
+      { text, files, metadata: { createdAt: new Date().toISOString() } },
+      { body: { skillId: skill } }
+    )
   }
 
   // Envía un mensaje, o lo pone en la cola si la IA está respondiendo.
@@ -100,7 +106,7 @@ export function useConversation({
     if (isBusy) await chat.stop()
     setSkillId(undefined)
     chat.sendMessage(
-      { text },
+      { text, metadata: { createdAt: new Date().toISOString() } },
       { body: { ...voiceRequest(model.reasoning), skillId: undefined } }
     )
   }

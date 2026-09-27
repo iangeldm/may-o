@@ -3,7 +3,7 @@
 import type { DragEvent } from "react"
 import Link from "next/link"
 import { SITE } from "@/config/site"
-import type { ChatSummary } from "../../types"
+import type { ChatSummary } from "../types"
 import { ChatMenu } from "./chat-menu"
 
 /** Lo que hace arrastrable una conversación (de `useChatDrag`). */

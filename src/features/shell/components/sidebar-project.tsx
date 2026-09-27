@@ -8,8 +8,8 @@ import {
   PlusIcon
 } from "lucide-react"
 import { SITE } from "@/config/site"
-import type { ChatDrag } from "../../hooks/use-chat-drag"
-import type { ChatProject, ChatSummary } from "../../types"
+import type { ChatDrag } from "../hooks/use-chat-drag"
+import type { ChatActions, ChatProject, ChatSummary } from "../types"
 import { ProjectMenu } from "./project-menu"
 import { SidebarChatRow } from "./sidebar-chat-row"
 
@@ -22,8 +22,8 @@ interface SidebarProjectProps {
   onToggle: () => void
   drag: ChatDrag
   onNavigate: () => void
-  onRenameChat: (id: string, title: string) => Promise<string | undefined>
-  onDeleteChat: (id: string) => Promise<string | undefined>
+  chatActions: ChatActions
+  /** Renombrar y borrar este proyecto. */
   onRename: (name: string) => Promise<string | undefined>
   onDelete: () => Promise<string | undefined>
 }
@@ -41,8 +41,7 @@ export function SidebarProject({
   onToggle,
   drag,
   onNavigate,
-  onRenameChat,
-  onDeleteChat,
+  chatActions,
   onRename,
   onDelete
 }: SidebarProjectProps) {
@@ -104,8 +103,8 @@ export function SidebarProject({
               dragging={drag.draggedId === chat.id}
               dragProps={drag.draggable(chat.id)}
               onNavigate={onNavigate}
-              onRename={(title) => onRenameChat(chat.id, title)}
-              onDelete={() => onDeleteChat(chat.id)}
+              onRename={(title) => chatActions.rename(chat.id, title)}
+              onDelete={() => chatActions.remove(chat.id)}
             />
           ))}
         </ul>

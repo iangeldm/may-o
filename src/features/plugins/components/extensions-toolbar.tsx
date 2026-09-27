@@ -25,6 +25,7 @@ const SEARCH_LABELS: Record<ExtensionsKind, string> = {
 interface ExtensionsToolbarProps {
   kind: ExtensionsKind
   onKindChange: (kind: ExtensionsKind) => void
+  showKinds: boolean
   scope: ExtensionsScope
   onScopeChange: (scope: ExtensionsScope) => void
   counts: Record<ExtensionsKind, number>
@@ -37,6 +38,7 @@ interface ExtensionsToolbarProps {
 export function ExtensionsToolbar({
   kind,
   onKindChange,
+  showKinds,
   scope,
   onScopeChange,
   counts,
@@ -46,34 +48,37 @@ export function ExtensionsToolbar({
 }: ExtensionsToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div
-        role="tablist"
-        aria-label="Tipo"
-        className="flex gap-1"
-      >
-        {KINDS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={kind === item.id}
-            onClick={() => onKindChange(item.id)}
-            className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-selected:bg-muted aria-selected:text-foreground"
-          >
-            {item.label}
-            {counts[item.id] > 0 && (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {counts[item.id]}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      <span
-        aria-hidden
-        className="mx-1 hidden h-5 w-px bg-border sm:block"
-      />
+      {showKinds && (
+        <div
+          role="tablist"
+          aria-label="Tipo"
+          className="flex gap-1"
+        >
+          {KINDS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={kind === item.id}
+              onClick={() => onKindChange(item.id)}
+              className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-selected:bg-muted aria-selected:text-foreground"
+            >
+              {item.label}
+              {counts[item.id] > 0 && (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {counts[item.id]}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+      {showKinds && (
+        <span
+          aria-hidden
+          className="mx-1 hidden h-5 w-px bg-border sm:block"
+        />
+      )}
 
       <div
         role="radiogroup"
