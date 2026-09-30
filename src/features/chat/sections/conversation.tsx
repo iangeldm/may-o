@@ -15,6 +15,7 @@ import { MessageList } from "../components/messages/message-list"
 import { useConversation } from "../hooks/use-conversation"
 import { messageArtifacts, withoutArtifacts } from "../libs/artifacts"
 import { type PendingStart, clearPendingStart } from "../libs/pending-start"
+import { streamTitle } from "../libs/stream-title"
 import type { ChatMessage, PermissionMode } from "../types"
 
 interface ConversationProps {
@@ -67,6 +68,7 @@ export function Conversation({
     send,
     sendFromCall,
     stop,
+    edit,
     regenerate,
     answerApproval
   } = useConversation({
@@ -78,7 +80,13 @@ export function Conversation({
     permissionMode,
     hasProvider,
     onNeedKey,
-    onFinished: (id, title) => frame.moveToTop(id, title, project)
+    onFinished: (id, title) => frame.moveToTop(id, title, project),
+    // El nombre llega en streaming; si falla, el inicio del primer mensaje.
+    onFirstAnswer: async (fallbackTitle) => {
+      const show = (title: string) => frame.showChatTitle(chatId, title)
+      const title = await streamTitle(chatId, model.id, show)
+      if (!title) show(fallbackTitle)
+    }
   })
 
   useInitialPrompt(initialStart, !modelsLoading, send)
@@ -169,6 +177,7 @@ export function Conversation({
               status={status}
               error={error}
               onRegenerate={regenerate}
+              onEdit={edit}
               onToolApproval={answerApproval}
               readAloud={readAloud}
               openArtifactId={artifacts.openId}

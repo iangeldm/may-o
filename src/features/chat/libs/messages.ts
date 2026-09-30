@@ -21,3 +21,47 @@ export function hasContent(message: ChatMessage): boolean {
       isToolUIPart(part)
   )
 }
+
+/**
+ * La respuesta tal como fue en esa versión. `index` igual al número de
+ * versiones (o uno que no existe) es la respuesta actual.
+ */
+export function showVersion(message: ChatMessage, index: number): ChatMessage {
+  const version = message.metadata?.versions?.[index]
+  if (!version) return message
+
+  return {
+    ...message,
+    // Otro id: sus artefactos y la lectura en voz alta no se cruzan con la actual.
+    id: `${message.id}:v${index}`,
+    parts: version.parts as ChatMessage["parts"],
+    metadata: {
+      model: version.model,
+      usage: version.usage,
+      cost: version.cost,
+      createdAt: version.createdAt
+    }
+  }
+}
+
+/**
+ * Deja el título que escribió el modelo como nombre de chat: la primera
+ * línea, sin "Título:", comillas, Markdown ni punto final.
+ */
+export function cleanTitle(text: string): string {
+  const line =
+    text
+      .split("\n")
+      .map((item) => item.trim())
+      .find(Boolean) ?? ""
+
+  return (
+    line
+      .replace(/^(t[íi]tulo|title)\s*:\s*/i, "")
+      .replace(/[*_#`]/g, "")
+      // Comillas al inicio; comillas y punto final al final (en cualquier orden).
+      .replace(/^["'“”«»]+|["'“”«».。]+$/g, "")
+      .trim()
+      .slice(0, SITE.limits.chat.renameLength)
+  )
+}

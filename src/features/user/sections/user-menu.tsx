@@ -21,14 +21,14 @@ import {
 import type { Profile } from "@/types/profile"
 import { signOut } from "../actions/sign-out"
 import { SettingsDialog } from "../components/settings/settings-dialog"
-import type { ModelOption, SettingsScope, SettingsTab } from "../types"
+import type { ModelOption, SettingsTab, SettingsView } from "../types"
 
 interface UserMenuProps {
   profile: Profile
   models: ModelOption[]
-  settingsTab: SettingsTab | null
+  /** Configuración: la controla el marco (se abre también desde otras partes). */
+  settings: SettingsView
   onSettingsTabChange: (tab: SettingsTab | null) => void
-  settingsScope: SettingsScope
   failedProviders: string[]
 }
 
@@ -36,9 +36,8 @@ interface UserMenuProps {
 export function UserMenu({
   profile,
   models,
-  settingsTab,
+  settings,
   onSettingsTabChange,
-  settingsScope,
   failedProviders
 }: UserMenuProps) {
   const name = profile.fullName || profile.email
@@ -102,9 +101,8 @@ export function UserMenu({
       </DropdownMenu>
 
       <SettingsDialog
-        tab={settingsTab}
+        view={settings}
         onTabChange={onSettingsTabChange}
-        scope={settingsScope}
         profile={profile}
         models={models}
         failedProviders={failedProviders}

@@ -7,11 +7,11 @@ Una extensión (internamente, un _plugin_) es un **manifiesto** en YAML o JSON q
 
 Una extensión **no ejecuta código** en May-O. Por eso cualquiera puede crearla y es seguro instalarla. Para aparecer en **Descubrir** pasa por una revisión.
 
-Esta guía es para quien escribe el YAML a mano. Con el formulario de **Extensiones → Crear extensión** no hace falta: el editor genera este mismo YAML (pestaña **Código**). Cómo se usa todo en la app está en [extensiones.md](./extensiones.md).
+Esta guía es para quien escribe el YAML a mano. Con el formulario de **Configuración → Extensiones → + Agregar → Crear extensión** no hace falta: el editor genera este mismo YAML (pestaña **Código**). Cómo se usa todo en la app está en [extensiones.md](./extensiones.md).
 
 ## Del borrador a Descubrir
 
-1. **Extensiones → Crear extensión**. Llena el formulario o cambia a **Código (YAML)** y escríbela. A la derecha ves los errores en vivo y cómo quedará la tarjeta.
+1. **Configuración → Extensiones → + Agregar → Crear extensión**. Llena el formulario o cambia a **Código (YAML)** y escríbela. A la derecha ves los errores en vivo y cómo quedará la tarjeta.
 2. **Guardar** la deja **Privada**: funciona al instante en tu cuenta.
 3. En su página, **Publicar** la envía a revisión. Si un administrador la aprueba, aparece en **Descubrir**; si la rechaza, verás su nota y podrás **Enviar de nuevo**.
 

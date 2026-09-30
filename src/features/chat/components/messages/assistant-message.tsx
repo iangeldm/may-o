@@ -2,7 +2,12 @@
 
 import { Fragment } from "react"
 import { type FileUIPart, isToolUIPart } from "ai"
-import { RotateCcwIcon, SquareIcon, Volume2Icon } from "lucide-react"
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  SquareIcon,
+  Volume2Icon
+} from "lucide-react"
 import {
   Source,
   Sources,
@@ -27,6 +32,7 @@ import type { ChatMessage } from "../../types"
 import { ArtifactCard } from "../artifacts/artifact-card"
 import { DownloadAll } from "../artifacts/download-menu"
 import { ActionButton, CopyButton, MessageActions } from "./message-actions"
+import { RegenerateMenu } from "./regenerate-menu"
 import { ThinkingTrail, messageBlocks } from "./thinking-trail"
 
 interface AssistantMessageProps {
@@ -34,11 +40,18 @@ interface AssistantMessageProps {
   model: ModelInfo
   files: FileUIPart[]
   isWriting: boolean
-  onRegenerate?: () => void
+  /** Solo en la última respuesta: regenerarla (con otro modelo, de la lista). */
+  regenerate?: {
+    models: ModelInfo[]
+    onRegenerate: (model?: ModelInfo) => void
+  }
   onToolApproval?: (approvalId: string, approved: boolean) => void
-  readAloud: ReadAloud
-  openArtifactId: string | null
-  onOpenArtifact: (id: string) => void
+  /** Sin ella (p. ej. en un chat compartido) no hay "Leer en voz alta". */
+  readAloud?: ReadAloud
+  /** Qué artefacto está abierto en el panel y cómo abrir otro. */
+  artifacts: { openId: string | null; onOpen: (id: string) => void }
+  /** Si se regeneró: cuál de las respuestas se ve ("‹ 2/3 ›"). */
+  versions?: { index: number; total: number; onChange: (index: number) => void }
 }
 
 /** Respuesta de la IA: firma, hilo de trabajo, texto, artefactos, fuentes y botones. */
@@ -47,13 +60,13 @@ export function AssistantMessage({
   model,
   files,
   isWriting,
-  onRegenerate,
+  regenerate,
   onToolApproval,
   readAloud,
-  openArtifactId,
-  onOpenArtifact
+  artifacts,
+  versions
 }: AssistantMessageProps) {
-  const speaking = readAloud.speakingId === message.id
+  const speaking = readAloud?.speakingId === message.id
 
   const text = messageText(message)
   const blocks = messageBlocks(message.parts, files)
@@ -99,8 +112,8 @@ export function AssistantMessage({
               <ArtifactCard
                 key={artifact.id}
                 artifact={artifact}
-                active={artifact.id === openArtifactId}
-                onOpen={() => onOpenArtifact(artifact.id)}
+                active={artifact.id === artifacts.openId}
+                onOpen={() => artifacts.onOpen(artifact.id)}
               />
             )
           }
@@ -129,8 +142,8 @@ export function AssistantMessage({
                       <ArtifactCard
                         key={n}
                         artifact={segment.artifact}
-                        active={segment.artifact.id === openArtifactId}
-                        onOpen={() => onOpenArtifact(segment.artifact.id)}
+                        active={segment.artifact.id === artifacts.openId}
+                        onOpen={() => artifacts.onOpen(segment.artifact.id)}
                       />
                     )
                 )}
@@ -163,31 +176,68 @@ export function AssistantMessage({
       {!isWriting && text && (
         <MessageActions
           createdAt={message.metadata?.createdAt}
-          pinned={Boolean(onRegenerate)}
+          pinned={Boolean(regenerate)}
         >
+          {versions && <VersionPager {...versions} />}
           <CopyButton text={text} />
-          <ActionButton
-            label={speaking ? "Dejar de leer" : "Leer en voz alta"}
-            onClick={() => readAloud.toggle(message.id, readable)}
-            aria-pressed={speaking}
-            className={speaking ? "text-foreground" : ""}
-          >
-            {speaking ? (
-              <SquareIcon className="size-3.5 fill-current" />
-            ) : (
-              <Volume2Icon className="size-4" />
-            )}
-          </ActionButton>
-          {onRegenerate && (
+          {readAloud && (
             <ActionButton
-              label="Regenerar"
-              onClick={onRegenerate}
+              label={speaking ? "Dejar de leer" : "Leer en voz alta"}
+              onClick={() => readAloud.toggle(message.id, readable)}
+              aria-pressed={speaking}
+              className={speaking ? "text-foreground" : ""}
             >
-              <RotateCcwIcon className="size-4" />
+              {speaking ? (
+                <SquareIcon className="size-3.5 fill-current" />
+              ) : (
+                <Volume2Icon className="size-4" />
+              )}
             </ActionButton>
+          )}
+          {regenerate && (
+            <RegenerateMenu
+              models={regenerate.models}
+              current={model}
+              onRegenerate={regenerate.onRegenerate}
+            />
           )}
         </MessageActions>
       )}
+    </div>
+  )
+}
+
+/** "‹ 2/3 ›": pasa entre las respuestas a la misma pregunta. */
+function VersionPager({
+  index,
+  total,
+  onChange
+}: {
+  index: number
+  total: number
+  onChange: (index: number) => void
+}) {
+  return (
+    <div className="flex items-center text-xs text-muted-foreground tabular-nums">
+      <ActionButton
+        label="Respuesta anterior"
+        disabled={index === 0}
+        onClick={() => onChange(index - 1)}
+        className="size-7 disabled:opacity-40"
+      >
+        <ChevronLeftIcon className="size-4" />
+      </ActionButton>
+      <span aria-live="polite">
+        {index + 1}/{total}
+      </span>
+      <ActionButton
+        label="Respuesta siguiente"
+        disabled={index === total - 1}
+        onClick={() => onChange(index + 1)}
+        className="size-7 disabled:opacity-40"
+      >
+        <ChevronRightIcon className="size-4" />
+      </ActionButton>
     </div>
   )
 }
@@ -200,7 +250,10 @@ function Signature({ model }: { model: ModelInfo }) {
         provider={model.provider}
       />
       <span className="font-semibold">{model.name}</span>
-      <span className="text-muted-foreground">{model.provider}</span>
+      {/* Una respuesta importada ("import:ChatGPT") no repite el nombre. */}
+      {model.provider !== model.name && (
+        <span className="text-muted-foreground">{model.provider}</span>
+      )}
     </p>
   )
 }

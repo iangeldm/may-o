@@ -1,5 +1,11 @@
 import "server-only"
-import type { ProviderCredential, ProviderId } from "@/libs/ai/providers"
+import {
+  type ProviderCredential,
+  type ProviderId,
+  availableProviders,
+  findProvider,
+  parseModelId
+} from "@/libs/ai/providers"
 import { getSession } from "@/libs/supabase/session"
 
 /**
@@ -20,4 +26,23 @@ export async function getProviderCredentials(): Promise<ProviderCredential[]> {
     apiKey: row.api_key,
     baseUrl: row.base_url
   }))
+}
+
+/**
+ * La clave para usar ese modelo ("<proveedor>:<modelo>"), o por qué no se
+ * puede. Trae también todas las claves (el chat las usa para los documentos).
+ */
+export async function getModelCredential(model: string) {
+  const { source, modelId } = parseModelId(model)
+  const credentials = await getProviderCredentials()
+  const credential = credentials.find((item) => item.provider === source)
+  const allowed = availableProviders().some((item) => item.id === source)
+  if (!credential || !allowed) {
+    const name = findProvider(source)?.name ?? "ese proveedor"
+    return {
+      error: `Conecta tu clave de ${name} en Configuración → Proveedores.`
+    } as const
+  }
+
+  return { credential, credentials, source, modelId }
 }

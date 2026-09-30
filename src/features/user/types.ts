@@ -24,16 +24,32 @@ export interface SentFile {
   createdAt: string
 }
 
-export type SettingsTab =
-  | "general"
-  | "personalization"
-  | "providers"
-  | "usage"
-  | "data"
-  | "account"
-  | "skills"
-  | "connectors"
-  | "extensions"
+export const SETTINGS_TABS = [
+  "general",
+  "personalization",
+  "providers",
+  "usage",
+  "data",
+  "account",
+  "skills",
+  "connectors",
+  "extensions"
+] as const
+
+export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
 /** En Habilidades, Conectores y Extensiones: lo tuyo o descubrir. */
 export type SettingsScope = "mine" | "discover"
+
+/** Aviso al volver de iniciar sesión en un servicio (Notion, Gmail…). */
+export interface ConnectNotice {
+  connected?: string
+  error?: string
+}
+
+/** Configuración abierta: la sección (`null` = cerrada), Mías o Descubrir y el aviso, si lo hay. */
+export interface SettingsView {
+  tab: SettingsTab | null
+  scope: SettingsScope
+  notice?: ConnectNotice
+}

@@ -1,6 +1,10 @@
 import { convertToModelMessages, isStepCount, streamText } from "ai"
 import { SITE } from "@/config/site"
-import type { ChatMessage, PermissionMode } from "@/features/chat"
+import type {
+  AnswerVersion,
+  ChatMessage,
+  PermissionMode
+} from "@/features/chat"
 import {
   buildAssistantContext,
   buildTitle,
@@ -10,24 +14,22 @@ import {
   getMessages,
   hasContent,
   repairArtifactCall,
+  rewindChat,
   saveMessage,
   uploadAttachments
 } from "@/features/chat/server"
-import { isMemoryTurn, scheduleMemoryUpdate } from "@/features/projects/server"
+import { scheduleProjectMemory } from "@/features/projects/server"
+import { scheduleUserMemory } from "@/features/user/server"
 import { type Effort } from "@/libs/ai/efforts"
 import { messageText } from "@/libs/ai/messages"
-import {
-  availableProviders,
-  findProvider,
-  parseModelId
-} from "@/libs/ai/providers"
-import { getProviderCredentials } from "@/libs/ai/server/credentials"
+import { getModelCredential } from "@/libs/ai/server/credentials"
 import { toFriendlyError } from "@/libs/ai/server/friendly-error"
 import {
   createCostMeter,
   createLanguageModel,
   reasoningOptions
 } from "@/libs/ai/server/language-model"
+import { type TranscriptLine, isMemoryTurn } from "@/libs/ai/server/memory"
 import { recordUsage } from "@/libs/ai/server/record-usage"
 import { getProfile } from "@/libs/profile"
 
@@ -51,6 +53,8 @@ interface ChatRequest {
   tools?: boolean
   /** Solo cuenta al crear la conversación: su modo de permisos. */
   permissionMode?: PermissionMode
+  /** `message` reemplaza a uno que ya existe (editaste tu pregunta). */
+  edit?: boolean
 }
 
 /** Responde un mensaje en streaming. OpenRouter informa su costo real; los demás se estiman. */
@@ -71,21 +75,14 @@ export async function POST(request: Request) {
     projectId,
     skillId,
     tools: canUseTools,
-    permissionMode
+    permissionMode,
+    edit
   }: ChatRequest = await request.json()
 
   // 2. La clave del proveedor del modelo elegido.
-  const { source, modelId } = parseModelId(model)
-  const credentials = await getProviderCredentials()
-  const credential = credentials.find((item) => item.provider === source)
-  const allowed = availableProviders().some((item) => item.id === source)
-  if (!credential || !allowed) {
-    const name = findProvider(source)?.name ?? "ese proveedor"
-    return new Response(
-      `Conecta tu clave de ${name} en Configuración → Proveedores.`,
-      { status: 400 }
-    )
-  }
+  const key = await getModelCredential(model)
+  if ("error" in key) return new Response(key.error, { status: 400 })
+  const { credential, credentials, source, modelId } = key
 
   /*
    * 3. La conversación (y su proyecto). El proyecto lo decide la conversación
@@ -106,11 +103,26 @@ export async function POST(request: Request) {
     }
   }
 
-  // 4. Guardar la pregunta (o, al regenerar, borrar la última respuesta).
+  /*
+   * 4. Guardar la pregunta (o, al regenerar, borrar la última respuesta). Al
+   * editarla, se borra desde ella en adelante y se guarda con sus adjuntos de
+   * siempre (el navegador solo tiene enlaces firmados que vencen).
+   */
+  let versions: AnswerVersion[] = []
   if (trigger === "regenerate-message") {
-    await deleteLastAnswer(id)
+    versions = await deleteLastAnswer(id)
   } else {
-    await saveMessage(id, await uploadAttachments(profile.id, id, message))
+    const storedFiles = edit ? await rewindChat(id, message.id) : []
+    const question = storedFiles.length
+      ? {
+          ...message,
+          parts: [
+            ...storedFiles,
+            ...message.parts.filter((part) => part.type !== "file")
+          ]
+        }
+      : message
+    await saveMessage(id, await uploadAttachments(profile.id, id, question))
   }
 
   // 5. Historial, instrucciones y herramientas.
@@ -131,13 +143,20 @@ export async function POST(request: Request) {
   // 6. Responder en streaming.
   const languageModel = createLanguageModel(credential, modelId)
   /*
-   * En un proyecto, la memoria se actualiza después de responder (no al
-   * seguir tras un permiso: esa respuesta ya contó).
+   * Las memorias (la del proyecto y la de la persona) se actualizan después de
+   * responder; no al seguir tras un permiso: esa respuesta ya contó.
    */
-  const memory =
-    chatProjectId && message.role === "user"
-      ? scheduleMemoryUpdate(chatProjectId, languageModel, request.signal)
+  const asked = message.role === "user"
+  const memories = [
+    asked && chatProjectId
+      ? scheduleProjectMemory(chatProjectId, languageModel, request.signal)
+      : null,
+    asked && profile.memoryEnabled
+      ? scheduleUserMemory(languageModel, request.signal)
       : null
+  ].filter((memory) => memory !== null)
+  const finishMemories = (transcript: TranscriptLine[] | null) =>
+    memories.forEach((memory) => memory.finish(transcript))
 
   const result = streamText({
     model: languageModel,
@@ -159,7 +178,12 @@ export async function POST(request: Request) {
     generateMessageId: () => crypto.randomUUID(),
     messageMetadata: ({ part }) => {
       if (part.type === "start") {
-        return { model, createdAt: new Date().toISOString() }
+        // Al regenerar, la respuesta nueva guarda las anteriores ("‹ 2/2 ›").
+        return {
+          model,
+          createdAt: new Date().toISOString(),
+          ...(versions.length > 0 && { versions })
+        }
       }
       if (part.type === "finish-step") cost.addStep(part.providerMetadata)
       if (part.type === "finish") {
@@ -169,15 +193,15 @@ export async function POST(request: Request) {
     sendSources: true,
     onFinish: async ({ messages: all, responseMessage }) => {
       // Se guarda si tiene texto o herramientas (p. ej. una esperando permiso).
-      if (!hasContent(responseMessage)) return memory?.finish(null)
+      if (!hasContent(responseMessage)) return finishMemories(null)
       await saveMessage(id, responseMessage)
       await recordUsage(model, responseMessage.metadata)
 
       const answers = all.filter((item) => item.role === "assistant").length
-      memory?.finish(isMemoryTurn(answers) ? toTranscript(all) : null)
+      finishMemories(isMemoryTurn(answers) ? toTranscript(all) : null)
     },
     onError: (error) => {
-      memory?.finish(null)
+      finishMemories(null)
       return toFriendlyError(error)
     }
   })

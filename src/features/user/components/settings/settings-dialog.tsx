@@ -23,7 +23,7 @@ import {
 import { SITE } from "@/config/site"
 import type { Profile } from "@/types/profile"
 import { signOut } from "../../actions/sign-out"
-import type { ModelOption, SettingsScope, SettingsTab } from "../../types"
+import type { ModelOption, SettingsTab, SettingsView } from "../../types"
 import { DataTab } from "./data-tab"
 import { GeneralTab } from "./general-tab"
 import { PersonalizationTab } from "./personalization-tab"
@@ -71,24 +71,23 @@ const GROUPS = [
 ]
 
 interface SettingsDialogProps {
-  tab: SettingsTab | null
+  /** La sección abierta (`null` = cerrado) y, en el marketplace, Mías o Descubrir. */
+  view: SettingsView
   onTabChange: (tab: SettingsTab | null) => void
-  /** En el marketplace: con qué vista abre (Mías o Descubrir). */
-  scope: SettingsScope
   profile: Profile
   models: ModelOption[]
   failedProviders: string[]
 }
 
-/** Modal de configuración con pestañas. `tab` en `null` = cerrado. */
+/** Modal de configuración con pestañas. */
 export function SettingsDialog({
-  tab,
+  view,
   onTabChange,
-  scope,
   profile,
   models,
   failedProviders
 }: SettingsDialogProps) {
+  const { tab, scope, notice } = view
   const current =
     [...TABS, ...MARKETPLACE].find((item) => item.value === tab) ?? TABS[0]
   const isMarketplace = MARKETPLACE.includes(current)
@@ -147,6 +146,8 @@ export function SettingsDialog({
                 kind={current.value as "skills" | "connectors" | "extensions"}
                 onKindChange={onTabChange}
                 initialScope={scope}
+                notice={notice}
+                isAdmin={profile.isAdmin}
               />
             </div>
           )}

@@ -31,6 +31,11 @@ export function summarizeUsage(
     totalTokens += answer.metadata?.usage?.totalTokens ?? 0
     cost += answer.metadata?.cost ?? 0
     if (answer.metadata?.cost === null) hasUnknownCost = true
+    // Las respuestas que se regeneraron también se pagaron.
+    for (const version of answer.metadata?.versions ?? []) {
+      cost += version.cost ?? 0
+      if (version.cost === null) hasUnknownCost = true
+    }
   }
 
   const used = last?.totalTokens ?? 0

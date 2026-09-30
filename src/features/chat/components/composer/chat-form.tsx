@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import type { ChatStatus, FileUIPart } from "ai"
 import { ArrowUpIcon, BookOpenIcon } from "lucide-react"
 import {
@@ -21,7 +21,9 @@ import { getSkillCommands } from "@/features/skills/actions/get-skill-commands"
 import type { SettingsScope, SettingsTab } from "@/features/user"
 import { VoiceControls } from "@/features/voice"
 import { useActionData } from "@/hooks/use-action-data"
+import { useShortcut } from "@/hooks/use-shortcut"
 import { parseCommand } from "@/libs/commands"
+import { SHORTCUTS } from "@/libs/shortcuts"
 import { useCommandMenu } from "../../hooks/use-command-menu"
 import type { ModelChoice, PermissionMode, QueuedMessage } from "../../types"
 import { Attachments } from "./attachments"
@@ -103,6 +105,17 @@ function Composer({
   const imagesBlocked =
     !model.vision && files.some((file) => file.mediaType.startsWith("image/"))
   const canSend = (text.trim() !== "" || files.length > 0) && !imagesBlocked
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useShortcut(SHORTCUTS.focusComposer, () => textareaRef.current?.focus())
+  useShortcut(
+    SHORTCUTS.stop,
+    () => {
+      // Con un menú o un cuadro abierto, Esc es para cerrarlo.
+      if (!document.querySelector("[role=dialog], [role=menu]")) onStop()
+    },
+    isBusy
+  )
 
   function handleSubmit({ text, files }: PromptInputMessage) {
     if (needsKey) {
@@ -159,6 +172,7 @@ function Composer({
 
           <PromptInputBody>
             <PromptInputTextarea
+              ref={textareaRef}
               placeholder={placeholderFor(needsKey, isBusy)}
               aria-label="Mensaje"
               onKeyDown={menu.onKeyDown}

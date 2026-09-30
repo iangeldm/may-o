@@ -2,9 +2,13 @@
 
 import { useState } from "react"
 import {
+  ArchiveIcon,
   EllipsisIcon,
   FolderInputIcon,
   PencilIcon,
+  PinIcon,
+  PinOffIcon,
+  Share2Icon,
   Trash2Icon
 } from "lucide-react"
 import { ConfirmDialog } from "@/components/confirm-dialog"
@@ -13,38 +17,34 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { SITE } from "@/config/site"
+import type { ChatActions, ChatSummary } from "../types"
 import { MoveChatDialog } from "./move-chat-dialog"
+import { ShareDialog } from "./share-dialog"
 
-interface ChatMenuProps {
-  chatId: string
-  title: string
-  projectId: string | null
-  onRename: (title: string) => Promise<string | undefined>
-  onDelete: () => Promise<string | undefined>
-  triggerClassName?: string
-}
-
-/** Menú "⋯" de una conversación: Renombrar, Mover a proyecto y Eliminar. */
+/** Menú "⋯" de una conversación: fijar, compartir, renombrar, mover, archivar y eliminar. */
 export function ChatMenu({
-  chatId,
-  title,
-  projectId,
-  onRename,
-  onDelete,
+  chat,
+  actions,
   triggerClassName = ""
-}: ChatMenuProps) {
-  const [dialog, setDialog] = useState<"rename" | "move" | "delete" | null>(
-    null
-  )
+}: {
+  chat: ChatSummary
+  actions: ChatActions
+  triggerClassName?: string
+}) {
+  const { id, title } = chat
+  const [dialog, setDialog] = useState<
+    "rename" | "move" | "share" | "delete" | null
+  >(null)
   const [error, setError] = useState("")
   const [deleting, setDeleting] = useState(false)
 
   async function remove() {
     setDeleting(true)
-    const failure = await onDelete()
+    const failure = await actions.remove(id)
     setDeleting(false)
     if (failure) return setError(failure)
     setDialog(null)
@@ -68,6 +68,14 @@ export function ChatMenu({
           align="start"
           className="w-44 rounded-xl p-1"
         >
+          <DropdownMenuItem onSelect={() => actions.pin(id, !chat.pinned)}>
+            {chat.pinned ? <PinOffIcon /> : <PinIcon />}
+            {chat.pinned ? "Desfijar" : "Fijar"}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setDialog("share")}>
+            <Share2Icon />
+            Compartir
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog("rename")}>
             <PencilIcon />
             Renombrar
@@ -76,6 +84,11 @@ export function ChatMenu({
             <FolderInputIcon />
             Mover a proyecto
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => actions.archive(id)}>
+            <ArchiveIcon />
+            Archivar
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => setDialog("delete")}
@@ -88,10 +101,18 @@ export function ChatMenu({
 
       {dialog === "move" && (
         <MoveChatDialog
-          chatId={chatId}
-          projectId={projectId}
+          chatId={id}
+          projectId={chat.project?.id ?? null}
           open
           onOpenChange={(isOpen) => !isOpen && close()}
+        />
+      )}
+
+      {dialog === "share" && (
+        <ShareDialog
+          chatId={id}
+          title={title}
+          onClose={close}
         />
       )}
 
@@ -102,7 +123,7 @@ export function ChatMenu({
         label="Nombre de la conversación"
         value={title}
         maxLength={SITE.limits.chat.renameLength}
-        onSave={onRename}
+        onSave={(name) => actions.rename(id, name)}
       />
 
       <ConfirmDialog

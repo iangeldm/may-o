@@ -10,12 +10,6 @@ export type ExtensionsKind = "skills" | "connectors" | "extensions"
 /** Lo que ya es tuyo o lo que hay para descubrir. */
 export type ExtensionsScope = "mine" | "discover"
 
-const KINDS: { id: ExtensionsKind; label: string }[] = [
-  { id: "skills", label: "Skills" },
-  { id: "connectors", label: "Conectores" },
-  { id: "extensions", label: "Extensiones" }
-]
-
 const SEARCH_LABELS: Record<ExtensionsKind, string> = {
   skills: "Buscar skills",
   connectors: "Buscar conectores",
@@ -24,11 +18,8 @@ const SEARCH_LABELS: Record<ExtensionsKind, string> = {
 
 interface ExtensionsToolbarProps {
   kind: ExtensionsKind
-  onKindChange: (kind: ExtensionsKind) => void
-  showKinds: boolean
   scope: ExtensionsScope
   onScopeChange: (scope: ExtensionsScope) => void
-  counts: Record<ExtensionsKind, number>
   filter: PluginFilter
   onFilterChange: (filter: PluginFilter) => void
   /** "Conectar servidor MCP" en el menú Agregar. */
@@ -37,49 +28,14 @@ interface ExtensionsToolbarProps {
 
 export function ExtensionsToolbar({
   kind,
-  onKindChange,
-  showKinds,
   scope,
   onScopeChange,
-  counts,
   filter,
   onFilterChange,
   onConnect
 }: ExtensionsToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {showKinds && (
-        <div
-          role="tablist"
-          aria-label="Tipo"
-          className="flex gap-1"
-        >
-          {KINDS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={kind === item.id}
-              onClick={() => onKindChange(item.id)}
-              className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-selected:bg-muted aria-selected:text-foreground"
-            >
-              {item.label}
-              {counts[item.id] > 0 && (
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {counts[item.id]}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-      {showKinds && (
-        <span
-          aria-hidden
-          className="mx-1 hidden h-5 w-px bg-border sm:block"
-        />
-      )}
-
       <div
         role="radiogroup"
         aria-label="Mostrar"

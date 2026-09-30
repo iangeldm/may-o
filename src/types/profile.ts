@@ -20,6 +20,10 @@ export interface Profile {
   occupation: string
   about: string
   systemPrompt: string
+  /** Lo que la IA recuerda de la persona entre conversaciones. */
+  memory: string
+  memoryEnabled: boolean
+  memoryUpdatedAt: string | null
   defaultModel: string
   defaultEffort: Effort
   showPaidModels: boolean

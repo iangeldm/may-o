@@ -30,7 +30,8 @@ export function ConversationHeader({
   onNewChat
 }: ConversationHeaderProps) {
   // `undefined` mientras la conversación no existe.
-  const title = frame.chats.find((chat) => chat.id === chatId)?.title
+  const chat = frame.chats.find((item) => item.id === chatId)
+  const title = chat?.title
   const canMove = Boolean(title) && messages.some((m) => m.role === "assistant")
 
   return (
@@ -49,7 +50,7 @@ export function ConversationHeader({
           <ProjectSelect
             project={project}
             projects={frame.projects}
-            onChange={(projectId) => frame.moveChat(chatId, projectId)}
+            onChange={(projectId) => frame.chatActions.move(chatId, projectId)}
           />
         ) : (
           project && (
@@ -71,13 +72,10 @@ export function ConversationHeader({
         <p className="min-w-0 truncate text-sm font-medium">
           {title ?? (messages.length > 0 ? buildTitle(messages[0]) : "")}
         </p>
-        {title && (
+        {chat && (
           <ChatMenu
-            chatId={chatId}
-            title={title}
-            projectId={project?.id ?? null}
-            onRename={(name) => frame.rename(chatId, name)}
-            onDelete={() => frame.remove(chatId)}
+            chat={chat}
+            actions={frame.chatActions}
             triggerClassName="shrink-0 hover:bg-muted aria-expanded:bg-muted"
           />
         )}

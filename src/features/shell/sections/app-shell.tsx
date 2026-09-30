@@ -1,18 +1,28 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { useState } from "react"
-import { usePathname, useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { SITE } from "@/config/site"
-import { type SettingsScope, type SettingsTab, UserMenu } from "@/features/user"
+import {
+  type SettingsScope,
+  type SettingsTab,
+  type SettingsView,
+  UserMenu,
+  settingsFromParams
+} from "@/features/user"
+import { useShortcut } from "@/hooks/use-shortcut"
 import type { ModelInfo } from "@/libs/ai/models"
 import { findProvider } from "@/libs/ai/providers"
+import { SHORTCUTS } from "@/libs/shortcuts"
 import { ChatSidebar } from "../components/chat-sidebar"
+import { SearchDialog } from "../components/search-dialog"
+import { ShortcutsDialog } from "../components/shortcuts-dialog"
 import { useChatList } from "../hooks/use-chat-list"
 import { useModels } from "../hooks/use-models"
 import { useProjectList } from "../hooks/use-project-list"
-import type { ChatProject, ChatSummary, ShellData } from "../types"
+import type { ChatActions, ChatProject, ChatSummary, ShellData } from "../types"
 
 /** Lo que el marco le pasa a la pantalla de adentro. */
 export interface Shell {
@@ -22,13 +32,10 @@ export interface Shell {
   chats: ChatSummary[]
   projects: ChatProject[]
   moveToTop: (id: string, title: string, project?: ChatProject | null) => void
-  rename: (id: string, title: string) => Promise<string | undefined>
-  remove: (id: string) => Promise<string | undefined>
-  /** Mete una conversación en un proyecto (o la saca con `null`). */
-  moveChat: (
-    id: string,
-    projectId: string | null
-  ) => Promise<string | undefined>
+  /** Muestra el título mientras la IA lo escribe (no lo guarda). */
+  showChatTitle: (id: string, title: string) => void
+  /** Renombrar, borrar, mover (`null` = fuera del proyecto), fijar y archivar. */
+  chatActions: ChatActions
   openSidebar: () => void
   /** Abre Configuración en esa sección (en el marketplace, con Mías o Descubrir). */
   openSettings: (tab: SettingsTab, scope?: SettingsScope) => void
@@ -56,22 +63,37 @@ export function AppShell({
   children
 }: AppShellProps) {
   const { profile } = data
-  const { chats, moveToTop, rename, remove, move } = useChatList(data.chats)
+  const chatList = useChatList(data.chats)
+  const { chats, moveToTop } = chatList
   const projectList = useProjectList(data.projects)
   const { projects } = projectList
   const { models, failedProviders, loading } = useModels(profile)
   const router = useRouter()
   const pathname = usePathname()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
-  const [settingsScope, setSettingsScope] = useState<SettingsScope>("mine")
+  // Configuración puede venir pedida en la URL (?settings=connectors…).
+  const searchParams = useSearchParams()
+  const [settings, setSettings] = useState<SettingsView>(() =>
+    settingsFromParams(searchParams)
+  )
+  const [dialog, setDialog] = useState<"search" | "shortcuts" | null>(null)
 
-  function openSettings(
-    tab: SettingsTab | null,
-    scope: SettingsScope = "mine"
-  ) {
-    setSettingsTab(tab)
-    setSettingsScope(scope)
+  useShortcut(SHORTCUTS.search, () => setDialog("search"))
+  useShortcut(SHORTCUTS.help, () => setDialog("shortcuts"))
+  useShortcut(SHORTCUTS.newChat, () => {
+    router.push(SITE.routes.chat)
+    startNewChat()
+  })
+
+  // Ya abierta, se quita de la URL para que recargar no la vuelva a abrir.
+  useEffect(() => {
+    if (searchParams.has("settings")) {
+      window.history.replaceState(null, "", pathname)
+    }
+  }, [searchParams, pathname])
+
+  function openSettings(tab: SettingsTab, scope: SettingsScope = "mine") {
+    setSettings({ tab, scope })
     setSidebarOpen(false)
   }
 
@@ -80,17 +102,20 @@ export function AppShell({
     onNewChat?.()
   }
 
-  async function removeChat(id: string) {
-    const error = await remove(id)
-    if (error) return error
-    onChatDeleted?.(id)
-  }
-
-  function moveChat(id: string, projectId: string | null) {
-    return move(
-      id,
-      projects.find((project) => project.id === projectId) ?? null
-    )
+  const chatActions: ChatActions = {
+    rename: chatList.rename,
+    remove: async (id) => {
+      const error = await chatList.remove(id)
+      if (error) return error
+      onChatDeleted?.(id)
+    },
+    move: (id, projectId) =>
+      chatList.move(
+        id,
+        projects.find((project) => project.id === projectId) ?? null
+      ),
+    pin: chatList.pin,
+    archive: chatList.archive
   }
 
   async function removeProject(id: string) {
@@ -111,7 +136,11 @@ export function AppShell({
           open={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           onNewChat={startNewChat}
-          chatActions={{ rename, remove: removeChat, move: moveChat }}
+          onSearch={() => {
+            setSidebarOpen(false)
+            setDialog("search")
+          }}
+          chatActions={chatActions}
           projectActions={{ rename: projectList.rename, remove: removeProject }}
           footer={
             <UserMenu
@@ -120,13 +149,16 @@ export function AppShell({
                 id: item.id,
                 name: `${item.name} · ${findProvider(item.source)?.name ?? item.source}`
               }))}
-              settingsTab={settingsTab}
+              settings={settings}
               onSettingsTabChange={(tab) => {
-                // Cambiar de sección dentro del modal conserva la vista.
-                setSettingsTab(tab)
+                // Cambiar de sección conserva la vista; al cerrar se va el aviso.
+                setSettings((current) => ({
+                  ...current,
+                  tab,
+                  notice: tab ? current.notice : undefined
+                }))
                 setSidebarOpen(false)
               }}
-              settingsScope={settingsScope}
               failedProviders={failedProviders}
             />
           }
@@ -139,13 +171,22 @@ export function AppShell({
           chats,
           projects,
           moveToTop,
-          rename,
-          remove: removeChat,
-          moveChat,
+          showChatTitle: chatList.showTitle,
+          chatActions,
           openSidebar: () => setSidebarOpen(true),
           openSettings
         })}
       </div>
+
+      <SearchDialog
+        open={dialog === "search"}
+        onOpenChange={(open) => setDialog(open ? "search" : null)}
+        recentChats={chats}
+      />
+      <ShortcutsDialog
+        open={dialog === "shortcuts"}
+        onOpenChange={(open) => setDialog(open ? "shortcuts" : null)}
+      />
     </TooltipProvider>
   )
 }

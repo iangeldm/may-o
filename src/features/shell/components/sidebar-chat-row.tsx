@@ -3,7 +3,7 @@
 import type { DragEvent } from "react"
 import Link from "next/link"
 import { SITE } from "@/config/site"
-import type { ChatSummary } from "../types"
+import type { ChatActions, ChatSummary } from "../types"
 import { ChatMenu } from "./chat-menu"
 
 /** Lo que hace arrastrable una conversación (de `useChatDrag`). */
@@ -19,8 +19,7 @@ interface SidebarChatRowProps {
   dragging: boolean
   dragProps: DragProps
   onNavigate: () => void
-  onRename: (title: string) => Promise<string | undefined>
-  onDelete: () => Promise<string | undefined>
+  actions: ChatActions
 }
 
 export function SidebarChatRow({
@@ -29,8 +28,7 @@ export function SidebarChatRow({
   dragging,
   dragProps,
   onNavigate,
-  onRename,
-  onDelete
+  actions
 }: SidebarChatRowProps) {
   return (
     <li
@@ -51,11 +49,8 @@ export function SidebarChatRow({
       </Link>
       <div className="absolute top-1/2 right-1.5 -translate-y-1/2 transition-opacity focus-within:opacity-100 has-aria-expanded:opacity-100 md:opacity-0 md:group-hover:opacity-100">
         <ChatMenu
-          chatId={chat.id}
-          title={chat.title}
-          projectId={chat.project?.id ?? null}
-          onRename={onRename}
-          onDelete={onDelete}
+          chat={chat}
+          actions={actions}
         />
       </div>
     </li>

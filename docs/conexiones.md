@@ -36,7 +36,7 @@ Con lo que quiere enviar y tres botones:
 
 Al responder, la IA sigue sola con tu decisión. Si escribiste otro mensaje mientras respondía, espera en la cola hasta que decidas.
 
-Lo que dejaste en **Sí, siempre** aparece en **Extensiones → Mías → Conectores → Permisos**. Pulsa **Quitar** para que vuelva a preguntar.
+Lo que dejaste en **Sí, siempre** aparece en **Configuración → Conectores → Mías → Permisos**. Pulsa **Quitar** para que vuelva a preguntar.
 
 Además, cada conexión decide **cuándo pedir permiso** (ver [Administrar tus conexiones](#administrar-tus-conexiones)). Esto vale igual para los servidores que agregas tú y los que trae una extensión.
 
@@ -50,7 +50,7 @@ MCP es un estándar abierto para darle herramientas a la IA. Muchos servicios of
 
 ### Conectar un servicio (Notion, Canva, Gmail…)
 
-En **Extensiones → Mías → Conectores** (o **Descubrir → Conectores**) está el catálogo, por grupos:
+En **Configuración → Conectores → Mías** (o **Descubrir**) está el catálogo, por grupos:
 
 | Grupo             | Servicios                                                                                                     |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -74,7 +74,7 @@ Algunos servicios solo dejan conectarse a apps que ellos aprobaron. Si uno te di
 
 ### Conectar un servidor propio
 
-1. En **Extensiones → Mías → Conectores**, pulsa **Servidor propio** (o **+ Agregar → Conectar servidor MCP**).
+1. En **Configuración → Conectores → Mías**, pulsa **Servidor propio** (o **+ Agregar → Conectar servidor MCP**).
 2. Completa:
    - **Nombre:** cómo lo verás, por ejemplo "DeepWiki".
    - **Dirección del servidor:** debe empezar con `https://`.

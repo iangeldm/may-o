@@ -3,4 +3,4 @@ import "server-only"
 
 export { buildProjectContext } from "./libs/project-context"
 export { projectTools } from "./libs/project-tools"
-export { isMemoryTurn, scheduleMemoryUpdate } from "./libs/project-memory"
+export { scheduleProjectMemory } from "./libs/project-memory"

@@ -79,6 +79,7 @@ export function ProjectDetail({
                 skills={skills}
                 initialSelected={projectSkillIds}
                 projectId={project.id}
+                onOpenSkills={(scope) => frame.openSettings("skills", scope)}
               />
               <MemoryCard
                 projectId={project.id}

@@ -7,6 +7,36 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-09-30
+
+Un chat más completo: buscar, editar, fijar, archivar y compartir
+conversaciones, versiones de respuesta, memoria entre conversaciones,
+exportar e importar desde ChatGPT o Claude, atajos de teclado y nombres
+escritos por la IA.
+
+### Added
+
+- **Buscar conversaciones** (`Ctrl + K` o "Buscar" en el sidebar): por título y por lo que se dijo en ellas, con el pedazo del mensaje resaltado. Encuentra también las archivadas.
+- **Editar tu mensaje**: el lápiz bajo tu pregunta la abre para cambiarla; al enviarla se borra lo que venía después y la IA responde de nuevo (los adjuntos se conservan).
+- **Regenerar con otro modelo**: el botón de regenerar ofrece "Otra vez con…" o "Con otro modelo…", sin cambiar el modelo elegido en el cuadro de texto.
+- **Fijar y archivar conversaciones** desde su menú "⋯". Las fijadas van en su propia sección arriba del sidebar; las archivadas salen del sidebar y se abren, desarchivan o eliminan en Configuración → Control de datos.
+- **Memoria**: May-O recuerda lo importante de ti entre conversaciones (tus gustos, tu trabajo, tus proyectos) y lo usa sin que lo repitas. Se escribe sola después de responder (como la de los proyectos) y en Configuración → Personalización se lee, se corrige, se borra o se apaga. Nunca guarda claves ni datos de pago.
+- **Compartir una conversación por enlace** desde su menú "⋯": cualquiera con el enlace la lee sin iniciar sesión, con sus artefactos. Los adjuntos y lo que devolvieron las herramientas no se muestran, y "Dejar de compartir" corta el enlace.
+- **Versiones de respuesta**: al regenerar, la respuesta anterior se guarda y "‹ 1/2 ›" pasa entre ellas (hasta 5), cada una con su modelo. El costo de la conversación las cuenta todas.
+- **Exportar e importar** en Configuración → Control de datos: descarga tus conversaciones en JSON o en Markdown (un .zip), y trae las de ChatGPT o Claude (su `conversations.json` o el .zip de la exportación), en tandas y con el avance a la vista.
+- **Atajos de teclado**: `Ctrl + K` buscar, `Ctrl + Shift + O` nueva conversación, `Shift + Esc` escribir en el cuadro de texto, `Esc` detener la respuesta y `Ctrl + /` ver la lista (⌘ en Mac).
+
+### Changed
+
+- **Nombre de cada conversación con IA**: al terminar la primera respuesta, el mismo modelo le pone un título corto que resume de qué trata (un pedido largo para una landing page queda como "Detalles para landing page") y se ve escribirse en el sidebar y en el encabezado. Si no puede, queda el inicio de tu mensaje, como antes.
+- **Extensiones vive solo en Configuración** (Habilidades, Conectores y Extensiones, en el menú de tu usuario): sale del sidebar y ya no hay una página aparte. Los enlaces a `/extensions` y la vuelta de iniciar sesión en un servicio abren Configuración en la sección que toca, con su aviso. Los admins ven **Revisar extensiones** ahí mismo, y la tarjeta de Skills de un proyecto abre Habilidades sin salir de la página.
+
+### Security
+
+- Un enlace compartido es aleatorio y solo muestra esa conversación: la base de datos entrega únicamente la del enlace, sin tus adjuntos ni lo que devolvieron tus conectores. "Dejar de compartir" lo corta al instante.
+- El buscador corre con tus permisos (RLS): solo encuentra tus conversaciones.
+- Lo que se importa se valida en el servidor antes de guardarse, y la memoria tiene la regla de no guardar claves, datos de pago ni temas de salud.
+
 ## [0.7.0] - 2026-09-27
 
 Un hilo de trabajo propio en cada respuesta, un "+" con habilidades y
@@ -272,7 +302,8 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/iangelmanuel/may-o/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/iangelmanuel/may-o/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/iangelmanuel/may-o/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/iangelmanuel/may-o/compare/v0.4.0...v0.5.0

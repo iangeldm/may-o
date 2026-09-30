@@ -6,12 +6,7 @@ import {
   buildInstructions,
   tokensPerSecond
 } from "@/features/battle-ai/server"
-import {
-  availableProviders,
-  findProvider,
-  parseModelId
-} from "@/libs/ai/providers"
-import { getProviderCredentials } from "@/libs/ai/server/credentials"
+import { getModelCredential } from "@/libs/ai/server/credentials"
 import { toFriendlyError } from "@/libs/ai/server/friendly-error"
 import {
   createCostMeter,
@@ -53,17 +48,9 @@ export async function POST(request: Request) {
   }
 
   // 2. La clave del proveedor del modelo elegido.
-  const { source, modelId } = parseModelId(model)
-  const credentials = await getProviderCredentials()
-  const credential = credentials.find((item) => item.provider === source)
-  const allowed = availableProviders().some((item) => item.id === source)
-  if (!credential || !allowed) {
-    const name = findProvider(source)?.name ?? "ese proveedor"
-    return new Response(
-      `Conecta tu clave de ${name} en Configuración → Proveedores.`,
-      { status: 400 }
-    )
-  }
+  const key = await getModelCredential(model)
+  if ("error" in key) return new Response(key.error, { status: 400 })
+  const { credential, source, modelId } = key
 
   /*
    * 3. Responder en streaming. Sin reintentos automáticos: gastarían el cupo

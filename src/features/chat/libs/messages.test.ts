@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { messageText } from "@/libs/ai/messages"
 import type { ChatMessage } from "../types"
-import { buildTitle, hasContent } from "./messages"
+import { buildTitle, cleanTitle, hasContent, showVersion } from "./messages"
 
 function message(parts: ChatMessage["parts"]): ChatMessage {
   return { id: "1", role: "assistant", parts }
@@ -56,5 +56,45 @@ describe("hasContent", () => {
         ])
       )
     ).toBe(true)
+  })
+})
+
+describe("showVersion", () => {
+  const answer: ChatMessage = {
+    id: "a1",
+    role: "assistant",
+    parts: [{ type: "text", text: "Nueva" }],
+    metadata: {
+      model: "openrouter:b",
+      versions: [
+        { parts: [{ type: "text", text: "Vieja" }], model: "openrouter:a" }
+      ]
+    }
+  }
+
+  it("muestra una versión anterior con su modelo y otro id", () => {
+    const old = showVersion(answer, 0)
+    expect(messageText(old)).toBe("Vieja")
+    expect(old.metadata?.model).toBe("openrouter:a")
+    expect(old.id).toBe("a1:v0")
+  })
+
+  it("el último índice es la respuesta actual", () => {
+    expect(showVersion(answer, 1)).toBe(answer)
+  })
+})
+
+describe("cleanTitle", () => {
+  it("deja solo el nombre", () => {
+    expect(cleanTitle('Título: "Detalles para landing page".')).toBe(
+      "Detalles para landing page"
+    )
+    expect(cleanTitle("\n**Receta de arepas**\nOtra línea")).toBe(
+      "Receta de arepas"
+    )
+  })
+
+  it("corta lo muy largo", () => {
+    expect(cleanTitle("a".repeat(200))).toHaveLength(80)
   })
 })

@@ -9,6 +9,8 @@ export interface ChatSummary {
   id: string
   title: string
   project: ChatProject | null
+  /** Fijada arriba del sidebar. */
+  pinned: boolean
 }
 
 /** Lo que se hace con una conversación desde el sidebar. Devuelven el error, si hubo. */
@@ -16,6 +18,9 @@ export interface ChatActions {
   rename: (id: string, title: string) => Promise<string | undefined>
   remove: (id: string) => Promise<string | undefined>
   move: (id: string, projectId: string | null) => Promise<string | undefined>
+  pin: (id: string, pinned: boolean) => Promise<string | undefined>
+  /** La saca del sidebar sin borrarla. */
+  archive: (id: string) => Promise<string | undefined>
 }
 
 /** Lo que se hace con un proyecto desde el sidebar. Devuelven el error, si hubo. */

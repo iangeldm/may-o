@@ -1,11 +1,12 @@
 "use client"
 
+import { useState } from "react"
 import type { ChatStatus } from "ai"
 import { ArrowDownIcon, CircleAlertIcon } from "lucide-react"
 import { useStickToBottom } from "use-stick-to-bottom"
 import type { ReadAloud } from "@/features/voice"
 import { type ModelInfo, findModel } from "@/libs/ai/models"
-import { hasContent } from "../../libs/messages"
+import { hasContent, showVersion } from "../../libs/messages"
 import type { ChatMessage } from "../../types"
 import { AssistantMessage, Relay, Thinking } from "./assistant-message"
 import { UserMessage } from "./user-message"
@@ -17,7 +18,8 @@ interface MessageListProps {
   modelId: string
   status: ChatStatus
   error?: Error
-  onRegenerate: () => void
+  onRegenerate: (model?: ModelInfo) => void
+  onEdit: (messageId: string, text: string) => void
   onToolApproval: (approvalId: string, approved: boolean) => void
   readAloud: ReadAloud
   openArtifactId: string | null
@@ -32,6 +34,7 @@ export function MessageList({
   status,
   error,
   onRegenerate,
+  onEdit,
   onToolApproval,
   readAloud,
   openArtifactId,
@@ -39,6 +42,8 @@ export function MessageList({
 }: MessageListProps) {
   const { scrollRef, contentRef, isAtBottom, scrollToBottom } =
     useStickToBottom()
+  // Qué versión se ve de cada respuesta regenerada (sin valor: la actual).
+  const [shownVersions, setShownVersions] = useState<Record<string, number>>({})
 
   const isBusy = status === "submitted" || status === "streaming"
 
@@ -67,6 +72,9 @@ export function MessageList({
                 <UserMessage
                   key={message.id}
                   message={message}
+                  onEdit={
+                    isBusy ? undefined : (text) => onEdit(message.id, text)
+                  }
                 />
               )
             }
@@ -74,7 +82,10 @@ export function MessageList({
             const isLast = index === messages.length - 1
             if (isLast && waitingForContent) return null
 
-            const model = modelOf(message)
+            const versions = message.metadata?.versions ?? []
+            const shown = shownVersions[message.id] ?? versions.length
+            const view = showVersion(message, shown)
+            const model = modelOf(view)
             const previous = messages
               .slice(0, index)
               .findLast((item) => item.role === "assistant")
@@ -93,15 +104,31 @@ export function MessageList({
               >
                 {isRelay && <Relay model={model} />}
                 <AssistantMessage
-                  message={message}
+                  message={view}
                   model={model}
                   files={files}
                   isWriting={isLast && status === "streaming"}
-                  onRegenerate={isLast && !isBusy ? onRegenerate : undefined}
-                  onToolApproval={onToolApproval}
+                  regenerate={
+                    isLast && !isBusy
+                      ? { models, onRegenerate: (other) => onRegenerate(other) }
+                      : undefined
+                  }
+                  onToolApproval={view === message ? onToolApproval : undefined}
                   readAloud={readAloud}
-                  openArtifactId={openArtifactId}
-                  onOpenArtifact={onOpenArtifact}
+                  artifacts={{ openId: openArtifactId, onOpen: onOpenArtifact }}
+                  versions={
+                    versions.length > 0
+                      ? {
+                          index: shown,
+                          total: versions.length + 1,
+                          onChange: (index) =>
+                            setShownVersions({
+                              ...shownVersions,
+                              [message.id]: index
+                            })
+                        }
+                      : undefined
+                  }
                 />
               </div>
             )
@@ -124,7 +151,7 @@ export function MessageList({
               <p className="flex-1 leading-relaxed">{error.message}</p>
               <button
                 type="button"
-                onClick={onRegenerate}
+                onClick={() => onRegenerate()}
                 className="-my-1 shrink-0 rounded-lg px-2.5 py-1 font-medium text-foreground hover:bg-background/60"
               >
                 Reintentar

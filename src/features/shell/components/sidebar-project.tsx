@@ -103,8 +103,7 @@ export function SidebarProject({
               dragging={drag.draggedId === chat.id}
               dragProps={drag.draggable(chat.id)}
               onNavigate={onNavigate}
-              onRename={(title) => chatActions.rename(chat.id, title)}
-              onDelete={() => chatActions.remove(chat.id)}
+              actions={chatActions}
             />
           ))}
         </ul>

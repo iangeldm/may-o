@@ -19,27 +19,36 @@ export type Database = {
     Tables: {
       chats: {
         Row: {
+          archived_at: string | null
           created_at: string
           id: string
           permission_mode: string
+          pinned_at: string | null
+          share_id: string | null
           project_id: string | null
           title: string
           updated_at: string
           user_id: string
         }
         Insert: {
+          archived_at?: string | null
           created_at?: string
           id: string
           permission_mode?: string
+          pinned_at?: string | null
+          share_id?: string | null
           project_id?: string | null
           title?: string
           updated_at?: string
           user_id?: string
         }
         Update: {
+          archived_at?: string | null
           created_at?: string
           id?: string
           permission_mode?: string
+          pinned_at?: string | null
+          share_id?: string | null
           project_id?: string | null
           title?: string
           updated_at?: string
@@ -293,6 +302,9 @@ export type Database = {
           about: string
           full_name: string
           id: string
+          memory: string
+          memory_enabled: boolean
+          memory_updated_at: string | null
           nickname: string
           occupation: string
           role: string
@@ -308,6 +320,9 @@ export type Database = {
           about?: string
           full_name?: string
           id: string
+          memory?: string
+          memory_enabled?: boolean
+          memory_updated_at?: string | null
           nickname?: string
           occupation?: string
           role?: string
@@ -323,6 +338,9 @@ export type Database = {
           about?: string
           full_name?: string
           id?: string
+          memory?: string
+          memory_enabled?: boolean
+          memory_updated_at?: string | null
           nickname?: string
           occupation?: string
           role?: string
@@ -645,6 +663,7 @@ export type Database = {
       }
     }
     Functions: {
+      get_shared_chat: { Args: { p_share_id: string }; Returns: Json }
       is_admin: { Args: never; Returns: boolean }
       match_project_chunks: {
         Args: {
@@ -661,6 +680,18 @@ export type Database = {
           id: number
           position: number
           score: number
+        }[]
+      }
+      search_chats: {
+        Args: { p_count?: number; p_query: string }
+        Returns: {
+          archived: boolean
+          id: string
+          project_id: string
+          project_name: string
+          snippet: string
+          title: string
+          updated_at: string
         }[]
       }
     }

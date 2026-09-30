@@ -25,6 +25,7 @@ interface ChatSidebarProps {
   open: boolean
   onClose: () => void
   onNewChat: () => void
+  onSearch: () => void
   chatActions: ChatActions
   projectActions: ProjectActions
   footer: ReactNode
@@ -41,6 +42,7 @@ export function ChatSidebar({
   open,
   onClose,
   onNewChat,
+  onSearch,
   chatActions,
   projectActions,
   footer
@@ -61,8 +63,11 @@ export function ChatSidebar({
     setMoveError((await chatActions.move(chatId, projectId)) ?? "")
   })
 
+  // Las fijadas van en su propia sección, no se repiten en las demás.
+  const pinnedChats = chats.filter((chat) => chat.pinned)
+  const otherChats = chats.filter((chat) => !chat.pinned)
   const projectIds = new Set(projects.map((project) => project.id))
-  const looseChats = chats.filter(
+  const looseChats = otherChats.filter(
     (chat) => !chat.project || !projectIds.has(chat.project.id)
   )
   const draggedChat = chats.find((chat) => chat.id === drag.draggedId)
@@ -104,13 +109,32 @@ export function ChatSidebar({
 
         <SidebarNav
           onNewChat={onNewChat}
+          onSearch={onSearch}
           onNavigate={onClose}
         />
 
         <div className="mt-5 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] px-3 pb-6">
+          {pinnedChats.length > 0 && (
+            <SidebarSection title="Fijadas">
+              <ul className="flex flex-col gap-0.5">
+                {pinnedChats.map((chat) => (
+                  <SidebarChatRow
+                    key={chat.id}
+                    chat={chat}
+                    active={chat.id === activeId}
+                    dragging={drag.draggedId === chat.id}
+                    dragProps={drag.draggable(chat.id)}
+                    onNavigate={onClose}
+                    actions={chatActions}
+                  />
+                ))}
+              </ul>
+            </SidebarSection>
+          )}
+
           <SidebarProjects
             projects={projects}
-            chats={chats}
+            chats={otherChats}
             activeChatId={activeId}
             pageProjectId={pageProjectId}
             expanded={expanded}
@@ -150,8 +174,7 @@ export function ChatSidebar({
                       dragging={drag.draggedId === chat.id}
                       dragProps={drag.draggable(chat.id)}
                       onNavigate={onClose}
-                      onRename={(title) => chatActions.rename(chat.id, title)}
-                      onDelete={() => chatActions.remove(chat.id)}
+                      actions={chatActions}
                     />
                   ))}
                 </ul>

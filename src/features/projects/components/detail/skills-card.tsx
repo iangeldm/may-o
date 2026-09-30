@@ -1,12 +1,18 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
 import { CheckIcon } from "lucide-react"
-import { SITE } from "@/config/site"
 import type { Skill } from "@/features/skills"
 import { setProjectSkills } from "@/features/skills/actions/set-project-skills"
 import { PanelCard } from "./panel-card"
+
+interface SkillsCardProps {
+  projectId: string
+  skills: Skill[]
+  initialSelected: string[]
+  /** Abre Habilidades en Configuración (Mías o Descubrir). */
+  onOpenSkills: (scope: "mine" | "discover") => void
+}
 
 /**
  * Las marcadas están disponibles en el proyecto aunque estén apagadas en
@@ -15,12 +21,9 @@ import { PanelCard } from "./panel-card"
 export function SkillsCard({
   projectId,
   skills,
-  initialSelected
-}: {
-  projectId: string
-  skills: Skill[]
-  initialSelected: string[]
-}) {
+  initialSelected,
+  onOpenSkills
+}: SkillsCardProps) {
   const [selected, setSelected] = useState(initialSelected)
   const [error, setError] = useState("")
 
@@ -43,23 +46,25 @@ export function SkillsCard({
     <PanelCard
       title="Skills"
       aside={
-        <Link
-          href={SITE.routes.extensions}
+        <button
+          type="button"
+          onClick={() => onOpenSkills("mine")}
           className="text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
-          Extensiones
-        </Link>
+          Administrar
+        </button>
       }
     >
       {skills.length === 0 ? (
         <p className="text-sm leading-relaxed text-muted-foreground">
           Las skills vienen de tus extensiones.{" "}
-          <Link
-            href={SITE.routes.extensions}
+          <button
+            type="button"
+            onClick={() => onOpenSkills("discover")}
             className="font-medium text-foreground underline underline-offset-4"
           >
             Crea o instala una
-          </Link>{" "}
+          </button>{" "}
           y elígelas aquí.
         </p>
       ) : (

@@ -10,12 +10,16 @@ export async function getChat(id: string): Promise<ChatDetail | null> {
 
   const { data } = await supabase
     .from("chats")
-    .select("id, title, permission_mode, project:projects(id, name)")
+    .select("id, title, permission_mode, pinned_at, project:projects(id, name)")
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle()
 
   if (!data) return null
-  const { permission_mode, ...chat } = data
-  return { ...chat, permissionMode: permission_mode as PermissionMode }
+  const { permission_mode, pinned_at, ...chat } = data
+  return {
+    ...chat,
+    pinned: pinned_at !== null,
+    permissionMode: permission_mode as PermissionMode
+  }
 }

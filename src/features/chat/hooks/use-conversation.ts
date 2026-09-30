@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useChat } from "@ai-sdk/react"
 import {
   DefaultChatTransport,
@@ -13,6 +13,9 @@ import type { Effort } from "@/libs/ai/efforts"
 import type { ModelInfo } from "@/libs/ai/models"
 import { buildTitle } from "../libs/messages"
 import type { ChatMessage, PermissionMode, QueuedMessage } from "../types"
+
+// Mientras la IA le pone nombre a una conversación nueva.
+const NEW_CHAT_TITLE = "Nueva conversación"
 
 /** Lo que agrega el modo voz a cada mensaje: `voice` (respuesta hablada) y esfuerzo bajo (más rápido). */
 function voiceRequest(reasoning: boolean) {
@@ -31,6 +34,8 @@ interface ConversationOptions {
   onNeedKey: () => void
   /** La IA terminó de responder (para subir el chat en el sidebar). */
   onFinished: (chatId: string, title: string) => void
+  /** Terminó la primera respuesta de una conversación nueva: toca ponerle nombre. */
+  onFirstAnswer: (fallbackTitle: string) => void
 }
 
 /**
@@ -46,7 +51,8 @@ export function useConversation({
   permissionMode,
   hasProvider,
   onNeedKey,
-  onFinished
+  onFinished,
+  onFirstAnswer
 }: ConversationOptions) {
   const queue = useMessageQueue()
   /*
@@ -54,6 +60,7 @@ export function useConversation({
    * herramienta (reenvío automático) también la necesita.
    */
   const [skillId, setSkillId] = useState<string>()
+  const named = useRef(false)
 
   const transport = useChatTransport({
     model: model.id,
@@ -75,7 +82,16 @@ export function useConversation({
       if (!isError && window.location.pathname !== url) {
         window.history.replaceState(null, "", url)
       }
-      onFinished(chatId, buildTitle(messages[0]))
+      // Una conversación nueva recibe su nombre de la IA (una sola vez).
+      const firstAnswer =
+        !isError &&
+        initialMessages.length === 0 &&
+        messages.filter((item) => item.role === "assistant").length === 1
+      onFinished(chatId, firstAnswer ? NEW_CHAT_TITLE : buildTitle(messages[0]))
+      if (firstAnswer && !named.current) {
+        named.current = true
+        onFirstAnswer(buildTitle(messages[0]))
+      }
 
       // Si la respuesta espera un permiso, la cola espera a que respondas.
       if (isAbort || isError || awaitsApproval(messages.at(-1))) return
@@ -111,6 +127,40 @@ export function useConversation({
     )
   }
 
+  /** Cambia tu mensaje y responde de nuevo desde ahí (lo que venía después se borra). */
+  function edit(messageId: string, text: string) {
+    if (!hasProvider) return onNeedKey()
+    if (isBusy) return
+    // Los adjuntos se conservan: el servidor usa los que guardó.
+    const files =
+      chat.messages
+        .find((message) => message.id === messageId)
+        ?.parts.filter((part) => part.type === "file") ?? []
+    setSkillId(undefined)
+    chat.sendMessage(
+      {
+        text,
+        files,
+        messageId,
+        metadata: { createdAt: new Date().toISOString() }
+      },
+      { body: { skillId: undefined, edit: true } }
+    )
+  }
+
+  /** Otra respuesta a la última pregunta; con `other`, la escribe ese modelo. */
+  function regenerate(other?: ModelInfo) {
+    chat.regenerate(
+      other && {
+        body: {
+          model: other.id,
+          effort: other.reasoning ? effort : undefined,
+          tools: other.tools
+        }
+      }
+    )
+  }
+
   function answerApproval(approvalId: string, approved: boolean) {
     chat.addToolApprovalResponse({ id: approvalId, approved })
   }
@@ -124,7 +174,8 @@ export function useConversation({
     send,
     sendFromCall,
     stop: chat.stop,
-    regenerate: () => chat.regenerate(),
+    edit,
+    regenerate,
     answerApproval
   }
 }

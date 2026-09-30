@@ -115,6 +115,8 @@ export const SITE = {
     signUp: "/signup",
     battle: "/battle",
     projects: "/projects",
+    /** Una conversación compartida por enlace (pública, solo lectura). */
+    share: "/share",
     /** Extensiones: las propias, las de la comunidad y las conexiones MCP. */
     extensions: "/extensions",
     /** El JSON Schema del manifiesto (público, para los editores). */
@@ -125,6 +127,8 @@ export const SITE = {
       chat: "/api/chat",
       battle: "/api/battle",
       speech: "/api/speech",
+      /** El nombre de una conversación nueva, en streaming. */
+      title: "/api/title",
       /** Adonde vuelve el inicio de sesión (OAuth) de un conector MCP. */
       mcpOAuthCallback: "/api/mcp/oauth/callback"
     }
@@ -173,7 +177,15 @@ export const SITE = {
       /** El nombre que se escribe al renombrar. */
       renameLength: 80,
       /** Conversaciones que muestra el sidebar. */
-      sidebarChats: 100
+      sidebarChats: 100,
+      /** Lo que se escribe en el buscador y cuántos resultados trae. */
+      searchLength: 100,
+      searchResults: 20,
+      /** Respuestas anteriores que se guardan al regenerar. */
+      answerVersions: 5,
+      /** Conversaciones por envío al importar (van en tandas) y largo de cada mensaje. */
+      importBatch: 20,
+      importMessageChars: 20_000
     },
     attachments: {
       maxFiles: 4,
@@ -190,7 +202,9 @@ export const SITE = {
       nicknameMaxLength: 60,
       occupationMaxLength: 80,
       /** "Más sobre ti" e instrucciones personalizadas. */
-      textMaxLength: 2000
+      textMaxLength: 2000,
+      /** Largo máximo de lo que la IA recuerda de la persona. */
+      memoryChars: 2000
     },
     /** Archivos que lista Control de datos. */
     sentFiles: 200,

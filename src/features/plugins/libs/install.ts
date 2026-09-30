@@ -82,7 +82,7 @@ export async function installManifest(
         const connection = connections[index]
         if (connection.auth_type === "oauth") {
           warnings.push(
-            `Para usar ${connection.name}, conéctalo en Extensiones → Mías → Conectores (inicias sesión).`
+            `Para usar ${connection.name}, conéctalo en Configuración → Conectores → Mías (inicias sesión).`
           )
           return
         }
