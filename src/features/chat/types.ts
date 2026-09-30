@@ -30,6 +30,8 @@ export type ChatMessage = UIMessage<{
   tokensPerSecond?: number | null
   /** Las respuestas anteriores (de la más vieja a la más nueva), si se regeneró. */
   versions?: AnswerVersion[]
+  /** Pasado el 80% del límite de gasto: el aviso que se ve bajo la respuesta. */
+  spendWarning?: string
 }>
 
 /**

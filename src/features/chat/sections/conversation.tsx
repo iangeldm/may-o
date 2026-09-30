@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import { ExperimentalPhaseMessage } from "@/components/ExperimentalPhaseMessage"
+import { SITE } from "@/config/site"
 import type { ChatProject, Shell } from "@/features/shell"
 import { ReadAloudBar, VoiceCall, useReadAloud } from "@/features/voice"
 import type { Effort } from "@/libs/ai/efforts"
@@ -148,6 +150,7 @@ export function Conversation({
   return (
     <main className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
+        {SITE.brand.phase === "experimental" && <ExperimentalPhaseMessage />}
         <ConversationHeader
           chatId={chatId}
           frame={frame}

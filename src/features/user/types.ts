@@ -30,7 +30,6 @@ export const SETTINGS_TABS = [
   "providers",
   "usage",
   "data",
-  "account",
   "skills",
   "connectors",
   "extensions"

@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { FlaskConicalIcon } from "lucide-react"
+import { ExperimentalPhaseMessage } from "@/components/ExperimentalPhaseMessage"
 import { SITE } from "@/config/site"
 import { NAV_LINKS } from "../libs/content"
 import { ChatCta } from "./chat-cta"
@@ -8,17 +8,7 @@ import { ChatCta } from "./chat-cta"
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-50 bg-background">
-      <p className="flex items-center justify-center gap-2 bg-warning/10 px-4 py-2 text-center text-xs text-warning sm:text-sm">
-        <FlaskConicalIcon
-          aria-hidden
-          className="size-3.5 shrink-0"
-        />
-        <span>
-          <strong className="font-semibold">{SITE.brand.phase}.</strong>{" "}
-          <span className="whitespace-nowrap">{SITE.brand.name}</span> todavía
-          tiene fallos y cambia seguido.
-        </span>
-      </p>
+      {SITE.brand.phase === "experimental" && <ExperimentalPhaseMessage />}
 
       <nav
         aria-label="Principal"

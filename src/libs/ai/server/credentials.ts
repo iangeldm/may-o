@@ -6,6 +6,8 @@ import {
   findProvider,
   parseModelId
 } from "@/libs/ai/providers"
+import { getMonthSpend } from "@/libs/ai/server/spend-limits"
+import { blockedMessage, checkSpend, warningMessage } from "@/libs/ai/spend"
 import { getSession } from "@/libs/supabase/session"
 
 /**
@@ -30,11 +32,16 @@ export async function getProviderCredentials(): Promise<ProviderCredential[]> {
 
 /**
  * La clave para usar ese modelo ("<proveedor>:<modelo>"), o por qué no se
- * puede. Trae también todas las claves (el chat las usa para los documentos).
+ * puede (sin clave, o con el límite de gasto lleno). Trae también todas las
+ * claves (el chat las usa para los documentos) y, pasado el 80% del límite,
+ * el aviso para mostrar.
  */
 export async function getModelCredential(model: string) {
   const { source, modelId } = parseModelId(model)
-  const credentials = await getProviderCredentials()
+  const [credentials, spend] = await Promise.all([
+    getProviderCredentials(),
+    getMonthSpend()
+  ])
   const credential = credentials.find((item) => item.provider === source)
   const allowed = availableProviders().some((item) => item.id === source)
   if (!credential || !allowed) {
@@ -44,5 +51,14 @@ export async function getModelCredential(model: string) {
     } as const
   }
 
-  return { credential, credentials, source, modelId }
+  const { blocked, warning } = checkSpend(spend.statuses, model)
+  if (blocked) return { error: blockedMessage(blocked) } as const
+
+  return {
+    credential,
+    credentials,
+    source,
+    modelId,
+    spendWarning: warning ? warningMessage(warning) : null
+  }
 }

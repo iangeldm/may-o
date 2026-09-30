@@ -300,7 +300,7 @@ Only for models that reason: a shelf band at the top of the picker, "Razonamient
 
 ### Settings dialog
 
-Up to 64rem wide. A shelf sidebar with two groups under caption labels: **Configuración** (General, Personalización, Proveedores, Uso, Control de datos, Cuenta) and **Personalizar** (Habilidades, Conectores, Extensiones). The marketplace sections show the page's own toolbar and views without the type tabs (the sidebar is the type); forms stay capped at 42rem.
+Up to 56rem wide and 42rem tall. A 208px shelf rail with the "Configuración" title (Funnel Display) and two groups under caption labels: **Configuración** (General, Personalización, Proveedores, Uso, Control de datos; the session lives at the end of General) and **Personalizar** (Habilidades, Conectores, Extensiones). The marketplace sections show the page's own toolbar and views without the type tabs (the sidebar is the type); forms stay capped at 42rem. The content pane opens with a sticky paper header: the section name (Funnel Display 1.25rem) and one graphite line saying what the section is for. In Uso, "Gasto de este mes" comes first: a shelf card with the amount spent (1.5rem, tabular), the monthly limit's bar (ink, amber from 80%, red at 100%) and one hint line, the per-provider limits below it, then an inline "Poner un límite" row (scope select, $ amount, Guardar).
 
 ### Message actions
 

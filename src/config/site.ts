@@ -46,7 +46,7 @@ export const SITE = {
     /** Una línea que dice qué es (imagen al compartir). */
     tagline: "Tu asistente personal de IA, por texto y por voz.",
     /** Etiqueta de la etapa del proyecto (barra superior de la landing). */
-    phase: "Fase experimental",
+    phase: "experimental",
     founded: 2026,
     founders: [{ name: "Angel DM", role: "Creador" }]
   },
@@ -243,6 +243,12 @@ export const SITE = {
       /** Modelos que pueden pelear a la vez (tope de seguridad). */
       maxModels: 8,
       promptMaxLength: 8000
+    },
+    /** Límites de gasto al mes, en dólares (Configuración → Uso). */
+    spend: {
+      /** Desde qué parte del límite avisa el chat (0.8 = 80%). */
+      warnAt: 0.8,
+      maxAmount: 100_000
     }
   },
 

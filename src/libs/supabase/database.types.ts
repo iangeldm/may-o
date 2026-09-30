@@ -595,6 +595,27 @@ export type Database = {
           }
         ]
       }
+      spend_limits: {
+        Row: {
+          amount: number
+          scope: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          scope: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          scope?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       tool_permissions: {
         Row: {
           created_at: string
@@ -693,6 +714,10 @@ export type Database = {
           title: string
           updated_at: string
         }[]
+      }
+      spend_by_model: {
+        Args: { p_since: string }
+        Returns: { cost: number; model: string }[]
       }
     }
     Enums: {

@@ -6,12 +6,13 @@ import { FormMessage } from "@/components/form/form-message"
 import { SubmitButton } from "@/components/form/submit-button"
 import { SITE } from "@/config/site"
 import type { Profile } from "@/types/profile"
+import { signOut } from "../../actions/sign-out"
 import { updateName } from "../../actions/update-name"
 import { updateUsername } from "../../actions/update-username"
 import { TabSection } from "./tab-section"
 import { ThemeTabs } from "./theme-tabs"
 
-/** General: nombre, @usuario, correo y tema. */
+/** General: nombre, @usuario, correo, tema y sesión. */
 export function GeneralTab({ profile }: { profile: Profile }) {
   const [result, formAction] = useActionState(updateName, {})
   const [usernameResult, usernameAction] = useActionState(updateUsername, {})
@@ -71,6 +72,15 @@ export function GeneralTab({ profile }: { profile: Profile }) {
         description="Sistema sigue el modo de tu equipo."
       >
         <ThemeTabs />
+      </TabSection>
+
+      <TabSection
+        title="Sesión"
+        description={`Entraste como ${profile.email}.`}
+      >
+        <form action={signOut}>
+          <SubmitButton>Cerrar sesión</SubmitButton>
+        </form>
       </TabSection>
     </>
   )

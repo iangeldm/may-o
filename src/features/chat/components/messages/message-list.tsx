@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import type { ChatStatus } from "ai"
-import { ArrowDownIcon, CircleAlertIcon } from "lucide-react"
+import { ArrowDownIcon, CircleAlertIcon, TriangleAlertIcon } from "lucide-react"
 import { useStickToBottom } from "use-stick-to-bottom"
 import type { ReadAloud } from "@/features/voice"
 import { type ModelInfo, findModel } from "@/libs/ai/models"
@@ -130,6 +130,15 @@ export function MessageList({
                       : undefined
                   }
                 />
+                {isLast && message.metadata?.spendWarning && (
+                  <p
+                    role="status"
+                    className="-mt-4 flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-warning"
+                  >
+                    <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
+                    {message.metadata.spendWarning}
+                  </p>
+                )}
               </div>
             )
           })}

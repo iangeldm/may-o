@@ -15,7 +15,7 @@ import { SentDocuments, SentImages } from "./sent-files"
 import { TabSection } from "./tab-section"
 import { TabEmpty, TabLoading } from "./tab-status"
 
-/** Control de datos: archivos enviados, exportar e importar, archivadas y borrar todo. */
+/** Control de datos: exportar e importar, archivadas, archivos enviados y borrar todo. */
 export function DataTab() {
   const router = useRouter()
   const { data: files, failed, setData: setFiles } = useActionData(getSentFiles)
@@ -48,6 +48,20 @@ export function DataTab() {
   return (
     <>
       <TabSection
+        title="Exportar e importar"
+        description="Descarga tus conversaciones (solo el texto) o trae las que tienes en ChatGPT o Claude: sube su conversations.json o el .zip de la exportación."
+      >
+        <ChatTransfer />
+      </TabSection>
+
+      <TabSection
+        title="Conversaciones archivadas"
+        description="No aparecen en el sidebar, pero siguen en el buscador."
+      >
+        <ArchivedChats />
+      </TabSection>
+
+      <TabSection
         title="Imágenes enviadas"
         description="Se guardan en privado; solo tú puedes verlas."
       >
@@ -69,20 +83,6 @@ export function DataTab() {
         ) : (
           <SentDocuments files={documents} />
         )}
-      </TabSection>
-
-      <TabSection
-        title="Exportar e importar"
-        description="Descarga tus conversaciones (solo el texto) o trae las que tienes en ChatGPT o Claude: sube su conversations.json o el .zip de la exportación."
-      >
-        <ChatTransfer />
-      </TabSection>
-
-      <TabSection
-        title="Conversaciones archivadas"
-        description="No aparecen en el sidebar, pero siguen en el buscador."
-      >
-        <ArchivedChats />
       </TabSection>
 
       <TabSection

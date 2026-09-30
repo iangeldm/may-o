@@ -83,7 +83,7 @@ export async function POST(request: Request) {
   // 2. La clave del proveedor del modelo elegido.
   const key = await getModelCredential(model)
   if ("error" in key) return new Response(key.error, { status: 400 })
-  const { credential, credentials, source, modelId } = key
+  const { credential, credentials, source, modelId, spendWarning } = key
 
   /*
    * 3. La conversación (y su proyecto). El proyecto lo decide la conversación
@@ -194,7 +194,8 @@ export async function POST(request: Request) {
         return {
           model,
           createdAt: new Date().toISOString(),
-          ...(versions.length > 0 && { versions })
+          ...(versions.length > 0 && { versions }),
+          ...(spendWarning && { spendWarning })
         }
       }
       if (part.type === "finish-step") cost.addStep(part.providerMetadata)

@@ -7,6 +7,24 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-09-30
+
+Control del gasto: límites mensuales en dólares, en total o por proveedor,
+con aviso al 80% y pausa al 100%, y una Configuración más ordenada.
+
+### Added
+
+- **Límites de gasto** en Configuración → Uso: un tope mensual en dólares para todo lo que gastas con tus claves o para un proveedor (OpenAI, Anthropic, OpenRouter…). Muestra cuánto llevas este mes y una barra por límite. Desde el 80%, el chat avisa bajo la respuesta; al 100%, el chat, la batalla y los títulos dejan de usar esos modelos hasta el mes siguiente. Los modelos gratis y los locales siguen funcionando. El mes se cuenta en la hora de Colombia.
+
+### Changed
+
+- **Configuración más ordenada:** el diálogo es más compacto (56rem × 42rem) y tiene un encabezado fijo con el nombre de la sección y una línea que explica para qué sirve. Cuenta desaparece como pestaña: cerrar sesión ahora está al final de General. En Control de datos van primero exportar e importar y las archivadas. En Uso aparece primero "Gasto de este mes", con lo gastado, la barra del límite mensual, los límites por proveedor y un formulario en una sola fila para poner un límite. El uso de siempre queda debajo.
+- La barra de **fase experimental** también se ve arriba del chat, no solo en la landing. Es un solo componente para las dos.
+
+### Security
+
+- Los límites de gasto tienen RLS: cada persona solo ve y cambia los suyos. Lo gastado en el mes se suma con los permisos de quien consulta (`spend_by_model`, security invoker), y el tope se revisa en el servidor antes de cada respuesta, no en el navegador.
+
 ## [0.9.0] - 2026-09-30
 
 Respuestas más claras: cifras de cada respuesta, bloques de código limpios,
@@ -326,7 +344,8 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/iangelmanuel/may-o/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/iangelmanuel/may-o/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/iangelmanuel/may-o/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/iangelmanuel/may-o/compare/v0.6.0...v0.7.0
