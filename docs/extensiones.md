@@ -1,8 +1,8 @@
 # Extensiones
 
-**Extensiones** es el lugar donde le sumas habilidades a May-O. Vive en **Configuración** (menú de tu usuario, abajo del sidebar), en el grupo **Personalizar**:
+**Extensiones** es el lugar donde le sumas habilidades a May-O. Está en el menú lateral. Arriba eliges:
 
-- **Qué ver:** cada tipo es una sección: **Habilidades** (skills), **Conectores** (servidores MCP) y **Extensiones** (paquetes que juntan skills y servidores).
+- **Qué ver:** **Skills**, **Conectores** (servidores MCP) o **Extensiones** (paquetes que juntan skills y servidores). Junto a cada uno ves cuántos tienes.
 - **De dónde:** **Mías** (lo que está en tu cuenta) o **Descubrir** (lo que publica la comunidad y May-O).
 - Un **buscador**, el botón de **filtros** (ordenar por más instaladas o nuevas, y por categoría) y **+ Agregar**: crear una skill, conectar un servidor MCP, crear una extensión o pegar su código YAML.
 
@@ -17,7 +17,7 @@ Las extensiones **no ejecutan código**: solo traen instrucciones y direcciones 
 
 ## Crear una extensión
 
-1. En **Configuración → Extensiones**, pulsa **+ Agregar → Crear extensión**.
+1. En **Extensiones**, pulsa **Crear extensión**.
 2. Llénala con el **Formulario**:
    - **El plugin:** nombre, qué hace, categoría e ícono. En "Detalles técnicos" están el slug (su dirección), la versión y un sitio web opcional.
    - **Skills:** nombre, comando, "cuándo usarla" e instrucciones en Markdown. Usa **Vista previa** para ver cómo se leen. **Agregar skill** suma otra.

@@ -1,11 +1,29 @@
 import { redirect } from "next/navigation"
-import { isSettingsTab, settingsUrl } from "@/features/user"
+import { SITE } from "@/config/site"
+import {
+  Extensions,
+  type ExtensionsKind,
+  type ExtensionsScope,
+  getPlugins
+} from "@/features/plugins"
+import { loadShell } from "@/features/shell/server"
+import { getSkills } from "@/features/skills"
+import { getConnections, getToolPermissions } from "@/features/tools"
+import { getConnectors } from "@/features/tools/actions/get-connectors"
+import { buildMetadata } from "@/libs/seo"
+
+export const metadata = buildMetadata({
+  title: "Extensiones",
+  description: "Skills, conectores y extensiones para May-O.",
+  noindex: true
+})
+
+const KINDS: ExtensionsKind[] = ["skills", "connectors", "extensions"]
 
 /*
- * Las extensiones viven en Configuración. Esta dirección queda para los
- * enlaces de siempre y para volver de iniciar sesión en un servicio:
- * ?kind=skills|connectors|extensions, ?scope=mine|discover y ?connected= u
- * ?oauth_error= abren esa sección con su aviso.
+ * ?kind=skills|connectors|extensions y ?scope=mine|discover abren esa vista.
+ * ?connected=<nombre> u ?oauth_error=<motivo> llegan al volver de iniciar
+ * sesión en un servicio (Notion, Gmail…).
  */
 export default async function ExtensionsPage({
   searchParams
@@ -17,13 +35,35 @@ export default async function ExtensionsPage({
     oauth_error?: string
   }>
 }) {
-  const { kind, scope, connected, oauth_error } = await searchParams
+  const shell = await loadShell()
+  if (!shell) redirect(SITE.routes.signIn)
 
-  redirect(
-    settingsUrl({
-      tab: isSettingsTab(kind) ? kind : "extensions",
-      scope: scope === "mine" ? "mine" : "discover",
-      notice: { connected, error: oauth_error }
-    })
+  const { kind, scope, connected, oauth_error } = await searchParams
+  // Las mismas acciones que usa el marketplace dentro de Configuración.
+  const [plugins, skills, connections, permissions, connectors] =
+    await Promise.all([
+      getPlugins(),
+      getSkills(),
+      getConnections(),
+      getToolPermissions(),
+      getConnectors()
+    ])
+  const pendingCount = shell.profile.isAdmin
+    ? plugins.filter((plugin) => plugin.status === "pending").length
+    : 0
+
+  return (
+    <Extensions
+      shell={shell}
+      plugins={plugins}
+      skills={skills}
+      connections={connections}
+      permissions={permissions}
+      connectors={connectors}
+      notice={{ connected, error: oauth_error }}
+      pendingCount={pendingCount}
+      initialKind={KINDS.find((item) => item === kind) ?? "extensions"}
+      initialScope={(scope === "mine" ? "mine" : "discover") as ExtensionsScope}
+    />
   )
 }

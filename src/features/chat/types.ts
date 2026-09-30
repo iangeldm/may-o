@@ -10,6 +10,10 @@ export interface AnswerVersion {
   usage?: LanguageModelUsage
   cost?: number | null
   createdAt?: string
+  /** Cuánto tardó en empezar a escribir y en terminar (ms), medido en el servidor. */
+  firstTokenMs?: number | null
+  durationMs?: number
+  tokensPerSecond?: number | null
 }
 
 /** Mensaje del chat. Cada respuesta lleva su modelo, uso de tokens y costo. */
@@ -20,6 +24,10 @@ export type ChatMessage = UIMessage<{
   cost?: number | null
   /** Cuándo se escribió (ISO): la fecha corta bajo cada mensaje. */
   createdAt?: string
+  /** Cuánto tardó en empezar a escribir y en terminar (ms), medido en el servidor. */
+  firstTokenMs?: number | null
+  durationMs?: number
+  tokensPerSecond?: number | null
   /** Las respuestas anteriores (de la más vieja a la más nueva), si se regeneró. */
   versions?: AnswerVersion[]
 }>

@@ -41,15 +41,8 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number]
 /** En Habilidades, Conectores y Extensiones: lo tuyo o descubrir. */
 export type SettingsScope = "mine" | "discover"
 
-/** Aviso al volver de iniciar sesión en un servicio (Notion, Gmail…). */
-export interface ConnectNotice {
-  connected?: string
-  error?: string
-}
-
-/** Configuración abierta: la sección (`null` = cerrada), Mías o Descubrir y el aviso, si lo hay. */
+/** Configuración abierta: la sección (`null` = cerrada) y, en el marketplace, Mías o Descubrir. */
 export interface SettingsView {
   tab: SettingsTab | null
   scope: SettingsScope
-  notice?: ConnectNotice
 }

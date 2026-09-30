@@ -43,7 +43,7 @@ La feature `shell` es lo que rodea a cada página privada: el sidebar (conversac
 
 1. `app/(chat)/projects/page.tsx` llama a `loadShell()` (de `@/features/shell/server`): perfil, conversaciones y proyectos del sidebar. Sin sesión, redirige a `/signin`.
 2. Carga sus propios datos y dibuja la pantalla: `<Projects shell={shell} projects={…} />`.
-3. La pantalla se envuelve en el marco: `<AppShell data={shell}>{(frame) => …}</AppShell>`. `frame` trae los modelos, los proyectos, la lista de chats (renombrar, borrar, mover), abrir el sidebar y abrir Configuración (también desde la URL: `?settings=connectors&scope=mine`, con `settingsUrl` de user). Si una pieza necesita varias de esas cosas, recibe `frame` entero en vez de cada una por separado.
+3. La pantalla se envuelve en el marco: `<AppShell data={shell}>{(frame) => …}</AppShell>`. `frame` trae los modelos, los proyectos, la lista de chats (renombrar, borrar, mover), abrir el sidebar y abrir Configuración. Si una pieza necesita varias de esas cosas, recibe `frame` entero en vez de cada una por separado.
 
 ## Cómo se cargan los datos
 

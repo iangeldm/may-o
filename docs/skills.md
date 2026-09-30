@@ -2,7 +2,7 @@
 
 Una **skill** es una forma de trabajar que May-O recuerda: instrucciones que escribes una vez y reutilizas siempre. Por ejemplo, "resume en 3 viñetas", "corrige sin cambiar mi tono" o "redacta correos formales".
 
-Las skills viven dentro de **[extensiones](./extensiones.md)**. Para tener las tuyas, crea una extensión (puede tener una sola skill) en **Configuración → Extensiones → + Agregar → Crear extensión**. Queda privada y funciona al instante en tu cuenta.
+Las skills viven dentro de **[extensiones](./extensiones.md)**. Para tener las tuyas, crea una extensión (puede tener una sola skill) en **Extensiones → Crear extensión**. Queda privada y funciona al instante en tu cuenta.
 
 ## Cómo se escribe una skill
 

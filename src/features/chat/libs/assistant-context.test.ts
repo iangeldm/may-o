@@ -121,16 +121,24 @@ describe("buildAssistantContext", () => {
     expect(context.tools).toHaveProperty("mcp__write")
   })
 
-  it("no pasa del máximo de herramientas", async () => {
+  it("no pasa del máximo ni parte un conector, y avisa cuál no cupo", async () => {
     const many = Object.fromEntries(
-      Array.from({ length: SITE.ai.maxTools + 5 }, (_, index) => [
-        `mcp__t${index}`,
+      Array.from({ length: SITE.ai.maxTools }, (_, index) => [
+        `notion__t${index}`,
         fakeTool(false)
       ])
     )
-    mocks.loadMcpTools.mockResolvedValue(many)
+    mocks.loadMcpTools.mockResolvedValue({
+      canva__design: fakeTool(false),
+      ...many
+    })
     const context = await buildAssistantContext(INPUT)
-    expect(Object.keys(context.tools ?? {})).toHaveLength(SITE.ai.maxTools)
-    expect(context.tools).toHaveProperty("artifact")
+    const names = Object.keys(context.tools ?? {})
+    expect(names.length).toBeLessThanOrEqual(SITE.ai.maxTools)
+    expect(names).toContain("artifact")
+    expect(names).toContain("canva__design")
+    expect(names.some((name) => name.startsWith("notion__"))).toBe(false)
+    expect(context.system).toContain("no caben en esta respuesta")
+    expect(context.system).toContain("notion")
   })
 })

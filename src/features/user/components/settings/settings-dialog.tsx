@@ -87,7 +87,7 @@ export function SettingsDialog({
   models,
   failedProviders
 }: SettingsDialogProps) {
-  const { tab, scope, notice } = view
+  const { tab, scope } = view
   const current =
     [...TABS, ...MARKETPLACE].find((item) => item.value === tab) ?? TABS[0]
   const isMarketplace = MARKETPLACE.includes(current)
@@ -146,8 +146,6 @@ export function SettingsDialog({
                 kind={current.value as "skills" | "connectors" | "extensions"}
                 onKindChange={onTabChange}
                 initialScope={scope}
-                notice={notice}
-                isAdmin={profile.isAdmin}
               />
             </div>
           )}

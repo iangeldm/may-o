@@ -16,6 +16,7 @@ import { VOICE_PROMPT } from "@/features/voice/server"
 import type { ProviderCredential } from "@/libs/ai/providers"
 import type { Profile } from "@/types/profile"
 import { artifactPrompt, artifactTool } from "./artifact-tool"
+import { limitTools } from "./limit-tools"
 import { buildSystemPrompt } from "./system-prompt"
 
 /** Todo lo que cambia las instrucciones y las herramientas de una respuesta. */
@@ -84,15 +85,27 @@ export async function buildAssistantContext({
     ...(projectId ? projectTools(projectId, credentials, allowed) : {}),
     ...mcp
   }
-  const tools = Object.fromEntries(
+  const usable = Object.fromEntries(
     Object.entries(all)
       .map(([name, tool]): [string, typeof tool] => [
         name,
         autoApprove ? { ...tool, needsApproval: false } : tool
       ])
       .filter(([, tool]) => !voice || !tool.needsApproval)
-      .slice(0, SITE.ai.maxTools)
   )
+  const { tools, left } = limitTools(usable, SITE.ai.maxTools)
 
-  return { system, tools }
+  // Que no intente usar un conector que no cupo (y sepa qué decir).
+  const note =
+    left.length > 0 &&
+    `Estos conectores están activos pero no caben en esta respuesta (demasiadas herramientas): ${left.join(", ")}. No intentes usarlos; si la persona los necesita, dile que apague en el "+" los conectores que no use ahora.`
+
+  return {
+    system: note
+      ? `${system}
+
+${note}`
+      : system,
+    tools
+  }
 }

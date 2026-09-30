@@ -31,7 +31,12 @@ import {
 import type { ChatMessage } from "../../types"
 import { ArtifactCard } from "../artifacts/artifact-card"
 import { DownloadAll } from "../artifacts/download-menu"
-import { ActionButton, CopyButton, MessageActions } from "./message-actions"
+import {
+  ActionButton,
+  AnswerStats,
+  CopyButton,
+  MessageActions
+} from "./message-actions"
 import { RegenerateMenu } from "./regenerate-menu"
 import { ThinkingTrail, messageBlocks } from "./thinking-trail"
 
@@ -130,22 +135,25 @@ export function AssistantMessage({
           if (part.type === "text") {
             return (
               <Fragment key={index}>
-                {splitArtifacts(part.text, `${message.id}:${index}`).map(
-                  (segment, n) =>
-                    segment.kind === "text" ? (
-                      <Markdown
-                        key={n}
-                        text={segment.text}
-                        isWriting={isWriting}
-                      />
-                    ) : (
-                      <ArtifactCard
-                        key={n}
-                        artifact={segment.artifact}
-                        active={segment.artifact.id === artifacts.openId}
-                        onOpen={() => artifacts.onOpen(segment.artifact.id)}
-                      />
-                    )
+                {splitArtifacts(
+                  part.text,
+                  `${message.id}:${index}`,
+                  part.state !== "streaming"
+                ).map((segment, n) =>
+                  segment.kind === "text" ? (
+                    <Markdown
+                      key={n}
+                      text={segment.text}
+                      isWriting={isWriting}
+                    />
+                  ) : (
+                    <ArtifactCard
+                      key={n}
+                      artifact={segment.artifact}
+                      active={segment.artifact.id === artifacts.openId}
+                      onOpen={() => artifacts.onOpen(segment.artifact.id)}
+                    />
+                  )
                 )}
               </Fragment>
             )
@@ -201,6 +209,7 @@ export function AssistantMessage({
               onRegenerate={regenerate.onRegenerate}
             />
           )}
+          <AnswerStats metadata={message.metadata} />
         </MessageActions>
       )}
     </div>

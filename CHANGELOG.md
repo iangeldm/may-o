@@ -7,6 +7,30 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-09-30
+
+Respuestas más claras: cifras de cada respuesta, bloques de código limpios,
+artefactos que se ven avanzar sin congelar la página, y la página de
+Extensiones de vuelta.
+
+### Added
+
+- **Cifras de cada respuesta** junto a sus botones: la velocidad (⚡ tokens por segundo) y el tiempo total (⏱), medidos en el servidor. Al pasar el mouse, una lista gris con cuánto tardó en empezar a escribir, cuánto estuvo escribiendo, el tiempo total, la velocidad, los tokens escritos y el costo en dólares ("$0.00" si fue gratis). Las versiones anteriores de una respuesta guardan sus propias cifras.
+
+### Changed
+
+- **Bloques de código más limpios**: cada bloque es una sola superficie (sin tarjeta dentro de otra ni números de línea) con el lenguaje por su nombre ("TypeScript", "Terminal") y un botón de copiar. Un comando suelto es una sola fila con `$` y copiar; el HTML cambia entre Código y Vista previa dentro del mismo bloque. Las tablas van sin marco, solo con líneas entre filas. Lo mismo en el panel de artefactos, la página de cada extensión y la batalla.
+- El código de las respuestas usa el tema que traen AI Elements y Streamdown: GitHub claro y oscuro (antes, Tokyo Night en oscuro).
+- **Vuelve la página de Extensiones** (`/extensions`, en el sidebar), tal como estaba, además del marketplace dentro de Configuración.
+- **Se nota que el artefacto avanza**: mientras la IA lo escribe, el panel muestra el código siguiendo la última línea, con "● Escribiendo · N líneas"; la vista previa queda bloqueada (el código a medias fallaría) y se abre sola al terminar, con la página funcionando. Si aún no llega nada, muestra "Preparando…" con los segundos que lleva. La tarjeta del chat también dice cuántas líneas lleva.
+- Se quitaron los componentes de AI Elements que ya no se usan (Snippet, Terminal, Web Preview) y la dependencia `ansi-to-react`.
+
+### Fixed
+
+- La página ya no se congela mientras la IA escribe un artefacto largo: el código se muestra como texto simple mientras llega y se colorea una sola vez al terminar (antes se volvía a colorear todo en cada letra: con ~800 líneas bloqueaba el navegador 13 de cada 20 segundos; ahora, 0,05 s). El chat también se redibuja como mucho cada 50 ms mientras llega una respuesta.
+- Una página que el modelo escribe sin la etiqueta de artefacto (en un bloque ```html con la página completa, o suelta con `<style>`, `<script>` o `<canvas>`) ahora se abre en el panel igual: código mientras escribe y vista previa al terminar, en vez de quedar como HTML crudo en el chat. Un artefacto que el modelo olvida cerrar queda listo al terminar la respuesta. Los ejemplos cortos de código siguen en el chat.
+- Con muchos conectores (p. ej. Canva y Notion, 80 herramientas) la IA ya no falla con "AI_NoSuchToolError": cada conector entra completo o no entra (antes se cortaba a la mitad y el modelo pedía las que faltaban), el tope sube de 40 a 128 herramientas y, si alguno no cabe, la IA sabe cuál y te lo dice. Si aun así pide una que no existe, el aviso explica cuál y qué hacer.
+
 ## [0.8.0] - 2026-09-30
 
 Un chat más completo: buscar, editar, fijar, archivar y compartir
@@ -302,7 +326,8 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/iangelmanuel/may-o/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/iangelmanuel/may-o/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/iangelmanuel/may-o/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/iangelmanuel/may-o/compare/v0.5.0...v0.6.0

@@ -10,6 +10,17 @@ function apiError(statusCode: number, message = "error") {
 }
 
 describe("toFriendlyError", () => {
+  it("explica una herramienta que no está disponible", () => {
+    const error = Object.assign(
+      new Error("Model tried to call unavailable tool"),
+      {
+        name: "AI_NoSuchToolError",
+        toolName: "canva__generate_design"
+      }
+    )
+    expect(toFriendlyError(error)).toContain("«canva__generate_design»")
+  })
+
   it("reconoce una clave inválida", () => {
     expect(toFriendlyError(apiError(401))).toMatch(/clave/)
   })

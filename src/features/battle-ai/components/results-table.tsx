@@ -1,7 +1,7 @@
 import { ModelMark } from "@/components/models/model-mark"
 import { type ModelInfo } from "@/libs/ai/models"
+import { formatMs, formatSpeed } from "@/libs/ai/speed"
 import { formatCost, formatTokens } from "@/libs/format"
-import { formatMs, formatSpeed } from "../libs/metrics"
 import type { LaneResult, LaneStatus } from "../types"
 
 const STATUS: Partial<Record<LaneStatus, string>> = {

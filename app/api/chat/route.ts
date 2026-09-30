@@ -31,6 +31,7 @@ import {
 } from "@/libs/ai/server/language-model"
 import { type TranscriptLine, isMemoryTurn } from "@/libs/ai/server/memory"
 import { recordUsage } from "@/libs/ai/server/record-usage"
+import { tokensPerSecond } from "@/libs/ai/speed"
 import { getProfile } from "@/libs/profile"
 
 // Hasta 60 s por respuesta. Next.js exige aquí un número escrito, no `SITE`.
@@ -158,6 +159,10 @@ export async function POST(request: Request) {
   const finishMemories = (transcript: TranscriptLine[] | null) =>
     memories.forEach((memory) => memory.finish(transcript))
 
+  // Para las cifras bajo la respuesta: cuándo empezó a escribir y la velocidad.
+  const startedAt = Date.now()
+  let firstTokenAt: number | null = null
+
   const result = streamText({
     model: languageModel,
     system,
@@ -168,7 +173,14 @@ export async function POST(request: Request) {
     abortSignal: request.signal,
     // Una llamada rota a `artifact` se repara en vez de cortar la respuesta.
     experimental_repairToolCall: repairArtifactCall,
-    providerOptions: effort ? reasoningOptions(source, effort) : undefined
+    providerOptions: effort ? reasoningOptions(source, effort) : undefined,
+    onChunk: ({ chunk }) => {
+      const writes =
+        chunk.type === "text-delta" ||
+        chunk.type === "reasoning-delta" ||
+        chunk.type === "tool-input-delta"
+      if (writes && firstTokenAt === null) firstTokenAt = Date.now()
+    }
   })
 
   const cost = createCostMeter(source, model)
@@ -187,7 +199,18 @@ export async function POST(request: Request) {
       }
       if (part.type === "finish-step") cost.addStep(part.providerMetadata)
       if (part.type === "finish") {
-        return { usage: part.totalUsage, cost: cost.total(part.totalUsage) }
+        const finishedAt = Date.now()
+        return {
+          usage: part.totalUsage,
+          cost: cost.total(part.totalUsage),
+          firstTokenMs: firstTokenAt === null ? null : firstTokenAt - startedAt,
+          durationMs: finishedAt - startedAt,
+          tokensPerSecond: tokensPerSecond({
+            firstTokenAt,
+            finishedAt,
+            outputTokens: part.totalUsage.outputTokens ?? 0
+          })
+        }
       }
     },
     sendSources: true,

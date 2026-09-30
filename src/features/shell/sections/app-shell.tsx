@@ -1,16 +1,15 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { useEffect, useState } from "react"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useState } from "react"
+import { usePathname, useRouter } from "next/navigation"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { SITE } from "@/config/site"
 import {
   type SettingsScope,
   type SettingsTab,
   type SettingsView,
-  UserMenu,
-  settingsFromParams
+  UserMenu
 } from "@/features/user"
 import { useShortcut } from "@/hooks/use-shortcut"
 import type { ModelInfo } from "@/libs/ai/models"
@@ -71,11 +70,10 @@ export function AppShell({
   const router = useRouter()
   const pathname = usePathname()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  // Configuración puede venir pedida en la URL (?settings=connectors…).
-  const searchParams = useSearchParams()
-  const [settings, setSettings] = useState<SettingsView>(() =>
-    settingsFromParams(searchParams)
-  )
+  const [settings, setSettings] = useState<SettingsView>({
+    tab: null,
+    scope: "mine"
+  })
   const [dialog, setDialog] = useState<"search" | "shortcuts" | null>(null)
 
   useShortcut(SHORTCUTS.search, () => setDialog("search"))
@@ -84,13 +82,6 @@ export function AppShell({
     router.push(SITE.routes.chat)
     startNewChat()
   })
-
-  // Ya abierta, se quita de la URL para que recargar no la vuelva a abrir.
-  useEffect(() => {
-    if (searchParams.has("settings")) {
-      window.history.replaceState(null, "", pathname)
-    }
-  }, [searchParams, pathname])
 
   function openSettings(tab: SettingsTab, scope: SettingsScope = "mine") {
     setSettings({ tab, scope })
@@ -151,12 +142,8 @@ export function AppShell({
               }))}
               settings={settings}
               onSettingsTabChange={(tab) => {
-                // Cambiar de sección conserva la vista; al cerrar se va el aviso.
-                setSettings((current) => ({
-                  ...current,
-                  tab,
-                  notice: tab ? current.notice : undefined
-                }))
+                // Cambiar de sección dentro del modal conserva la vista.
+                setSettings((current) => ({ ...current, tab }))
                 setSidebarOpen(false)
               }}
               failedProviders={failedProviders}

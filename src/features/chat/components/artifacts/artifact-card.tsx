@@ -62,7 +62,7 @@ export function ArtifactCard({
               {artifact.title}
             </span>
             <span className="text-xs text-muted-foreground">
-              {artifact.complete ? label : "Creando…"}
+              {artifact.complete ? label : creatingLabel(artifact.content)}
             </span>
           </span>
         </button>
@@ -87,4 +87,10 @@ export function ArtifactCard({
       {error && <p className="px-2 text-xs text-destructive">{error}</p>}
     </div>
   )
+}
+
+// "Creando…" y, en cuanto llega código, cuántas líneas lleva.
+function creatingLabel(content: string) {
+  const lines = content.trim() ? content.split("\n").length : 0
+  return lines > 0 ? `Creando… · ${lines} líneas` : "Creando…"
 }

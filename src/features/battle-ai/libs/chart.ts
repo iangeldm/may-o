@@ -1,5 +1,5 @@
+import { formatSpeed } from "@/libs/ai/speed"
 import type { LaneResult, SeriesPoint } from "../types"
-import { formatSpeed } from "./metrics"
 
 export interface ChartSeries {
   id: string

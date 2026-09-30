@@ -3,8 +3,7 @@ import { SITE } from "@/config/site"
 import type { BattleMessage } from "@/features/battle-ai"
 import {
   INSTRUCTIONS_MAX_LENGTH,
-  buildInstructions,
-  tokensPerSecond
+  buildInstructions
 } from "@/features/battle-ai/server"
 import { getModelCredential } from "@/libs/ai/server/credentials"
 import { toFriendlyError } from "@/libs/ai/server/friendly-error"
@@ -13,6 +12,7 @@ import {
   createLanguageModel
 } from "@/libs/ai/server/language-model"
 import { recordUsage } from "@/libs/ai/server/record-usage"
+import { tokensPerSecond } from "@/libs/ai/speed"
 import { getProfile } from "@/libs/profile"
 
 // Hasta 60 s por respuesta. Next.js exige aquí un número escrito, no `SITE`.

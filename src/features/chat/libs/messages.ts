@@ -39,7 +39,10 @@ export function showVersion(message: ChatMessage, index: number): ChatMessage {
       model: version.model,
       usage: version.usage,
       cost: version.cost,
-      createdAt: version.createdAt
+      createdAt: version.createdAt,
+      firstTokenMs: version.firstTokenMs,
+      durationMs: version.durationMs,
+      tokensPerSecond: version.tokensPerSecond
     }
   }
 }

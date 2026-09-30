@@ -75,6 +75,8 @@ export function useConversation({
     id: chatId,
     messages: initialMessages,
     transport,
+    // Redibuja como mucho cada 50 ms: en cada letra, una respuesta larga congela la página.
+    throttle: SITE.ai.streamThrottleMs,
     // Al responder todos los permisos, la respuesta sigue sola.
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onFinish: ({ messages, isAbort, isError }) => {

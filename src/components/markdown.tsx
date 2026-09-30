@@ -2,9 +2,7 @@
 
 import { type ComponentProps, createContext, useContext, useState } from "react"
 import { createCodePlugin } from "@streamdown/code"
-import { EyeIcon, XIcon } from "lucide-react"
 import {
-  CodeBlock,
   type Components,
   Streamdown,
   useIsCodeFenceIncomplete
@@ -17,27 +15,14 @@ import {
   InlineCitationSource,
   InlineCitationText
 } from "@/components/ai-elements/inline-citation"
-import {
-  Snippet,
-  SnippetAddon,
-  SnippetCopyButton,
-  SnippetInput,
-  SnippetText
-} from "@/components/ai-elements/snippet"
-import { Terminal } from "@/components/ai-elements/terminal"
-import {
-  WebPreview,
-  WebPreviewBody,
-  WebPreviewNavigation,
-  WebPreviewNavigationButton
-} from "@/components/ai-elements/web-preview"
+import { CodeFrame, CommandFrame } from "@/components/code-frame"
 
-// Resaltado de código: el de Vercel en claro, Tokyo Night en oscuro.
+// Resaltado de código: el que traen AI Elements y Streamdown (GitHub claro y oscuro).
 const PLUGINS = {
-  code: createCodePlugin({ themes: ["github-light", "tokyo-night"] })
+  code: createCodePlugin({ themes: ["github-light", "github-dark"] })
 }
 
-// Lenguajes que se muestran como terminal.
+// Lenguajes de terminal: un comando suelto se muestra con `$` y copiar.
 const SHELL = [
   "bash",
   "sh",
@@ -49,8 +34,8 @@ const SHELL = [
 ]
 
 /**
- * Markdown de una respuesta: enlaces con cita, comandos como terminal y HTML
- * con vista previa.
+ * Markdown de una respuesta: enlaces con cita y cada bloque de código como una
+ * sola superficie (el HTML, con su vista previa).
  */
 export function Markdown({
   text,
@@ -72,7 +57,10 @@ export function Markdown({
   )
 }
 
-/** Solo el código resaltado: sin terminal ni vista previa (p. ej. un archivo entero). */
+/**
+ * Solo el código resaltado, sin encabezado (quien lo muestra ya tiene título
+ * y copiar): un archivo entero, un artefacto, un manifiesto.
+ */
 export function CodeView({
   code,
   language,
@@ -95,6 +83,7 @@ export function CodeView({
       isAnimating={isWriting}
       controls={false}
       plugins={PLUGINS}
+      components={BARE_COMPONENTS}
     >
       {`${fence}${language}\n${code}\n${fence}`}
     </Streamdown>
@@ -102,6 +91,7 @@ export function CodeView({
 }
 
 const COMPONENTS = { a: Link, code: Code, pre: Pre } as Components
+const BARE_COMPONENTS = { code: BareCode, pre: Pre } as Components
 
 // `true` dentro de un bloque ``` (`<pre>`); fuera, el código va en línea.
 const InBlock = createContext(false)
@@ -141,54 +131,34 @@ function Pre({ children }: ComponentProps<"pre">) {
   return <InBlock value>{children}</InBlock>
 }
 
-/**
- * En línea → <code>; en bloque: shell → Snippet o Terminal, HTML → vista
- * previa.
- */
-function Code({ className, children }: ComponentProps<"code">) {
+/** El lenguaje y el texto de un bloque ```. */
+function blockOf({ className, children }: ComponentProps<"code">) {
+  return {
+    language: /language-([\w-]+)/.exec(className ?? "")?.[1] ?? "",
+    code: String(children ?? "").replace(/\n$/, "")
+  }
+}
+
+/** En línea → <code>; un comando suelto → `$` y copiar; HTML → con vista previa. */
+function Code(props: ComponentProps<"code">) {
   const isIncomplete = useIsCodeFenceIncomplete()
   const inBlock = useContext(InBlock)
-  if (!inBlock) return <code className={className}>{children}</code>
-  const language = /language-([\w-]+)/.exec(className ?? "")?.[1] ?? ""
-  const code = String(children ?? "").replace(/\n$/, "")
+  if (!inBlock) return <code className={props.className}>{props.children}</code>
+  const { language, code } = blockOf(props)
 
-  if (SHELL.includes(language)) {
-    if (!code.includes("\n")) {
-      const command = code.replace(/^\$\s*/, "")
-      return (
-        <Snippet
-          code={command}
-          className="h-10 rounded-xl border-transparent bg-sidebar dark:bg-sidebar"
-        >
-          <SnippetAddon>
-            <SnippetText>$</SnippetText>
-          </SnippetAddon>
-          <SnippetInput aria-label="Comando" />
-          <SnippetAddon align="inline-end">
-            <SnippetCopyButton />
-          </SnippetAddon>
-        </Snippet>
-      )
-    }
-    return (
-      <Terminal
-        output={code}
-        isStreaming={isIncomplete}
-      />
-    )
+  if (SHELL.includes(language) && !code.includes("\n") && !isIncomplete) {
+    return <CommandFrame command={code.replace(/^\$\s*/, "")} />
   }
-
   if (language === "html") {
     return (
-      <HtmlBlock
+      <HtmlFrame
         code={code}
         isIncomplete={isIncomplete}
       />
     )
   }
-
   return (
-    <CodeBlock
+    <CodeFrame
       code={code}
       language={language}
       isIncomplete={isIncomplete}
@@ -196,56 +166,77 @@ function Code({ className, children }: ComponentProps<"code">) {
   )
 }
 
-/** Solo `allow-scripts`: el HTML del modelo no puede leer esta página. */
-function HtmlBlock({
+function BareCode(props: ComponentProps<"code">) {
+  const isIncomplete = useIsCodeFenceIncomplete()
+  const { language, code } = blockOf(props)
+
+  return (
+    <CodeFrame
+      code={code}
+      language={language}
+      isIncomplete={isIncomplete}
+      bare
+    />
+  )
+}
+
+/**
+ * HTML: el mismo bloque, con Código / Vista previa en su encabezado. La vista
+ * previa solo corre scripts: no puede leer esta página.
+ */
+function HtmlFrame({
   code,
   isIncomplete
 }: {
   code: string
   isIncomplete: boolean
 }) {
-  const [showPreview, setShowPreview] = useState(false)
+  const [view, setView] = useState<"code" | "preview">("code")
+  const preview = view === "preview" && !isIncomplete
 
   return (
-    <div className="flex flex-col gap-2">
-      <CodeBlock
-        code={code}
-        language="html"
-        isIncomplete={isIncomplete}
-      />
-
-      {!isIncomplete && !showPreview && (
-        <button
-          type="button"
-          onClick={() => setShowPreview(true)}
-          className="flex w-fit items-center gap-1.5 rounded-lg bg-sidebar px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted"
-        >
-          <EyeIcon className="size-4" />
-          Ver vista previa
-        </button>
-      )}
-
-      {showPreview && (
-        <WebPreview className="h-80">
-          <WebPreviewNavigation className="py-1 pr-1 pl-3">
-            <span className="flex-1 text-xs font-medium text-muted-foreground">
-              Vista previa · HTML
-            </span>
-            <WebPreviewNavigationButton
-              tooltip="Cerrar vista previa"
-              aria-label="Cerrar vista previa"
-              onClick={() => setShowPreview(false)}
-            >
-              <XIcon className="size-4" />
-            </WebPreviewNavigationButton>
-          </WebPreviewNavigation>
-          <WebPreviewBody
+    <CodeFrame
+      code={code}
+      language="html"
+      isIncomplete={isIncomplete}
+      actions={
+        !isIncomplete && (
+          <div
+            role="tablist"
+            aria-label="Ver"
+            className="mr-1 flex rounded-md bg-background p-0.5"
+          >
+            {(
+              [
+                ["code", "Código"],
+                ["preview", "Vista previa"]
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={view === value}
+                onClick={() => setView(value)}
+                className="rounded px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground aria-selected:bg-muted aria-selected:text-foreground"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )
+      }
+    >
+      {preview ? (
+        <div className="px-1.5 pb-1.5">
+          <iframe
+            title="Vista previa del HTML"
             srcDoc={code}
             sandbox="allow-scripts"
-            className="bg-white"
+            className="h-80 w-full rounded-lg bg-white"
           />
-        </WebPreview>
-      )}
-    </div>
+        </div>
+      ) : undefined}
+    </CodeFrame>
   )
 }

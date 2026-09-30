@@ -9,7 +9,6 @@ import {
   type ToolPermission,
   catalogStatuses
 } from "@/features/tools"
-import type { ConnectNotice } from "@/features/user"
 import type { CatalogConnector } from "@/libs/mcp/catalog"
 import type { PluginFilter } from "../libs/filter-plugins"
 import type { PluginSummary } from "../types"
@@ -23,6 +22,8 @@ import { DiscoverExtensions } from "./views/discover-extensions"
 import { DiscoverSkills } from "./views/discover-skills"
 import { MyExtensions } from "./views/my-extensions"
 import { MySkills } from "./views/my-skills"
+
+export type ConnectNotice = { connected?: string; error?: string }
 
 /**
  * Qué abrir en Mías → Conectores. `key` vuelve a montar el panel; se borra al
@@ -39,6 +40,8 @@ const NO_FILTER: PluginFilter = { query: "", category: null, sort: "popular" }
 interface ExtensionsBrowserProps {
   kind: ExtensionsKind
   onKindChange: (kind: ExtensionsKind) => void
+  /** En la página se ven las pestañas del tipo; en Configuración, el tipo es la sección. */
+  showKinds: boolean
   initialScope: ExtensionsScope
   plugins: PluginSummary[]
   skills: Skill[]
@@ -50,11 +53,12 @@ interface ExtensionsBrowserProps {
 
 /**
  * El marketplace: la barra (Mías / Descubrir, buscador, filtros y Agregar) y
- * la vista del tipo elegido (el tipo es la sección de Configuración).
+ * la vista del tipo elegido. Lo usan la página de Extensiones y Configuración.
  */
 export function ExtensionsBrowser({
   kind,
   onKindChange,
+  showKinds,
   initialScope,
   plugins,
   skills,
@@ -70,12 +74,24 @@ export function ExtensionsBrowser({
     notice?.connected || notice?.error ? { notice, key: 0 } : null
   )
 
+  const counts = {
+    skills: skills.length,
+    connectors: connections.length,
+    extensions: plugins.filter((plugin) => plugin.mine || plugin.installed)
+      .length
+  }
   const listing = showAll || filter.query !== "" || filter.category !== null
 
   /*
    * Al cambiar de vista a mano, lo que se pidió abrir ("Conectar Canva") ya
    * se usó: si no se borra, el panel lo vuelve a abrir al regresar.
    */
+  function changeKind(next: ExtensionsKind) {
+    onKindChange(next)
+    setShowAll(false)
+    setConnect(null)
+  }
+
   function changeScope(next: ExtensionsScope) {
     setScope(next)
     setConnect(null)
@@ -91,8 +107,11 @@ export function ExtensionsBrowser({
     <div className="flex flex-col gap-6">
       <ExtensionsToolbar
         kind={kind}
+        onKindChange={changeKind}
+        showKinds={showKinds}
         scope={scope}
         onScopeChange={changeScope}
+        counts={counts}
         filter={filter}
         onFilterChange={setFilter}
         onConnect={() => openConnection()}

@@ -34,7 +34,10 @@ export async function deleteLastAnswer(
     model: metadata.model,
     usage: metadata.usage,
     cost: metadata.cost,
-    createdAt: metadata.createdAt ?? last.created_at
+    createdAt: metadata.createdAt ?? last.created_at,
+    firstTokenMs: metadata.firstTokenMs,
+    durationMs: metadata.durationMs,
+    tokensPerSecond: metadata.tokensPerSecond
   }
   // Solo las más recientes: cada versión pesa lo mismo que una respuesta.
   return [...versions, previous].slice(-SITE.limits.chat.answerVersions)

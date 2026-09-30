@@ -219,3 +219,50 @@ describe("artifactFileName", () => {
     ).toBe("landing-de-cafe.html")
   })
 })
+
+describe("una página sin la etiqueta <artifact>", () => {
+  const artifacts = (text: string, done = true) =>
+    splitArtifacts(text, "m", done).flatMap((segment) =>
+      segment.kind === "artifact" ? [segment.artifact] : []
+    )
+
+  it("en un bloque ```html con página completa se vuelve artefacto", () => {
+    const [page] = artifacts(
+      "Aquí va:\n\n```html\n<!DOCTYPE html><html><head><title>Tetris</title></head><body></body></html>\n```\n\n¿Algo más?"
+    )
+    expect(page).toMatchObject({
+      type: "html",
+      title: "Tetris",
+      complete: true
+    })
+    expect(page.content.startsWith("<!DOCTYPE html>")).toBe(true)
+  })
+
+  it("suelta, con <style> o <script>, toma su título del encabezado", () => {
+    const text =
+      "## Artefacto: Tetris Replica\n\n**Tipo:** html\n\n<p>Un juego.</p>\n<ul>\n  <li>Piezas</li>\n</ul>\n<style>body{margin:0}</style>\n<script>start()</script>"
+    const [page] = artifacts(text)
+    expect(page.title).toBe("Tetris Replica")
+    expect(page.content.startsWith("<p>Un juego.</p>")).toBe(true)
+    expect(page.content).toContain("<script>start()</script>")
+  })
+
+  it("mientras se escribe está incompleta; al terminar, lista", () => {
+    const text = "Listo:\n\n<!DOCTYPE html><html><body><canvas></canvas>"
+    expect(artifacts(text, false)[0].complete).toBe(false)
+    expect(artifacts(text, true)[0].complete).toBe(true)
+  })
+
+  it("un ejemplo corto o código en línea sigue en el chat", () => {
+    expect(
+      artifacts("Usa `<script>` así:\n\n```html\n<button>Hola</button>\n```")
+    ).toEqual([])
+    expect(artifacts("Pon `<style>` en el `<head>`.")).toEqual([])
+  })
+
+  it("una etiqueta <artifact> sin cerrar queda lista al terminar la respuesta", () => {
+    const text = '<artifact type="html" title="Juego"><p>Hola</p>'
+    expect(artifacts(text, false)[0].complete).toBe(false)
+    expect(artifacts(text, true)[0].complete).toBe(true)
+  })
+})

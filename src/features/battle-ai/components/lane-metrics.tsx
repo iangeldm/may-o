@@ -4,8 +4,8 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@/components/ui/tooltip"
+import { formatMs, formatSpeed } from "@/libs/ai/speed"
 import { formatCost, formatTokens } from "@/libs/format"
-import { formatMs, formatSpeed } from "../libs/metrics"
 import type { Phases } from "../libs/timeline"
 import type { MetricKey } from "../types"
 

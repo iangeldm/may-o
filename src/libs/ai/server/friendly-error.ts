@@ -64,6 +64,12 @@ export function toFriendlyError(error: unknown): string {
     }
   }
 
+  // El modelo pidió una herramienta que no se le dio (p. ej. de un conector apagado).
+  if ((error as Error | null)?.name === "AI_NoSuchToolError") {
+    const name = (error as { toolName?: string }).toolName ?? "una herramienta"
+    return `La IA intentó usar «${name}», que no está disponible en esta respuesta. Revisa que su conector esté encendido en el "+" y vuelve a intentarlo.`
+  }
+
   const details = (error ?? {}) as {
     message?: string
     statusCode?: number

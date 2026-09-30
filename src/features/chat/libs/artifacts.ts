@@ -51,10 +51,17 @@ export interface Artifact {
 export type Segment =
   { kind: "text"; text: string } | { kind: "artifact"; artifact: Artifact }
 
-/** Separa el texto de una respuesta en trozos de texto y artefactos. */
-export function splitArtifacts(text: string, idPrefix: string): Segment[] {
+/**
+ * Separa el texto de una respuesta en trozos de texto y artefactos. `done`:
+ * la respuesta ya terminó, así que un artefacto sin cerrar también está listo.
+ */
+export function splitArtifacts(
+  text: string,
+  idPrefix: string,
+  done = false
+): Segment[] {
   const segments: Segment[] = []
-  let rest = text
+  let rest = wrapLoosePage(text)
   let count = 0
 
   while (rest) {
@@ -81,7 +88,7 @@ export function splitArtifacts(text: string, idPrefix: string): Segment[] {
         content: cleanContent(
           end === -1 ? withoutPartialTag(body, CLOSE_TAG) : body.slice(0, end)
         ),
-        complete: end !== -1
+        complete: end !== -1 || done
       }
     })
     rest = end === -1 ? "" : body.slice(end + CLOSE_TAG.length)
@@ -127,15 +134,19 @@ export function messageArtifacts(message: ChatMessage): Artifact[] {
       const artifact = toolArtifact(part)
       return artifact ? [artifact] : []
     }
-    return splitArtifacts(part.text, `${message.id}:${index}`).flatMap(
-      (segment) => (segment.kind === "artifact" ? [segment.artifact] : [])
+    return splitArtifacts(
+      part.text,
+      `${message.id}:${index}`,
+      part.state !== "streaming"
+    ).flatMap((segment) =>
+      segment.kind === "artifact" ? [segment.artifact] : []
     )
   })
 }
 
 /** El texto sin el código de sus artefactos (para leerlo en voz alta). */
 export function withoutArtifacts(text: string): string {
-  return splitArtifacts(text, "")
+  return splitArtifacts(text, "", true)
     .map((segment) =>
       segment.kind === "text" ? segment.text : `${segment.artifact.title}.`
     )
@@ -173,6 +184,79 @@ export function artifactFileName(
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
   return `${slug || "artefacto"}.${extension}`
+}
+
+/*
+ * Una página completa que el modelo escribió sin la etiqueta <artifact>: en un
+ * bloque ```html (con <!DOCTYPE> o <html>) o suelta en el texto (desde
+ * <!DOCTYPE>/<html>, o desde donde empieza el HTML si trae <style>, <script>
+ * o <canvas>). Se envuelve en la etiqueta para que se abra en el panel; los
+ * ejemplos cortos de código siguen en el chat.
+ */
+function wrapLoosePage(text: string): string {
+  if (text.includes(OPEN_TAG)) return text
+
+  const fence = /```html[^\n]*\n/i.exec(text)
+  if (fence) {
+    const from = fence.index + fence[0].length
+    const close = text.indexOf("\n```", from)
+    const body = close === -1 ? text.slice(from) : text.slice(from, close)
+    if (!/<!doctype html|<html[\s>]/i.test(body)) return text
+    return wrapPage(text, fence.index, from, close, close + 4)
+  }
+
+  // Sin los bloques y el código `en línea`, para no confundir un ejemplo.
+  const visible = text
+    .replace(/```[\s\S]*?(```|$)/g, (block) => " ".repeat(block.length))
+    .replace(/`[^`\n]*`/g, (code) => " ".repeat(code.length))
+  let start = visible.search(/<!doctype html|<html[\s>]/i)
+  if (start === -1) {
+    const code = visible.search(/<(style|script|canvas)[\s>]/i)
+    if (code === -1) return text
+    start = htmlBlockStart(visible, code)
+  }
+  const closing = /<\/html>/i.exec(visible.slice(start))
+  const end = closing ? start + closing.index + closing[0].length : -1
+  return wrapPage(text, start, start, end, end)
+}
+
+// El texto con la página [from, to) envuelta en <artifact>; `to` -1 = hasta el final.
+function wrapPage(
+  text: string,
+  cut: number,
+  from: number,
+  to: number,
+  after: number
+): string {
+  const body = to === -1 ? text.slice(from) : text.slice(from, to)
+  const title = pageTitle(body, text.slice(0, cut)).replace(/"/g, "'")
+  const tail = to === -1 ? "" : CLOSE_TAG + text.slice(after)
+  return `${text.slice(0, cut)}${OPEN_TAG} type="html" title="${title}">${body}${tail}`
+}
+
+// Sube desde la línea con <style>/<script> mientras las líneas sean HTML.
+function htmlBlockStart(text: string, index: number): number {
+  let start = text.lastIndexOf("\n", index) + 1
+  while (start > 0) {
+    const previous = text.lastIndexOf("\n", start - 2) + 1
+    const line = text.slice(previous, start - 1).trim()
+    if (line !== "" && !line.startsWith("<")) break
+    start = previous
+  }
+  return start
+}
+
+// El <title> de la página, o el último título de Markdown antes de ella.
+function pageTitle(page: string, before: string): string {
+  const title = /<title>([^<]+)<\/title>/i.exec(page)?.[1]?.trim()
+  if (title) return title
+  const heading = [...before.matchAll(/^#{1,4}\s+(.+)$/gm)].at(-1)?.[1]
+  return (
+    heading
+      ?.replace(/^artefacto:\s*/i, "")
+      .replace(/[*_`]/g, "")
+      .trim() || "Página"
+  )
 }
 
 function pushText(segments: Segment[], text: string) {

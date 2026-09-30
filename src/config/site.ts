@@ -149,8 +149,10 @@ export const SITE = {
     embeddingDimensions: 768,
     /** Pasos máximos de una respuesta que usa herramientas (llamar, leer, seguir). */
     maxToolSteps: 6,
-    /** Herramientas máximas que se le ofrecen al modelo en una respuesta. */
-    maxTools: 40,
+    /** Cada cuánto se redibuja una respuesta mientras llega (ms). */
+    streamThrottleMs: 50,
+    /** Herramientas máximas por respuesta (OpenAI no acepta más de 128). */
+    maxTools: 128,
     /** Si un servidor MCP no responde en este tiempo, se omite. */
     mcpTimeoutMs: 10_000,
     /** Lo que puede tardar una herramienta MCP (generar un diseño tarda más que conectarse). */

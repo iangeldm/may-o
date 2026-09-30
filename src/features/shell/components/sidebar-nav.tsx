@@ -2,7 +2,13 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { FolderIcon, SearchIcon, SquarePenIcon, SwordsIcon } from "lucide-react"
+import {
+  FolderIcon,
+  PuzzleIcon,
+  SearchIcon,
+  SquarePenIcon,
+  SwordsIcon
+} from "lucide-react"
 import { ShortcutKeys } from "@/components/shortcut-keys"
 import { SITE } from "@/config/site"
 import { SHORTCUTS } from "@/libs/shortcuts"
@@ -10,6 +16,7 @@ import { SHORTCUTS } from "@/libs/shortcuts"
 // Las secciones de la app. Lo que venga se suma aquí.
 const SECTIONS = [
   { href: SITE.routes.projects, label: "Proyectos", icon: FolderIcon },
+  { href: SITE.routes.extensions, label: "Extensiones", icon: PuzzleIcon },
   { href: SITE.routes.battle, label: "Batalla de modelos", icon: SwordsIcon }
 ] as const
 

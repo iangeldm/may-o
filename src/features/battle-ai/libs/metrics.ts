@@ -1,20 +1,5 @@
 import type { LaneResult, MetricKey } from "../types"
 
-/** Tokens de salida por segundo desde el primer token (medido en el servidor). */
-export function tokensPerSecond({
-  firstTokenAt,
-  finishedAt,
-  outputTokens
-}: {
-  firstTokenAt: number | null
-  finishedAt: number
-  outputTokens: number
-}): number | null {
-  const writingMs = firstTokenAt === null ? 0 : finishedAt - firstTokenAt
-  if (writingMs <= 0 || outputTokens <= 0) return null
-  return outputTokens / (writingMs / 1000)
-}
-
 /** Tokens aproximados de un texto que aún se escribe (~4 caracteres cada uno). */
 export function estimateTokens(text: string): number {
   return Math.round(text.length / 4)
@@ -46,19 +31,6 @@ export function winners(
     if (leaders.length === 1) best[key] = leaders[0].modelId
   }
   return best
-}
-
-/** 850 → "850 ms", 2400 → "2.4 s". */
-export function formatMs(ms: number | null): string {
-  if (ms === null) return "—"
-  if (ms < 1000) return `${Math.round(ms)} ms`
-  return `${(ms / 1000).toFixed(1)} s`
-}
-
-/** 42.37 → "42.4 tok/s". */
-export function formatSpeed(tokensPerSecond: number | null): string {
-  if (tokensPerSecond === null) return "—"
-  return `${tokensPerSecond.toFixed(1)} tok/s`
 }
 
 /**

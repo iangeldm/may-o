@@ -208,30 +208,86 @@
     @apply underline underline-offset-4;
   }
 
-  .markdown code {
-    @apply rounded-sm bg-muted px-1 text-[0.9em];
+  /*
+   * Streamdown pone sus propias clases (capa utilities, que gana a esta): por
+   * eso lo que las reemplaza lleva "!".
+   */
+  .markdown :not(pre):not(.code-frame) > code,
+  .markdown [data-streamdown="inline-code"] {
+    @apply rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.85em];
   }
 
   /*
-   * Bloques de código y tablas: Streamdown ya los enmarca; solo los afinamos.
-   * Sin bordes (el "!" gana a las clases de Streamdown): los separa el tono.
+   * Un bloque de código es una sola superficie en el tono shelf: su línea de
+   * lenguaje y el código debajo. El marco de Streamdown (encabezado y tarjeta
+   * interior) se aplana; sin números de línea ni bordes.
    */
-  .markdown [data-streamdown="code-block"],
+  .code-frame {
+    @apply mx-0! my-4! overflow-hidden rounded-xl bg-sidebar;
+  }
+
+  .code-frame [data-streamdown="code-block"] {
+    @apply m-0! gap-0! rounded-none! border-0! bg-transparent! p-0!;
+  }
+
+  .code-frame [data-streamdown="code-block-header"],
+  .code-frame [data-streamdown="code-block-actions"] {
+    @apply hidden!;
+  }
+
+  .code-frame [data-streamdown="code-block-body"] {
+    @apply rounded-none! border-0! bg-transparent! p-0!;
+  }
+
+  .code-frame pre {
+    @apply m-0! overflow-x-auto bg-transparent! px-4! pt-0.5! pb-4! font-mono text-[13px] leading-[1.7];
+  }
+
+  /* Sin encabezado (`bare`): va solo en su panel, sin margen, y el código arranca arriba. */
+  .code-frame:not(:has(figcaption)) {
+    @apply my-0!;
+  }
+
+  .code-frame:not(:has(figcaption)) pre {
+    @apply pt-4!;
+  }
+
+  .code-frame code {
+    @apply bg-transparent! p-0! text-[13px];
+  }
+
+  /*
+   * Tablas sin tarjeta: el texto en la página y solo las líneas entre filas
+   * (una línea de tabla es contenido, no decoración).
+   */
   .markdown [data-streamdown="table-wrapper"] {
-    @apply my-0 gap-0 rounded-xl border-0! p-1;
+    @apply my-4! overflow-x-auto rounded-none! border-0! bg-transparent! p-0!;
   }
 
-  .markdown [data-streamdown="code-block-header"] {
-    @apply h-7 px-2;
-  }
-
-  .markdown [data-streamdown="code-block-body"],
   .markdown [data-streamdown="table-wrapper"] > div {
-    @apply rounded-lg border-0!;
+    @apply rounded-none! border-0! bg-transparent!;
   }
 
-  .markdown pre code {
-    @apply bg-transparent p-0;
+  .markdown [data-streamdown="table"],
+  .markdown [data-streamdown="table-header"],
+  .markdown [data-streamdown="table-body"],
+  .markdown [data-streamdown="table-row"] {
+    @apply border-0! bg-transparent!;
+  }
+
+  .markdown [data-streamdown="table-header-cell"] {
+    @apply border-b border-border px-3! pt-0! pb-2! text-left text-xs! font-medium! whitespace-nowrap text-muted-foreground first:pl-0!;
+  }
+
+  .markdown [data-streamdown="table-cell"] {
+    @apply border-b border-border px-3! py-2.5! align-top first:pl-0!;
+  }
+
+  .markdown
+    [data-streamdown="table-body"]
+    [data-streamdown="table-row"]:last-child
+    [data-streamdown="table-cell"] {
+    @apply border-b-0;
   }
 
   .markdown blockquote {
