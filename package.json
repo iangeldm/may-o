@@ -51,7 +51,7 @@
     "@ai-sdk/mcp": "^2.0.55",
     "@ai-sdk/openai": "^4.0.71",
     "@ai-sdk/openai-compatible": "^3.0.53",
-    "@ai-sdk/react": "^4.0.111",
+    "@ai-sdk/react": "^4.0.122",
     "@mlc-ai/web-llm": "^0.2.85",
     "@openrouter/ai-sdk-provider": "^3.0.0",
     "@radix-ui/react-use-controllable-state": "^1.2.6",
