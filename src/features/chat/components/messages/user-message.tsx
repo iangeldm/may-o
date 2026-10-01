@@ -3,14 +3,9 @@
 import { type KeyboardEvent, useState } from "react"
 import Image from "next/image"
 import type { FileUIPart } from "ai"
-import { LoaderCircleIcon, PencilIcon } from "lucide-react"
+import { FileTextIcon, LoaderCircleIcon, PencilIcon } from "lucide-react"
 import { DialogButton } from "@/components/dialog-button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle
-} from "@/components/ui/dialog"
+import { DOWNLOAD_BUTTON, FileRow } from "@/components/file-row"
 import { messageText } from "@/libs/ai/messages"
 import { downloadBlob } from "@/libs/download"
 import type { ChatMessage } from "../../types"
@@ -152,16 +147,11 @@ function EditBox({
   )
 }
 
-/**
- * Un documento que enviaste: su nombre y la extensión. Al tocarlo se abre un
- * cuadro para descargarlo (no hay visor).
- */
+/** Un documento que enviaste: como los artefactos, con "Descargar" (no hay visor). */
 function FileCard({ file }: { file: FileUIPart }) {
-  const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const name = file.filename ?? "archivo"
-  const extension = extensionOf(file)
 
   async function download() {
     setSaving(true)
@@ -171,7 +161,6 @@ function FileCard({ file }: { file: FileUIPart }) {
       const response = await fetch(file.url)
       if (!response.ok) throw new Error()
       downloadBlob(await response.blob(), name)
-      setOpen(false)
     } catch {
       setError("No se pudo descargar. Recarga la página e intenta de nuevo.")
     }
@@ -179,49 +168,24 @@ function FileCard({ file }: { file: FileUIPart }) {
   }
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        title={name}
-        className="flex h-28 w-32 flex-col justify-between rounded-xl bg-sidebar p-3 text-left transition-colors hover:bg-muted"
-      >
-        <span className="line-clamp-2 text-xs leading-snug font-medium break-all">
-          {name}
-        </span>
-        <span className="w-fit rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-          {extension}
-        </span>
-      </button>
-
-      <Dialog
-        open={open}
-        onOpenChange={setOpen}
-      >
-        <DialogContent className="gap-0 rounded-2xl p-6 sm:max-w-sm">
-          <DialogTitle className="font-heading text-lg font-semibold break-all">
-            {name}
-          </DialogTitle>
-          <DialogDescription className="mt-2 text-sm leading-relaxed">
-            Archivo {extension} que enviaste en esta conversación. Descárgalo
-            para abrirlo en tu equipo.
-          </DialogDescription>
-          {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
-          <div className="mt-5 flex justify-end gap-2">
-            <DialogButton onClick={() => setOpen(false)}>Cancelar</DialogButton>
-            <DialogButton
-              tone="primary"
-              disabled={saving}
-              onClick={download}
-              className="flex items-center gap-2"
-            >
-              {saving && <LoaderCircleIcon className="size-4 animate-spin" />}
-              Descargar
-            </DialogButton>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
+    <FileRow
+      icon={<FileTextIcon className="size-3.5" />}
+      title={name}
+      caption={`Documento · ${extensionOf(file)}`}
+      error={error}
+      className="w-xl max-w-full"
+      action={
+        <button
+          type="button"
+          onClick={download}
+          disabled={saving}
+          className={DOWNLOAD_BUTTON}
+        >
+          {saving && <LoaderCircleIcon className="size-3.5 animate-spin" />}
+          Descargar
+        </button>
+      }
+    />
   )
 }
 

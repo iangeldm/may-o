@@ -3,10 +3,11 @@ import { SITE } from "@/config/site"
 // Textos de la landing y guiones de las demos (ilustrativos: sin testimonios ni cifras).
 
 export const NAV_LINKS = [
-  { href: "#como-funciona", label: "Cómo funciona" },
-  { href: "#modelos", label: "Modelos" },
-  { href: "#tu-dia", label: "Tu día" },
-  { href: "#lo-que-viene", label: "Lo que viene" }
+  // Con "/" delante: también llevan a la landing desde las páginas legales.
+  { href: "/#como-funciona", label: "Cómo funciona" },
+  { href: "/#modelos", label: "Modelos" },
+  { href: "/#tu-dia", label: "Tu día" },
+  { href: "/#lo-que-viene", label: "Lo que viene" }
 ] as const
 
 // La misma petición por chat y por voz (la hablada es más corta).
@@ -28,27 +29,22 @@ export const DEMO_TIMELINE = {
 
 export const MOMENTS = [
   {
-    time: "7:40",
     title: "Pregúntale lo que sea",
     text: "Una duda rápida antes de salir, explicada en simple y sin rodeos."
   },
   {
-    time: "10:15",
     title: "Dale un PDF o una imagen",
     text: "Adjunta el documento y pídele un resumen, los puntos clave o lo que se te pasó."
   },
   {
-    time: "13:30",
     title: "Que piense más cuando hace falta",
     text: "En los modelos que razonan eliges el esfuerzo, y ves cómo llegó a la respuesta."
   },
   {
-    time: "18:20",
     title: "Háblale mientras haces otra cosa",
     text: "Una llamada en la que puedes interrumpirla; te responde en voz alta."
   },
   {
-    time: "21:05",
     title: "Mira cuánto usaste",
     text: "Tokens y costo de cada conversación y de cada modelo, sin sorpresas."
   }

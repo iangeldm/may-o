@@ -48,18 +48,15 @@ export function DailySection() {
         <ol className="mt-16 flex flex-col">
           {MOMENTS.map((moment, index) => (
             <motion.li
-              key={moment.time}
+              key={moment.title}
               initial={{ y: 28, opacity: 0.35, filter: "blur(6px)" }}
               whileInView={{ y: 0, opacity: 1, filter: "blur(0px)" }}
               viewport={{ once: true, amount: 0.4 }}
               transition={{ duration: 0.9, ease: EASE }}
-              className="grid gap-6 border-t border-border py-10 *:min-w-0 md:grid-cols-[120px_minmax(0,1fr)_minmax(0,1.1fr)] md:gap-10"
+              className="grid gap-6 border-t border-border py-10 *:min-w-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:items-center md:gap-12"
             >
-              <time className="font-heading text-2xl font-semibold text-muted-foreground tabular-nums md:text-3xl">
-                {moment.time}
-              </time>
               <div>
-                <h3 className="text-xl font-semibold tracking-tight">
+                <h3 className="text-xl font-semibold tracking-tight md:text-2xl">
                   {moment.title}
                 </h3>
                 <p className="mt-2 max-w-sm text-muted-foreground">

@@ -7,6 +7,44 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-10-01
+
+Lo legal en orden, un acceso nuevo y una landing que muestra la app tal
+como es hoy.
+
+### Added
+
+- **Páginas legales** en `/privacidad`, `/terminos` y `/cookies`, con la cabecera y el pie de la landing:
+  - **Política de tratamiento de datos personales** (Ley 1581 de 2012 y Decreto 1377 de 2013): quién es el responsable, qué datos se tratan y para qué, con quién se comparten (infraestructura, Google y los proveedores de IA que eliges), transferencias internacionales, tus derechos, plazos de consultas (10 días hábiles) y reclamos (15 días hábiles), seguridad, conservación y menores.
+  - **Términos y condiciones** (Ley 527 de 1999 y Ley 1480 de 2011): fase experimental, tu cuenta, tus claves y sus costos, uso permitido, respuestas de la IA, conectores y extensiones, propiedad intelectual, responsabilidad y ley colombiana.
+  - **Política de cookies**: solo cookies necesarias para la sesión, con una tabla de lo que se guarda en tu navegador.
+
+  Cada documento trae "En pocas palabras", un índice y secciones numeradas. Se enlazan desde el pie de la landing y están en el sitemap. Los datos del responsable, la versión vigente y la edad mínima (18 años) viven en `SITE.legal`.
+
+- **Autorización de datos al registrarte:** con correo, una casilla obligatoria (mayoría de edad, términos y política de datos). La versión aceptada y la fecha quedan en tu perfil como prueba (`profiles.terms_version` y `terms_accepted_at`, migración `terms_consent`); con Google se guardan al volver del inicio de sesión.
+- **Contraseña visible al escribirla:** el botón del ojo en los campos de contraseña del acceso.
+
+### Changed
+
+- **Acceso nuevo:** en escritorio, a la izquierda un panel con el orbe, "Muchos modelos, una sola conversación." y tres datos reales (muchos modelos, texto y voz, tus claves seguras); a la derecha el formulario. Los campos son más altos y tienen ícono, el botón de Google y el de enviar son más grandes, y la casilla de autorización está rediseñada. El enlace a la otra página ("Crear cuenta" / "Iniciar sesión") va arriba a la derecha. En el teléfono, solo el formulario con un orbe pequeño.
+- **Pie de la landing nuevo:** la marca con su correo y ciudad, tres columnas (Producto, Cuenta y Legal) y una franja con el © y el responsable del tratamiento de datos.
+- **Las demos de la landing son como la app de hoy**, hechas con las mismas piezas del chat:
+  - **Chat:** el cuadro de texto con "+", el selector con la marca del modelo, la pastilla de voz y el botón de enviar; la firma de cada respuesta; y la fila de copiar, leer en voz alta y regenerar con sus cifras (⚡ y ⏱).
+  - **Llamada:** el panel real en el lugar del cuadro de texto, con la conversación a la vista. La fila de botones ya no se parte en dos en la columna estrecha.
+  - **"Tu día":** ya no muestra horas (7:40, 10:15…), que no decían nada; cada momento tiene su título, su descripción y la pieza de la app al lado. Los documentos se ven como en el chat, con el hilo de trabajo ("Leyó 1 archivo", "Pensó"), el esfuerzo dentro del selector de modelos y las cifras de uso.
+  - **Otras secciones:** "Ahora responde…" como pastilla, los estados de Proveedores en color, los modelos en tu navegador en la sección de modelos, y los enlaces compartidos y la memoria en lo que cuida tus datos.
+- **Los documentos que envías se ven como los artefactos:** una fila con la miniatura, el nombre, "Documento · PDF" y un botón **Descargar** que baja el archivo de una vez, con el mismo ancho que una tarjeta de artefacto. Ya no se abre un cuadro para descargarlo. Los artefactos, los documentos y la landing usan el mismo componente, `FileRow` (`src/components/file-row.tsx`).
+- `EffortMeter` (las tres barras del esfuerzo) pasa a la base y lo comparten el selector de modelos y la landing.
+
+### Fixed
+
+- El sitemap tenía páginas que no existen (`/servicios` y `/contacto`); ahora lista la landing y las páginas legales.
+- Los enlaces del menú de la landing ("Cómo funciona", "Modelos"…) también funcionan desde las páginas legales.
+
+### Security
+
+- La autorización de tratamiento de datos se pide antes de crear la cuenta y se revisa también en el servidor. Queda guardada la versión aceptada como prueba, como pide el artículo 9 de la Ley 1581.
+
 ## [0.11.1] - 2026-09-30
 
 Auditoría de código: lo repetido vive en un solo lugar, hay menos archivos
@@ -391,7 +429,8 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/iangelmanuel/may-o/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/iangelmanuel/may-o/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/iangelmanuel/may-o/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/iangelmanuel/may-o/compare/v0.9.0...v0.10.0

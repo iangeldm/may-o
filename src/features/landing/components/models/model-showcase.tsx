@@ -102,11 +102,9 @@ export function ModelShowcase({
 
         <p
           aria-hidden
-          className="flex items-center gap-3 text-xs text-muted-foreground"
+          className="mx-auto w-fit rounded-full bg-background px-3 py-1 text-xs font-medium text-muted-foreground"
         >
-          <span className="h-px flex-1 bg-border" />
           Ahora responde {current.name}
-          <span className="h-px flex-1 bg-border" />
         </p>
 
         <div

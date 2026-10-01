@@ -3,40 +3,49 @@
 import { useEffect, useRef } from "react"
 import {
   AudioLinesIcon,
+  ChevronDownIcon,
   GlobeIcon,
   MicIcon,
-  MicOffIcon,
-  PhoneOffIcon
+  PhoneOffIcon,
+  SquareIcon
 } from "lucide-react"
 import type { MotionValue } from "motion/react"
 import { Orb, pulse } from "@/components/orb"
-import { SITE } from "@/config/site"
 import { cn } from "@/libs/utils"
 import { useDemoStage, useRevealCount } from "../../hooks/use-demo-progress"
 import { DEMO, DEMO_TIMELINE } from "../../libs/content"
 import { ORB_BY_STAGE } from "../../libs/demo"
 import type { DemoStage } from "../../types"
+import { DemoSignature } from "../demo-pieces"
 
 const REQUEST_WORDS = DEMO.request.split(" ")
 const ANSWER_WORDS = DEMO.voiceAnswer.split(" ")
 
-const STATUS: Record<DemoStage, string> = {
-  intro: "Te escucho",
-  asking: "Te escucho",
-  thinking: "Pensando…",
-  answering: "Hablando…",
-  done: "Te escucho"
+// Lo mismo que dice el panel de la llamada en la app (`callStatus`).
+const STATUS: Record<DemoStage, { label: string; caption: string }> = {
+  intro: { label: "Te escucho", caption: "Habla cuando quieras." },
+  asking: { label: "Te escucho", caption: "" },
+  thinking: { label: "Pensando…", caption: "Habla para interrumpir." },
+  answering: {
+    label: "Hablando…",
+    caption: "Habla o toca la esfera para interrumpir."
+  },
+  done: { label: "Te escucho", caption: "Habla cuando quieras." }
 }
 
-/** Mitad "Habla" de la demo: transcripción palabra por palabra; cada una hace latir el orbe. */
+const CHIP =
+  "flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-background px-3 text-xs font-medium"
+
+/**
+ * Mitad "Habla" de la demo, como la llamada de verdad: la conversación queda
+ * a la vista y el panel de la llamada ocupa el lugar del cuadro de texto.
+ * Cada palabra hace latir el orbe.
+ */
 export function VoiceDemo({
   progress,
-  showOrb = false,
   className
 }: {
   progress: MotionValue<number>
-  /** En móvil el orbe va dentro del panel. */
-  showOrb?: boolean
   className?: string
 }) {
   const stage = useDemoStage(progress)
@@ -62,11 +71,17 @@ export function VoiceDemo({
     lastSpoken.current = spoken
   }, [heard, spoken])
 
-  const active = stage === "asking" || stage === "answering"
+  const sent = stage === "thinking" || stage === "answering" || stage === "done"
+  const status = STATUS[stage]
+  // Mientras hablas, la línea de abajo es lo que va escuchando (en tinta).
+  const caption =
+    stage === "asking"
+      ? REQUEST_WORDS.slice(0, heard).join(" ")
+      : status.caption
 
   return (
     <figure
-      aria-label="Ejemplo de conversación por voz, mostrada como transcripción"
+      aria-label="Ejemplo de conversación por voz"
       className={cn("flex flex-col rounded-[28px] bg-sidebar p-3", className)}
     >
       <figcaption className="flex items-center justify-between gap-3 px-2 pt-1 pb-3">
@@ -78,79 +93,82 @@ export function VoiceDemo({
           Habla
         </span>
         <span className="text-xs text-muted-foreground">
-          Llamada de ejemplo · transcripción
+          Llamada de ejemplo
         </span>
       </figcaption>
 
-      <div className="flex items-center gap-3 px-2 pb-4">
-        {showOrb && (
-          <Orb
-            state={ORB_BY_STAGE[stage]}
-            size={96}
-          />
-        )}
-        <p
-          aria-live="polite"
-          className="font-heading text-2xl font-semibold tracking-tight"
+      <div className="flex min-h-0 flex-1 flex-col gap-4 rounded-[20px] bg-background p-3">
+        <div className="flex min-h-0 flex-1 flex-col justify-end gap-5 overflow-hidden px-1 text-sm">
+          {sent && (
+            <p className="ml-auto max-w-[85%] rounded-[20px] bg-muted px-4 py-2.5">
+              {DEMO.request}
+            </p>
+          )}
+          {spoken > 0 && (
+            <div className="flex flex-col gap-3">
+              <DemoSignature />
+              <p className="leading-relaxed">
+                {ANSWER_WORDS.slice(0, spoken).join(" ")}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <section
+          aria-label="Panel de la llamada"
+          className="@container rounded-3xl bg-sidebar p-3"
         >
-          {STATUS[stage]}
-        </p>
-        <span
-          aria-hidden
-          className="ml-auto flex h-5 items-center gap-0.5"
-        >
-          {[0, 1, 2, 3, 4].map((bar) => (
-            <span
-              key={bar}
-              className={cn(
-                "w-0.5 rounded-full bg-foreground transition-[height,opacity] duration-300",
-                active ? "animate-voice-bar opacity-100" : "h-1 opacity-30"
-              )}
-              style={{ animationDelay: `${bar * 110}ms` }}
+          <div className="flex items-center gap-3">
+            <Orb
+              state={ORB_BY_STAGE[stage]}
+              size={56}
             />
-          ))}
-        </span>
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-hidden rounded-[20px] bg-background p-4 text-sm">
-        {heard === 0 && stage === "intro" && (
-          <p className="text-muted-foreground">
-            Habla cuando quieras; puedes interrumpirla.
-          </p>
-        )}
-        {heard > 0 && (
-          <div>
-            <p className="text-xs text-muted-foreground">Tú</p>
-            <p className="mt-1">{REQUEST_WORDS.slice(0, heard).join(" ")}</p>
+            <div
+              aria-live="polite"
+              className="min-w-0 flex-1"
+            >
+              <p className="font-heading text-lg font-semibold tracking-tight">
+                {status.label}
+              </p>
+              <p
+                className={cn(
+                  "line-clamp-2 text-sm",
+                  stage === "asking"
+                    ? "text-foreground"
+                    : "text-muted-foreground"
+                )}
+              >
+                {caption}
+              </p>
+            </div>
           </div>
-        )}
-        {spoken > 0 && (
-          <div>
-            <p className="text-xs text-muted-foreground">{SITE.brand.name}</p>
-            <p className="mt-1">{ANSWER_WORDS.slice(0, spoken).join(" ")}</p>
-          </div>
-        )}
-      </div>
 
-      <div
-        aria-hidden
-        className="flex flex-wrap items-center gap-2 px-1 pt-3"
-      >
-        <span className="flex h-8 items-center gap-1.5 rounded-full bg-background px-3 text-xs">
-          <GlobeIcon className="size-3.5" />
-          Español · CO
-        </span>
-        <span className="hidden h-8 items-center gap-1.5 rounded-full bg-background px-3 text-xs sm:flex">
-          <MicIcon className="size-3.5" />
-          Micrófono
-        </span>
-        <span className="ml-auto grid size-8 place-items-center rounded-full bg-background">
-          <MicOffIcon className="size-3.5" />
-        </span>
-        <span className="flex h-8 items-center gap-1.5 rounded-full bg-destructive/10 px-3 text-xs font-medium text-destructive">
-          <PhoneOffIcon className="size-3.5" />
-          Terminar
-        </span>
+          <div
+            aria-hidden
+            className="mt-3 flex items-center gap-1.5"
+          >
+            <span className={CHIP}>
+              <GlobeIcon className="size-3.5 text-muted-foreground" />
+              Español · CO
+              <ChevronDownIcon className="size-3.5 text-muted-foreground" />
+            </span>
+            {/* Según el ancho del panel (no de la pantalla): así la fila nunca se parte. */}
+            <span className={cn(CHIP, "hidden @md:flex")}>
+              <MicIcon className="size-3.5 text-muted-foreground" />
+              Micrófono
+            </span>
+            <span className="ml-auto grid size-8 shrink-0 place-items-center rounded-full bg-background">
+              <MicIcon className="size-3.5" />
+            </span>
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-background">
+              <SquareIcon className="size-3 fill-current" />
+            </span>
+            <span className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-destructive px-3 text-xs font-medium text-white">
+              <PhoneOffIcon className="size-3.5" />
+              Terminar
+            </span>
+          </div>
+        </section>
       </div>
     </figure>
   )

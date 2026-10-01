@@ -7,7 +7,7 @@ export function GoogleButton() {
     <form action={signInWithGoogle}>
       <SubmitButton
         variant="ghost"
-        className="w-full bg-sidebar text-foreground!"
+        className="h-12! w-full rounded-xl! bg-sidebar text-foreground! hover:bg-muted"
       >
         <GoogleIcon />
         Continuar con Google

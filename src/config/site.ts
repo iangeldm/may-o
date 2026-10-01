@@ -4,7 +4,7 @@
  *
  * Se lee así: SITE.<categoría>.<dato> (p. ej. SITE.limits.chat.titleLength).
  *
- * 1. Identidad: brand, site, location, contact, social, businessHours.
+ * 1. Identidad: brand, site, location, contact, social, businessHours, legal.
  * 2. La app: routes, ai, storage, limits, voice.
  * 3. SEO: seo (metadatos, Open Graph, JSON-LD, manifest).
  *
@@ -101,6 +101,23 @@ export const SITE = {
     { day: "Domingo", open: null, close: null }
   ],
 
+  /**
+   * Quién responde por los datos (Ley 1581 de 2012) y la versión vigente de
+   * los documentos legales. Al cambiar un documento, cambia `version`: el
+   * registro guarda la versión que aceptó cada persona.
+   */
+  legal: {
+    owner: "Angel DM",
+    ownerType: "persona natural",
+    /** Cédula o NIT; vacío = "a solicitud por correo". */
+    ownerId: "",
+    /** Dirección física; vacía = "a solicitud por correo". */
+    address: "",
+    version: "2026-10-01",
+    /** Desde qué edad se puede crear una cuenta. */
+    minAge: 18
+  },
+
   /*
    * ---------------------------------------------------------------------------
    * 2. La app
@@ -122,6 +139,12 @@ export const SITE = {
     /** El JSON Schema del manifiesto (público, para los editores). */
     pluginSchema: "/plugins/schema.json",
     authCallback: "/auth/callback",
+    /** Las páginas legales (públicas). */
+    legal: {
+      privacy: "/privacidad",
+      terms: "/terminos",
+      cookies: "/cookies"
+    },
     /** Route handlers que llama el navegador. */
     api: {
       chat: "/api/chat",

@@ -7,6 +7,7 @@ import {
   ModelSelectorContent,
   ModelSelectorTrigger
 } from "@/components/ai-elements/model-selector"
+import { EffortMeter } from "@/components/models/effort-meter"
 import { ModelList } from "@/components/models/model-list"
 import { ModelMark } from "@/components/models/model-mark"
 import { EFFORTS, type Effort } from "@/libs/ai/efforts"
@@ -67,29 +68,6 @@ export function ModelPicker({ choice }: { choice: ModelChoice }) {
         />
       </ModelSelectorContent>
     </ModelSelector>
-  )
-}
-
-function EffortMeter({ level }: { level: number }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 14 14"
-      className="size-3.5 shrink-0"
-    >
-      {[0, 1, 2].map((bar) => (
-        <rect
-          key={bar}
-          x={1 + bar * 4.5}
-          y={9 - bar * 3.5}
-          width="3"
-          height={4 + bar * 3.5}
-          rx="1"
-          fill="currentColor"
-          opacity={bar < level ? 1 : 0.25}
-        />
-      ))}
-    </svg>
   )
 }
 

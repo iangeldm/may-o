@@ -1,6 +1,8 @@
-import { CheckIcon, EyeOffIcon, KeyRoundIcon } from "lucide-react"
+import { EyeOffIcon, KeyRoundIcon } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
+import { StatusPill } from "@/components/status-pill"
 import { SITE } from "@/config/site"
+import { findProvider } from "@/libs/ai/providers"
 
 const PROMISES = [
   {
@@ -9,11 +11,11 @@ const PROMISES = [
   },
   {
     title: "Tus conversaciones son solo tuyas",
-    text: "Cada chat y cada archivo queda en tu cuenta, visible únicamente para ti."
+    text: "Cada chat y cada archivo queda en tu cuenta, visible solo para ti, salvo que compartas una conversación por enlace."
   },
   {
     title: "Tú decides qué se borra",
-    text: "Revisa los archivos que enviaste y elimina todo cuando quieras."
+    text: "Exporta tus conversaciones, revisa los archivos que enviaste, corrige tu memoria y borra lo que quieras."
   }
 ]
 
@@ -34,12 +36,11 @@ export function KeysSection() {
           </span>
           <span className="flex-1">
             <span className="block text-sm font-medium">Anthropic</span>
-            <span className="block text-xs text-muted-foreground">Claude</span>
+            <span className="block text-xs text-muted-foreground">
+              {findProvider("anthropic")?.description}
+            </span>
           </span>
-          <span className="flex items-center gap-1.5 rounded-full bg-foreground px-3 py-1 text-xs font-medium text-background tabular-nums">
-            <CheckIcon className="size-3" />
-            Conectado · …7f3a
-          </span>
+          <StatusPill tone="success">Conectado · …7f3a</StatusPill>
         </div>
         <div className="flex items-center gap-3 rounded-[20px] bg-background p-4">
           <KeyRoundIcon className="size-4 text-muted-foreground" />
@@ -57,11 +58,11 @@ export function KeysSection() {
           </span>
           <span className="flex-1">
             <span className="block text-sm font-medium">Google</span>
-            <span className="block text-xs text-muted-foreground">Gemini</span>
+            <span className="block text-xs text-muted-foreground">
+              {findProvider("google")?.description}
+            </span>
           </span>
-          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
-            Sin conectar
-          </span>
+          <StatusPill tone="neutral">Sin conectar</StatusPill>
         </div>
         <figcaption className="px-2 pt-1 text-xs text-muted-foreground">
           Ejemplo de Configuración → Proveedores.

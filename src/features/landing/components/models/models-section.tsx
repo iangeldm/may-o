@@ -58,6 +58,13 @@ export function ModelsSection() {
             </dd>
           </div>
           <div>
+            <dt className="font-medium">En tu navegador</dt>
+            <dd className="mt-2 text-muted-foreground">
+              Qwen, Llama, Gemma o Phi: se descargan una vez y responden en tu
+              equipo, sin clave y sin costo (Chrome o Edge en un computador).
+            </dd>
+          </div>
+          <div>
             <dt className="font-medium">En tu propio equipo</dt>
             <dd className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-muted-foreground">
               {LOCAL.map((local) => (

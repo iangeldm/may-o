@@ -8,6 +8,7 @@ import {
   GlobeIcon,
   LoaderCircleIcon
 } from "lucide-react"
+import { DOWNLOAD_BUTTON, FileRow } from "@/components/file-row"
 import type { Artifact } from "../../libs/artifacts"
 import { DownloadMenu } from "./download-menu"
 
@@ -34,47 +35,28 @@ export function ArtifactCard({
   const { label, Sheet } = ARTIFACT_KINDS[artifact.type]
 
   return (
-    <div className="flex max-w-xl flex-col gap-1">
-      <div
-        className={`flex items-center gap-3 rounded-xl p-2 pr-3 transition-colors ${
-          active ? "bg-muted" : "bg-sidebar hover:bg-muted/70"
-        }`}
-      >
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-pressed={active}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left"
-        >
-          {/* Una hoja sobre otra: el archivo en miniatura. */}
-          <span className="relative grid h-12 w-14 shrink-0 place-items-center rounded-lg bg-background">
-            <span className="absolute top-2 left-3 h-9 w-7 rounded-md bg-muted/60" />
-            <span className="relative grid h-9 w-7 translate-x-1 -translate-y-0.5 place-items-center rounded-md bg-muted text-muted-foreground">
-              {artifact.complete ? (
-                <Sheet className="size-3.5" />
-              ) : (
-                <LoaderCircleIcon className="size-3.5 animate-spin" />
-              )}
-            </span>
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">
-              {artifact.title}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {artifact.complete ? label : creatingLabel(artifact.content)}
-            </span>
-          </span>
-        </button>
-
-        {artifact.complete && (
+    <FileRow
+      icon={
+        artifact.complete ? (
+          <Sheet className="size-3.5" />
+        ) : (
+          <LoaderCircleIcon className="size-3.5 animate-spin" />
+        )
+      }
+      title={artifact.title}
+      caption={artifact.complete ? label : creatingLabel(artifact.content)}
+      onOpen={onOpen}
+      active={active}
+      error={error}
+      action={
+        artifact.complete && (
           <DownloadMenu
             artifact={artifact}
             onError={setError}
           >
             <button
               type="button"
-              className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-background px-3 text-sm font-medium transition-colors hover:bg-muted aria-expanded:bg-muted"
+              className={DOWNLOAD_BUTTON}
             >
               Descargar
               {artifact.type === "markdown" && (
@@ -82,10 +64,9 @@ export function ArtifactCard({
               )}
             </button>
           </DownloadMenu>
-        )}
-      </div>
-      {error && <p className="px-2 text-xs text-destructive">{error}</p>}
-    </div>
+        )
+      }
+    />
   )
 }
 

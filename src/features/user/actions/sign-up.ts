@@ -6,8 +6,8 @@ import { createClient } from "@/libs/supabase/server"
 import type { ActionResult } from "@/types/action-result"
 
 /**
- * El trigger copia el nombre a `profiles`. Si Supabase pide confirmar el
- * correo, aún no hay sesión.
+ * El trigger copia el nombre y la versión de los términos aceptados a
+ * `profiles`. Si Supabase pide confirmar el correo, aún no hay sesión.
  */
 export async function signUp(
   _previous: ActionResult,
@@ -21,6 +21,14 @@ export async function signUp(
   if (!fullName || !email || !password) {
     return { error: "Completa tu nombre, tu correo y una contraseña.", fields }
   }
+  // La Ley 1581 pide una autorización previa y expresa: sin ella no hay cuenta.
+  if (formData.get("acceptTerms") !== "on") {
+    return {
+      error:
+        "Para crear la cuenta acepta los términos y la política de tratamiento de datos.",
+      fields
+    }
+  }
   const { passwordMinLength } = SITE.limits.account
   if (password.length < passwordMinLength) {
     return {
@@ -33,7 +41,10 @@ export async function signUp(
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { full_name: fullName } }
+    // `terms_version`: el trigger guarda qué versión aceptó y cuándo.
+    options: {
+      data: { full_name: fullName, terms_version: SITE.legal.version }
+    }
   })
 
   if (error) {

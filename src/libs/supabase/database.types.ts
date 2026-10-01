@@ -312,6 +312,8 @@ export type Database = {
           role: string
           show_paid_models: boolean
           system_prompt: string
+          terms_accepted_at: string | null
+          terms_version: string | null
           updated_at: string
           username: string | null
         }
@@ -332,6 +334,8 @@ export type Database = {
           role?: string
           show_paid_models?: boolean
           system_prompt?: string
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           updated_at?: string
           username?: string | null
         }
@@ -352,6 +356,8 @@ export type Database = {
           role?: string
           show_paid_models?: boolean
           system_prompt?: string
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           updated_at?: string
           username?: string | null
         }

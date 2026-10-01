@@ -1,12 +1,12 @@
 "use client"
 
 import { useActionState } from "react"
-import Link from "next/link"
-import { Field } from "@/components/form/field"
+import { ArrowRightIcon, LockIcon, MailIcon } from "lucide-react"
 import { FormMessage } from "@/components/form/form-message"
 import { SubmitButton } from "@/components/form/submit-button"
 import { SITE } from "@/config/site"
 import { signIn } from "../actions/sign-in"
+import { AuthField } from "../components/auth/auth-field"
 import { AuthShell } from "../components/auth/auth-shell"
 import { GoogleButton } from "../components/auth/google-button"
 
@@ -17,23 +17,17 @@ export function SignIn({ googleError = false }: { googleError?: boolean }) {
 
   return (
     <AuthShell
-      title="Inicia sesión"
-      subtitle="Tus conversaciones y tu clave te esperan."
-      footer={
-        <>
-          ¿No tienes cuenta?{" "}
-          <Link
-            href={SITE.routes.signUp}
-            className="font-medium text-foreground underline underline-offset-4"
-          >
-            Regístrate
-          </Link>
-        </>
-      }
+      title="Bienvenido de nuevo"
+      subtitle="Tus conversaciones y tus modelos te esperan."
+      other={{
+        question: "¿No tienes cuenta?",
+        label: "Crear cuenta",
+        href: SITE.routes.signUp
+      }}
     >
       <GoogleButton />
 
-      <p className="text-center text-xs text-muted-foreground">
+      <p className="text-center text-xs font-medium text-muted-foreground">
         o con tu correo
       </p>
 
@@ -41,8 +35,9 @@ export function SignIn({ googleError = false }: { googleError?: boolean }) {
         action={formAction}
         className="flex flex-col gap-4"
       >
-        <Field
+        <AuthField
           label="Correo"
+          icon={MailIcon}
           name="email"
           type="email"
           defaultValue={result.fields?.email}
@@ -50,15 +45,20 @@ export function SignIn({ googleError = false }: { googleError?: boolean }) {
           placeholder="tu@correo.com"
           required
         />
-        <Field
+        <AuthField
           label="Contraseña"
+          icon={LockIcon}
           name="password"
           type="password"
           autoComplete="current-password"
+          placeholder="Tu contraseña"
           required
         />
         <FormMessage result={result} />
-        <SubmitButton>Iniciar sesión</SubmitButton>
+        <SubmitButton className="mt-2 h-12! rounded-xl!">
+          Iniciar sesión
+          <ArrowRightIcon className="size-4" />
+        </SubmitButton>
       </form>
     </AuthShell>
   )

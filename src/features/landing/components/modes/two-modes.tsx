@@ -181,7 +181,6 @@ function StackedPanel({ kind }: { kind: "chat" | "voice" }) {
       ) : (
         <VoiceDemo
           progress={progress}
-          showOrb
           className="h-[480px] w-full"
         />
       )}
