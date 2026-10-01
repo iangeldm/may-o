@@ -58,7 +58,7 @@ async function listElevenLabsVoices(apiKey: string): Promise<VoiceOption[]> {
     const response = await fetch("https://api.elevenlabs.io/v1/voices", {
       headers: { "xi-api-key": apiKey },
       cache: "no-store",
-      signal: AbortSignal.timeout(8000)
+      signal: AbortSignal.timeout(SITE.ai.modelsTimeoutMs)
     })
     if (!response.ok) return []
 

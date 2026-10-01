@@ -4,9 +4,15 @@ import { type ReactNode, type Ref, useState } from "react"
 import { ExternalLinkIcon, Maximize2Icon, RotateCcwIcon } from "lucide-react"
 import { ModelMark } from "@/components/models/model-mark"
 import { type ModelInfo } from "@/libs/ai/models"
-import { formatMs } from "@/libs/ai/speed"
+import { formatMs } from "@/libs/format"
+import { isRunning } from "../libs/metrics"
 import { openPreviewTab } from "../libs/open-preview"
-import { buildPreview, extractCode, hasPreview } from "../libs/preview"
+import {
+  buildPreview,
+  codeMarkdown,
+  extractCode,
+  hasPreview
+} from "../libs/preview"
 import type { Phases } from "../libs/timeline"
 import type { LaneStanding, LaneState, LaneStatus, LaneView } from "../types"
 import { LaneContent } from "./lane-content"
@@ -14,7 +20,6 @@ import { LaneMetrics } from "./lane-metrics"
 import { LaneTabs } from "./lane-tabs"
 import { LaneViewer } from "./lane-viewer"
 
-const FENCE = "```"
 const ALL_VIEWS: LaneView[] = ["answer", "code", "preview"]
 
 interface LaneCardProps {
@@ -42,12 +47,10 @@ export function LaneCard({
   const [viewerView, setViewerView] = useState<LaneView>(view)
 
   const blocks = extractCode(text)
-  const code = (["html", "css", "js"] as const)
-    .filter((language) => blocks[language])
-    .map((language) => `${FENCE}${language}\n${blocks[language]}${FENCE}`)
-    .join("\n\n")
+  const code = codeMarkdown(blocks)
   const canPreview = status === "done" && hasPreview(blocks)
   const shown = shownView(view, canPreview, code !== "")
+  const viewerShown = shownView(viewerView, canPreview, code !== "")
 
   function expand() {
     setViewerView(shown)
@@ -150,14 +153,14 @@ export function LaneCard({
             views={ALL_VIEWS.filter((item) =>
               item === "preview" ? canPreview : item !== "code" || code !== ""
             )}
-            current={shownView(viewerView, canPreview, code !== "")}
+            current={viewerShown}
             onChange={setViewerView}
             label={`Resultado de ${model.name}`}
           />
         }
       >
         <LaneContent
-          view={shownView(viewerView, canPreview, code !== "")}
+          view={viewerShown}
           text={text}
           code={code}
           blocks={blocks}
@@ -194,7 +197,7 @@ function statusLabel(status: LaneStatus, phases: Phases | null): string {
 
 function statusTone(status: LaneStatus): string {
   if (status === "error") return "text-destructive"
-  if (status === "waiting" || status === "writing") {
+  if (isRunning(status)) {
     return "animate-pulse text-foreground"
   }
   return ""

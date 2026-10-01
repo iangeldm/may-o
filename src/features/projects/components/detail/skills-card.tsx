@@ -4,6 +4,7 @@ import { useState } from "react"
 import { CheckIcon } from "lucide-react"
 import type { Skill } from "@/features/skills"
 import { setProjectSkills } from "@/features/skills/actions/set-project-skills"
+import type { SettingsScope } from "@/features/user"
 import { PanelCard } from "./panel-card"
 
 interface SkillsCardProps {
@@ -11,7 +12,7 @@ interface SkillsCardProps {
   skills: Skill[]
   initialSelected: string[]
   /** Abre Habilidades en Configuración (Mías o Descubrir). */
-  onOpenSkills: (scope: "mine" | "discover") => void
+  onOpenSkills: (scope: SettingsScope) => void
 }
 
 /**

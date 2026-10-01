@@ -1,3 +1,5 @@
+import { SITE } from "@/config/site"
+
 /*
  * El catálogo de conectores: servidores MCP oficiales de cada servicio,
  * listos para conectar con un botón. Casi todos usan OAuth (la persona
@@ -300,8 +302,7 @@ export const CONNECTORS: CatalogConnector[] = [
   {
     id: "zapier",
     name: "Zapier (Microsoft 365 y 8000 apps)",
-    description:
-      "Outlook, Teams, OneDrive, Excel y miles de apps más. Eliges las acciones en Zapier y May-O las usa.",
+    description: `Outlook, Teams, OneDrive, Excel y miles de apps más. Eliges las acciones en Zapier y ${SITE.brand.name} las usa.`,
     group: "Todo en uno",
     url: "https://mcp.zapier.com/api/mcp/mcp",
     auth: "bearer",

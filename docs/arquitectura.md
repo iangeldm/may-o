@@ -120,7 +120,11 @@ La batalla (`battle-ai`) prueba a los modelos **sin ayuda**: nada de skills, her
 
 **Una página privada nueva:** agrega la ruta en `SITE.routes`, crea la pantalla en `sections/` envuelta en `AppShell` y su `app/(chat)/<ruta>/page.tsx` con `loadShell()`.
 
-**Un diálogo de "¿Eliminar…?" o "Renombrar":** usa `ConfirmDialog` o `RenameDialog` de `src/components/`.
+**Un diálogo de "¿Eliminar…?" o "Renombrar":** usa `ConfirmDialog` o `RenameDialog` de `src/components/`. Los dos reciben una función que devuelve el error (o nada) y se encargan solos de "ocupado", del error y de cerrarse.
+
+**Una lista que llega del servidor y se cambia antes de guardar** (mover, fijar, apagar): `useSyncedState(lista)` de `src/hooks/`. Vuelve a tomar la del servidor cuando llega nueva, sin `useEffect`.
+
+**Copiar, descargar o mostrar una cifra:** `useCopy()` (`src/hooks/`), `downloadBlob()` (`src/libs/download.ts`) y los formatos de `src/libs/format.ts` (tokens, costo, ms, velocidad, fechas y `plural`). No los escribas de nuevo.
 
 ## Antes de subir cambios
 

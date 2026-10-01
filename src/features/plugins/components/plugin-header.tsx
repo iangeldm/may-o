@@ -38,8 +38,8 @@ export function PluginHeader({ plugin }: { plugin: PluginDetail }) {
           <StatusBadge plugin={plugin} />
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          {plugin.authorName || "Anónimo"} · {categoryLabel(plugin.category)} ·
-          v{plugin.version} ·{" "}
+          {plugin.authorName} · {categoryLabel(plugin.category)} · v
+          {plugin.version} ·{" "}
           <span className="inline-flex items-center gap-1 tabular-nums">
             <DownloadIcon className="size-3.5" />
             {plugin.installs}

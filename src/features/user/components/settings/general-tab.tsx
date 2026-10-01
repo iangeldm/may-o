@@ -1,6 +1,8 @@
 "use client"
 
-import { useActionState } from "react"
+import { useActionState, useSyncExternalStore } from "react"
+import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
+import { useTheme } from "next-themes"
 import { Field } from "@/components/form/field"
 import { FormMessage } from "@/components/form/form-message"
 import { SubmitButton } from "@/components/form/submit-button"
@@ -10,7 +12,15 @@ import { signOut } from "../../actions/sign-out"
 import { updateName } from "../../actions/update-name"
 import { updateUsername } from "../../actions/update-username"
 import { TabSection } from "./tab-section"
-import { ThemeTabs } from "./theme-tabs"
+
+const THEMES = [
+  { value: "system", label: "Sistema", icon: MonitorIcon },
+  { value: "light", label: "Claro", icon: SunIcon },
+  { value: "dark", label: "Oscuro", icon: MoonIcon }
+]
+
+// El tema solo se conoce en el navegador: en el servidor no se marca ninguno.
+const subscribe = () => () => {}
 
 /** General: nombre, @usuario, correo, tema y sesión. */
 export function GeneralTab({ profile }: { profile: Profile }) {
@@ -27,7 +37,7 @@ export function GeneralTab({ profile }: { profile: Profile }) {
           <Field
             label="Nombre"
             name="fullName"
-            defaultValue={profile.fullName}
+            defaultValue={result.fields?.fullName ?? profile.fullName}
             autoComplete="name"
             maxLength={SITE.limits.account.nameMaxLength}
           />
@@ -83,5 +93,45 @@ export function GeneralTab({ profile }: { profile: Profile }) {
         </form>
       </TabSection>
     </>
+  )
+}
+
+/** Sistema, Claro u Oscuro: lo guarda next-themes en el navegador. */
+function ThemeTabs() {
+  const { theme, setTheme } = useTheme()
+  const isClient = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false
+  )
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Tema"
+      className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5"
+    >
+      {THEMES.map(({ value, label, icon: Icon }) => {
+        const active = isClient && theme === value
+
+        return (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => setTheme(value)}
+            className={`flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors ${
+              active
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Icon className="size-3.5" />
+            {label}
+          </button>
+        )
+      })}
+    </div>
   )
 }

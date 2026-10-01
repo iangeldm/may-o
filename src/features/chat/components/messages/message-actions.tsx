@@ -1,14 +1,20 @@
 "use client"
 
-import { type ComponentProps, type ReactNode, useState } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { CheckIcon, CopyIcon, TimerIcon, ZapIcon } from "lucide-react"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger
 } from "@/components/ui/tooltip"
-import { formatMs, formatSpeed } from "@/libs/ai/speed"
-import { formatCost, formatShortDate, formatTokens } from "@/libs/format"
+import { useCopy } from "@/hooks/use-copy"
+import {
+  formatCost,
+  formatMs,
+  formatShortDate,
+  formatSpeed,
+  formatTokens
+} from "@/libs/format"
 import type { ChatMessage } from "../../types"
 
 /**
@@ -71,18 +77,12 @@ export function ActionButton({
 }
 
 export function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false)
-
-  function copy() {
-    navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
+  const { copied, copy } = useCopy()
 
   return (
     <ActionButton
       label={copied ? "Copiado" : "Copiar"}
-      onClick={copy}
+      onClick={() => copy(text)}
     >
       {copied ? (
         <CheckIcon className="size-4" />

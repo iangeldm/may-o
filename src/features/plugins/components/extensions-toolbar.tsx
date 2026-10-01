@@ -2,13 +2,9 @@
 
 import { SearchIcon } from "lucide-react"
 import type { PluginFilter } from "../libs/filter-plugins"
+import type { ExtensionsKind, ExtensionsScope } from "../types"
 import { AddMenu } from "./add-menu"
 import { FiltersMenu } from "./filters-menu"
-
-/** Qué se muestra: skills, conectores (servidores MCP) o extensiones. */
-export type ExtensionsKind = "skills" | "connectors" | "extensions"
-/** Lo que ya es tuyo o lo que hay para descubrir. */
-export type ExtensionsScope = "mine" | "discover"
 
 const KINDS: { id: ExtensionsKind; label: string }[] = [
   { id: "skills", label: "Skills" },

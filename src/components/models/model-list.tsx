@@ -10,7 +10,7 @@ import {
 } from "@/components/ai-elements/model-selector"
 import { BrandLogo } from "@/components/brand-logo"
 import { ModelMark } from "@/components/models/model-mark"
-import { DEFAULT_MODEL, type ModelInfo, formatContext } from "@/libs/ai/models"
+import { DEFAULT_MODEL, type ModelInfo, modelTraits } from "@/libs/ai/models"
 import { PROVIDERS, findProvider } from "@/libs/ai/providers"
 
 // Orden de los grupos: OpenRouter gratis, de pago y luego el catálogo.
@@ -121,13 +121,7 @@ interface ModelItemProps {
 }
 
 function ModelItem({ model, selected, onSelect, note }: ModelItemProps) {
-  const traits = [
-    note ?? model.provider,
-    model.contextLength ? `${formatContext(model.contextLength)} contexto` : "",
-    model.vision ? "Ve imágenes" : "",
-    model.reasoning ? "Razona" : "",
-    model.tools ? "Usa herramientas" : ""
-  ].filter(Boolean)
+  const traits = [note ?? model.provider, ...modelTraits(model)].filter(Boolean)
 
   return (
     <ModelSelectorItem

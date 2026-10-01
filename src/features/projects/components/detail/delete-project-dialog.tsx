@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { SITE } from "@/config/site"
@@ -21,14 +20,9 @@ export function DeleteProjectDialog({
   onOpenChange
 }: DeleteProjectDialogProps) {
   const router = useRouter()
-  const [error, setError] = useState("")
-  const [deleting, setDeleting] = useState(false)
-
   async function confirm() {
-    setDeleting(true)
     const result = await deleteProject(projectId)
-    setDeleting(false)
-    if (result.error) return setError(result.error)
+    if (result.error) return result.error
     router.push(SITE.routes.projects)
   }
 
@@ -39,8 +33,6 @@ export function DeleteProjectDialog({
       title="¿Eliminar proyecto?"
       confirmLabel="Eliminar"
       onConfirm={confirm}
-      busy={deleting}
-      error={error}
     >
       “{name}”, sus documentos y su memoria se borrarán para siempre. Sus
       conversaciones se conservan fuera del proyecto.

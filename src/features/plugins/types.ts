@@ -1,6 +1,18 @@
 import type { Manifest } from "./libs/manifest"
 
 /** "draft" = privado: solo su autor lo ve y lo usa. */
+/** Qué se muestra: skills, conectores (servidores MCP) o extensiones. */
+export type ExtensionsKind = "skills" | "connectors" | "extensions"
+
+/** Lo que ya es tuyo o lo que hay para descubrir. */
+export type ExtensionsScope = "mine" | "discover"
+
+/** Lo que trae la vuelta de iniciar sesión en un conector (OAuth). */
+export interface ConnectNotice {
+  connected?: string
+  error?: string
+}
+
 export type PluginStatus = "draft" | "pending" | "published" | "rejected"
 
 export interface PluginSummary {
@@ -11,6 +23,7 @@ export interface PluginSummary {
   category: string
   icon: string
   version: string
+  /** Listo para mostrar: la marca si es oficial, "Anónimo" si no tiene. */
   authorName: string
   official: boolean
   installs: number

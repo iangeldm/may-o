@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
 import type { Json } from "@/libs/supabase/database.types"
-import type { createClient } from "@/libs/supabase/server"
+import type { Supabase } from "@/libs/supabase/server"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 import { installManifest, removeInstalled } from "../libs/install"
@@ -13,8 +13,6 @@ import { type Manifest, parseManifest } from "../libs/manifest"
 const RESERVED_SLUGS = ["new", "review", "publish"]
 // Postgres responde así cuando el slug ya existe.
 const DUPLICATE = "23505"
-
-type Supabase = Awaited<ReturnType<typeof createClient>>
 
 /**
  * Guarda una extensión propia como privada y la reinstala en la cuenta del

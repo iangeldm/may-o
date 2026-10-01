@@ -45,8 +45,8 @@ export function ReviewCard({
             </span>
           </p>
           <p className="text-xs text-muted-foreground">
-            {plugin.authorName || "Anónimo"} · {categoryLabel(plugin.category)}{" "}
-            · {plugin.slug}
+            {plugin.authorName} · {categoryLabel(plugin.category)} ·{" "}
+            {plugin.slug}
           </p>
           <p className="mt-2 text-sm leading-relaxed">{plugin.description}</p>
         </div>

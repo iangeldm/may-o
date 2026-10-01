@@ -2,7 +2,7 @@ import { speechErrorMessage, synthesize } from "@/features/voice/server"
 import { getProviderCredentials } from "@/libs/ai/server/credentials"
 import { getProfile } from "@/libs/profile"
 
-/** El id de la voz va en la URL del proveedor: solo letras, números, _ y -. */
+/** Lee un texto en voz alta con una voz de la nube (OpenAI o ElevenLabs) y devuelve el mp3. */
 export async function POST(request: Request) {
   // 1. Quién pide y qué voz.
   const profile = await getProfile()
@@ -13,6 +13,7 @@ export async function POST(request: Request) {
   const { voice, text }: { voice?: string; text?: string } =
     await request.json()
   const [provider, voiceId] = (voice ?? "").split(":")
+  // El id de la voz va en la URL del proveedor: solo letras, números, _ y -.
   if (!voiceId || !/^[A-Za-z0-9_-]+$/.test(voiceId) || !text?.trim()) {
     return new Response("Falta la voz o el texto.", { status: 400 })
   }

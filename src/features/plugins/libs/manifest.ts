@@ -2,6 +2,7 @@ import { parse as parseYaml } from "yaml"
 import { z } from "zod"
 import { SITE } from "@/config/site"
 import { COMMAND_PATTERN } from "@/libs/commands"
+import { HEADER_NAME } from "@/libs/mcp/types"
 import { CATEGORIES, ICON_NAMES } from "./catalog"
 
 /*
@@ -12,9 +13,10 @@ import { CATEGORIES, ICON_NAMES } from "./catalog"
 // Mensajes de validación en español.
 z.config(z.locales.es())
 
-const SLUG = /^[a-z0-9-]{3,40}$/
 const SEMVER = /^\d+\.\d+\.\d+$/
 const SKILL = SITE.limits.skills
+const PLUGIN = SITE.limits.plugins
+const SLUG = new RegExp(`^[a-z0-9-]{3,${PLUGIN.slugLength}}$`)
 
 const skillSchema = z.object({
   name: z.string().trim().min(2).max(SKILL.nameLength),
@@ -29,17 +31,14 @@ const skillSchema = z.object({
 
 const mcpSchema = z
   .object({
-    name: z.string().trim().min(2).max(40),
+    name: z.string().trim().min(2).max(PLUGIN.serverNameLength),
     url: z.url({
       protocol: /^https$/,
       error: "debe ser una dirección https://"
     }),
     auth: z.enum(["none", "bearer", "header", "oauth"]).default("none"),
-    headerName: z
-      .string()
-      .regex(/^[A-Za-z0-9-]{1,64}$/)
-      .optional(),
-    secretLabel: z.string().trim().max(60).optional(),
+    headerName: z.string().regex(HEADER_NAME).optional(),
+    secretLabel: z.string().trim().max(PLUGIN.secretLabelLength).optional(),
     secretUrl: z.url().optional()
   })
   .refine((server) => server.auth !== "header" || server.headerName, {
@@ -49,14 +48,16 @@ const mcpSchema = z
 
 export const manifestSchema = z
   .object({
-    name: z.string().trim().min(2).max(40),
-    slug: z.string().regex(SLUG, "de 3 a 40 minúsculas, números o guiones"),
+    name: z.string().trim().min(2).max(PLUGIN.nameLength),
+    slug: z
+      .string()
+      .regex(SLUG, `de 3 a ${PLUGIN.slugLength} minúsculas, números o guiones`),
     // YAML lee "1.0" o "1" como número: se pasa a texto para dar el error útil.
     version: z.preprocess(
       (value) => (typeof value === "number" ? String(value) : value),
       z.string().regex(SEMVER, "usa el formato 1.0.0")
     ),
-    description: z.string().trim().min(10).max(300),
+    description: z.string().trim().min(10).max(PLUGIN.descriptionLength),
     category: z.enum(CATEGORIES.map((category) => category.id)),
     icon: z.enum(ICON_NAMES).default("sparkles"),
     homepage: z.url().optional(),
@@ -79,6 +80,21 @@ export const manifestSchema = z
 
 export type Manifest = z.infer<typeof manifestSchema>
 
+/** El texto del manifiesto (YAML, o JSON si empieza con "{") como datos. */
+export function readManifestText(
+  text: string
+): { data: unknown } | { error: string } {
+  try {
+    const data = text.trim().startsWith("{")
+      ? JSON.parse(text)
+      : parseYaml(text)
+    return { data }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message.split("\n")[0] : ""
+    return { error: `No se pudo leer el formato: ${reason}` }
+  }
+}
+
 /**
  * Devuelve el manifiesto o los errores en español con su ruta
  * ("skills[0].name").
@@ -88,15 +104,10 @@ export function parseManifest(
 ): { manifest: Manifest } | { errors: string[] } {
   if (!text.trim()) return { errors: ["El manifiesto está vacío."] }
 
-  let data: unknown
-  try {
-    data = text.trim().startsWith("{") ? JSON.parse(text) : parseYaml(text)
-  } catch (error) {
-    const reason = error instanceof Error ? error.message.split("\n")[0] : ""
-    return { errors: [`No se pudo leer el formato: ${reason}`] }
-  }
+  const read = readManifestText(text)
+  if ("error" in read) return { errors: [read.error] }
 
-  const result = manifestSchema.safeParse(data)
+  const result = manifestSchema.safeParse(read.data)
   if (result.success) return { manifest: result.data }
 
   return {
@@ -118,7 +129,7 @@ function formatPath(path: PropertyKey[]): string {
     .join("")
 }
 
-export const MANIFEST_TEMPLATE = `# Tu plugin para May-O. Un plugin no ejecuta código: trae skills
+export const MANIFEST_TEMPLATE = `# Tu plugin para ${SITE.brand.name}. Un plugin no ejecuta código: trae skills
 # (instrucciones) y, si quieres, servidores MCP remotos.
 name: Mi plugin
 slug: mi-plugin
@@ -141,11 +152,3 @@ skills:
 #     secretLabel: Clave de Mi servidor
 #     secretUrl: https://ejemplo.com/claves
 `
-
-/**
- * Con token o header propio sí; con OAuth se inicia sesión después, en
- * Conectores.
- */
-export function serverNeedsKey(server: { auth: string }): boolean {
-  return server.auth === "bearer" || server.auth === "header"
-}

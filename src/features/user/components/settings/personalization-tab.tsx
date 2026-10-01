@@ -6,9 +6,10 @@ import { FormMessage } from "@/components/form/form-message"
 import { SubmitButton } from "@/components/form/submit-button"
 import { SITE } from "@/config/site"
 import { EFFORTS } from "@/libs/ai/efforts"
+import type { ModelInfo } from "@/libs/ai/models"
+import { findProvider } from "@/libs/ai/providers"
 import type { Profile } from "@/types/profile"
 import { updatePreferences } from "../../actions/update-preferences"
-import type { ModelOption } from "../../types"
 import { MemorySection } from "./memory-section"
 import { TabSection } from "./tab-section"
 
@@ -18,7 +19,7 @@ export function PersonalizationTab({
   models
 }: {
   profile: Profile
-  models: ModelOption[]
+  models: ModelInfo[]
 }) {
   const [result, formAction] = useActionState(updatePreferences, {})
 
@@ -88,7 +89,8 @@ export function PersonalizationTab({
                   key={model.id}
                   value={model.id}
                 >
-                  {model.name}
+                  {model.name} ·{" "}
+                  {findProvider(model.source)?.name ?? model.source}
                 </option>
               ))}
             </select>

@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
+import { downloadBlob } from "@/libs/download"
 import {
   type Artifact,
   artifactFileName,
@@ -38,7 +39,7 @@ export function DownloadMenu({
     try {
       const { wordDocument } = await import("../../libs/word-document")
       const file = await wordDocument(artifact.content, artifact.title)
-      saveFile(file, artifactFileName(artifact, "docx"))
+      downloadBlob(file, artifactFileName(artifact, "docx"))
     } catch {
       onError("No se pudo crear el archivo de Word. Intenta de nuevo.")
     }
@@ -71,7 +72,7 @@ export function DownloadAll({ artifacts }: { artifacts: Artifact[] }) {
     for (const artifact of artifacts) {
       zip.file(artifactFileName(artifact), artifact.content)
     }
-    saveFile(await zip.generateAsync({ type: "blob" }), "artefactos.zip")
+    downloadBlob(await zip.generateAsync({ type: "blob" }), "artefactos.zip")
   }
 
   return (
@@ -87,21 +88,12 @@ export function DownloadAll({ artifacts }: { artifacts: Artifact[] }) {
 }
 
 function saveText(artifact: Artifact) {
-  saveFile(
+  downloadBlob(
     new Blob([artifact.content], {
       type: `text/${artifact.type};charset=utf-8`
     }),
     artifactFileName(artifact)
   )
-}
-
-function saveFile(file: Blob, name: string) {
-  const url = URL.createObjectURL(file)
-  const link = document.createElement("a")
-  link.href = url
-  link.download = name
-  link.click()
-  URL.revokeObjectURL(url)
 }
 
 // Imprime la hoja en un iframe oculto sin scripts; ahí se elige "Guardar como PDF".

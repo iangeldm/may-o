@@ -3,24 +3,19 @@
 import { useEffect, useRef, useState } from "react"
 import { useChat } from "@ai-sdk/react"
 import {
+  type ChatTransport,
   DefaultChatTransport,
   type FileUIPart,
   isToolUIPart,
   lastAssistantMessageIsCompleteWithApprovalResponses
 } from "ai"
 import { SITE } from "@/config/site"
+import { BROWSER_PREFIX } from "@/libs/ai/browser/catalog"
 import type { Effort } from "@/libs/ai/efforts"
 import type { ModelInfo } from "@/libs/ai/models"
-import { buildTitle } from "../libs/messages"
+import { createBrowserTransport } from "../libs/browser-transport"
+import { NEW_CHAT_TITLE, buildTitle } from "../libs/messages"
 import type { ChatMessage, PermissionMode, QueuedMessage } from "../types"
-
-// Mientras la IA le pone nombre a una conversación nueva.
-const NEW_CHAT_TITLE = "Nueva conversación"
-
-/** Lo que agrega el modo voz a cada mensaje: `voice` (respuesta hablada) y esfuerzo bajo (más rápido). */
-function voiceRequest(reasoning: boolean) {
-  return { voice: true, effort: reasoning ? ("low" as const) : undefined }
-}
 
 interface ConversationOptions {
   chatId: string
@@ -226,18 +221,29 @@ function useChatTransport(body: Record<string, unknown>) {
 /**
  * Solo manda el último mensaje (el historial está en el servidor) y lleva el
  * `body` también al reenviar tras aprobar una herramienta, que no pasa por
- * `sendMessage`.
+ * `sendMessage`. Con un modelo del navegador, la respuesta se escribe aquí
+ * (se decide en cada envío: regenerar puede usar otro modelo).
  */
 function createChatTransport() {
   let body: Record<string, unknown> = {}
 
-  const transport = new DefaultChatTransport<ChatMessage>({
+  const server = new DefaultChatTransport<ChatMessage>({
     api: SITE.routes.api.chat,
     body: () => body,
     prepareSendMessagesRequest: ({ id, messages, trigger, body }) => ({
       body: { id, message: messages.at(-1), trigger, ...body }
     })
   })
+  const browser = createBrowserTransport(() => body)
+
+  const transport: ChatTransport<ChatMessage> = {
+    sendMessages: (options) => {
+      const { model } = { ...body, ...options.body } as { model?: string }
+      const inBrowser = String(model).startsWith(BROWSER_PREFIX)
+      return (inBrowser ? browser : server).sendMessages(options)
+    },
+    reconnectToStream: (options) => server.reconnectToStream(options)
+  }
 
   return {
     transport,
@@ -245,4 +251,9 @@ function createChatTransport() {
       body = next
     }
   }
+}
+
+/** Lo que agrega el modo voz a cada mensaje: `voice` (respuesta hablada) y esfuerzo bajo (más rápido). */
+function voiceRequest(reasoning: boolean) {
+  return { voice: true, effort: reasoning ? ("low" as const) : undefined }
 }

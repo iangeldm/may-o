@@ -4,8 +4,8 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@/components/ui/tooltip"
-import { formatMs, formatSpeed } from "@/libs/ai/speed"
-import { formatCost, formatTokens } from "@/libs/format"
+import { formatMs, formatSpeed, formatTokens } from "@/libs/format"
+import { costLabel } from "../libs/metrics"
 import type { Phases } from "../libs/timeline"
 import type { MetricKey } from "../types"
 
@@ -155,10 +155,4 @@ function Hint({
       <TooltipContent>{hint}</TooltipContent>
     </Tooltip>
   )
-}
-
-function costLabel(cost: number | null | undefined): string {
-  if (cost === undefined) return "—"
-  if (cost === null) return "Sin precio"
-  return formatCost(cost)
 }

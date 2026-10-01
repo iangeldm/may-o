@@ -14,6 +14,7 @@ import { getChatShare } from "@/features/chat/actions/get-chat-share"
 import { shareChat } from "@/features/chat/actions/share-chat"
 import { unshareChat } from "@/features/chat/actions/unshare-chat"
 import { useActionData } from "@/hooks/use-action-data"
+import { useCopy } from "@/hooks/use-copy"
 
 /**
  * Compartir una conversación por enlace: crearlo, copiarlo o cortarlo. Se
@@ -37,7 +38,7 @@ export function ShareDialog({
   const shareId = data?.id ?? null
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const [copied, setCopied] = useState(false)
+  const { copied, copy } = useCopy()
   const link = shareId
     ? `${window.location.origin}${SITE.routes.share}/${shareId}`
     : ""
@@ -56,12 +57,6 @@ export function ShareDialog({
     setBusy(false)
     setError(result.error ?? "")
     if (!result.error) setData({ id: null })
-  }
-
-  function copy() {
-    navigator.clipboard.writeText(link)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
   }
 
   return (
@@ -98,7 +93,7 @@ export function ShareDialog({
             />
             <button
               type="button"
-              onClick={copy}
+              onClick={() => copy(link)}
               className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-foreground px-3 text-sm font-medium text-background transition hover:opacity-85"
             >
               {copied ? (

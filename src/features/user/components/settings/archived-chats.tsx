@@ -100,11 +100,8 @@ export function ArchivedChats() {
         onOpenChange={(open) => !open && setDeleting(undefined)}
         title="¿Eliminar conversación?"
         confirmLabel="Eliminar"
-        busy={busyId !== null}
         onConfirm={async () => {
-          if (!deleting) return
-          await run(deleting.id, () => deleteChat(deleting.id))
-          setDeleting(undefined)
+          if (deleting) await run(deleting.id, () => deleteChat(deleting.id))
         }}
       >
         “{deleting?.title}” y sus archivos se borrarán para siempre.

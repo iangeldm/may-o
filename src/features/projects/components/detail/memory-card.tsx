@@ -63,7 +63,7 @@ export function MemoryCard({
             className="w-full resize-y rounded-lg bg-sidebar px-3 py-2.5 font-mono text-xs leading-relaxed outline-none focus:bg-muted"
           />
           <p className="text-xs text-muted-foreground">
-            Déjala vacía para que May-O olvide todo lo del proyecto.
+            Déjala vacía para que {SITE.brand.name} olvide todo lo del proyecto.
           </p>
           <FormMessage result={result} />
           <div className="flex justify-end gap-2">
@@ -91,8 +91,8 @@ export function MemoryCard({
       {!editing && !memory && (
         <div className="flex items-start gap-3 rounded-xl bg-sidebar p-3 text-sm leading-relaxed text-muted-foreground">
           <BrainIcon className="mt-0.5 size-4 shrink-0" />
-          Cuando converses aquí, May-O anotará decisiones, datos y pendientes
-          para tenerlos presentes en todos los chats del proyecto.
+          Cuando converses aquí, {SITE.brand.name} anotará decisiones, datos y
+          pendientes para tenerlos presentes en todos los chats del proyecto.
         </div>
       )}
     </PanelCard>

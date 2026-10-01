@@ -60,7 +60,7 @@ export function ChatStarter({
         onEffortChange: setEffort
       }}
       queue={NO_QUEUE}
-      needsKey={profile.providers.length === 0}
+      needsKey={profile.providers.length === 0 && model.source !== "browser"}
       onNeedKey={onNeedKey}
       onOpenSettings={onOpenSettings}
       onSend={start}

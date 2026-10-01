@@ -1,7 +1,7 @@
 import type { LanguageModelUsage } from "ai"
 import type { ChatMessage } from "../types"
 
-export interface ChatUsage {
+interface ChatUsage {
   /** Tokens de la última respuesta (el contexto que ocupa la charla). */
   used: number
   lastUsage: LanguageModelUsage | undefined

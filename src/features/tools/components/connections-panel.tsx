@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { PlusIcon } from "lucide-react"
+import { SITE } from "@/config/site"
 import type { CatalogConnector } from "@/libs/mcp/catalog"
 import { useConnectionList } from "../hooks/use-connection-list"
 import type { Connection, ToolPermission } from "../types"
@@ -30,6 +31,7 @@ interface ConnectionsPanelProps {
   connectors: CatalogConnector[]
   /** Abrir de una vez un conector o el editor con un servidor. */
   startWith?: ConnectStart
+  /** Lo que trae la vuelta de iniciar sesión en un conector (OAuth). */
   notice?: { connected?: string; error?: string }
 }
 
@@ -63,14 +65,7 @@ export function ConnectionsPanel({
   // Del catálogo: los de clave abren el editor; el resto, "Conectar".
   function choose(connector: CatalogConnector) {
     if (connector.auth !== "bearer") return setConnecting(connector)
-    setDraft({
-      ...BLANK,
-      name: connector.name,
-      url: connector.url,
-      authType: "bearer",
-      keyLabel: connector.keyLabel,
-      keyUrl: connector.keyUrl
-    })
+    setDraft(catalogDraft(connector))
   }
 
   return (
@@ -121,9 +116,9 @@ export function ConnectionsPanel({
                 : "Conecta más servicios"}
             </h2>
             <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Con MCP, May-O usa tus apps en el chat: busca, lee y actúa por ti.
-              Funciona con los modelos que usan herramientas, y lo que cambia
-              algo siempre te pide permiso.
+              Con MCP, {SITE.brand.name} usa tus apps en el chat: busca, lee y
+              actúa por ti. Funciona con los modelos que usan herramientas, y lo
+              que cambia algo siempre te pide permiso.
             </p>
           </div>
           <button
@@ -173,15 +168,17 @@ function startWithState(
   if (!connector) return { draft: null, connector: null }
   if (connector.auth !== "bearer") return { draft: null, connector }
 
+  return { draft: catalogDraft(connector), connector: null }
+}
+
+/** Un conector del catálogo que pide clave, listo para pegarla en el editor. */
+function catalogDraft(connector: CatalogConnector): ConnectionDraft {
   return {
-    draft: {
-      ...BLANK,
-      name: connector.name,
-      url: connector.url,
-      authType: "bearer",
-      keyLabel: connector.keyLabel,
-      keyUrl: connector.keyUrl
-    },
-    connector: null
+    ...BLANK,
+    name: connector.name,
+    url: connector.url,
+    authType: "bearer",
+    keyLabel: connector.keyLabel,
+    keyUrl: connector.keyUrl
   }
 }

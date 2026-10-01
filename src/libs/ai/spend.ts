@@ -119,6 +119,19 @@ export function monthStart(
   return new Date(guess - offset).toISOString()
 }
 
+/** "1 de noviembre": cuando empieza el mes siguiente (y se reinician los límites). */
+export function nextMonthLabel(
+  now = new Date(),
+  timeZone: string = SITE.site.timezone
+): string {
+  const { year, month } = zonedParts(now, timeZone)
+  const next = new Intl.DateTimeFormat(SITE.site.locale, {
+    month: "long",
+    timeZone: "UTC"
+  }).format(new Date(Date.UTC(year, month, 1)))
+  return `1 de ${next}`
+}
+
 function zonedParts(date: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,

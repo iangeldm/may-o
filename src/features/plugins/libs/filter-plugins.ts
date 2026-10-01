@@ -14,17 +14,17 @@ export interface PluginFilter {
   sort: PluginSort
 }
 
-export interface PluginSkillItem {
+interface PluginSkillItem {
   plugin: PluginSummary
   skill: PluginSummary["skills"][number]
 }
 
-export interface PluginServerItem {
+interface PluginServerItem {
   plugin: PluginSummary
   server: PluginSummary["servers"][number]
 }
 
-export interface DiscoverSections {
+interface DiscoverSections {
   /** La destacada: la oficial más instalada que la persona aún no tiene. */
   featured: PluginSummary | null
   official: PluginSummary[]

@@ -1,35 +1,31 @@
 "use client"
 
-import type { DragEvent } from "react"
 import Link from "next/link"
 import { SITE } from "@/config/site"
+import type { ChatDrag } from "../hooks/use-chat-drag"
 import type { ChatActions, ChatSummary } from "../types"
 import { ChatMenu } from "./chat-menu"
 
-/** Lo que hace arrastrable una conversación (de `useChatDrag`). */
-interface DragProps {
-  draggable: boolean
-  onDragStart: (event: DragEvent) => void
-  onDragEnd: () => void
-}
-
 interface SidebarChatRowProps {
   chat: ChatSummary
-  active: boolean
-  dragging: boolean
-  dragProps: DragProps
+  /** La conversación abierta (se resalta). */
+  activeId: string | undefined
+  /** Para arrastrarla a un proyecto (de `useChatDrag`). */
+  drag: ChatDrag
   onNavigate: () => void
   actions: ChatActions
 }
 
 export function SidebarChatRow({
   chat,
-  active,
-  dragging,
-  dragProps,
+  activeId,
+  drag,
   onNavigate,
   actions
 }: SidebarChatRowProps) {
+  const active = chat.id === activeId
+  const dragging = drag.draggedId === chat.id
+
   return (
     <li
       className={`group relative transition-opacity ${dragging ? "opacity-40" : ""}`}
@@ -37,7 +33,7 @@ export function SidebarChatRow({
       <Link
         href={`${SITE.routes.chat}/${chat.id}`}
         onClick={onNavigate}
-        {...dragProps}
+        {...drag.draggable(chat.id)}
         aria-current={active ? "page" : undefined}
         className={`block truncate rounded-lg py-2 pr-9 pl-2.5 text-sm transition-colors ${
           active

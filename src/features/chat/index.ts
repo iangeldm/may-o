@@ -6,12 +6,10 @@ export { getMessages } from "./actions/get-messages"
 export { getSharedChat } from "./actions/get-shared-chat"
 export { SharedConversation } from "./sections/shared-conversation"
 export type {
-  AnswerVersion,
-  ArchivedChat,
   ChatMessage,
   ChatSearchResult,
   PermissionMode,
   PlainChat,
   PlainMessage,
-  SharedChat
+  TurnTrigger
 } from "./types"

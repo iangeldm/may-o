@@ -48,7 +48,7 @@ export const ICON_NAMES = [
 
 export type IconName = (typeof ICON_NAMES)[number]
 
-/** "programacion" → "Programación". */
+/** "programacion" → "Ingeniería": el nombre que se ve de una categoría. */
 export function categoryLabel(id: string): string {
   return CATEGORIES.find((category) => category.id === id)?.label ?? id
 }

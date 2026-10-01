@@ -6,6 +6,7 @@ import {
   BookOpenIcon,
   ChartColumnIcon,
   DatabaseIcon,
+  ListFilterIcon,
   type LucideIcon,
   PlugIcon,
   PuzzleIcon,
@@ -18,10 +19,13 @@ import {
   DialogDescription,
   DialogTitle
 } from "@/components/ui/dialog"
+import type { ExtensionsKind } from "@/features/plugins"
+import type { ModelInfo } from "@/libs/ai/models"
 import type { Profile } from "@/types/profile"
-import type { ModelOption, SettingsTab, SettingsView } from "../../types"
+import type { SettingsTab, SettingsView } from "../../types"
 import { DataTab } from "./data-tab"
 import { GeneralTab } from "./general-tab"
+import { ModelsTab } from "./models-tab"
 import { PersonalizationTab } from "./personalization-tab"
 import { ProvidersTab } from "./providers-tab"
 import { TabLoading } from "./tab-status"
@@ -65,6 +69,12 @@ const TABS: Tab[] = [
     label: "Proveedores",
     icon: BlocksIcon,
     description: "Conecta tus claves para usar más modelos y voces."
+  },
+  {
+    value: "models",
+    label: "Modelos",
+    icon: ListFilterIcon,
+    description: "Elige qué modelos ves al escoger uno."
   },
   {
     value: "usage",
@@ -112,7 +122,9 @@ interface SettingsDialogProps {
   view: SettingsView
   onTabChange: (tab: SettingsTab | null) => void
   profile: Profile
-  models: ModelOption[]
+  /** Todos los modelos de tus claves y los que se ven al elegir en el chat. */
+  models: ModelInfo[]
+  chatModels: ModelInfo[]
   failedProviders: string[]
 }
 
@@ -122,6 +134,7 @@ export function SettingsDialog({
   onTabChange,
   profile,
   models,
+  chatModels,
   failedProviders
 }: SettingsDialogProps) {
   const { tab, scope } = view
@@ -185,7 +198,7 @@ export function SettingsDialog({
             {isMarketplace ? (
               <ExtensionsTab
                 key={scope}
-                kind={current.value as "skills" | "connectors" | "extensions"}
+                kind={current.value as ExtensionsKind}
                 onKindChange={onTabChange}
                 initialScope={scope}
               />
@@ -197,13 +210,20 @@ export function SettingsDialog({
                 {current.value === "personalization" && (
                   <PersonalizationTab
                     profile={profile}
-                    models={models}
+                    models={chatModels}
                   />
                 )}
                 {current.value === "providers" && (
                   <ProvidersTab
                     profile={profile}
                     failedProviders={failedProviders}
+                  />
+                )}
+                {current.value === "models" && (
+                  <ModelsTab
+                    profile={profile}
+                    models={models}
+                    onOpenProviders={() => onTabChange("providers")}
                   />
                 )}
                 {current.value === "usage" && <UsageTab models={models} />}

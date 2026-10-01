@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest"
 import {
   formatBytes,
   formatCost,
+  formatMs,
   formatRelativeDate,
   formatShortDate,
-  formatTokens
+  formatSpeed,
+  formatTokens,
+  plural
 } from "./format"
 
 describe("formatTokens", () => {
@@ -75,5 +78,25 @@ describe("formatShortDate", () => {
     expect(formatShortDate(new Date(2025, 0, 5).toISOString(), now)).toBe(
       "5 ene 2025"
     )
+  })
+})
+
+describe("tiempos y velocidad", () => {
+  it("muestra milisegundos y segundos", () => {
+    expect(formatMs(850)).toBe("850 ms")
+    expect(formatMs(2400)).toBe("2.4 s")
+    expect(formatMs(null)).toBe("—")
+  })
+
+  it("muestra la velocidad", () => {
+    expect(formatSpeed(42.37)).toBe("42.4 tok/s")
+  })
+})
+
+describe("plural", () => {
+  it("usa el singular solo con 1", () => {
+    expect(plural(1, "skill", "skills")).toBe("1 skill")
+    expect(plural(0, "skill", "skills")).toBe("0 skills")
+    expect(plural(3, "falló", "fallaron")).toBe("3 fallaron")
   })
 })

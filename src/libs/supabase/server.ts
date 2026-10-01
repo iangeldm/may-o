@@ -28,3 +28,6 @@ export async function createClient() {
     }
   )
 }
+
+/** El cliente de Supabase, para las funciones que lo reciben de una action. */
+export type Supabase = Awaited<ReturnType<typeof createClient>>

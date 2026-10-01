@@ -7,6 +7,53 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-09-30
+
+Auditoría de código: lo repetido vive en un solo lugar, hay menos archivos
+y todo sigue las reglas del proyecto. Casi nada cambia para quien usa la app.
+
+### Changed
+
+- **Un solo lugar para lo que estaba repetido.** Helpers de la base: `useSyncedState` (5 copias), `useCopy` (4), `downloadBlob` (3), `createSpeedMeter` (las cifras de velocidad del chat, la batalla y los modelos del navegador), `plural` (8 textos "1 X / N X"), `usesKey` y `HEADER_NAME` (6 sitios), y el tipo `Supabase`. `formatMs` y `formatSpeed` pasan a `src/libs/format.ts`, con el resto de los formatos. Helpers de las features: `AnswerFacts`, `toTranscript`, `chatArtifacts` y `TurnTrigger` (chat), `isRunning`, `costLabel` y `codeMarkdown` (batalla), `readManifestText` y el nombre del autor armado una sola vez (extensiones), y `AutoSaveSwitch` (Configuración).
+- **`PageBar`** recibe el título y la página de arriba (`parent`). Reemplaza 5 barras armadas a mano, entre ellas la de la batalla.
+- **`ConfirmDialog`** maneja solo su estado de "ocupado", su error y el cierre. Sus 6 usos ya no repiten ese código.
+- **"Mover a proyecto"** usa el mismo camino que arrastrar la conversación, así que el sidebar se actualiza al instante.
+- **Menos archivos:** se unieron 8 que solo usaba un archivo: el menú `/`, los ajustes de voz, las pestañas de tema, los archivos enviados y las tres piezas del panel de la batalla. La lógica del hilo de trabajo pasa a `chat/libs/message-blocks.ts`. `ExperimentalPhaseMessage` y `JsonLd` pasan a kebab-case, y la barra experimental decide sola si se muestra.
+- **Reglas de `AGENTS.md`:** la marca, las rutas y los límites vienen de `SITE`: el manifiesto, las instrucciones de la batalla, el throttle de la batalla y el timeout de las voces. Las actions de revisar y desinstalar extensiones, la de skills del proyecto y la de nombre siguen la plantilla. Revisar una extensión ya no carga tu perfil con todas tus claves solo para saber si eres administrador. Se corrigieron comentarios que ya no eran verdad.
+- `AGENTS.md` y `docs/arquitectura.md` explican los helpers nuevos y dónde está cada cosa.
+
+### Removed
+
+- Exports, tipos y campos que nadie usaba: las skills ya no mandan sus instrucciones al navegador, y se quitaron `normalizeCommand` y `ModelOption`.
+- Los componentes generados sin uso `ui/carousel` y `ui/progress`, y la dependencia `embla-carousel-react`.
+
+### Fixed
+
+- Si falla borrar una extensión, el error se ve dentro del cuadro de confirmación, como en los demás.
+- Si no se puede guardar tu nombre en Configuración → General, lo que escribiste ya no se borra.
+- Quitar una extensión instalada ahora avisa si algo no se pudo borrar, en vez de decir siempre "Extensión desinstalada".
+- Las skills de un proyecto revisan la lista que reciben antes de guardarla.
+
+## [0.11.0] - 2026-09-30
+
+Tus modelos, a tu manera: elige cuáles ves en el selector y usa modelos
+que corren en tu propio navegador, sin clave y sin costo.
+
+### Added
+
+- **Modelos que corren en tu navegador** (Configuración → Proveedores → En tu navegador): Qwen2.5, Llama 3.2, SmolLM2, Gemma 2 y Phi 3.5 se descargan una vez (de 0,9 a 3,7 GB, con barra de avance) y responden en tu equipo con WebGPU, sin clave, gratis y sin mandar tus mensajes a otro servicio. Aparecen en el selector en el grupo "Navegador" y se borran con un botón. Funcionan en el chat y en los proyectos: la conversación se guarda como siempre y la IA conoce tus instrucciones y las del proyecto. No usan herramientas ni archivos, el nombre del chat es el inicio de tu mensaje y no están en la Batalla. Necesitan Chrome o Edge en un computador. Nueva dependencia: `@mlc-ai/web-llm`, que se carga solo al usarlos.
+- **Elige qué modelos ves** en Configuración → Modelos (nueva sección, después de Proveedores). Cada proveedor conectado es un grupo plegable con "12 de 40 visibles", Mostrar todos / Ocultar todos, un buscador y un switch por modelo, con lo que sabe hacer cada uno. Los modelos apagados dejan de salir en el selector del chat, de los proyectos y de "Regenerar con otro modelo". Un switch decide si también se ocultan en la Batalla de modelos. Se guardan en tu cuenta. Los modelos nuevos de un proveedor aparecen encendidos, y si ocultas todos queda Automático. Las respuestas viejas de un modelo oculto siguen mostrando su nombre.
+
+### Changed
+
+- La preparación de cada respuesta (crear la conversación, guardar la pregunta, leer el historial y armar las instrucciones) vive en una sola función, `prepareTurn`, que comparten `/api/chat` y los modelos del navegador. No cambia nada para quien usa la app.
+- La lista de lo que sabe hacer cada modelo ("262K contexto · Ve imágenes · Razona") es un solo helper, `modelTraits`, para el selector y la sección Modelos.
+
+### Security
+
+- Los modelos del navegador corren en tu equipo: tus mensajes no salen hacia otro servicio de IA. La conversación se guarda en tu cuenta como siempre, con RLS, y no se puede guardar una clave para el proveedor "Navegador".
+- Los modelos ocultos se guardan en tu perfil (`hidden_models`, `hide_models_in_battle`), que ya tiene RLS: solo tú los ves y los cambias.
+
 ## [0.10.0] - 2026-09-30
 
 Control del gasto: límites mensuales en dólares, en total o por proveedor,
@@ -344,7 +391,9 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/iangelmanuel/may-o/compare/v0.11.0...v0.11.1
+[0.11.0]: https://github.com/iangelmanuel/may-o/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/iangelmanuel/may-o/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/iangelmanuel/may-o/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/iangelmanuel/may-o/compare/v0.7.0...v0.8.0

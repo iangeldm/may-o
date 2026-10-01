@@ -2,37 +2,38 @@ import type { FileUIPart, LanguageModelUsage, UIMessage } from "ai"
 import type { ChatSummary } from "@/features/shell"
 import type { Effort } from "@/libs/ai/efforts"
 import type { ModelInfo } from "@/libs/ai/models"
+import type { SpeedFacts } from "@/libs/ai/speed"
 
-/** Una respuesta anterior a la misma pregunta: al regenerar se guarda aquí. */
-export interface AnswerVersion {
-  parts: UIMessage["parts"]
-  model?: string
-  usage?: LanguageModelUsage
-  cost?: number | null
-  createdAt?: string
-  /** Cuánto tardó en empezar a escribir y en terminar (ms), medido en el servidor. */
-  firstTokenMs?: number | null
-  durationMs?: number
-  tokensPerSecond?: number | null
-}
-
-/** Mensaje del chat. Cada respuesta lleva su modelo, uso de tokens y costo. */
-export type ChatMessage = UIMessage<{
+/**
+ * Lo que se sabe de una respuesta: quién la escribió, cuándo, cuánto costó y
+ * qué tan rápido (las cifras se miden donde se escribe).
+ */
+export interface AnswerFacts extends Partial<SpeedFacts> {
   model?: string
   usage?: LanguageModelUsage
   /** En dólares; `null` si el proveedor no lo informa. */
   cost?: number | null
   /** Cuándo se escribió (ISO): la fecha corta bajo cada mensaje. */
   createdAt?: string
-  /** Cuánto tardó en empezar a escribir y en terminar (ms), medido en el servidor. */
-  firstTokenMs?: number | null
-  durationMs?: number
-  tokensPerSecond?: number | null
-  /** Las respuestas anteriores (de la más vieja a la más nueva), si se regeneró. */
-  versions?: AnswerVersion[]
-  /** Pasado el 80% del límite de gasto: el aviso que se ve bajo la respuesta. */
-  spendWarning?: string
-}>
+}
+
+/** Una respuesta anterior a la misma pregunta: al regenerar se guarda aquí. */
+export interface AnswerVersion extends AnswerFacts {
+  parts: UIMessage["parts"]
+}
+
+/** Mensaje del chat. Cada respuesta lleva su modelo, uso de tokens y costo. */
+export type ChatMessage = UIMessage<
+  AnswerFacts & {
+    /** Las respuestas anteriores (de la más vieja a la más nueva), si se regeneró. */
+    versions?: AnswerVersion[]
+    /** Pasado el 80% del límite de gasto: el aviso que se ve bajo la respuesta. */
+    spendWarning?: string
+  }
+>
+
+/** Cómo se pidió una respuesta: una pregunta nueva o regenerar la última. */
+export type TurnTrigger = "submit-message" | "regenerate-message"
 
 /**
  * Cuándo pide permiso la IA en esta conversación: "manual" sigue lo que dice

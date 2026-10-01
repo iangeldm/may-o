@@ -12,7 +12,10 @@ export async function saveProviderKey(
   _previous: ActionResult,
   formData: FormData
 ): Promise<ActionResult> {
-  const provider = availableProviders().find((item) => item.id === providerId)
+  // Los modelos del navegador no usan clave.
+  const provider = availableProviders().find(
+    (item) => item.id === providerId && item.kind !== "browser"
+  )
   if (!provider) return { error: "Ese proveedor no está disponible." }
 
   const apiKey = String(formData.get("apiKey") ?? "").trim()

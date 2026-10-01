@@ -236,13 +236,26 @@ export const SITE = {
     plugins: {
       /** Largo máximo del manifiesto (YAML o JSON). */
       manifestChars: 40_000,
+      nameLength: 40,
+      /** El slug de la dirección (/extensions/<slug>). */
+      slugLength: 40,
+      descriptionLength: 300,
+      /** Cada servidor MCP del manifiesto y el nombre de su clave. */
+      serverNameLength: 40,
+      secretLabelLength: 60,
       /** Nota del administrador al rechazar. */
       reviewNoteLength: 500
     },
     battle: {
       /** Modelos que pueden pelear a la vez (tope de seguridad). */
       maxModels: 8,
-      promptMaxLength: 8000
+      promptMaxLength: 8000,
+      /** Las instrucciones avanzadas (el prompt de competencia). */
+      instructionsMaxLength: 4000
+    },
+    /** Configuración → Modelos: cuántos modelos se pueden ocultar. */
+    models: {
+      hiddenMax: 2000
     },
     /** Límites de gasto al mes, en dólares (Configuración → Uso). */
     spend: {

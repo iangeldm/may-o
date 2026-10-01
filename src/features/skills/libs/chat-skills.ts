@@ -5,7 +5,7 @@ import { createClient } from "@/libs/supabase/server"
 import type { PromptSkill } from "./skill-prompt"
 
 /** Las skills de una respuesta: las disponibles y la pedida con "/". */
-export interface ChatSkills {
+interface ChatSkills {
   available: PromptSkill[]
   forced: PromptSkill | null
 }

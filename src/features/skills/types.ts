@@ -4,14 +4,10 @@ export interface Skill {
   name: string
   /** Cuándo usarla (la IA la lee para decidir). */
   description: string
-  instructions: string
   /** Atajo "/comando" sin la barra; `null` si no tiene. */
   command: string | null
-  /** Disponible en todas las conversaciones. */
-  enabled: boolean
   /** La extensión (plugin) de donde viene; `null` si es suelta. */
   pluginId: string | null
-  fromPlugin: boolean
 }
 
 export interface SkillCommand {

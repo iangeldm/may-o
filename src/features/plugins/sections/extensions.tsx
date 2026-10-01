@@ -9,14 +9,8 @@ import { AppShell, type ShellData } from "@/features/shell"
 import type { Skill } from "@/features/skills"
 import type { Connection, ToolPermission } from "@/features/tools"
 import type { CatalogConnector } from "@/libs/mcp/catalog"
-import {
-  type ConnectNotice,
-  ExtensionsBrowser
-} from "../components/extensions-browser"
-import type {
-  ExtensionsKind,
-  ExtensionsScope
-} from "../components/extensions-toolbar"
+import { ExtensionsBrowser } from "../components/extensions-browser"
+import type { ConnectNotice, ExtensionsKind, ExtensionsScope } from "../types"
 import type { PluginSummary } from "../types"
 
 interface ExtensionsProps {
@@ -51,9 +45,10 @@ export function Extensions({
     <AppShell data={shell}>
       {(frame) => (
         <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-          <PageBar onOpenSidebar={frame.openSidebar}>
-            <p className="truncate font-medium">Extensiones</p>
-          </PageBar>
+          <PageBar
+            onOpenSidebar={frame.openSidebar}
+            title="Extensiones"
+          />
 
           <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pt-4 pb-16 md:px-6 md:pt-8">
             <header className="flex flex-wrap items-end justify-between gap-4">
@@ -62,8 +57,8 @@ export function Extensions({
                   Extensiones
                 </h1>
                 <p className="mt-2 max-w-xl text-muted-foreground">
-                  Enséñale a May-O a trabajar a tu manera y conéctalo con tus
-                  herramientas.
+                  Enséñale a {SITE.brand.name} a trabajar a tu manera y
+                  conéctalo con tus herramientas.
                 </p>
               </div>
               {shell.profile.isAdmin && (

@@ -27,6 +27,10 @@ export interface Profile {
   defaultModel: string
   defaultEffort: Effort
   showPaidModels: boolean
+  /** Los modelos ("<proveedor>:<modelo>") que no quiere ver al elegir uno. */
+  hiddenModels: string[]
+  /** El filtro de modelos vale también en la batalla (si no, solo en chat y proyectos). */
+  hideModelsInBattle: boolean
   /** Revisa las extensiones (el rol solo se cambia por SQL). */
   isAdmin: boolean
   providers: ConnectedProvider[]

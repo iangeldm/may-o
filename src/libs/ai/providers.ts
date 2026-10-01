@@ -18,6 +18,7 @@ export type ProviderId =
   | "llamacpp"
   | "vllm"
   | "localai"
+  | "browser"
 
 /** Credenciales con la clave completa. Solo servidor. */
 export interface ProviderCredential {
@@ -29,8 +30,8 @@ export interface ProviderCredential {
 export interface Provider {
   id: ProviderId
   name: string
-  /** gateway: muchos modelos (OpenRouter) · cloud: proveedor directo · local: en tu equipo · voice: solo voces. */
-  kind: "gateway" | "cloud" | "local" | "voice"
+  /** gateway: muchos modelos (OpenRouter) · cloud: proveedor directo · local: en tu equipo · voice: solo voces · browser: en el navegador, sin clave. */
+  kind: "gateway" | "cloud" | "local" | "voice" | "browser"
   keyPlaceholder: string
   keyUrl?: string
   /** URL de su API compatible con OpenAI. */
@@ -159,6 +160,14 @@ export const PROVIDERS: Provider[] = [
     keyPlaceholder: "Opcional",
     baseUrl: "http://localhost:8080/v1",
     description: "Servidor de LocalAI."
+  },
+  {
+    id: "browser",
+    name: "Navegador",
+    kind: "browser",
+    keyPlaceholder: "",
+    baseUrl: "",
+    description: "Modelos que corren en tu equipo con WebGPU, sin clave."
   }
 ]
 

@@ -1,6 +1,7 @@
 "use client"
 
 import { PlusIcon } from "lucide-react"
+import { SITE } from "@/config/site"
 import type { PluginDraftState } from "../../hooks/use-plugin-draft"
 import { GeneralFields } from "./general-fields"
 import { ServerFields } from "./server-fields"
@@ -18,8 +19,8 @@ export function FormPanel({ editor }: { editor: PluginDraftState }) {
         <div className="px-1">
           <h2 className="font-medium">Skills</h2>
           <p className="text-sm text-muted-foreground">
-            Instrucciones que May-O sigue cuando sirven o cuando escribes su
-            comando con “/”.
+            Instrucciones que {SITE.brand.name} sigue cuando sirven o cuando
+            escribes su comando con “/”.
           </p>
         </div>
         <ul className="flex flex-col gap-3">

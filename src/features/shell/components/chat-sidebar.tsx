@@ -121,9 +121,8 @@ export function ChatSidebar({
                   <SidebarChatRow
                     key={chat.id}
                     chat={chat}
-                    active={chat.id === activeId}
-                    dragging={drag.draggedId === chat.id}
-                    dragProps={drag.draggable(chat.id)}
+                    activeId={activeId}
+                    drag={drag}
                     onNavigate={onClose}
                     actions={chatActions}
                   />
@@ -170,9 +169,8 @@ export function ChatSidebar({
                     <SidebarChatRow
                       key={chat.id}
                       chat={chat}
-                      active={chat.id === activeId}
-                      dragging={drag.draggedId === chat.id}
-                      dragProps={drag.draggable(chat.id)}
+                      activeId={activeId}
+                      drag={drag}
                       onNavigate={onClose}
                       actions={chatActions}
                     />

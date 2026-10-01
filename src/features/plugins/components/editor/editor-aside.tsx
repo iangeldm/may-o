@@ -6,6 +6,7 @@ import {
   LoaderCircleIcon
 } from "lucide-react"
 import { FormMessage } from "@/components/form/form-message"
+import { plural } from "@/libs/format"
 import { type ActionResult } from "@/types/action-result"
 import type { Manifest } from "../../libs/manifest"
 import { previewSummary } from "../../libs/to-plugin"
@@ -46,9 +47,11 @@ export function EditorAside({
         <div className="rounded-2xl bg-destructive/10 p-4 text-sm text-destructive">
           <p className="flex items-center gap-2 font-medium">
             <CircleAlertIcon className="size-4" />
-            {validation.errors.length === 1
-              ? "1 cosa por completar"
-              : `${validation.errors.length} cosas por completar`}
+            {plural(
+              validation.errors.length,
+              "cosa por completar",
+              "cosas por completar"
+            )}
           </p>
           <ul className="mt-2 flex flex-col gap-1 font-mono text-xs leading-relaxed">
             {validation.errors.slice(0, 10).map((error) => (

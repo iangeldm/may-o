@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest"
-import {
-  COMMAND_PATTERN,
-  commandQuery,
-  normalizeCommand,
-  parseCommand
-} from "@/libs/commands"
+import { COMMAND_PATTERN, commandQuery, parseCommand } from "@/libs/commands"
 
 describe("parseCommand", () => {
   it("separa el comando del resto", () => {
@@ -38,12 +33,7 @@ describe("commandQuery", () => {
   })
 })
 
-describe("normalizeCommand", () => {
-  it("quita la barra, los espacios y las mayúsculas", () => {
-    expect(normalizeCommand("  /Resumir ")).toBe("resumir")
-    expect(normalizeCommand("   ")).toBeNull()
-  })
-
+describe("COMMAND_PATTERN", () => {
   it("el patrón acepta solo comandos válidos", () => {
     expect(COMMAND_PATTERN.test("mi-comando2")).toBe(true)
     expect(COMMAND_PATTERN.test("a")).toBe(false)

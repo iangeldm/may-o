@@ -11,7 +11,6 @@ import { BrandLogo } from "@/components/brand-logo"
 import { FormMessage } from "@/components/form/form-message"
 import { SubmitButton } from "@/components/form/submit-button"
 import { StatusPill, type StatusTone } from "@/components/status-pill"
-import { Switch } from "@/components/switch"
 import { SITE } from "@/config/site"
 import {
   LOCAL_MODELS_ENABLED,
@@ -23,6 +22,8 @@ import type { ConnectedProvider, Profile } from "@/types/profile"
 import { removeProviderKey } from "../../actions/remove-provider-key"
 import { saveProviderKey } from "../../actions/save-provider-key"
 import { updateModelVisibility } from "../../actions/update-model-visibility"
+import { AutoSaveSwitch } from "./auto-save-switch"
+import { BrowserModels } from "./browser-models"
 import { TabSection } from "./tab-section"
 
 /** Proveedores: conectar cada clave (solo se muestran sus últimos 4 caracteres). */
@@ -61,7 +62,14 @@ export function ProvidersTab({
 
   return (
     <>
-      <ModelVisibility showPaidModels={profile.showPaidModels} />
+      <AutoSaveSwitch
+        title="Modelos de OpenRouter"
+        label="Mostrar también los modelos de pago"
+        hint="Usan los créditos de tu cuenta de OpenRouter. Apagado, solo ves los gratuitos."
+        name="showPaidModels"
+        defaultChecked={profile.showPaidModels}
+        action={updateModelVisibility}
+      />
 
       <TabSection
         title="En la nube"
@@ -69,6 +77,8 @@ export function ProvidersTab({
       >
         <ul className="flex flex-col gap-1">{cloud.map(renderRow)}</ul>
       </TabSection>
+
+      <BrowserModels />
 
       <TabSection
         title="Voces"
@@ -90,38 +100,6 @@ export function ProvidersTab({
         )}
       </TabSection>
     </>
-  )
-}
-
-/** Interruptor de modelos de pago: se guarda al tocarlo. */
-function ModelVisibility({ showPaidModels }: { showPaidModels: boolean }) {
-  const [result, formAction] = useActionState(updateModelVisibility, {})
-
-  return (
-    <TabSection title="Modelos de OpenRouter">
-      <form
-        action={formAction}
-        className="flex flex-col gap-3"
-      >
-        <label className="flex cursor-pointer items-center gap-4 rounded-xl bg-sidebar p-4">
-          <span className="flex flex-1 flex-col gap-0.5">
-            <span className="text-sm font-medium">
-              Mostrar también los modelos de pago
-            </span>
-            <span className="text-xs leading-relaxed text-muted-foreground">
-              Usan los créditos de tu cuenta de OpenRouter. Apagado, solo ves
-              los gratuitos.
-            </span>
-          </span>
-          <Switch
-            name="showPaidModels"
-            defaultChecked={showPaidModels}
-            onChange={(event) => event.currentTarget.form?.requestSubmit()}
-          />
-        </label>
-        <FormMessage result={result} />
-      </form>
-    </TabSection>
   )
 }
 

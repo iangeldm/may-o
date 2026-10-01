@@ -13,7 +13,10 @@ import { UserMessage } from "./user-message"
 
 interface MessageListProps {
   messages: ChatMessage[]
+  /** Todos los modelos: firman cada respuesta, aunque estén ocultos. */
   models: ModelInfo[]
+  /** Los que se ofrecen al regenerar con otro modelo (sin los ocultos). */
+  pickableModels: ModelInfo[]
   /** El modelo elegido: firma la respuesta mientras no llega la suya. */
   modelId: string
   status: ChatStatus
@@ -30,6 +33,7 @@ interface MessageListProps {
 export function MessageList({
   messages,
   models,
+  pickableModels,
   modelId,
   status,
   error,
@@ -110,7 +114,10 @@ export function MessageList({
                   isWriting={isLast && status === "streaming"}
                   regenerate={
                     isLast && !isBusy
-                      ? { models, onRegenerate: (other) => onRegenerate(other) }
+                      ? {
+                          models: pickableModels,
+                          onRegenerate: (other) => onRegenerate(other)
+                        }
                       : undefined
                   }
                   onToolApproval={view === message ? onToolApproval : undefined}

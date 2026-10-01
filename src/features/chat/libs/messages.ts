@@ -1,13 +1,16 @@
 import { isToolUIPart } from "ai"
 import { SITE } from "@/config/site"
 import { messageText } from "@/libs/ai/messages"
-import type { ChatMessage } from "../types"
+import type { AnswerFacts, ChatMessage } from "../types"
+
+/** El nombre de una conversación mientras no tiene otro. */
+export const NEW_CHAT_TITLE = "Nueva conversación"
 
 /** Título de un chat: el inicio del primer mensaje. */
 export function buildTitle(message: ChatMessage | undefined): string {
   return (
     messageText(message).trim().slice(0, SITE.limits.chat.titleLength) ||
-    "Nueva conversación"
+    NEW_CHAT_TITLE
   )
 }
 
@@ -35,16 +38,33 @@ export function showVersion(message: ChatMessage, index: number): ChatMessage {
     // Otro id: sus artefactos y la lectura en voz alta no se cruzan con la actual.
     id: `${message.id}:v${index}`,
     parts: version.parts as ChatMessage["parts"],
-    metadata: {
-      model: version.model,
-      usage: version.usage,
-      cost: version.cost,
-      createdAt: version.createdAt,
-      firstTokenMs: version.firstTokenMs,
-      durationMs: version.durationMs,
-      tokensPerSecond: version.tokensPerSecond
-    }
+    metadata: answerFacts(version)
   }
+}
+
+/** Solo las cifras de una respuesta (sin sus versiones ni avisos). */
+export function answerFacts(facts: AnswerFacts): AnswerFacts {
+  return {
+    model: facts.model,
+    usage: facts.usage,
+    cost: facts.cost,
+    createdAt: facts.createdAt,
+    firstTokenMs: facts.firstTokenMs,
+    durationMs: facts.durationMs,
+    tokensPerSecond: facts.tokensPerSecond
+  }
+}
+
+/** La charla en texto (la leen las memorias y los modelos del navegador). */
+export function toTranscript(
+  messages: ChatMessage[]
+): { role: "user" | "assistant"; text: string }[] {
+  return messages
+    .filter((item) => item.role === "user" || item.role === "assistant")
+    .map((item) => ({
+      role: item.role as "user" | "assistant",
+      text: messageText(item)
+    }))
 }
 
 /**

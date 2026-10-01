@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ExperimentalPhaseMessage } from "@/components/ExperimentalPhaseMessage"
+import { ExperimentalPhaseMessage } from "@/components/experimental-phase-message"
 import { SITE } from "@/config/site"
 import { NAV_LINKS } from "../libs/content"
 import { ChatCta } from "./chat-cta"
@@ -8,7 +8,7 @@ import { ChatCta } from "./chat-cta"
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-50 bg-background">
-      {SITE.brand.phase === "experimental" && <ExperimentalPhaseMessage />}
+      <ExperimentalPhaseMessage />
 
       <nav
         aria-label="Principal"

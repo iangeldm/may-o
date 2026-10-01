@@ -20,9 +20,3 @@ export function commandQuery(text: string): string | null {
   const match = /^\/([a-z0-9-]*)$/.exec(text)
   return match ? match[1] : null
 }
-
-/** "  /Resumir " → "resumir" (lo que se guarda); `null` si queda vacío. */
-export function normalizeCommand(value: string): string | null {
-  const command = value.trim().replace(/^\//, "").toLowerCase()
-  return command || null
-}

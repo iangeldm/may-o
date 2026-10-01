@@ -10,9 +10,10 @@ import {
   DialogDescription,
   DialogTitle
 } from "@/components/ui/dialog"
+import { SITE } from "@/config/site"
+import { usesKey } from "@/libs/mcp/types"
 import { type ActionResult } from "@/types/action-result"
 import { installPlugin } from "../actions/install-plugin"
-import { serverNeedsKey } from "../libs/manifest"
 import type { PluginDetail } from "../types"
 import { contentsLabel } from "./plugin-card"
 
@@ -31,9 +32,7 @@ export function InstallDialog({
 }) {
   const [result, setResult] = useState<ActionResult>({})
   const [installing, setInstalling] = useState(false)
-  const needsKey = plugin.manifest.mcp.filter((server) =>
-    serverNeedsKey(server)
-  )
+  const needsKey = plugin.manifest.mcp.filter((server) => usesKey(server.auth))
   const updating = plugin.installed
 
   async function install(event: FormEvent<HTMLFormElement>) {
@@ -102,7 +101,8 @@ export function InstallDialog({
                 </label>
               ))}
               <p className="text-xs text-muted-foreground">
-                Las claves se guardan en tu cuenta y solo el servidor de May-O
+                Las claves se guardan en tu cuenta y solo el servidor de{" "}
+                {SITE.brand.name}
                 las usa.
               </p>
             </div>

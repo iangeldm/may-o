@@ -11,7 +11,8 @@ import {
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { StatusPill } from "@/components/status-pill"
 import { Switch } from "@/components/switch"
-import { formatRelativeDate } from "@/libs/format"
+import { SITE } from "@/config/site"
+import { formatRelativeDate, plural } from "@/libs/format"
 import { reconnectConnection } from "../actions/reconnect-connection"
 import { connectionStatus } from "../libs/connection-status"
 import type { ApprovalMode, Connection } from "../types"
@@ -45,12 +46,6 @@ export function ConnectionRow({
 
   async function toggle(enabled: boolean) {
     setError((await onToggle(enabled)) ?? "")
-  }
-
-  async function remove() {
-    const failure = await onDelete()
-    if (failure) return setError(failure)
-    setConfirming(false)
   }
 
   return (
@@ -118,7 +113,7 @@ export function ConnectionRow({
         </div>
       </div>
 
-      {error && !confirming && (
+      {error && (
         <p className="px-4 pb-3 pl-11 text-xs text-destructive">{error}</p>
       )}
 
@@ -131,17 +126,13 @@ export function ConnectionRow({
 
       <ConfirmDialog
         open={confirming}
-        onOpenChange={(isOpen) => {
-          setError("")
-          setConfirming(isOpen)
-        }}
+        onOpenChange={setConfirming}
         title="¿Eliminar conexión?"
         confirmLabel="Eliminar"
-        onConfirm={remove}
-        error={error}
+        onConfirm={onDelete}
       >
-        “{connection.name}” y su clave se borrarán. May-O dejará de usar sus
-        herramientas.
+        “{connection.name}” y su clave se borrarán. {SITE.brand.name} dejará de
+        usar sus herramientas.
       </ConfirmDialog>
     </li>
   )
@@ -152,7 +143,7 @@ function StatusLine({ connection }: { connection: Connection }) {
   const status = connectionStatus(connection)
   const count = connection.tools.length
 
-  let detail = count === 1 ? "1 herramienta" : `${count} herramientas`
+  let detail = plural(count, "herramienta", "herramientas")
   if (connection.checkedAt) {
     detail += ` · probada ${formatRelativeDate(connection.checkedAt)}`
   }

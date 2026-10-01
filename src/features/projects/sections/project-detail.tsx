@@ -1,7 +1,5 @@
 "use client"
 
-import Link from "next/link"
-import { ChevronRightIcon } from "lucide-react"
 import { PageBar } from "@/components/page-bar"
 import { SITE } from "@/config/site"
 import { ChatStarter } from "@/features/chat"
@@ -36,16 +34,11 @@ export function ProjectDetail({
     <AppShell data={shell}>
       {(frame) => (
         <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-          <PageBar onOpenSidebar={frame.openSidebar}>
-            <Link
-              href={SITE.routes.projects}
-              className="shrink-0 rounded-md px-1.5 py-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              Proyectos
-            </Link>
-            <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
-            <p className="truncate px-1.5 font-medium">{project.name}</p>
-          </PageBar>
+          <PageBar
+            onOpenSidebar={frame.openSidebar}
+            title={project.name}
+            parent={{ href: SITE.routes.projects, label: "Proyectos" }}
+          />
 
           <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 pt-4 pb-12 md:px-6 md:pt-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <div className="flex min-w-0 flex-col gap-6">
@@ -53,7 +46,7 @@ export function ProjectDetail({
               <ChatStarter
                 projectId={project.id}
                 profile={shell.profile}
-                models={frame.models}
+                models={frame.chatModels}
                 failedProviders={frame.failedProviders}
                 onNeedKey={() => frame.openSettings("providers")}
                 onOpenSettings={frame.openSettings}

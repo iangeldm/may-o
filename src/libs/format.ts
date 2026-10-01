@@ -16,6 +16,24 @@ export function formatCost(cost: number): string {
   return `$${cost.toFixed(2)}`
 }
 
+/** 850 → "850 ms", 2400 → "2.4 s". */
+export function formatMs(ms: number | null): string {
+  if (ms === null) return "—"
+  if (ms < 1000) return `${Math.round(ms)} ms`
+  return `${(ms / 1000).toFixed(1)} s`
+}
+
+/** 42.37 → "42.4 tok/s". */
+export function formatSpeed(tokensPerSecond: number | null): string {
+  if (tokensPerSecond === null) return "—"
+  return `${tokensPerSecond.toFixed(1)} tok/s`
+}
+
+/** (1, "skill", "skills") → "1 skill"; (3, …) → "3 skills". */
+export function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`
+}
+
 /** 900 → "900 B", 20480 → "20 KB", 3145728 → "3 MB". */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`

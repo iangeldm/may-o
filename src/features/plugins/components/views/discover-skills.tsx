@@ -33,7 +33,7 @@ export function DiscoverSkills({
           title={skill.name}
           badge={skill.command && <CommandChip command={skill.command} />}
           description={skill.description || plugin.description}
-          meta={`de ${plugin.name} · ${plugin.official ? SITE.brand.name : plugin.authorName || "Anónimo"}`}
+          meta={`de ${plugin.name} · ${plugin.authorName}`}
           status={
             plugin.installed && <StatusPill tone="success">Activa</StatusPill>
           }

@@ -1,10 +1,7 @@
 import { streamText } from "ai"
 import { SITE } from "@/config/site"
 import type { BattleMessage } from "@/features/battle-ai"
-import {
-  INSTRUCTIONS_MAX_LENGTH,
-  buildInstructions
-} from "@/features/battle-ai/server"
+import { buildInstructions } from "@/features/battle-ai/server"
 import { getModelCredential } from "@/libs/ai/server/credentials"
 import { toFriendlyError } from "@/libs/ai/server/friendly-error"
 import {
@@ -12,7 +9,7 @@ import {
   createLanguageModel
 } from "@/libs/ai/server/language-model"
 import { recordUsage } from "@/libs/ai/server/record-usage"
-import { tokensPerSecond } from "@/libs/ai/speed"
+import { createSpeedMeter } from "@/libs/ai/speed"
 import { getProfile } from "@/libs/profile"
 
 // Hasta 60 s por respuesta. Next.js exige aquí un número escrito, no `SITE`.
@@ -41,7 +38,7 @@ export async function POST(request: Request) {
   if (!text || text.length > SITE.limits.battle.promptMaxLength) {
     return new Response("Escribe un prompt más corto.", { status: 400 })
   }
-  if (custom.length > INSTRUCTIONS_MAX_LENGTH) {
+  if (custom.length > SITE.limits.battle.instructionsMaxLength) {
     return new Response("Las instrucciones son demasiado largas.", {
       status: 400
     })
@@ -56,7 +53,7 @@ export async function POST(request: Request) {
    * 3. Responder en streaming. Sin reintentos automáticos: gastarían el cupo
    * gratis y falsearían el tiempo (para eso está Reintentar en la card).
    */
-  let firstTokenAt: number | null = null
+  const speed = createSpeedMeter()
   const cost = createCostMeter(source, model)
 
   const result = streamText({
@@ -68,7 +65,7 @@ export async function POST(request: Request) {
     onChunk: ({ chunk }) => {
       const writes =
         chunk.type === "text-delta" || chunk.type === "reasoning-delta"
-      if (writes && firstTokenAt === null) firstTokenAt = Date.now()
+      if (writes) speed.wrote()
     }
   })
 
@@ -81,11 +78,8 @@ export async function POST(request: Request) {
           usage: part.totalUsage,
           cost: cost.total(part.totalUsage),
           finishReason: part.finishReason,
-          tokensPerSecond: tokensPerSecond({
-            firstTokenAt,
-            finishedAt: Date.now(),
-            outputTokens: part.totalUsage.outputTokens ?? 0
-          })
+          tokensPerSecond: speed.finish(part.totalUsage.outputTokens ?? 0)
+            .tokensPerSecond
         }
       }
     },

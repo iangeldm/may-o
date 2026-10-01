@@ -6,6 +6,7 @@ import { FormMessage } from "@/components/form/form-message"
 import { SITE } from "@/config/site"
 import { exportChats } from "@/features/chat/actions/export-chats"
 import { importChats } from "@/features/chat/actions/import-chats"
+import { downloadBlob } from "@/libs/download"
 import type { ActionResult } from "@/types/action-result"
 import {
   chatToMarkdown,
@@ -163,10 +164,8 @@ async function readExport(file: File): Promise<string> {
 
 function save(blob: Blob, extension: "json" | "zip") {
   const date = new Date().toISOString().slice(0, 10)
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement("a")
-  link.href = url
-  link.download = `${SITE.brand.name.toLowerCase()}-conversaciones-${date}.${extension}`
-  link.click()
-  URL.revokeObjectURL(url)
+  downloadBlob(
+    blob,
+    `${SITE.brand.name.toLowerCase()}-conversaciones-${date}.${extension}`
+  )
 }

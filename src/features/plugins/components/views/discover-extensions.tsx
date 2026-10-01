@@ -1,3 +1,4 @@
+import { SITE } from "@/config/site"
 import {
   type PluginFilter,
   discoverSections,
@@ -49,7 +50,7 @@ export function DiscoverExtensions({
     <div className="flex flex-col gap-10">
       {featured && <FeaturedBanner plugin={featured} />}
       {official.length > 0 && (
-        <CardSection title="De May-O">
+        <CardSection title={`De ${SITE.brand.name}`}>
           {official.map((plugin) => (
             <PluginCard
               key={plugin.id}

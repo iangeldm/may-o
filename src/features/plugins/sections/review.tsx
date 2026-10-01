@@ -1,8 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
-import { ChevronRightIcon } from "lucide-react"
 import { PageBar } from "@/components/page-bar"
 import { SITE } from "@/config/site"
 import { AppShell, type ShellData } from "@/features/shell"
@@ -22,16 +20,11 @@ export function Review({ shell, queue }: ReviewProps) {
     <AppShell data={shell}>
       {(frame) => (
         <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-          <PageBar onOpenSidebar={frame.openSidebar}>
-            <Link
-              href={SITE.routes.extensions}
-              className="shrink-0 rounded-md px-1.5 py-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              Extensiones
-            </Link>
-            <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
-            <p className="truncate px-1.5 font-medium">Revisión</p>
-          </PageBar>
+          <PageBar
+            onOpenSidebar={frame.openSidebar}
+            title="Revisión"
+            parent={{ href: SITE.routes.extensions, label: "Extensiones" }}
+          />
 
           <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pt-4 pb-12 md:px-6 md:pt-8">
             <header>

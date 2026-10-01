@@ -11,22 +11,21 @@ import {
 } from "@/components/ui/dialog"
 import { SITE } from "@/config/site"
 import { getProjectList } from "@/features/chat/actions/get-project-list"
-import { moveChatToProject } from "@/features/chat/actions/move-chat-to-project"
 import { useActionData } from "@/hooks/use-action-data"
 
 interface MoveChatDialogProps {
-  chatId: string
+  /** El proyecto donde está ahora (`null` = fuera de proyectos). */
   projectId: string | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  /** Mueve la conversación (como arrastrarla en el sidebar); devuelve el error. */
+  onMove: (projectId: string | null) => Promise<string | undefined>
+  onClose: () => void
 }
 
 /** Se monta solo al abrirlo: la lista de proyectos se pide en ese momento. */
 export function MoveChatDialog({
-  chatId,
   projectId,
-  open,
-  onOpenChange
+  onMove,
+  onClose
 }: MoveChatDialogProps) {
   const { data: projects, failed } = useActionData(getProjectList)
   const [error, setError] = useState("")
@@ -34,16 +33,16 @@ export function MoveChatDialog({
 
   async function move(target: string | null) {
     setMoving(true)
-    const result = await moveChatToProject(chatId, target)
+    const failure = await onMove(target)
     setMoving(false)
-    if (result.error) return setError(result.error)
-    onOpenChange(false)
+    if (failure) return setError(failure)
+    onClose()
   }
 
   return (
     <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
+      open
+      onOpenChange={(open) => !open && onClose()}
     >
       <DialogContent className="gap-0 rounded-2xl p-6 sm:max-w-sm">
         <DialogTitle className="font-heading text-lg font-semibold">

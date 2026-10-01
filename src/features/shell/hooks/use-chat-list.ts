@@ -1,24 +1,16 @@
 "use client"
 
-import { useState } from "react"
 import { archiveChat } from "@/features/chat/actions/archive-chat"
 import { deleteChat } from "@/features/chat/actions/delete-chat"
 import { moveChatToProject } from "@/features/chat/actions/move-chat-to-project"
 import { pinChat } from "@/features/chat/actions/pin-chat"
 import { renameChat } from "@/features/chat/actions/rename-chat"
+import { useSyncedState } from "@/hooks/use-synced-state"
 import type { ChatProject, ChatSummary } from "../types"
 
-/**
- * Toma la lista nueva del servidor sin `useEffect`. `move` y `pin` cambian la
- * lista antes de guardar y la devuelven si falla.
- */
+/** `move` y `pin` cambian la lista antes de guardar y la devuelven si falla. */
 export function useChatList(initialChats: ChatSummary[]) {
-  const [chats, setChats] = useState(initialChats)
-  const [lastInitialChats, setLastInitialChats] = useState(initialChats)
-  if (initialChats !== lastInitialChats) {
-    setLastInitialChats(initialChats)
-    setChats(initialChats)
-  }
+  const [chats, setChats] = useSyncedState(initialChats)
 
   function moveToTop(
     id: string,

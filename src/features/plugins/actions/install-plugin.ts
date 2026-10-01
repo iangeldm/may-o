@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
+import { usesKey } from "@/libs/mcp/types"
 import { NO_SESSION, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 import { installManifest, removeInstalled } from "../libs/install"
-import { manifestSchema, serverNeedsKey } from "../libs/manifest"
+import { manifestSchema } from "../libs/manifest"
 
 /**
  * Instala o actualiza (quita la versión anterior). `secrets`: la clave de cada
@@ -33,7 +34,7 @@ export async function installPlugin(
   }
   const manifest = parsed.data
   const missing = manifest.mcp.find(
-    (server) => serverNeedsKey(server) && !secrets[server.name]?.trim()
+    (server) => usesKey(server.auth) && !secrets[server.name]?.trim()
   )
   if (missing) {
     return { error: `Falta la clave de ${missing.name}.` }

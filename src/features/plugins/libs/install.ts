@@ -1,12 +1,10 @@
 import "server-only"
 import { checkConnection } from "@/libs/mcp/check-connection"
-import type { createClient } from "@/libs/supabase/server"
+import type { Supabase } from "@/libs/supabase/server"
 import type { Manifest } from "./manifest"
 
-type Supabase = Awaited<ReturnType<typeof createClient>>
-
 /** Lo que salió de instalar: avisos para mostrar (comandos repetidos, servidores caídos). */
-export interface InstallReport {
+interface InstallReport {
   warnings: string[]
 }
 
@@ -100,13 +98,16 @@ export async function installManifest(
   return { warnings }
 }
 
-/** Borra las skills, las conexiones y el registro de un plugin instalado. */
+/**
+ * Borra las skills, las conexiones y el registro de un plugin instalado.
+ * `false` si algo no se pudo borrar.
+ */
 export async function removeInstalled(
   supabase: Supabase,
   userId: string,
   pluginId: string
-): Promise<void> {
-  await Promise.all([
+): Promise<boolean> {
+  const parts = await Promise.all([
     supabase
       .from("skills")
       .delete()
@@ -118,9 +119,12 @@ export async function removeInstalled(
       .eq("user_id", userId)
       .eq("plugin_id", pluginId)
   ])
-  await supabase
+  if (parts.some((part) => part.error)) return false
+
+  const { error } = await supabase
     .from("plugin_installs")
     .delete()
     .eq("user_id", userId)
     .eq("plugin_id", pluginId)
+  return !error
 }

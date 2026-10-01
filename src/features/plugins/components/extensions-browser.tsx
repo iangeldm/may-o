@@ -11,19 +11,18 @@ import {
 } from "@/features/tools"
 import type { CatalogConnector } from "@/libs/mcp/catalog"
 import type { PluginFilter } from "../libs/filter-plugins"
-import type { PluginSummary } from "../types"
-import {
-  type ExtensionsKind,
-  type ExtensionsScope,
-  ExtensionsToolbar
-} from "./extensions-toolbar"
+import type {
+  ConnectNotice,
+  ExtensionsKind,
+  ExtensionsScope,
+  PluginSummary
+} from "../types"
+import { ExtensionsToolbar } from "./extensions-toolbar"
 import { DiscoverConnectors } from "./views/discover-connectors"
 import { DiscoverExtensions } from "./views/discover-extensions"
 import { DiscoverSkills } from "./views/discover-skills"
 import { MyExtensions } from "./views/my-extensions"
 import { MySkills } from "./views/my-skills"
-
-export type ConnectNotice = { connected?: string; error?: string }
 
 /**
  * Qué abrir en Mías → Conectores. `key` vuelve a montar el panel; se borra al

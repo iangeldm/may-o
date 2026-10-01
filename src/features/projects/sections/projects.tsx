@@ -28,9 +28,10 @@ export function Projects({
     <AppShell data={shell}>
       {(frame) => (
         <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-          <PageBar onOpenSidebar={frame.openSidebar}>
-            <p className="truncate font-medium">Proyectos</p>
-          </PageBar>
+          <PageBar
+            onOpenSidebar={frame.openSidebar}
+            title="Proyectos"
+          />
 
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 pt-4 pb-12 md:px-6 md:pt-8">
             <header className="flex flex-wrap items-end justify-between gap-4">

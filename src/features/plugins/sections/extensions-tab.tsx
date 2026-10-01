@@ -6,10 +6,7 @@ import { getConnectors } from "@/features/tools/actions/get-connectors"
 import { useActionData } from "@/hooks/use-action-data"
 import { getPlugins } from "../actions/get-plugins"
 import { ExtensionsBrowser } from "../components/extensions-browser"
-import type {
-  ExtensionsKind,
-  ExtensionsScope
-} from "../components/extensions-toolbar"
+import type { ExtensionsKind, ExtensionsScope } from "../types"
 
 /**
  * El marketplace dentro de Configuración: el mismo de la página, sin las

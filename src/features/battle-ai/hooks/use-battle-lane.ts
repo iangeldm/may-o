@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useState } from "react"
 import { type Chat, useChat } from "@ai-sdk/react"
+import { SITE } from "@/config/site"
 import { messageText } from "@/libs/ai/messages"
 import { answerWarning } from "../libs/answer-warning"
 import {
@@ -14,11 +15,6 @@ import type { BattleMessage, LaneStatus } from "../types"
 
 // Cada cuánto se refresca el cronómetro mientras el modelo responde.
 const TICK_MS = 100
-/*
- * Junta los trozos que llegan de golpe en un solo render: con varios modelos
- * escribiendo rápido, un render por trozo supera el límite de React.
- */
-const THROTTLE_MS = 50
 const EMPTY_ANSWER = "El modelo terminó sin escribir nada. Prueba otra vez."
 
 /**
@@ -32,7 +28,9 @@ export function useBattleLane(
 ) {
   const { messages, status, error } = useChat<BattleMessage>({
     chat,
-    throttle: THROTTLE_MS
+    /* Junta los trozos que llegan de golpe en un solo render: con varios
+       modelos escribiendo rápido, un render por trozo supera el límite de React. */
+    throttle: SITE.ai.streamThrottleMs
   })
   const [timeline, setTimeline] = useState<Timeline>(() =>
     startTimeline(startedAt)

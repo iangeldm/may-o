@@ -1,6 +1,8 @@
+import { SITE } from "@/config/site"
+import { usesKey } from "@/libs/mcp/types"
 import type { Json } from "@/libs/supabase/database.types"
 import type { PluginDetail, PluginStatus, PluginSummary } from "../types"
-import { type Manifest, serverNeedsKey } from "./manifest"
+import type { Manifest } from "./manifest"
 
 /** Las columnas de `plugins` que usan las actions. */
 export const PLUGIN_COLUMNS =
@@ -41,7 +43,8 @@ export function toPluginSummary(
     category: row.category,
     icon: row.icon,
     version: row.version,
-    authorName: row.official ? "May-O" : row.author_name,
+    // Listo para mostrar: las oficiales son de la marca; sin nombre, "Anónimo".
+    authorName: row.official ? SITE.brand.name : row.author_name || "Anónimo",
     official: row.official,
     installs: row.installs,
     status: row.status as PluginStatus,
@@ -57,7 +60,7 @@ export function toPluginSummary(
     servers: (manifest.mcp ?? []).map((server) => ({
       name: server.name,
       url: server.url,
-      needsKey: serverNeedsKey(server)
+      needsKey: usesKey(server.auth)
     })),
     publishedAt: row.published_at
   }

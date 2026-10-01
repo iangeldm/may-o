@@ -10,6 +10,7 @@ import {
   XIcon
 } from "lucide-react"
 import { CodeView } from "@/components/markdown"
+import { useCopy } from "@/hooks/use-copy"
 import { type Artifact, artifactPage } from "../../libs/artifacts"
 import { ARTIFACT_KINDS } from "./artifact-card"
 import { DownloadMenu } from "./download-menu"
@@ -259,18 +260,12 @@ function IconButton({
 }
 
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false)
-
-  function copy() {
-    navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
+  const { copied, copy } = useCopy()
 
   return (
     <IconButton
       label={copied ? "Copiado" : "Copiar"}
-      onClick={copy}
+      onClick={() => copy(text)}
     >
       {copied ? (
         <CheckIcon className="size-4" />

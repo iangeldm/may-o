@@ -4,6 +4,7 @@ import { type Ref, useEffect, useEffectEvent } from "react"
 import type { Chat } from "@ai-sdk/react"
 import type { ModelInfo } from "@/libs/ai/models"
 import { useBattleLane } from "../hooks/use-battle-lane"
+import { isRunning } from "../libs/metrics"
 import { estimateTokens } from "../libs/metrics"
 import type {
   BattleMessage,
@@ -49,7 +50,7 @@ export function BattleLane({
     writing && outputTokens && lane.phases.respondingMs
       ? outputTokens / (lane.phases.respondingMs / 1000)
       : null
-  const finished = lane.status !== "waiting" && lane.status !== "writing"
+  const finished = !isRunning(lane.status)
 
   const report = useEffectEvent(() =>
     onResult({

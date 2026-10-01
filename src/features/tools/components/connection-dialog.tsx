@@ -11,6 +11,7 @@ import {
   DialogTitle
 } from "@/components/ui/dialog"
 import { SITE } from "@/config/site"
+import { usesKey } from "@/libs/mcp/types"
 import { type ActionResult } from "@/types/action-result"
 import { saveConnection } from "../actions/save-connection"
 import type { ConnectionAuth } from "../types"
@@ -96,8 +97,8 @@ function ConnectionForm({
           {draft.id ? "Editar conexión" : "Nueva conexión MCP"}
         </DialogTitle>
         <DialogDescription className="mt-1 text-sm leading-relaxed">
-          Un servidor MCP le da herramientas a May-O. Solo servidores remotos
-          por https://.
+          Un servidor MCP le da herramientas a {SITE.brand.name}. Solo
+          servidores remotos por https://.
         </DialogDescription>
       </div>
 
@@ -157,7 +158,7 @@ function ConnectionForm({
           servidores que siguen el inicio de sesión del estándar MCP.
         </p>
       )}
-      {(authType === "bearer" || authType === "header") && (
+      {usesKey(authType) && (
         <Field
           label={draft.keyLabel ?? "Clave"}
           name="secret"
@@ -168,10 +169,10 @@ function ConnectionForm({
               ? `Guardada (${draft.secretHint}). Deja vacío para conservarla.`
               : "Pega la clave"
           }
-          hint="Solo el servidor de May-O la usa; nunca vuelve al navegador."
+          hint={`Solo el servidor de ${SITE.brand.name} la usa; nunca vuelve al navegador.`}
         />
       )}
-      {draft.keyUrl && (authType === "bearer" || authType === "header") && (
+      {draft.keyUrl && usesKey(authType) && (
         <a
           href={draft.keyUrl}
           target="_blank"

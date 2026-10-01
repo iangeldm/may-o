@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useSyncedState } from "@/hooks/use-synced-state"
 import { deleteProjectFile } from "../actions/delete-project-file"
 import { getProjectFiles } from "../actions/get-project-files"
 import { uploadProjectFile } from "../actions/upload-project-file"
@@ -14,14 +15,9 @@ export function useProjectFiles(
   projectId: string,
   initialFiles: ProjectFile[]
 ) {
-  const [files, setFiles] = useState(initialFiles)
-  const [lastInitialFiles, setLastInitialFiles] = useState(initialFiles)
+  const [files, setFiles] = useSyncedState(initialFiles)
   const [uploading, setUploading] = useState<string[]>([])
   const [errors, setErrors] = useState<string[]>([])
-  if (initialFiles !== lastInitialFiles) {
-    setLastInitialFiles(initialFiles)
-    setFiles(initialFiles)
-  }
 
   const reading = files.some((file) => file.status === "processing")
 
@@ -31,7 +27,7 @@ export function useProjectFiles(
       setFiles(await getProjectFiles(projectId))
     }, POLL_MS)
     return () => clearInterval(timer)
-  }, [projectId, reading])
+  }, [projectId, reading, setFiles])
 
   async function upload(selected: File[]) {
     setErrors([])

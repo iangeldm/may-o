@@ -1,27 +1,16 @@
 import { convertToModelMessages, isStepCount, streamText } from "ai"
 import { SITE } from "@/config/site"
-import type {
-  AnswerVersion,
-  ChatMessage,
-  PermissionMode
-} from "@/features/chat"
+import type { ChatMessage, PermissionMode, TurnTrigger } from "@/features/chat"
 import {
-  buildAssistantContext,
-  buildTitle,
-  createChat,
-  deleteLastAnswer,
-  getChat,
-  getMessages,
   hasContent,
+  prepareTurn,
   repairArtifactCall,
-  rewindChat,
   saveMessage,
-  uploadAttachments
+  toTranscript
 } from "@/features/chat/server"
 import { scheduleProjectMemory } from "@/features/projects/server"
 import { scheduleUserMemory } from "@/features/user/server"
 import { type Effort } from "@/libs/ai/efforts"
-import { messageText } from "@/libs/ai/messages"
 import { getModelCredential } from "@/libs/ai/server/credentials"
 import { toFriendlyError } from "@/libs/ai/server/friendly-error"
 import {
@@ -31,17 +20,17 @@ import {
 } from "@/libs/ai/server/language-model"
 import { type TranscriptLine, isMemoryTurn } from "@/libs/ai/server/memory"
 import { recordUsage } from "@/libs/ai/server/record-usage"
-import { tokensPerSecond } from "@/libs/ai/speed"
+import { createSpeedMeter } from "@/libs/ai/speed"
 import { getProfile } from "@/libs/profile"
 
 // Hasta 60 s por respuesta. Next.js exige aquí un número escrito, no `SITE`.
 export const maxDuration = 60
 
-/** Lo que manda `conversation.tsx`: solo el último mensaje (el historial está en la base de datos). */
+/** Lo que manda `use-conversation.ts`: solo el último mensaje (el historial está en la base de datos). */
 interface ChatRequest {
   id: string
   message: ChatMessage
-  trigger: "submit-message" | "regenerate-message"
+  trigger: TurnTrigger
   /** "<proveedor>:<modelo>", p. ej. "openai:gpt-5". */
   model: string
   effort?: Effort
@@ -86,62 +75,29 @@ export async function POST(request: Request) {
   const { credential, credentials, source, modelId, spendWarning } = key
 
   /*
-   * 3. La conversación (y su proyecto). El proyecto lo decide la conversación
-   * guardada; `projectId` solo cuenta al crearla.
+   * 3. La conversación, la pregunta guardada (o, al regenerar, la última
+   * respuesta borrada), el historial y las instrucciones.
    */
-  const chat = await getChat(id)
-  const chatProjectId = chat ? (chat.project?.id ?? null) : (projectId ?? null)
-  const mode = chat ? chat.permissionMode : (permissionMode ?? "manual")
-  if (!chat) {
-    const created = await createChat(
-      id,
-      buildTitle(message),
-      chatProjectId,
-      mode
-    )
-    if (!created) {
-      return new Response("No encontramos esta conversación.", { status: 404 })
-    }
-  }
-
-  /*
-   * 4. Guardar la pregunta (o, al regenerar, borrar la última respuesta). Al
-   * editarla, se borra desde ella en adelante y se guarda con sus adjuntos de
-   * siempre (el navegador solo tiene enlaces firmados que vencen).
-   */
-  let versions: AnswerVersion[] = []
-  if (trigger === "regenerate-message") {
-    versions = await deleteLastAnswer(id)
-  } else {
-    const storedFiles = edit ? await rewindChat(id, message.id) : []
-    const question = storedFiles.length
-      ? {
-          ...message,
-          parts: [
-            ...storedFiles,
-            ...message.parts.filter((part) => part.type !== "file")
-          ]
-        }
-      : message
-    await saveMessage(id, await uploadAttachments(profile.id, id, question))
-  }
-
-  // 5. Historial, instrucciones y herramientas.
-  const messages = await getMessages(id)
-
-  const { system, tools } = await buildAssistantContext({
+  const turn = await prepareTurn({
     profile,
-    chatId: id,
-    projectId: chatProjectId,
-    skillId: skillId ?? null,
-    question: messageText(messages.findLast((item) => item.role === "user")),
-    credentials,
+    id,
+    message,
+    trigger,
+    projectId,
+    permissionMode,
+    skillId,
+    edit,
+    voice,
     canUseTools: Boolean(canUseTools),
-    voice: Boolean(voice),
-    autoApprove: mode === "auto"
+    credentials
   })
+  if (!turn) {
+    return new Response("No encontramos esta conversación.", { status: 404 })
+  }
+  const { messages, system, tools, versions } = turn
+  const chatProjectId = turn.projectId
 
-  // 6. Responder en streaming.
+  // 4. Responder en streaming.
   const languageModel = createLanguageModel(credential, modelId)
   /*
    * Las memorias (la del proyecto y la de la persona) se actualizan después de
@@ -160,8 +116,7 @@ export async function POST(request: Request) {
     memories.forEach((memory) => memory.finish(transcript))
 
   // Para las cifras bajo la respuesta: cuándo empezó a escribir y la velocidad.
-  const startedAt = Date.now()
-  let firstTokenAt: number | null = null
+  const speed = createSpeedMeter()
 
   const result = streamText({
     model: languageModel,
@@ -179,7 +134,7 @@ export async function POST(request: Request) {
         chunk.type === "text-delta" ||
         chunk.type === "reasoning-delta" ||
         chunk.type === "tool-input-delta"
-      if (writes && firstTokenAt === null) firstTokenAt = Date.now()
+      if (writes) speed.wrote()
     }
   })
 
@@ -200,17 +155,10 @@ export async function POST(request: Request) {
       }
       if (part.type === "finish-step") cost.addStep(part.providerMetadata)
       if (part.type === "finish") {
-        const finishedAt = Date.now()
         return {
           usage: part.totalUsage,
           cost: cost.total(part.totalUsage),
-          firstTokenMs: firstTokenAt === null ? null : firstTokenAt - startedAt,
-          durationMs: finishedAt - startedAt,
-          tokensPerSecond: tokensPerSecond({
-            firstTokenAt,
-            finishedAt,
-            outputTokens: part.totalUsage.outputTokens ?? 0
-          })
+          ...speed.finish(part.totalUsage.outputTokens ?? 0)
         }
       }
     },
@@ -229,14 +177,4 @@ export async function POST(request: Request) {
       return toFriendlyError(error)
     }
   })
-}
-
-/** La conversación en texto plano, para la memoria del proyecto. */
-function toTranscript(messages: ChatMessage[]) {
-  return messages
-    .filter((item) => item.role === "user" || item.role === "assistant")
-    .map((item) => ({
-      role: item.role as "user" | "assistant",
-      text: messageText(item)
-    }))
 }

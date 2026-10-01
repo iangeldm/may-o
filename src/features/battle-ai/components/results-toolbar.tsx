@@ -4,6 +4,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@/components/ui/tooltip"
+import { isRunning } from "../libs/metrics"
 import type { LaneStatus, LaneView } from "../types"
 import { LaneTabs } from "./lane-tabs"
 
@@ -22,9 +23,7 @@ export function ResultsToolbar({
   onSyncScrollChange,
   lanes
 }: ResultsToolbarProps) {
-  const finished = lanes.filter(
-    (lane) => lane.status !== "waiting" && lane.status !== "writing"
-  ).length
+  const finished = lanes.filter((lane) => !isRunning(lane.status)).length
 
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-2">

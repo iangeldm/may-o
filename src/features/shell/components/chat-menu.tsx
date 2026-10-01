@@ -39,21 +39,7 @@ export function ChatMenu({
   const [dialog, setDialog] = useState<
     "rename" | "move" | "share" | "delete" | null
   >(null)
-  const [error, setError] = useState("")
-  const [deleting, setDeleting] = useState(false)
-
-  async function remove() {
-    setDeleting(true)
-    const failure = await actions.remove(id)
-    setDeleting(false)
-    if (failure) return setError(failure)
-    setDialog(null)
-  }
-
-  function close() {
-    setError("")
-    setDialog(null)
-  }
+  const close = () => setDialog(null)
 
   return (
     <>
@@ -101,10 +87,9 @@ export function ChatMenu({
 
       {dialog === "move" && (
         <MoveChatDialog
-          chatId={id}
           projectId={chat.project?.id ?? null}
-          open
-          onOpenChange={(isOpen) => !isOpen && close()}
+          onMove={(projectId) => actions.move(id, projectId)}
+          onClose={close}
         />
       )}
 
@@ -131,9 +116,7 @@ export function ChatMenu({
         onOpenChange={(open) => !open && close()}
         title="¿Eliminar conversación?"
         confirmLabel="Eliminar"
-        onConfirm={remove}
-        busy={deleting}
-        error={error}
+        onConfirm={() => actions.remove(id)}
       >
         “{title}” y sus archivos se borrarán para siempre.
       </ConfirmDialog>

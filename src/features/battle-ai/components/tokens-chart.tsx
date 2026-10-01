@@ -1,8 +1,7 @@
 "use client"
 
 import { type PointerEvent, useEffect, useRef, useState } from "react"
-import { formatMs } from "@/libs/ai/speed"
-import { formatTokens } from "@/libs/format"
+import { formatMs, formatTokens } from "@/libs/format"
 import {
   type ChartSeries,
   type HoverItem,

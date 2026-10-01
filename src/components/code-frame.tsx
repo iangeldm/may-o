@@ -1,8 +1,9 @@
 "use client"
 
-import { type ReactNode, useState } from "react"
+import type { ReactNode } from "react"
 import { CheckIcon, CopyIcon } from "lucide-react"
 import { CodeBlock } from "streamdown"
+import { useCopy } from "@/hooks/use-copy"
 
 // El nombre que se lee arriba del bloque ("ts" → "TypeScript").
 const LANGUAGE_NAMES: Record<string, string> = {
@@ -120,18 +121,12 @@ function CopyCodeButton({
   code: string
   label?: string
 }) {
-  const [copied, setCopied] = useState(false)
-
-  function copy() {
-    navigator.clipboard.writeText(code)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
+  const { copied, copy } = useCopy()
 
   return (
     <button
       type="button"
-      onClick={copy}
+      onClick={() => copy(code)}
       aria-label={copied ? "Copiado" : label}
       title={copied ? "Copiado" : label}
       className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"

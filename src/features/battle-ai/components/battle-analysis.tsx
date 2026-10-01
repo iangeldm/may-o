@@ -1,7 +1,6 @@
 import { ModelMark } from "@/components/models/model-mark"
 import { type ModelInfo, findModel } from "@/libs/ai/models"
-import { formatMs, formatSpeed } from "@/libs/ai/speed"
-import { formatCost, formatTokens } from "@/libs/format"
+import { formatCost, formatMs, formatSpeed, formatTokens } from "@/libs/format"
 import { placements, winners } from "../libs/metrics"
 import { seriesColor } from "../libs/series"
 import type { BattleRun, LaneResult, SeriesPoint } from "../types"

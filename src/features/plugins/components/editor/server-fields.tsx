@@ -1,6 +1,8 @@
 "use client"
 
 import { PlugIcon, Trash2Icon } from "lucide-react"
+import { SITE } from "@/config/site"
+import { usesKey } from "@/libs/mcp/types"
 import type { DraftServer } from "../../libs/draft"
 import { Labeled, Segmented, TextInput } from "./inputs"
 
@@ -49,7 +51,7 @@ export function ServerFields({
             value={server.name}
             onChange={(event) => onChange({ name: event.target.value })}
             placeholder="Ej: DeepWiki"
-            maxLength={40}
+            maxLength={SITE.limits.plugins.serverNameLength}
           />
         </Labeled>
         <Labeled label="Dirección">
@@ -75,7 +77,7 @@ export function ServerFields({
         />
       </div>
 
-      {(server.auth === "bearer" || server.auth === "header") && (
+      {usesKey(server.auth) && (
         <>
           {server.auth === "header" && (
             <Labeled label="Nombre del header">
@@ -100,7 +102,7 @@ export function ServerFields({
                   onChange({ secretLabel: event.target.value })
                 }
                 placeholder="Ej: Clave de DeepL"
-                maxLength={60}
+                maxLength={SITE.limits.plugins.secretLabelLength}
               />
             </Labeled>
             <Labeled label="Dónde conseguirla (opcional)">

@@ -28,6 +28,7 @@ import {
   toolArtifact,
   withoutArtifacts
 } from "../../libs/artifacts"
+import { messageBlocks } from "../../libs/message-blocks"
 import type { ChatMessage } from "../../types"
 import { ArtifactCard } from "../artifacts/artifact-card"
 import { DownloadAll } from "../artifacts/download-menu"
@@ -38,7 +39,7 @@ import {
   MessageActions
 } from "./message-actions"
 import { RegenerateMenu } from "./regenerate-menu"
-import { ThinkingTrail, messageBlocks } from "./thinking-trail"
+import { ThinkingTrail } from "./thinking-trail"
 
 interface AssistantMessageProps {
   message: ChatMessage

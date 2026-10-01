@@ -7,7 +7,7 @@ import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({
   title: "Extensión",
-  description: "Lo que trae una extensión de May-O y su código.",
+  description: `Lo que trae una extensión de ${SITE.brand.name} y su código.`,
   noindex: true
 })
 

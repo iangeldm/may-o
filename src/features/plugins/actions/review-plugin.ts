@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
-import { getProfile } from "@/libs/profile"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
 
@@ -16,16 +15,23 @@ export async function reviewPlugin(
   decision: "published" | "rejected",
   note: string
 ): Promise<ActionResult> {
-  const profile = await getProfile()
-  if (!profile) return { error: NO_SESSION }
-  if (!profile.isAdmin) return { error: "Solo un administrador puede revisar." }
-
   const reviewNote = note.trim().slice(0, SITE.limits.plugins.reviewNoteLength)
   if (decision === "rejected" && !reviewNote) {
     return { error: "Escribe por qué lo rechazas; el autor lo verá." }
   }
 
-  const { supabase } = await getSession()
+  const { supabase, user } = await getSession()
+  if (!user) return { error: NO_SESSION }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single()
+  if (profile?.role !== "admin") {
+    return { error: "Solo un administrador puede revisar." }
+  }
+
   const now = new Date().toISOString()
   const { data, error } = await supabase
     .from("plugins")

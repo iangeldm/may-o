@@ -1,7 +1,7 @@
 import { ModelMark } from "@/components/models/model-mark"
 import { type ModelInfo } from "@/libs/ai/models"
-import { formatMs, formatSpeed } from "@/libs/ai/speed"
-import { formatCost, formatTokens } from "@/libs/format"
+import { formatMs, formatSpeed, formatTokens } from "@/libs/format"
+import { costLabel } from "../libs/metrics"
 import type { LaneResult, LaneStatus } from "../types"
 
 const STATUS: Partial<Record<LaneStatus, string>> = {
@@ -86,10 +86,4 @@ export function ResultsTable({ rows }: ResultsTableProps) {
 
 function Cell({ value }: { value: string }) {
   return <td className="py-2.5 pr-3 font-medium">{value}</td>
-}
-
-function costLabel(cost: number | null | undefined): string {
-  if (cost === undefined) return "—"
-  if (cost === null) return "Sin precio"
-  return formatCost(cost)
 }

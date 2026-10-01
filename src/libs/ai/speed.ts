@@ -16,15 +16,38 @@ export function tokensPerSecond({
   return outputTokens / (writingMs / 1000)
 }
 
-/** 850 → "850 ms", 2400 → "2.4 s". */
-export function formatMs(ms: number | null): string {
-  if (ms === null) return "—"
-  if (ms < 1000) return `${Math.round(ms)} ms`
-  return `${(ms / 1000).toFixed(1)} s`
+/** Las cifras de una respuesta, medidas donde se escribe. */
+export interface SpeedFacts {
+  /** Cuánto tardó en empezar a escribir (ms). */
+  firstTokenMs: number | null
+  durationMs: number
+  tokensPerSecond: number | null
 }
 
-/** 42.37 → "42.4 tok/s". */
-export function formatSpeed(tokensPerSecond: number | null): string {
-  if (tokensPerSecond === null) return "—"
-  return `${tokensPerSecond.toFixed(1)} tok/s`
+/**
+ * Mide una respuesta: se crea al pedirla, `wrote()` en cada trozo de texto y
+ * `finish()` al terminar. Lo usan el chat, la batalla y los modelos del
+ * navegador.
+ */
+export function createSpeedMeter() {
+  const startedAt = Date.now()
+  let firstTokenAt: number | null = null
+
+  return {
+    wrote() {
+      firstTokenAt ??= Date.now()
+    },
+    finish(outputTokens: number): SpeedFacts {
+      const finishedAt = Date.now()
+      return {
+        firstTokenMs: firstTokenAt === null ? null : firstTokenAt - startedAt,
+        durationMs: finishedAt - startedAt,
+        tokensPerSecond: tokensPerSecond({
+          firstTokenAt,
+          finishedAt,
+          outputTokens
+        })
+      }
+    }
+  }
 }

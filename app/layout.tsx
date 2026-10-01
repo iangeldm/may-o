@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import type { Metadata, Viewport } from "next"
 import { Funnel_Display, Funnel_Sans } from "next/font/google"
 import { ThemeProvider } from "next-themes"
-import { JsonLd } from "@/components/seo/JsonLd"
+import { JsonLd } from "@/components/seo/json-ld"
 import { SITE } from "@/config/site"
 import {
   buildBusinessSchema,

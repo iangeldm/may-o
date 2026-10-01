@@ -99,9 +99,8 @@ export function SidebarProject({
             <SidebarChatRow
               key={chat.id}
               chat={chat}
-              active={chat.id === activeChatId}
-              dragging={drag.draggedId === chat.id}
-              dragProps={drag.draggable(chat.id)}
+              activeId={activeChatId}
+              drag={drag}
               onNavigate={onNavigate}
               actions={chatActions}
             />

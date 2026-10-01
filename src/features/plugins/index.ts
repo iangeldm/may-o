@@ -9,7 +9,4 @@ export { getPlugins } from "./actions/get-plugins"
 export { getReviewQueue } from "./actions/get-review-queue"
 export { emptyDraft, manifestToDraft } from "./libs/draft"
 export { manifestSchema } from "./libs/manifest"
-export type {
-  ExtensionsKind,
-  ExtensionsScope
-} from "./components/extensions-toolbar"
+export type { ExtensionsKind, ExtensionsScope } from "./types"

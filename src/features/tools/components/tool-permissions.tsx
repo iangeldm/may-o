@@ -2,6 +2,8 @@
 
 import { useState } from "react"
 import { ShieldCheckIcon, XIcon } from "lucide-react"
+import { SITE } from "@/config/site"
+import { useSyncedState } from "@/hooks/use-synced-state"
 import { formatRelativeDate } from "@/libs/format"
 import { revokeToolPermission } from "../actions/revoke-tool-permission"
 import { connectionKey, toolLabel } from "../libs/tool-names"
@@ -15,13 +17,8 @@ export function ToolPermissions({
   permissions: ToolPermission[]
   connections: Connection[]
 }) {
-  const [items, setItems] = useState(permissions)
-  const [lastInitial, setLastInitial] = useState(permissions)
+  const [items, setItems] = useSyncedState(permissions)
   const [error, setError] = useState("")
-  if (permissions !== lastInitial) {
-    setLastInitial(permissions)
-    setItems(permissions)
-  }
 
   const names = connections.map((connection) => ({
     key: connectionKey(connection.name),
@@ -43,8 +40,8 @@ export function ToolPermissions({
       <div>
         <h2 className="font-heading text-base font-semibold">Permisos</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Herramientas que May-O usa sin preguntar porque respondiste “Sí,
-          siempre”. Quítalas para que vuelva a pedir permiso.
+          Herramientas que {SITE.brand.name} usa sin preguntar porque
+          respondiste “Sí, siempre”. Quítalas para que vuelva a pedir permiso.
         </p>
       </div>
 

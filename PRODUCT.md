@@ -38,6 +38,7 @@ El proyecto está en fase experimental (tiene fallos); la landing lo dice con un
 - La persona puede contarle a la IA cómo llamarla, su ocupación y más sobre ella; ve su uso (tokens y costo por modelo) y controla sus datos (archivos enviados, borrar todo).
 - Conversación por voz como una llamada, en el lugar del cuadro de texto: la persona habla (y puede interrumpir) y la IA responde en voz alta con las voces de su navegador (gratis) o, con su clave, con voces realistas de OpenAI o ElevenLabs.
 - Modelos locales solo cuando May-O corre en el equipo de la persona (`NEXT_PUBLIC_ENABLE_LOCAL_MODELS`).
+- Modelos en el navegador (WebLLM con WebGPU): se descargan una vez y responden en el equipo de la persona, sin clave y sin mandar los mensajes a otro servicio; solo en el chat y los proyectos, sin herramientas ni archivos.
 - La lista de modelos se pide en vivo a cada proveedor conectado (OpenRouter publica la de los gratuitos).
 - Se pueden adjuntar imágenes (solo en modelos que las ven) y PDF (leídos como texto con el motor gratuito `pdf-text` de OpenRouter). Sin generación de imágenes todavía.
 - Dictado por voz con el reconocimiento del navegador (Chrome/Edge); en otros navegadores el botón queda desactivado.

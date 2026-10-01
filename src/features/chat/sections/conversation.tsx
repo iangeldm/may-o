@@ -1,8 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ExperimentalPhaseMessage } from "@/components/ExperimentalPhaseMessage"
-import { SITE } from "@/config/site"
+import { ExperimentalPhaseMessage } from "@/components/experimental-phase-message"
 import type { ChatProject, Shell } from "@/features/shell"
 import { ReadAloudBar, VoiceCall, useReadAloud } from "@/features/voice"
 import type { Effort } from "@/libs/ai/efforts"
@@ -15,7 +14,7 @@ import { EmptyState } from "../components/empty-state"
 import { ConversationHeader } from "../components/header/conversation-header"
 import { MessageList } from "../components/messages/message-list"
 import { useConversation } from "../hooks/use-conversation"
-import { messageArtifacts, withoutArtifacts } from "../libs/artifacts"
+import { chatArtifacts, withoutArtifacts } from "../libs/artifacts"
 import { type PendingStart, clearPendingStart } from "../libs/pending-start"
 import { streamTitle } from "../libs/stream-title"
 import type { ChatMessage, PermissionMode } from "../types"
@@ -53,14 +52,17 @@ export function Conversation({
   onNewChat,
   initialPermissionMode
 }: ConversationProps) {
-  const { models, modelsLoading, failedProviders } = frame
+  const { models, chatModels, modelsLoading, failedProviders } = frame
   const onNeedKey = () => frame.openSettings("providers")
   const [listening, setListening] = useState(false)
   const [inCall, setInCall] = useState(false)
   const readAloud = useReadAloud()
   const [permissionMode, setMode] = useState(initialPermissionMode)
 
-  const model = models.find((item) => item.id === modelId) ?? DEFAULT_MODEL
+  // Si el modelo elegido quedó oculto en Configuración → Modelos, el automático.
+  const model = chatModels.find((item) => item.id === modelId) ?? DEFAULT_MODEL
+  // Un modelo del navegador responde sin clave.
+  const ready = hasProvider || model.source === "browser"
   const {
     messages,
     status,
@@ -80,12 +82,14 @@ export function Conversation({
     effort,
     projectId: project?.id,
     permissionMode,
-    hasProvider,
+    hasProvider: ready,
     onNeedKey,
     onFinished: (id, title) => frame.moveToTop(id, title, project),
     // El nombre llega en streaming; si falla, el inicio del primer mensaje.
     onFirstAnswer: async (fallbackTitle) => {
       const show = (title: string) => frame.showChatTitle(chatId, title)
+      // Un modelo del navegador no corre en el servidor: queda el inicio del mensaje.
+      if (model.source === "browser") return show(fallbackTitle)
       const title = await streamTitle(chatId, model.id, show)
       if (!title) show(fallbackTitle)
     }
@@ -122,7 +126,7 @@ export function Conversation({
     <ChatForm
       status={status}
       choice={{
-        models,
+        models: chatModels,
         failedProviders,
         model,
         onModelChange,
@@ -130,7 +134,7 @@ export function Conversation({
         onEffortChange
       }}
       queue={queue}
-      needsKey={!hasProvider}
+      needsKey={!ready}
       onNeedKey={onNeedKey}
       onSend={send}
       onStop={stop}
@@ -150,7 +154,7 @@ export function Conversation({
   return (
     <main className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        {SITE.brand.phase === "experimental" && <ExperimentalPhaseMessage />}
+        <ExperimentalPhaseMessage />
         <ConversationHeader
           chatId={chatId}
           frame={frame}
@@ -163,7 +167,7 @@ export function Conversation({
         {messages.length === 0 ? (
           <EmptyState
             model={model}
-            hasProvider={hasProvider}
+            hasProvider={ready}
             listening={listening}
             showOrb={!inCall}
             onNeedKey={onNeedKey}
@@ -176,6 +180,7 @@ export function Conversation({
             <MessageList
               messages={messages}
               models={models}
+              pickableModels={chatModels}
               modelId={modelId}
               status={status}
               error={error}
@@ -236,13 +241,7 @@ function useArtifactPanel(messages: ChatMessage[], isWriting: boolean) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [autoOpenedId, setAutoOpenedId] = useState<string | null>(null)
 
-  const artifacts = useMemo(
-    () =>
-      messages.flatMap((message) =>
-        message.role === "assistant" ? messageArtifacts(message) : []
-      ),
-    [messages]
-  )
+  const artifacts = useMemo(() => chatArtifacts(messages), [messages])
 
   // Se ajusta al renderizar (sin efecto), como `useChatList` con la lista nueva.
   const writing = isWriting

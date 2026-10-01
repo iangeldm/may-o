@@ -26,6 +26,14 @@ export function extractCode(markdown: string): CodeBlocks {
   return blocks
 }
 
+/** Los bloques otra vez en Markdown (html, css y js, en orden): la vista Código. */
+export function codeMarkdown(blocks: CodeBlocks): string {
+  return (["html", "css", "js"] as const)
+    .filter((language) => blocks[language])
+    .map((language) => "```" + `${language}\n${blocks[language]}` + "```")
+    .join("\n\n")
+}
+
 export function hasPreview(blocks: CodeBlocks): boolean {
   return Boolean(blocks.html.trim() || blocks.css.trim())
 }

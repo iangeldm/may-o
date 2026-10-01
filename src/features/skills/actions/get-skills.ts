@@ -3,13 +3,14 @@
 import { getSession } from "@/libs/supabase/session"
 import type { Skill } from "../types"
 
+/** Tus skills, sin sus instrucciones (las lee el servidor al responder). */
 export async function getSkills(): Promise<Skill[]> {
   const { supabase, user } = await getSession()
   if (!user) return []
 
   const { data } = await supabase
     .from("skills")
-    .select("id, name, description, instructions, command, enabled, plugin_id")
+    .select("id, name, description, command, plugin_id")
     .eq("user_id", user.id)
     .order("name")
 
@@ -17,10 +18,7 @@ export async function getSkills(): Promise<Skill[]> {
     id: row.id,
     name: row.name,
     description: row.description,
-    instructions: row.instructions,
     command: row.command,
-    enabled: row.enabled,
-    pluginId: row.plugin_id,
-    fromPlugin: row.plugin_id !== null
+    pluginId: row.plugin_id
   }))
 }

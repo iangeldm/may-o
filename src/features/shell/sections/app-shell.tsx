@@ -13,7 +13,6 @@ import {
 } from "@/features/user"
 import { useShortcut } from "@/hooks/use-shortcut"
 import type { ModelInfo } from "@/libs/ai/models"
-import { findProvider } from "@/libs/ai/providers"
 import { SHORTCUTS } from "@/libs/shortcuts"
 import { ChatSidebar } from "../components/chat-sidebar"
 import { SearchDialog } from "../components/search-dialog"
@@ -25,7 +24,12 @@ import type { ChatActions, ChatProject, ChatSummary, ShellData } from "../types"
 
 /** Lo que el marco le pasa a la pantalla de adentro. */
 export interface Shell {
+  /** Todos los modelos de tus claves: firman las respuestas, aunque estén ocultos. */
   models: ModelInfo[]
+  /** Los que se eligen en el chat y los proyectos (sin los ocultos). */
+  chatModels: ModelInfo[]
+  /** Los que se eligen en la batalla (sin los ocultos si el filtro vale ahí). */
+  battleModels: ModelInfo[]
   failedProviders: string[]
   modelsLoading: boolean
   chats: ChatSummary[]
@@ -66,7 +70,8 @@ export function AppShell({
   const { chats, moveToTop } = chatList
   const projectList = useProjectList(data.projects)
   const { projects } = projectList
-  const { models, failedProviders, loading } = useModels(profile)
+  const { models, chatModels, battleModels, failedProviders, loading } =
+    useModels(profile)
   const router = useRouter()
   const pathname = usePathname()
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -136,10 +141,8 @@ export function AppShell({
           footer={
             <UserMenu
               profile={profile}
-              models={models.map((item) => ({
-                id: item.id,
-                name: `${item.name} · ${findProvider(item.source)?.name ?? item.source}`
-              }))}
+              models={models}
+              chatModels={chatModels}
               settings={settings}
               onSettingsTabChange={(tab) => {
                 // Cambiar de sección dentro del modal conserva la vista.
@@ -153,6 +156,8 @@ export function AppShell({
 
         {children({
           models,
+          chatModels,
+          battleModels,
           failedProviders,
           modelsLoading: loading,
           chats,

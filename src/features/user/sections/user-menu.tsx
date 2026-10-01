@@ -18,14 +18,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
+import type { ModelInfo } from "@/libs/ai/models"
 import type { Profile } from "@/types/profile"
 import { signOut } from "../actions/sign-out"
 import { SettingsDialog } from "../components/settings/settings-dialog"
-import type { ModelOption, SettingsTab, SettingsView } from "../types"
+import type { SettingsTab, SettingsView } from "../types"
 
 interface UserMenuProps {
   profile: Profile
-  models: ModelOption[]
+  /** Todos los modelos de tus claves (Uso y Modelos) y los que se ven en el chat. */
+  models: ModelInfo[]
+  chatModels: ModelInfo[]
   /** Configuración: la controla el marco (se abre también desde otras partes). */
   settings: SettingsView
   onSettingsTabChange: (tab: SettingsTab | null) => void
@@ -36,6 +39,7 @@ interface UserMenuProps {
 export function UserMenu({
   profile,
   models,
+  chatModels,
   settings,
   onSettingsTabChange,
   failedProviders
@@ -105,6 +109,7 @@ export function UserMenu({
         onTabChange={onSettingsTabChange}
         profile={profile}
         models={models}
+        chatModels={chatModels}
         failedProviders={failedProviders}
       />
     </>

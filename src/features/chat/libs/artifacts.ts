@@ -48,7 +48,7 @@ export interface Artifact {
   complete: boolean
 }
 
-export type Segment =
+type Segment =
   { kind: "text"; text: string } | { kind: "artifact"; artifact: Artifact }
 
 /**
@@ -142,6 +142,13 @@ export function messageArtifacts(message: ChatMessage): Artifact[] {
       segment.kind === "artifact" ? [segment.artifact] : []
     )
   })
+}
+
+/** Todos los artefactos de la conversación, en orden (para el panel). */
+export function chatArtifacts(messages: ChatMessage[]): Artifact[] {
+  return messages.flatMap((message) =>
+    message.role === "assistant" ? messageArtifacts(message) : []
+  )
 }
 
 /** El texto sin el código de sus artefactos (para leerlo en voz alta). */

@@ -1,5 +1,6 @@
 import type { Ref } from "react"
 import { type ModelInfo, findModel } from "@/libs/ai/models"
+import { plural } from "@/libs/format"
 import { placements, winners } from "../libs/metrics"
 import { seriesColor } from "../libs/series"
 import type {
@@ -165,7 +166,7 @@ function winsOf(
 
 function RoundHeader({ run }: { run: BattleRun }) {
   const details = [
-    `${run.modelIds.length} ${run.modelIds.length === 1 ? "modelo" : "modelos"}`,
+    plural(run.modelIds.length, "modelo", "modelos"),
     run.webMode ? "Página web" : "Respuesta libre"
   ]
 

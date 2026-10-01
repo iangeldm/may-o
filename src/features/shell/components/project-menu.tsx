@@ -22,21 +22,7 @@ export function ProjectMenu({
   onDelete: () => Promise<string | undefined>
 }) {
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null)
-  const [error, setError] = useState("")
-  const [deleting, setDeleting] = useState(false)
-
-  async function remove() {
-    setDeleting(true)
-    const failure = await onDelete()
-    setDeleting(false)
-    if (failure) return setError(failure)
-    setDialog(null)
-  }
-
-  function close() {
-    setError("")
-    setDialog(null)
-  }
+  const close = () => setDialog(null)
 
   return (
     <>
@@ -80,9 +66,7 @@ export function ProjectMenu({
         onOpenChange={(open) => !open && close()}
         title="¿Eliminar proyecto?"
         confirmLabel="Eliminar"
-        onConfirm={remove}
-        busy={deleting}
-        error={error}
+        onConfirm={onDelete}
       >
         “{name}”, sus documentos y su memoria se borrarán para siempre. Sus
         conversaciones se conservan fuera del proyecto.

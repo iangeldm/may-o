@@ -37,6 +37,11 @@ export function toolLabel(
   return `${connection?.name ?? prefix} · ${rest.join(SEPARATOR)}`
 }
 
+/** Las de un conector (MCP) llevan "<conexión>__<herramienta>". */
+export function isConnectorTool(name: string): boolean {
+  return name.includes(SEPARATOR)
+}
+
 /** El prefijo con el que una conexión firma sus herramientas. */
 export function connectionKey(connectionName: string): string {
   return slug(connectionName, 20)

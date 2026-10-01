@@ -1,4 +1,5 @@
-import type { LaneResult, MetricKey } from "../types"
+import { formatCost } from "@/libs/format"
+import type { LaneResult, LaneStatus, MetricKey } from "../types"
 
 /** Tokens aproximados de un texto que aún se escribe (~4 caracteres cada uno). */
 export function estimateTokens(text: string): number {
@@ -43,4 +44,16 @@ export function placements(results: LaneResult[]): Record<string, number> {
   return Object.fromEntries(
     ranked.map((result, index) => [result.modelId, index + 1])
   )
+}
+
+/** El carril aún espera o escribe (no terminó, ni falló, ni se detuvo). */
+export function isRunning(status: LaneStatus | undefined): boolean {
+  return status === "waiting" || status === "writing"
+}
+
+/** "—" mientras no hay costo, "Sin precio" si el proveedor no lo informa. */
+export function costLabel(cost: number | null | undefined): string {
+  if (cost === undefined) return "—"
+  if (cost === null) return "Sin precio"
+  return formatCost(cost)
 }

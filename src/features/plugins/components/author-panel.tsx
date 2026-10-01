@@ -63,10 +63,8 @@ export function AuthorPanel({ plugin }: { plugin: PluginDetail }) {
   }
 
   async function remove() {
-    setBusy(true)
     const result = await deletePlugin(plugin.id)
-    setBusy(false)
-    if (result.error) return setFeedback({ text: result.error, error: true })
+    if (result.error) return result.error
     router.push(SITE.routes.extensions)
   }
 
@@ -126,7 +124,6 @@ export function AuthorPanel({ plugin }: { plugin: PluginDetail }) {
         title="¿Eliminar extensión?"
         confirmLabel="Eliminar"
         onConfirm={remove}
-        busy={busy}
       >
         “{plugin.name}” se borra con sus skills y conexiones, también de las
         cuentas que lo instalaron.

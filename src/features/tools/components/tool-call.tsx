@@ -18,7 +18,7 @@ import {
   ShieldQuestionIcon
 } from "lucide-react"
 import { allowTool } from "../actions/allow-tool"
-import { toolLabel } from "../libs/tool-names"
+import { isConnectorTool, toolLabel } from "../libs/tool-names"
 
 type ToolPart = ToolUIPart | DynamicToolUIPart
 
@@ -101,7 +101,7 @@ export function ToolStep({ part }: { part: ToolPart }) {
   const [open, setOpen] = useState(false)
   const info = describeToolCall(part)
   const name = getToolOrDynamicToolName(part)
-  const isConnector = name.includes("__")
+  const isConnector = isConnectorTool(name)
   const fact =
     name === "remember" ? (part.input as { fact?: string })?.fact : ""
 

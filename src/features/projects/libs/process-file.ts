@@ -2,13 +2,11 @@ import "server-only"
 import { extractText as extractPdfText, getDocumentProxy } from "unpdf"
 import { SITE } from "@/config/site"
 import type { ProviderCredential } from "@/libs/ai/providers"
-import type { createClient } from "@/libs/supabase/server"
+import type { Supabase } from "@/libs/supabase/server"
 import { chunkText } from "./chunk-text"
 import { embedDocuments, pickEmbedder, toVector } from "./embeddings"
 import { documentKind } from "./file-types"
 import type { DocumentKind } from "./file-types"
-
-type Supabase = Awaited<ReturnType<typeof createClient>>
 
 // Trozos que se insertan por pedido a la base de datos.
 const INSERT_BATCH = 100

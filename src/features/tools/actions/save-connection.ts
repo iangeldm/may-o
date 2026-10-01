@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
 import { LOCAL_MODELS_ENABLED } from "@/libs/ai/providers"
+import { plural } from "@/libs/format"
 import { checkConnection } from "@/libs/mcp/check-connection"
 import { startOAuth } from "@/libs/mcp/oauth"
+import { HEADER_NAME, usesKey } from "@/libs/mcp/types"
 import { checkUrl } from "@/libs/mcp/url-guard"
 import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
@@ -13,7 +15,6 @@ import type { ConnectionAuth } from "../types"
 const { perUser, nameLength } = SITE.limits.connections
 const AUTH_TYPES: ConnectionAuth[] = ["none", "bearer", "header", "oauth"]
 // Un nombre de header HTTP válido.
-const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/
 
 type ConnectionForm = ReturnType<typeof readForm>
 
@@ -91,9 +92,9 @@ export async function saveConnection(
   if ("error" in check) {
     return { warning: `Guardada, pero no respondió: ${check.error}` }
   }
-  const tools =
-    check.count === 1 ? "1 herramienta" : `${check.count} herramientas`
-  return { message: `Conectada: ${tools}.` }
+  return {
+    message: `Conectada: ${plural(check.count, "herramienta", "herramientas")}.`
+  }
 }
 
 function readForm(formData: FormData) {
@@ -125,9 +126,4 @@ function validate(form: ConnectionForm, editing: boolean): string | null {
   if (needsSecret && !form.secret) return "Pega la clave del servidor."
 
   return null
-}
-
-/** Con token o con header propio, la conexión lleva una clave. */
-function usesKey(authType: ConnectionAuth): boolean {
-  return authType === "bearer" || authType === "header"
 }

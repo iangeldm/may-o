@@ -1,18 +1,13 @@
 "use client"
 
-import { useState } from "react"
 import { deleteProject } from "@/features/projects/actions/delete-project"
 import { updateProject } from "@/features/projects/actions/update-project"
+import { useSyncedState } from "@/hooks/use-synced-state"
 import type { ChatProject } from "../types"
 
-/** Toma la lista nueva del servidor sin `useEffect`. */
+/** Los proyectos del sidebar: renombrar y borrar. */
 export function useProjectList(initialProjects: ChatProject[]) {
-  const [projects, setProjects] = useState(initialProjects)
-  const [lastInitial, setLastInitial] = useState(initialProjects)
-  if (initialProjects !== lastInitial) {
-    setLastInitial(initialProjects)
-    setProjects(initialProjects)
-  }
+  const [projects, setProjects] = useSyncedState(initialProjects)
 
   async function rename(id: string, name: string) {
     const formData = new FormData()

@@ -35,7 +35,7 @@ interface AssistantContextInput {
   autoApprove?: boolean
 }
 
-export interface AssistantContext {
+interface AssistantContext {
   system: string
   /** `undefined` si el modelo no usa herramientas o no hay ninguna. */
   tools: ToolSet | undefined

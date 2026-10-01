@@ -9,7 +9,7 @@ import { formatShortDate } from "@/libs/format"
 import { ArtifactPanel } from "../components/artifacts/artifact-panel"
 import { AssistantMessage } from "../components/messages/assistant-message"
 import { UserMessage } from "../components/messages/user-message"
-import { messageArtifacts } from "../libs/artifacts"
+import { chatArtifacts } from "../libs/artifacts"
 import type { SharedChat } from "../types"
 
 // Sin la lista de modelos (no hay sesión): el nombre sale del id guardado.
@@ -21,13 +21,7 @@ const KNOWN_MODELS = [DEFAULT_MODEL]
  */
 export function SharedConversation({ chat }: { chat: SharedChat }) {
   const [openId, setOpenId] = useState<string | null>(null)
-  const artifacts = useMemo(
-    () =>
-      chat.messages.flatMap((message) =>
-        message.role === "assistant" ? messageArtifacts(message) : []
-      ),
-    [chat.messages]
-  )
+  const artifacts = useMemo(() => chatArtifacts(chat.messages), [chat.messages])
   const open = artifacts.find((artifact) => artifact.id === openId)
 
   return (

@@ -12,6 +12,7 @@ import {
   DialogTitle
 } from "@/components/ui/dialog"
 import { messageText } from "@/libs/ai/messages"
+import { downloadBlob } from "@/libs/download"
 import type { ChatMessage } from "../../types"
 import { ActionButton, CopyButton, MessageActions } from "./message-actions"
 
@@ -169,12 +170,7 @@ function FileCard({ file }: { file: FileUIPart }) {
       // El enlace es de otro dominio (Storage): se baja y se guarda desde aquí.
       const response = await fetch(file.url)
       if (!response.ok) throw new Error()
-      const url = URL.createObjectURL(await response.blob())
-      const link = document.createElement("a")
-      link.href = url
-      link.download = name
-      link.click()
-      URL.revokeObjectURL(url)
+      downloadBlob(await response.blob(), name)
       setOpen(false)
     } catch {
       setError("No se pudo descargar. Recarga la página e intenta de nuevo.")

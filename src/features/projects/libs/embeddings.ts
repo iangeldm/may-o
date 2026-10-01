@@ -14,7 +14,7 @@ import type { ProviderCredential } from "@/libs/ai/providers"
 const DIMENSIONS = SITE.ai.embeddingDimensions
 
 /** El modelo elegido y cómo pedirle vectores de documento o de pregunta. */
-export interface Embedder {
+interface Embedder {
   /** Se guarda con cada trozo: solo se comparan vectores del mismo modelo. */
   id: string
   model: EmbeddingModel

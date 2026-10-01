@@ -1,11 +1,5 @@
 "use client"
 
-import {
-  type DynamicToolUIPart,
-  type FileUIPart,
-  type ToolUIPart,
-  isToolUIPart
-} from "ai"
 import { FileTextIcon, ImageIcon, PaperclipIcon } from "lucide-react"
 import {
   ChainOfThought,
@@ -14,74 +8,8 @@ import {
   ChainOfThoughtStep
 } from "@/components/ai-elements/chain-of-thought"
 import { ToolStep, describeToolCall } from "@/features/tools"
-import { isArtifactCall } from "../../libs/artifacts"
-import type { ChatMessage } from "../../types"
-
-type Part = ChatMessage["parts"][number]
-type ToolPart = ToolUIPart | DynamicToolUIPart
-
-/** Un paso del hilo: lo que pensó, una herramienta o los archivos que leyó. */
-export type TrailStep =
-  | { kind: "reasoning"; text: string }
-  | { kind: "tool"; part: ToolPart }
-  | { kind: "files"; files: FileUIPart[] }
-
-/** Lo que se dibuja de una respuesta: hilos de trabajo y las demás partes. */
-export type MessageBlock =
-  | { kind: "trail"; steps: TrailStep[] }
-  | { kind: "part"; part: Part; index: number }
-
-/**
- * Agrupa las partes seguidas de razonamiento y herramientas en un hilo. Los
- * archivos de la pregunta abren el primero (se leyeron antes que nada).
- */
-export function messageBlocks(
-  parts: Part[],
-  files: FileUIPart[]
-): MessageBlock[] {
-  const blocks: MessageBlock[] = []
-
-  parts.forEach((part, index) => {
-    // Los separadores de pasos y el texto vacío no cortan el hilo.
-    if (part.type === "step-start") return
-    if (part.type === "text" && !part.text.trim()) return
-    if (!isTrailPart(part)) {
-      blocks.push({ kind: "part", part, index })
-      return
-    }
-    const step = trailStep(part)
-    const last = blocks.at(-1)
-    if (!step) return
-    if (last?.kind === "trail") last.steps.push(step)
-    else blocks.push({ kind: "trail", steps: [step] })
-  })
-
-  if (files.length > 0) {
-    const first = blocks[0]
-    if (first?.kind === "trail") first.steps.unshift({ kind: "files", files })
-    else blocks.unshift({ kind: "trail", steps: [{ kind: "files", files }] })
-  }
-  return blocks
-}
-
-// El razonamiento y las herramientas van en el hilo; el texto, los artefactos y
-// los permisos pendientes se ven fuera.
-function isTrailPart(part: Part): boolean {
-  if (part.type === "reasoning") return true
-  return (
-    isToolUIPart(part) &&
-    !isArtifactCall(part) &&
-    part.state !== "approval-requested"
-  )
-}
-
-// Una parte del hilo como paso; `null` si no dice nada (razonamiento vacío).
-function trailStep(part: Part): TrailStep | null {
-  if (part.type === "reasoning") {
-    return part.text.trim() ? { kind: "reasoning", text: part.text } : null
-  }
-  return isToolUIPart(part) ? { kind: "tool", part } : null
-}
+import { plural } from "@/libs/format"
+import type { TrailStep } from "../../libs/message-blocks"
 
 /**
  * El hilo de trabajo de una respuesta, plegado. Mientras trabaja cuenta el paso
@@ -107,7 +35,7 @@ export function ThinkingTrail({
           !active &&
           failed > 0 && (
             <span className="text-destructive">
-              · {failed === 1 ? "1 falló" : `${failed} fallaron`}
+              · {plural(failed, "falló", "fallaron")}
             </span>
           )
         }
@@ -141,9 +69,7 @@ export function ThinkingTrail({
                 icon={<PaperclipIcon />}
               >
                 <p className="text-muted-foreground">
-                  {step.files.length === 1
-                    ? "Leyó 1 archivo"
-                    : `Leyó ${step.files.length} archivos`}
+                  Leyó {plural(step.files.length, "archivo", "archivos")}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {step.files.map((file, fileIndex) => (
@@ -212,13 +138,10 @@ function summary(steps: TrailStep[]): string {
   }
 
   const pieces = [
-    files.length > 0 &&
-      (files.length === 1 ? "leyó 1 archivo" : `leyó ${files.length} archivos`),
+    files.length > 0 && `leyó ${plural(files.length, "archivo", "archivos")}`,
     thought && "pensó",
     tools.length > 0 &&
-      (tools.length === 1
-        ? "usó 1 herramienta"
-        : `usó ${tools.length} herramientas`)
+      `usó ${plural(tools.length, "herramienta", "herramientas")}`
   ].filter((piece): piece is string => Boolean(piece))
 
   const text =

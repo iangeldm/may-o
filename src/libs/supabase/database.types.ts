@@ -301,6 +301,8 @@ export type Database = {
           default_model: string
           about: string
           full_name: string
+          hidden_models: string[]
+          hide_models_in_battle: boolean
           id: string
           memory: string
           memory_enabled: boolean
@@ -319,6 +321,8 @@ export type Database = {
           default_model?: string
           about?: string
           full_name?: string
+          hidden_models?: string[]
+          hide_models_in_battle?: boolean
           id: string
           memory?: string
           memory_enabled?: boolean
@@ -337,6 +341,8 @@ export type Database = {
           default_model?: string
           about?: string
           full_name?: string
+          hidden_models?: string[]
+          hide_models_in_battle?: boolean
           id?: string
           memory?: string
           memory_enabled?: boolean

@@ -34,6 +34,8 @@ const loadProfile = cache(async (): Promise<Profile | null> => {
     defaultModel: profile.default_model,
     defaultEffort: profile.default_effort as Effort,
     showPaidModels: profile.show_paid_models,
+    hiddenModels: profile.hidden_models,
+    hideModelsInBattle: profile.hide_models_in_battle,
     isAdmin: profile.role === "admin",
     providers: (keys ?? []).map((key) => ({
       id: key.provider as ProviderId,

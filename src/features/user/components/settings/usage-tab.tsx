@@ -3,16 +3,17 @@
 import { BrandLogo } from "@/components/brand-logo"
 import { FormMessage } from "@/components/form/form-message"
 import { useActionData } from "@/hooks/use-action-data"
+import type { ModelInfo } from "@/libs/ai/models"
 import { findProvider, parseModelId } from "@/libs/ai/providers"
 import { formatCost, formatTokens } from "@/libs/format"
 import { getUsage } from "../../actions/get-usage"
-import type { ModelOption, ModelUsage } from "../../types"
+import type { ModelUsage } from "../../types"
 import { SpendLimits } from "./spend-limits"
 import { TabSection } from "./tab-section"
 import { TabEmpty, TabLoading } from "./tab-status"
 
 /** Uso: primero el gasto del mes y sus límites; luego el uso de siempre. */
-export function UsageTab({ models }: { models: ModelOption[] }) {
+export function UsageTab({ models }: { models: ModelInfo[] }) {
   const { data: usage, failed } = useActionData(getUsage)
 
   return (
@@ -94,7 +95,7 @@ function ModelList({
   models
 }: {
   usage: ModelUsage[]
-  models: ModelOption[]
+  models: ModelInfo[]
 }) {
   const maxTokens = Math.max(
     ...usage.map((row) => row.inputTokens + row.outputTokens)

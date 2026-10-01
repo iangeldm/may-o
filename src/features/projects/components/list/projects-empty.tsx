@@ -4,6 +4,7 @@ import {
   MessagesSquareIcon,
   PlusIcon
 } from "lucide-react"
+import { SITE } from "@/config/site"
 
 const FEATURES = [
   {
@@ -19,7 +20,7 @@ const FEATURES = [
   {
     icon: BrainIcon,
     title: "Memoria propia",
-    text: "May-O recuerda decisiones y datos del proyecto."
+    text: `${SITE.brand.name} recuerda decisiones y datos del proyecto.`
   }
 ]
 

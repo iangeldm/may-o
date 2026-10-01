@@ -1,6 +1,7 @@
-import { parse as parseYaml, stringify } from "yaml"
+import { stringify } from "yaml"
+import { usesKey } from "@/libs/mcp/types"
 import type { IconName } from "./catalog"
-import type { Manifest } from "./manifest"
+import { type Manifest, readManifestText } from "./manifest"
 
 /*
  * El borrador del formulario del editor, convertible a YAML y de vuelta. Todo
@@ -123,13 +124,9 @@ export function yamlToDraft(
   text: string,
   previous: PluginDraft
 ): { draft: PluginDraft } | { error: string } {
-  let data: unknown
-  try {
-    data = text.trim().startsWith("{") ? JSON.parse(text) : parseYaml(text)
-  } catch (error) {
-    const reason = error instanceof Error ? error.message.split("\n")[0] : ""
-    return { error: `No se pudo leer el formato: ${reason}` }
-  }
+  const read = readManifestText(text)
+  if ("error" in read) return read
+  const { data } = read
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     return { error: "El manifiesto debe ser un objeto (clave: valor)." }
   }
@@ -239,11 +236,6 @@ function list(value: unknown): Record<string, unknown>[] {
 function authOf(value: unknown): DraftServer["auth"] {
   const known = ["bearer", "header", "oauth"] as const
   return known.find((auth) => auth === value) ?? "none"
-}
-
-/** Con token o header propio, el servidor lleva una clave. */
-function usesKey(auth: DraftServer["auth"]): boolean {
-  return auth === "bearer" || auth === "header"
 }
 
 function newKey(): string {

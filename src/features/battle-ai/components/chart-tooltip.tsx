@@ -1,5 +1,4 @@
-import { formatMs } from "@/libs/ai/speed"
-import { formatCost, formatTokens } from "@/libs/format"
+import { formatCost, formatMs, formatTokens } from "@/libs/format"
 import { type HoverItem, speedAt, stateAt } from "../libs/chart"
 
 export function ChartTooltip({

@@ -1,5 +1,6 @@
 "use client"
 
+import { SITE } from "@/config/site"
 import type { PluginDraftState } from "../../hooks/use-plugin-draft"
 import { CATEGORIES, ICON_NAMES } from "../../libs/catalog"
 import { PluginIcon } from "../plugin-icon"
@@ -17,20 +18,20 @@ export function GeneralFields({ editor }: { editor: PluginDraftState }) {
           value={draft.name}
           onChange={(event) => setField("name", event.target.value)}
           placeholder="Ej: Tutor de idiomas"
-          maxLength={40}
+          maxLength={SITE.limits.plugins.nameLength}
         />
       </Labeled>
 
       <Labeled
         label="Qué hace"
-        hint="Se muestra en el marketplace. De 10 a 300 caracteres."
+        hint={`Se muestra en el marketplace. De 10 a ${SITE.limits.plugins.descriptionLength} caracteres.`}
       >
         <TextArea
           value={draft.description}
           onChange={(event) => setField("description", event.target.value)}
           placeholder="Ej: Practica conversación en otro idioma y corrige tus errores."
           rows={2}
-          maxLength={300}
+          maxLength={SITE.limits.plugins.descriptionLength}
         />
       </Labeled>
 
@@ -88,7 +89,7 @@ export function GeneralFields({ editor }: { editor: PluginDraftState }) {
               onChange={(event) => setField("slug", event.target.value)}
               placeholder="tutor-de-idiomas"
               spellCheck={false}
-              maxLength={40}
+              maxLength={SITE.limits.plugins.slugLength}
             />
           </Labeled>
           <Labeled

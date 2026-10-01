@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
+import { plural } from "@/libs/format"
 import { checkConnection } from "@/libs/mcp/check-connection"
 import { NO_SESSION, getSession } from "@/libs/supabase/session"
 import type { ActionResult } from "@/types/action-result"
@@ -18,9 +19,6 @@ export async function testConnection(
 
   if ("error" in check) return { error: check.error }
   return {
-    message:
-      check.count === 1
-        ? "Responde: 1 herramienta."
-        : `Responde: ${check.count} herramientas.`
+    message: `Responde: ${plural(check.count, "herramienta", "herramientas")}.`
   }
 }

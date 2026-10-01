@@ -11,7 +11,8 @@ import {
   ALL_SCOPE,
   PAID_PROVIDERS,
   type SpendScope,
-  type SpendStatus
+  type SpendStatus,
+  nextMonthLabel
 } from "@/libs/ai/spend"
 import { formatCost } from "@/libs/format"
 import type { ActionResult } from "@/types/action-result"
@@ -53,7 +54,7 @@ export function SpendLimits() {
     })
   }
 
-  const reset = resetDate()
+  const reset = nextMonthLabel()
   const monthly = data?.statuses.find((item) => item.scope === ALL_SCOPE)
   const byProvider =
     data?.statuses.filter((item) => item.scope !== ALL_SCOPE) ?? []
@@ -269,20 +270,4 @@ function limitHint(status: SpendStatus, reset: string): string {
     return `Vas en ${percent}%: te queda ${formatCost(status.amount - status.spent)}.`
   }
   return `Vas en ${percent}%. Te avisamos al llegar a ${formatCost(status.amount * SITE.limits.spend.warnAt)}.`
-}
-
-/** "1 de noviembre": cuando empieza el mes siguiente en la zona de la app. */
-function resetDate(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: SITE.site.timezone,
-    year: "numeric",
-    month: "numeric"
-  }).formatToParts(now)
-  const year = Number(parts.find((part) => part.type === "year")?.value)
-  const month = Number(parts.find((part) => part.type === "month")?.value)
-  const next = new Intl.DateTimeFormat(SITE.site.locale, {
-    month: "long",
-    timeZone: "UTC"
-  }).format(new Date(Date.UTC(year, month, 1)))
-  return `1 de ${next}`
 }

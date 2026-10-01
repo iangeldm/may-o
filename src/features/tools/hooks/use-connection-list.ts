@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useSyncedState } from "@/hooks/use-synced-state"
 import { deleteConnection } from "../actions/delete-connection"
 import { setConnectionApproval } from "../actions/set-connection-approval"
 import { toggleConnection } from "../actions/toggle-connection"
@@ -11,12 +11,7 @@ import type { ApprovalMode, Connection } from "../types"
  * falla.
  */
 export function useConnectionList(initialConnections: Connection[]) {
-  const [connections, setConnections] = useState(initialConnections)
-  const [lastInitial, setLastInitial] = useState(initialConnections)
-  if (initialConnections !== lastInitial) {
-    setLastInitial(initialConnections)
-    setConnections(initialConnections)
-  }
+  const [connections, setConnections] = useSyncedState(initialConnections)
 
   async function toggle(id: string, enabled: boolean) {
     return change(id, { enabled }, () => toggleConnection(id, enabled))

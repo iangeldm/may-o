@@ -14,7 +14,7 @@ import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({
   title: "Extensiones",
-  description: "Skills, conectores y extensiones para May-O.",
+  description: `Skills, conectores y extensiones para ${SITE.brand.name}.`,
   noindex: true
 })
 

@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { KeyRoundIcon, MenuIcon } from "lucide-react"
+import { KeyRoundIcon } from "lucide-react"
+import { PageBar } from "@/components/page-bar"
 import { SITE } from "@/config/site"
 import { AppShell, type ShellData } from "@/features/shell"
 import type { ModelInfo } from "@/libs/ai/models"
@@ -11,6 +12,7 @@ import { PromptPanel } from "../components/prompt-panel"
 import { useRoundSeries } from "../hooks/use-round-series"
 import { retryBattleChat, startBattleChat } from "../libs/battle-chat"
 import { DEFAULT_INSTRUCTIONS } from "../libs/instructions"
+import { isRunning } from "../libs/metrics"
 import { createScrollSync } from "../libs/scroll-sync"
 import type { BattleRun, LaneResult, LaneView } from "../types"
 
@@ -20,7 +22,7 @@ export function Battle({ shell }: { shell: ShellData }) {
     <AppShell data={shell}>
       {(frame) => (
         <BattleScreen
-          models={frame.models}
+          models={frame.battleModels}
           failedProviders={frame.failedProviders}
           hasProvider={shell.profile.providers.length > 0}
           onOpenSidebar={frame.openSidebar}
@@ -62,9 +64,8 @@ function BattleScreen({
   const [scrollSync] = useState(createScrollSync)
   const resultsRef = useRef<HTMLDivElement>(null)
 
-  const busy = (run?.modelIds ?? []).some(
-    (id) =>
-      results[id]?.status === "waiting" || results[id]?.status === "writing"
+  const busy = (run?.modelIds ?? []).some((id) =>
+    isRunning(results[id]?.status)
   )
   const series = useRoundSeries(run, restarts, busy, models)
 
@@ -134,7 +135,10 @@ function BattleScreen({
 
   return (
     <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-      <BattleHeader onOpenSidebar={onOpenSidebar} />
+      <PageBar
+        onOpenSidebar={onOpenSidebar}
+        title="Batalla de modelos"
+      />
 
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-4 pb-12 md:px-6 md:pt-8">
         <BattleIntro />
@@ -195,25 +199,6 @@ function sameResult(previous: LaneResult | undefined, next: LaneResult) {
   if (!previous) return false
   return (Object.keys(next) as (keyof LaneResult)[]).every(
     (key) => previous[key] === next[key]
-  )
-}
-
-/** Barra superior, como la del chat: el título y el menú en móvil. */
-function BattleHeader({ onOpenSidebar }: { onOpenSidebar: () => void }) {
-  return (
-    <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 bg-background px-3 md:px-6">
-      <button
-        type="button"
-        onClick={onOpenSidebar}
-        aria-label="Abrir menú"
-        className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
-      >
-        <MenuIcon className="size-5" />
-      </button>
-      <p className="min-w-0 flex-1 truncate text-sm font-medium">
-        Batalla de modelos
-      </p>
-    </header>
   )
 }
 

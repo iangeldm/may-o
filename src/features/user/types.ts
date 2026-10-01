@@ -1,7 +1,4 @@
-export interface ModelOption {
-  id: string
-  name: string
-}
+import type { ExtensionsScope } from "@/features/plugins"
 
 export interface ModelUsage {
   model: string
@@ -28,6 +25,7 @@ export const SETTINGS_TABS = [
   "general",
   "personalization",
   "providers",
+  "models",
   "usage",
   "data",
   "skills",
@@ -38,7 +36,7 @@ export const SETTINGS_TABS = [
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
 /** En Habilidades, Conectores y Extensiones: lo tuyo o descubrir. */
-export type SettingsScope = "mine" | "discover"
+export type SettingsScope = ExtensionsScope
 
 /** Configuración abierta: la sección (`null` = cerrada) y, en el marketplace, Mías o Descubrir. */
 export interface SettingsView {

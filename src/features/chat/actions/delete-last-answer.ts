@@ -2,6 +2,7 @@
 
 import { SITE } from "@/config/site"
 import { getSession } from "@/libs/supabase/session"
+import { answerFacts } from "../libs/messages"
 import type { AnswerVersion, ChatMessage } from "../types"
 
 /**
@@ -30,14 +31,9 @@ export async function deleteLastAnswer(
     ChatMessage["metadata"]
   >
   const previous: AnswerVersion = {
+    ...answerFacts(metadata),
     parts: last.parts as AnswerVersion["parts"],
-    model: metadata.model,
-    usage: metadata.usage,
-    cost: metadata.cost,
-    createdAt: metadata.createdAt ?? last.created_at,
-    firstTokenMs: metadata.firstTokenMs,
-    durationMs: metadata.durationMs,
-    tokensPerSecond: metadata.tokensPerSecond
+    createdAt: metadata.createdAt ?? last.created_at
   }
   // Solo las más recientes: cada versión pesa lo mismo que una respuesta.
   return [...versions, previous].slice(-SITE.limits.chat.answerVersions)

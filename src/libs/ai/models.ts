@@ -39,6 +39,16 @@ export function formatContext(tokens: number): string {
   return `${Math.round(tokens / 1000)}K`
 }
 
+/** Lo que sabe hacer: "262K contexto", "Ve imágenes", "Razona", "Usa herramientas". */
+export function modelTraits(model: ModelInfo): string[] {
+  return [
+    model.contextLength ? `${formatContext(model.contextLength)} contexto` : "",
+    model.vision ? "Ve imágenes" : "",
+    model.reasoning ? "Razona" : "",
+    model.tools ? "Usa herramientas" : ""
+  ].filter(Boolean)
+}
+
 /** Busca un modelo por id; si ya no está, arma uno con el id para mostrar su nombre. */
 export function findModel(models: ModelInfo[], id: string): ModelInfo {
   const found = models.find(

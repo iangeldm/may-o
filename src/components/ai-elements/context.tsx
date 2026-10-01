@@ -10,7 +10,6 @@ import {
   HoverCardContent,
   HoverCardTrigger
 } from "@/components/ui/hover-card"
-import { Progress } from "@/components/ui/progress"
 import { cn } from "@/libs/utils"
 
 const PERCENT_MAX = 100
@@ -145,51 +144,6 @@ export const ContextContent = ({
     {...props}
   />
 )
-
-export type ContextContentHeaderProps = ComponentProps<"div">
-
-export const ContextContentHeader = ({
-  children,
-  className,
-  ...props
-}: ContextContentHeaderProps) => {
-  const { usedTokens, maxTokens } = useContextValue()
-  const usedPercent = usedTokens / maxTokens
-  const displayPct = new Intl.NumberFormat("es", {
-    maximumFractionDigits: 1,
-    style: "percent"
-  }).format(usedPercent)
-  const used = new Intl.NumberFormat("es", {
-    notation: "compact"
-  }).format(usedTokens)
-  const total = new Intl.NumberFormat("es", {
-    notation: "compact"
-  }).format(maxTokens)
-
-  return (
-    <div
-      className={cn("w-full space-y-2 p-3", className)}
-      {...props}
-    >
-      {children ?? (
-        <>
-          <div className="flex items-center justify-between gap-3 text-xs">
-            <p>{displayPct}</p>
-            <p className="font-mono text-muted-foreground">
-              {used} / {total}
-            </p>
-          </div>
-          <div className="space-y-2">
-            <Progress
-              className="bg-muted"
-              value={usedPercent * PERCENT_MAX}
-            />
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
 
 export type ContextContentBodyProps = ComponentProps<"div">
 

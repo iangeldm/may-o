@@ -78,7 +78,7 @@ export function InstructionsCard({
               {instructions}
             </span>
           ) : (
-            "Dile a May-O cómo trabajar en este proyecto: tono, formato, reglas…"
+            `Dile a ${SITE.brand.name} cómo trabajar en este proyecto: tono, formato, reglas…`
           )}
         </button>
       )}
