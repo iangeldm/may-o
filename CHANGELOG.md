@@ -7,6 +7,31 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-10-04
+
+La web se abre a las apps: lo necesario para que la app de teléfono y la de
+escritorio usen la misma cuenta, el mismo chat y los mismos datos.
+
+### Added
+
+- **Sesión de las apps con token:** las rutas `/api` y las actions aceptan `Authorization: Bearer <jwt>` (la sesión de Supabase de la app) además de las cookies de la web. Con token no se lee ni se escribe ninguna cookie, y las políticas RLS valen igual. `getBearerToken()` vive en `src/libs/supabase/server.ts`, y `getSession()` valida el token directamente.
+- **Rutas para las apps**, que no pueden llamar server actions. Usan las mismas funciones y validaciones de la web:
+  - `GET /api/models`: los modelos de todas tus claves.
+  - `GET /api/profile`: tu perfil, sin claves (solo sus últimos 4 caracteres).
+  - `POST /api/projects/[id]/files`: subir un documento a un proyecto (multipart, campo `file`).
+  - `POST /api/app/[action]`: las acciones de Extensiones, Conectores y voces de la nube (`getPlugins`, `installPlugin`, `connectCatalog`, `testConnection`, `getCloudVoices`…), con los argumentos en JSON. Solo responde a las acciones de una lista fija.
+  - `POST /api/mcp/oauth/finish`: la app termina aquí el inicio de sesión de un conector.
+- **Conectores con inicio de sesión desde la app:** si la app empieza el OAuth (con el encabezado `x-app-return`), el `state` queda marcado como suyo (`app.<uuid>.<vuelta>`), y al volver del servicio la web le reenvía el código a la app (`mayo://mcp-oauth`) en vez de terminarlo con las cookies del navegador. Lógica en `src/libs/mcp/app-return.ts`, con tests.
+
+### Changed
+
+- Terminar el OAuth de un conector (cambiar el código por tokens, probar la conexión y refrescar Extensiones) vive en una sola función, `completeOAuth` (`src/libs/mcp/complete-oauth.ts`), que comparten la vuelta de la web (`/api/mcp/oauth/callback`) y la de la app. No cambia nada para quien usa la web.
+
+### Security
+
+- La vuelta del OAuth hacia la app solo acepta los esquemas de la app (`mayo:`, `exp:`, `exps:`) y direcciones de hasta 300 caracteres: no se puede usar para redirigir a otra página. Solo se marca como de la app un inicio de sesión que llegó con token.
+- `/api/app/[action]` no ejecuta cualquier action: solo las de su lista, con las mismas validaciones y la misma revisión de sesión que en la web. Las claves de los proveedores nunca vuelven a la app.
+
 ## [0.12.0] - 2026-10-01
 
 Lo legal en orden, un acceso nuevo y una landing que muestra la app tal
@@ -429,7 +454,8 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/iangelmanuel/may-o/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/iangelmanuel/may-o/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/iangelmanuel/may-o/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/iangelmanuel/may-o/compare/v0.10.0...v0.11.0

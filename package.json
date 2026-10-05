@@ -1,6 +1,6 @@
 {
   "name": "may-o",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "description": "May-O: asistente personal de IA por texto y por voz, con modelos gratuitos o tus propias claves",
   "license": "MIT",

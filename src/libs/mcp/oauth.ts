@@ -10,6 +10,7 @@ import { SITE } from "@/config/site"
 import { LOCAL_MODELS_ENABLED } from "@/libs/ai/providers"
 import type { Json } from "@/libs/supabase/database.types"
 import { createClient } from "@/libs/supabase/server"
+import { appReturnOfRequest, appState } from "./app-return"
 import { findConnector } from "./catalog"
 import { guardedFetch } from "./network-guard"
 import { registeredClient } from "./oauth-clients"
@@ -43,9 +44,12 @@ export interface OAuthConnection {
 
 /**
  * Lee y guarda en `mcp_oauth`. `authorizationUrl` queda con la dirección de
- * inicio de sesión.
+ * inicio de sesión. `appReturn`: empezado desde la app, adónde vuelve.
  */
-export function createOAuthProvider(connection: OAuthConnection) {
+export function createOAuthProvider(
+  connection: OAuthConnection,
+  appReturn: string | null = null
+) {
   const connector = findConnector(connection.catalogId)
   const registered = connector?.client
     ? registeredClient(connector.client)
@@ -133,7 +137,7 @@ export function createOAuthProvider(connection: OAuthConnection) {
       return verifier
     },
 
-    state: () => crypto.randomUUID(),
+    state: () => (appReturn ? appState(appReturn) : crypto.randomUUID()),
 
     async saveState(state) {
       await save({ state })
@@ -178,7 +182,10 @@ export function createOAuthProvider(connection: OAuthConnection) {
  * válida.
  */
 export async function startOAuth(connection: OAuthConnection) {
-  const { provider, authorizationUrl } = createOAuthProvider(connection)
+  const { provider, authorizationUrl } = createOAuthProvider(
+    connection,
+    await appReturnOfRequest()
+  )
   const result = await auth(provider, {
     serverUrl: connection.url,
     fetchFn: guardedFetch
