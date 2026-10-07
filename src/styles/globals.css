@@ -1,0 +1,442 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Tailwind debe leer las clases que usa Streamdown (Markdown de las respuestas). */
+@source "../../node_modules/streamdown/dist/*.js";
+
+/*
+ * Modo oscuro por clase: next-themes pone "dark" en <html> cuando la persona
+ * elige Oscuro, o cuando elige Sistema y su equipo está en oscuro.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * El escritorio (Electron): DESKTOP_SCRIPT marca <html> antes de pintar con
+ * data-desktop (win32 | darwin) y data-material (mica | none).
+ */
+@custom-variant desktop (&:where([data-desktop], [data-desktop] *));
+@custom-variant win (&:where([data-desktop="win32"], [data-desktop="win32"] *));
+@custom-variant mac (&:where([data-desktop="darwin"], [data-desktop="darwin"] *));
+@custom-variant mica (&:where([data-material="mica"], [data-material="mica"] *));
+
+/*
+ * Paleta: solo blanco, negro y un gris oscuro.
+ * - background / foreground: el papel y la tinta.
+ * - muted-foreground: texto secundario (contraste AA en ambos modos).
+ * - border: casi no se usa; las zonas se separan por tono, no por líneas.
+ * - muted: fondo de los mensajes de la persona y del código.
+ * - sidebar: fondo del panel lateral de conversaciones.
+ */
+:root {
+  color-scheme: light;
+
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+  --muted: #f3f3f3;
+  --muted-foreground: #5c5c5c;
+  --border: #e2e2e2;
+  --sidebar: #f6f6f6;
+  /* Estados: el único color de la interfaz (además de los logos). */
+  --destructive: #c42b1c;
+  --warning: #9a5b00;
+  --success: #17803d;
+  --info: #1f5fd1;
+  /* Series de gráficas (una por modelo en la batalla). Paleta validada con
+     daltonismo en mente; solo para datos, nunca para interfaz. */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
+  --series-7: #4a3aa7;
+  --series-8: #e34948;
+
+  /* Nombres que usan los componentes generados (shadcn / AI Elements). */
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --input: var(--border);
+  --ring: var(--foreground);
+  --radius: 0.75rem;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #0b0b0b;
+  --foreground: #f2f2f2;
+  --muted: #1a1a1a;
+  --muted-foreground: #a3a3a3;
+  --border: #2a2a2a;
+  --sidebar: #121212;
+  --destructive: #ff8a80;
+  --warning: #f3c057;
+  --success: #6fd39a;
+  --info: #8ab4ff;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #008300;
+  --series-7: #9085e9;
+  --series-8: #e66767;
+  /* En oscuro las sombras casi no se ven: los menús flotan un tono arriba. */
+  --popover: #161616;
+}
+
+@theme inline {
+  /* Una sola familia (Archivo) para todo. */
+  /* Funnel Sans para la interfaz; Funnel Display para marca y títulos. */
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-display);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  /* El azul del orbe: lo único con color fuera de los estados (HUD, Pulso). */
+  --color-orb: #5b7ff5;
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-info: var(--info);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.33);
+  --radius-2xl: calc(var(--radius) * 1.66);
+
+  /* Barras de voz de la landing: suben y bajan mientras alguien habla. */
+  --animate-voice-bar: voice-bar 0.9s ease-in-out infinite;
+
+  /* El invocador rápido aparece: baja un poco, se enfoca y se asienta. */
+  --animate-summon: summon 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+
+  @keyframes summon {
+    from {
+      opacity: 0.35;
+      transform: translateY(-8px) scale(0.985);
+      filter: blur(6px);
+    }
+  }
+
+  /* La marca del hilo de trabajo respira mientras la IA piensa. */
+  --animate-thinking: thinking 1.6s ease-in-out infinite;
+
+  @keyframes thinking {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    50% {
+      transform: scale(0.7);
+      opacity: 0.55;
+    }
+  }
+
+  @keyframes voice-bar {
+    0%,
+    100% {
+      height: 4px;
+    }
+    50% {
+      height: 18px;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply font-sans;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    caret-color: var(--foreground);
+  }
+
+  /* Selección de texto invertida: tinta sobre papel al revés. */
+  ::selection {
+    background: var(--foreground);
+    color: var(--background);
+  }
+
+  /* Foco visible con teclado: un marco de tinta, sin brillo. */
+  :focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 3px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+}
+
+/*
+ * Respuestas de la IA (Markdown renderizado por Streamdown).
+ * Streamdown ya pone clases a cada elemento; aquí solo lo ajustamos
+ * a la paleta y al ritmo de la página.
+ */
+@layer components {
+  .markdown {
+    @apply text-base leading-relaxed;
+  }
+
+  .markdown > * + * {
+    @apply mt-4;
+  }
+
+  .markdown a {
+    @apply underline underline-offset-4;
+  }
+
+  /*
+   * Streamdown pone sus propias clases (capa utilities, que gana a esta): por
+   * eso lo que las reemplaza lleva "!".
+   */
+  .markdown :not(pre):not(.code-frame) > code,
+  .markdown [data-streamdown="inline-code"] {
+    @apply rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.85em];
+  }
+
+  /*
+   * Un bloque de código es una sola superficie en el tono shelf: su línea de
+   * lenguaje y el código debajo. El marco de Streamdown (encabezado y tarjeta
+   * interior) se aplana; sin números de línea ni bordes.
+   */
+  .code-frame {
+    @apply mx-0! my-4! overflow-hidden rounded-xl bg-sidebar;
+  }
+
+  .code-frame [data-streamdown="code-block"] {
+    @apply m-0! gap-0! rounded-none! border-0! bg-transparent! p-0!;
+  }
+
+  .code-frame [data-streamdown="code-block-header"],
+  .code-frame [data-streamdown="code-block-actions"] {
+    @apply hidden!;
+  }
+
+  .code-frame [data-streamdown="code-block-body"] {
+    @apply rounded-none! border-0! bg-transparent! p-0!;
+  }
+
+  .code-frame pre {
+    @apply m-0! overflow-x-auto bg-transparent! px-4! pt-0.5! pb-4! font-mono text-[13px] leading-[1.7];
+  }
+
+  /* Sin encabezado (`bare`): va solo en su panel, sin margen, y el código arranca arriba. */
+  .code-frame:not(:has(figcaption)) {
+    @apply my-0!;
+  }
+
+  .code-frame:not(:has(figcaption)) pre {
+    @apply pt-4!;
+  }
+
+  .code-frame code {
+    @apply bg-transparent! p-0! text-[13px];
+  }
+
+  /*
+   * Tablas sin tarjeta: el texto en la página y solo las líneas entre filas
+   * (una línea de tabla es contenido, no decoración).
+   */
+  .markdown [data-streamdown="table-wrapper"] {
+    @apply my-4! overflow-x-auto rounded-none! border-0! bg-transparent! p-0!;
+  }
+
+  .markdown [data-streamdown="table-wrapper"] > div {
+    @apply rounded-none! border-0! bg-transparent!;
+  }
+
+  .markdown [data-streamdown="table"],
+  .markdown [data-streamdown="table-header"],
+  .markdown [data-streamdown="table-body"],
+  .markdown [data-streamdown="table-row"] {
+    @apply border-0! bg-transparent!;
+  }
+
+  .markdown [data-streamdown="table-header-cell"] {
+    @apply border-b border-border px-3! pt-0! pb-2! text-left text-xs! font-medium! whitespace-nowrap text-muted-foreground first:pl-0!;
+  }
+
+  .markdown [data-streamdown="table-cell"] {
+    @apply border-b border-border px-3! py-2.5! align-top first:pl-0!;
+  }
+
+  .markdown
+    [data-streamdown="table-body"]
+    [data-streamdown="table-row"]:last-child
+    [data-streamdown="table-cell"] {
+    @apply border-b-0;
+  }
+
+  .markdown blockquote {
+    @apply border-l border-foreground pl-4 text-muted-foreground;
+  }
+}
+
+@layer components {
+  /*
+   * La marca del hilo de trabajo: un punto del orbe de May-O, con sus mismos
+   * azules (el orbe es lo único con color fuera de los estados). Más claro en
+   * el tema claro para que no se lea negro sobre blanco.
+   */
+  .thinking-mark {
+    background: radial-gradient(
+      circle at 35% 30%,
+      #bccbff,
+      #5b7ff5 45%,
+      #3450d8
+    );
+  }
+
+  .dark .thinking-mark {
+    background: radial-gradient(
+      circle at 35% 30%,
+      #87a3ff,
+      #5b7ff5 45%,
+      #19288f
+    );
+  }
+}
+
+/*
+ * La ventana del escritorio. Sin barra de título del sistema: las barras de
+ * arriba de May-O (56px) hacen de barra de título.
+ * - `.window-drag`: se arrastra la ventana desde ahí (lo que se toca, no).
+ * - `.window-inset-end`: deja lugar a la derecha para los botones de la ventana
+ *   (Windows) y al botón del modo compacto (`.window-tools`).
+ * - `.window-inset-start`: deja lugar a los semáforos de macOS.
+ * Fuera de @layer para ganarle a los px-* de cada barra.
+ */
+[data-desktop] {
+  /* El ancho de minimizar/maximizar/cerrar (Window Controls Overlay). */
+  --caption-inset: 0px;
+  --window-end: calc(var(--caption-inset) + 3.5rem);
+}
+
+[data-desktop="win32"] {
+  --caption-inset: calc(
+    100vw - env(titlebar-area-x, 0px) -
+      env(titlebar-area-width, calc(100vw - 138px))
+  );
+}
+
+[data-desktop] .window-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+  user-select: none;
+}
+
+[data-desktop] .window-drag :is(a, button, input, select, textarea, [role]) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+[data-desktop] .window-inset-end {
+  padding-right: var(--window-end);
+}
+
+/* Sin el botón del modo compacto (acceso): solo el lugar de los botones de la ventana. */
+[data-desktop] .window-inset-end-bare {
+  padding-right: calc(var(--caption-inset) + 0.75rem);
+}
+
+/* Con un artefacto abierto, su panel queda a la derecha y es el que deja lugar. */
+@media (width >= 64rem) {
+  [data-desktop]
+    main:has([data-artifact-panel])
+    .window-inset-end[data-conversation-header] {
+    padding-right: 1.5rem;
+  }
+}
+
+[data-desktop="darwin"] .window-inset-start {
+  padding-left: 5.5rem;
+}
+
+/* En el modo compacto (sin sidebar), los semáforos quedan sobre la barra. */
+@media (width < 48rem) {
+  [data-desktop="darwin"] .window-drag.window-inset-end {
+    padding-left: 5.5rem;
+  }
+}
+
+.window-tools {
+  position: fixed;
+  top: 0;
+  right: calc(var(--caption-inset) + 0.75rem);
+  z-index: 40;
+  height: 3.5rem;
+  align-items: center;
+}
+
+[data-desktop="win32"] .window-tools {
+  right: calc(var(--caption-inset) + 0.25rem);
+}
+
+/*
+ * Mica (Windows 11): la ventana es transparente detrás del marco de la app;
+ * el sidebar lo deja ver con su tono (bg-sidebar/…) y el contenido sigue en
+ * papel. Solo en el marco (data-shell): el acceso y el invocador no cambian.
+ */
+[data-material="mica"]:has([data-shell]),
+[data-material="mica"] body:has([data-shell]) {
+  background: transparent;
+}
+
+/* El invocador rápido flota sobre el escritorio: su ventana es transparente. */
+html:has(.quick-window),
+body:has(.quick-window) {
+  background: transparent;
+}
+
+/* En el modo compacto, los cuadros de diálogo empiezan debajo de la barra de título. */
+@media (width < 48rem) {
+  [data-desktop] [data-slot="dialog-content"] {
+    top: calc(50% + 1.75rem);
+    max-height: calc(100dvh - 4.5rem);
+  }
+}

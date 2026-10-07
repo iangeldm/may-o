@@ -1,0 +1,74 @@
+# Changelog
+
+Todos los cambios relevantes de este proyecto se documentan en este archivo.
+
+El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
+y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
+
+## [Unreleased]
+
+## [0.2.0] - 2026-10-07
+
+El asistente de voz «Hey Mayo», Work (el agente del PC) y la capa de escritorio de Windows. Basada en la web de May-O v0.13.0.
+
+### Added
+
+- **Ventana propia de escritorio:** sin barra de título del sistema; la barra de arriba de May-O hace de barra de título, con los botones de Windows (y Snap Layouts) encima, en la tinta del tema.
+- **Mica en Windows 11:** el sidebar deja ver el material del sistema; el material y los botones de la ventana siguen el tema de la app.
+- **Invocador rápido:** Alt+Espacio desde cualquier app abre una cápsula con el orbe; Enter abre la pregunta en una conversación nueva.
+- **Bandeja y modo compacto:** cerrar deja a May-O en la bandeja; el modo compacto (Ctrl+Shift+M o el botón junto a los de la ventana) la deja pequeña, abajo a la derecha y siempre encima.
+
+- **Asistente de voz en segundo plano («Hey Mayo»):** se despierta diciendo «Mayo» (o «Mayo, abre Spotify» de una vez) o con Ctrl+Alt+Espacio desde cualquier app, entiende con whisper local (sin internet ni claves), responde en voz alta y sigue escuchando unos segundos por si continúas. Una píldora discreta abajo al centro muestra lo que oye, lo que hace y lo que dice, con una señal viva mientras trabaja.
+- **Acciones del computador por voz:** abrir apps, páginas y carpetas, buscar archivos, música y volumen, estado del equipo, portapapeles, capturas, temporizadores, recordatorios y bloquear el equipo. Lo que pide permiso se confirma de viva voz.
+- **Work (agente del PC), un espacio aparte:** arriba del sidebar eliges Chat o Work. Work funciona como Codex: cada conversación vive en un proyecto, que es una carpeta de tu equipo, y todo (proyectos, conversaciones y deshacer) se guarda solo en tu PC, nunca en la nube. El agente crea, lee, edita, mueve, copia y borra archivos y carpetas (lo borrado va a la Papelera), busca por nombre y por contenido, ejecuta comandos de PowerShell (también procesos largos como servidores), revisa y cierra programas, da la información completa del equipo y puede mirar tu pantalla. En su carpeta crea y edita solo; borrar, comandos peligrosos, lo de afuera y cerrar programas siempre piden permiso, también en modo Auto.
+- **Mayo habla como persona:** ya no lee comandos, rutas, código, JSON ni mensajes de error; lo que dice antes o entre acciones se reduce a una frase corta, las respuestas largas se cortan con «El resto está en pantalla» y los errores se dicen en una frase (el detalle queda en la píldora). Si una tarea tarda, avisa «Dame un momento».
+- **Mayo entiende mejor:** whisper recibe los nombres de tus apps, tus carpetas, lo último que se habló y tus propias palabras (Configuración → Asistente → «Palabras que debe entender»); espera más si dejas la frase a medias («abre la carpeta de…»), pregunta «¿Cómo dijiste?» si solo oyó ruido y, con una tarjeta NVIDIA, puede transcribir con la GPU (unas 6 veces más rápido).
+- **Comandos de voz propios:** «Mayo, olvida la conversación», «repite», «más despacio» / «más rápido» (también la velocidad de la voz en Configuración).
+- **Borrar conversación en «Mayo · voz»:** borra los mensajes y las copias para deshacer, y Mayo olvida lo hablado (Pulso se queda).
+- **El navegador de Mayo:** una ventana propia que Mayo abre, lee, en la que busca, hace clic, escribe, desplaza y cambia de pestaña; las sesiones que inicies ahí se guardan. No escribe contraseñas ni tarjetas, y los botones de pagar, enviar o borrar se confirman en voz alta.
+- **Más acciones del PC:** ventanas abiertas, traer al frente o cerrar una ventana, mostrar el escritorio, escribir texto y atajos de teclado en la app de enfrente, brillo, páginas de Configuración de Windows, suspender/reiniciar/apagar (con permiso), vaciar la Papelera (con permiso), notificaciones y búsqueda en internet.
+- **Crear en tus carpetas sin preguntar:** carpetas y archivos nuevos en Escritorio, Documentos, Descargas, Imágenes, Música y Videos («Documentos/Facturas») se crean sin pedir permiso; reemplazar, mover o borrar sigue preguntando, y todo se puede deshacer.
+- **Respaldo de modelo:** si el modelo del asistente está saturado o llegó a su límite, Mayo reintenta una vez con el modelo de tu cuenta.
+- **Deshacer en Work:** un botón devuelve los archivos y carpetas a como estaban antes de tu último pedido (los comandos no se deshacen y se avisa).
+- **«Mayo · voz»:** todo lo que le pides por voz queda en una conversación propia, guardada solo en tu equipo, y Mayo recuerda lo que hablaron hace un rato («ábrelo», «bórrala»).
+- **Configuración → Escritorio:** micrófono con prueba de nivel (y cancelación de eco, ruido y volumen automático), los atajos globales se pueden cambiar, qué hace cerrar la ventana, arrancar con Windows (visible o en la bandeja), modo compacto encima, permisos al empezar en Work, y los datos del equipo: dónde están, cuánto ocupan, registros, versión y buscar actualizaciones.
+- **Más ajustes del asistente:** mostrar u ocultar la píldora y dónde aparece, sonidos, cuánto espera a que hables y cuánto sigue escuchando tras responder.
+- **Modelo del asistente:** en Configuración → Asistente eliges con qué modelo responde y actúa por voz.
+- **Rutinas:** una frase («modo trabajo», «buenos días») que hace varias cosas seguidas.
+- **Pulso:** las métricas del asistente: reflejo, tiempo devuelto, autonomía, oído fino y ritmo.
+- **Resumen del día y avisos:** al desbloquear el equipo, un resumen hablado; aviso de batería baja.
+- **Servidores MCP locales (stdio):** programas de tu equipo como conectores (archivos, memoria…).
+- **Dictado y llamada en el escritorio:** ahora funcionan con whisper local.
+- **Arrancar con Windows:** May-O puede abrirse escondida en la bandeja al iniciar sesión.
+
+- **Publicación en GitHub:** licencia MIT, guías de contribución, seguridad y soporte, código de conducta, plantillas de issues y PR, CI (tipos, lint, tests, formato e instalador de Windows) y un workflow que publica el instalador en GitHub Releases al subir una etiqueta `v*`.
+
+### Changed
+
+- En el escritorio, "Fase experimental" es una insignia junto al nombre en el sidebar en lugar de la barra de arriba.
+
+## [0.1.0] - 2026-10-06
+
+Primera versión: la web de May-O (v0.13.0) dentro de Electron para Windows.
+
+### Added
+
+- **App de escritorio con Electron:** al abrirla arranca el servidor de Next que va dentro del instalador (`127.0.0.1:47831`) y abre una ventana con May-O. Una sola instancia, enlaces externos en el navegador del sistema y el registro del servidor en `%APPDATA%\May-O\server.log`.
+- **Sin landing:** la app abre en iniciar sesión / crear cuenta, o directo en el chat si ya hay sesión. Las páginas legales tienen una barra para volver.
+- **Modelos locales activos:** el servidor corre en tu equipo, así que Ollama, LM Studio, llama.cpp, vLLM y LocalAI aparecen en Proveedores.
+- **Iniciar sesión con Google desde el navegador:** se abre en tu navegador y vuelve a la app por `mayo://auth/callback`.
+- **Actualizaciones automáticas** con `electron-updater` desde GitHub Releases.
+- Instalador de Windows (NSIS) con `pnpm dist`, que registra `mayo://`.
+
+### Changed
+
+- Reemplaza la versión anterior hecha con React Native Windows, que corría el código del teléfono.
+
+### Security
+
+- La página no tiene acceso a Node ni a Electron (`contextIsolation`, `sandbox`); solo ve `window.mayoDesktop`.
+- El instalador no lleva secretos: los conectores de Google y Slack no están hasta que pasen por la web desplegada.
+
+[Unreleased]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/iangelmanuel/may-o-desktop/releases/tag/v0.1.0

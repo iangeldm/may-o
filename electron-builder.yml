@@ -1,0 +1,54 @@
+# Empaquetado de May-O Desktop (pnpm dist / pnpm release).
+appId: app.mayo.desktop
+productName: May-O
+copyright: Copyright © 2026 Angel DM
+
+directories:
+  output: release
+  buildResources: build
+
+# La app solo lleva el código de Electron (con sus dependencias dentro). El
+# servidor de Next (.next/standalone, con sus propios node_modules) lo copia
+# scripts/after-pack.cjs a resources/standalone.
+files:
+  - dist-electron/**/*
+  - package.json
+  - "!node_modules/**/*"
+# El ícono de la bandeja (electron/tray.ts lo lee de resources/icon.png).
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+  # whisper.cpp para la voz local (lo baja scripts/prepare-voice.mjs).
+  - from: vendor/whisper
+    to: whisper
+    filter:
+      - "*.exe"
+      - "*.dll"
+afterPack: scripts/after-pack.cjs
+npmRebuild: false
+
+# mayo:// abre la app (la vuelta del inicio de sesión con Google).
+protocols:
+  - name: May-O
+    schemes:
+      - mayo
+
+win:
+  target: nsis
+  icon: build/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: May-O
+
+mac:
+  target: dmg
+  icon: build/icon.png
+  category: public.app-category.productivity
+
+# Actualizaciones automáticas (electron-updater) desde GitHub Releases.
+publish:
+  provider: github
+  owner: iangelmanuel
+  repo: may-o-desktop

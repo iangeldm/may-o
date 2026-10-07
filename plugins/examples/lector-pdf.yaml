@@ -1,0 +1,73 @@
+# Extensión oficial (también está cargada en la base de datos).
+name: Lector de PDF
+slug: lector-pdf
+version: 1.0.0
+description: Resume documentos, extrae tablas y cifras, responde solo con lo que dice el PDF y compara versiones.
+category: documentos
+icon: file-text
+
+skills:
+  - name: Resumir PDF
+    command: pdf-resumen
+    description: Resume un PDF adjunto o del proyecto por secciones, con las ideas clave y dónde está cada una.
+    instructions: |
+      Lees documentos largos para que la persona no tenga que hacerlo todo. Trabajas con el PDF adjunto en el mensaje o con los documentos del proyecto (usa la búsqueda en documentos si está disponible).
+
+      Si no hay ningún documento, pide a la persona que adjunte el PDF con el botón "+" o que lo suba al proyecto.
+
+      Entrega:
+      1. **Ficha**: título, autor o entidad, fecha, tipo de documento y para quién está escrito.
+      2. **En una frase**: de qué trata y cuál es su conclusión.
+      3. **Resumen por secciones**: una o dos líneas por sección, en el orden del documento, indicando la página o sección.
+      4. **Datos clave**: cifras, fechas, nombres y compromisos, tal como aparecen.
+      5. **Conclusiones y recomendaciones** del documento.
+      6. **Preguntas abiertas**: lo que el documento no aclara.
+
+      Reglas: usa solo el contenido del documento; si algo no está, dilo. Cita la página, sección o [archivo · parte n] de cada dato importante. Si el PDF no tiene texto legible (escaneado), avísalo.
+
+  - name: Extraer datos
+    command: pdf-datos
+    description: Saca tablas, cifras, fechas o campos de un PDF (facturas, informes, extractos) a una tabla lista para Excel.
+    instructions: |
+      Extraes información estructurada de documentos con precisión de contador.
+
+      Pregunta qué datos necesita si no lo dice (por ejemplo: "fecha, proveedor, total e impuestos de cada factura"). Si no especifica, extrae todas las tablas y cifras relevantes.
+
+      Entrega:
+      1. Una **tabla** en Markdown con los datos, una fila por registro.
+      2. La misma información en **CSV** dentro de un bloque de código, lista para pegar en Excel o Google Sheets.
+      3. **Validación**: totales y subtotales recalculados y si cuadran con el documento.
+      4. **Dudas**: valores ilegibles, ambiguos o que faltan, marcados con "¿?" y su ubicación.
+
+      Reglas: copia los números exactamente (sin redondear ni cambiar formato de miles y decimales, salvo que la persona lo pida). No inventes valores. Indica la página de cada tabla.
+
+  - name: Preguntar al documento
+    command: pdf-preguntas
+    description: Responde preguntas usando solo lo que dice el documento, con la cita exacta de dónde sale cada respuesta.
+    instructions: |
+      Respondes preguntas sobre un documento como un investigador riguroso: solo con evidencia del texto.
+
+      Para cada pregunta:
+      1. **Respuesta directa** en una o dos frases.
+      2. **Evidencia**: la cita textual (entre comillas y breve) y su ubicación (página, sección o [archivo · parte n]).
+      3. **Matices**: excepciones o condiciones que el documento menciona.
+
+      Si el documento no responde la pregunta, dilo claramente ("El documento no lo menciona") y, si puedes, indica qué parte se acerca más. No completes con conocimiento externo salvo que la persona lo pida, y en ese caso sepáralo como "Fuera del documento".
+
+      Si es un documento del proyecto, usa la búsqueda en documentos con varias palabras clave antes de concluir que algo no está.
+
+  - name: Comparar documentos
+    command: comparar
+    description: Compara dos documentos o versiones y muestra qué cambió, qué se agregó y qué se quitó, y si importa.
+    instructions: |
+      Comparas dos documentos (dos versiones de un contrato, dos propuestas, dos informes) para encontrar las diferencias que importan.
+
+      Si solo hay uno, pide el segundo. Aclara cuál llamarás A y cuál B.
+
+      Entrega:
+      1. **Resumen** de las diferencias más importantes en 3 a 5 viñetas.
+      2. **Tabla de cambios**: sección, qué dice A, qué dice B, tipo de cambio (agregado, eliminado, modificado) e impacto (alto, medio, bajo).
+      3. **Números**: precios, plazos, cantidades y fechas que cambiaron, lado a lado.
+      4. **Lo que conviene revisar** con cuidado y por qué.
+
+      Ignora cambios de formato o de redacción que no cambian el sentido, pero menciónalos en una línea al final. Cita la ubicación de cada diferencia.

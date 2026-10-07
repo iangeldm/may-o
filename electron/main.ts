@@ -1,0 +1,679 @@
+import {
+  BrowserWindow,
+  type Rectangle,
+  type UtilityProcess,
+  app,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  nativeTheme,
+  screen,
+  session,
+  shell,
+  utilityProcess
+} from "electron"
+import { autoUpdater } from "electron-updater"
+import { createWriteStream, mkdirSync } from "node:fs"
+import { readdir, stat } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
+import { type DesktopActions, createActions, readBattery } from "./actions"
+import { type Assistant, createAssistant } from "./assistant"
+import { startBriefings } from "./briefing"
+import { type QuickLauncher, createQuickLauncher } from "./quick"
+import { type SettingsStore, createSettings } from "./settings"
+import { type AppTray, createTray } from "./tray"
+import { type Whisper, createWhisper } from "./whisper"
+
+/*
+ * El proceso principal de May-O Desktop.
+ *
+ * 1. Arranca el servidor de Next (.next/standalone/server.js, empaquetado en
+ *    resources/standalone) en 127.0.0.1:47831. En desarrollo ya lo corre
+ *    `next dev` en el mismo puerto.
+ * 2. Abre la ventana con esa dirección: sin barra de título del sistema (la
+ *    barra de arriba de May-O hace de barra de título) y, en Windows 11, con el
+ *    material Mica detrás del sidebar.
+ * 3. El invocador rápido (atajo global), la bandeja y el modo compacto.
+ * 4. Recibe `mayo://` (la vuelta del inicio de sesión con Google) y lo pasa a
+ *    la ventana.
+ * 5. Busca actualizaciones (GitHub Releases).
+ * 6. La voz local: whisper.cpp para transcribir (electron/whisper.ts).
+ * 7. El asistente de voz en segundo plano, su HUD, las acciones del computador
+ *    y los avisos que da solo (assistant.ts, actions.ts, briefing.ts).
+ */
+
+const HOST = "127.0.0.1"
+const PORT = 47831
+const ORIGIN = `http://${HOST}:${PORT}`
+const SCHEME = "mayo"
+// Las rutas que pueden llegar por mayo:// (mayo://auth/callback → /auth/callback).
+const DEEP_LINKS = ["auth/callback"]
+// Iniciar sesión en Supabase/Google va al navegador del sistema: Google no deja
+// hacerlo dentro de la app. Lo pone scripts/build-electron.mjs desde .env.
+const SUPABASE_HOST = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? ORIGIN)
+  .host
+const PRELOAD = path.join(__dirname, "preload.js")
+// La barra de arriba de la app mide 56px (h-14): los botones de la ventana también.
+// El modelo que oye «Mayo»: frases cortas, tiene que ser rápido.
+const SPOTTER_MODEL = "base-q5_1"
+const TITLE_BAR_HEIGHT = 56
+// Los colores de los símbolos (minimizar, maximizar, cerrar): la tinta de cada tema.
+const SYMBOL_COLOR = { light: "#0a0a0a", dark: "#f2f2f2" }
+const NORMAL_MIN_SIZE = { width: 860, height: 600 }
+const COMPACT = { width: 440, height: 720, minWidth: 380, minHeight: 520 }
+// Mica existe desde Windows 11 22H2 (build 22621).
+const MATERIAL =
+  process.platform === "win32" && Number(os.release().split(".")[2]) >= 22621
+    ? "mica"
+    : "none"
+
+let window: BrowserWindow | null = null
+let server: UtilityProcess | null = null
+let quick: QuickLauncher | null = null
+let tray: AppTray | null = null
+let settings: SettingsStore | null = null
+let whisper: Whisper | null = null
+// Solo para oír «Mayo»: el modelo rápido, aparte del que entiende los pedidos.
+let spotter: Whisper | null = null
+let assistant: Assistant | null = null
+let actions: DesktopActions | null = null
+// Abierta al iniciar sesión: arranca escondida en la bandeja.
+const startHidden = process.argv.includes("--hidden")
+// Un mayo:// que llegó antes de que la ventana existiera.
+let pendingLink: string | null = null
+// Cerrar la ventana la esconde en la bandeja; salir (menú de la bandeja) la cierra.
+let quitting = false
+// El tamaño normal mientras está en modo compacto (null = no está compacta).
+let normalBounds: Rectangle | null = null
+
+// Una sola May-O: la segunda instancia le pasa su mayo:// a la primera.
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  registerScheme()
+  app.on("second-instance", (_event, argv) => {
+    const link = argv.find((arg) => arg.startsWith(`${SCHEME}://`))
+    if (link) openLink(link)
+    focus()
+  })
+  // macOS entrega mayo:// por aquí.
+  app.on("open-url", (event, link) => {
+    event.preventDefault()
+    openLink(link)
+  })
+  app.whenReady().then(start)
+  app.on("activate", focus)
+  app.on("before-quit", () => {
+    quitting = true
+    server?.kill()
+    server = null
+    whisper?.stop()
+    spotter?.stop()
+  })
+  app.on("will-quit", () => globalShortcut.unregisterAll())
+  listenToPage()
+}
+
+/** Arranca los dos motores de voz (descarga el modelo si hace falta). */
+function warmVoice() {
+  void whisper?.warm().catch(() => {})
+  void spotter?.warm().catch(() => {})
+}
+
+function registerScheme() {
+  if (app.isPackaged) {
+    app.setAsDefaultProtocolClient(SCHEME)
+  } else {
+    // En desarrollo Windows abre `electron.exe <carpeta>`.
+    app.setAsDefaultProtocolClient(SCHEME, process.execPath, [
+      path.resolve(process.argv[1] ?? ".")
+    ])
+  }
+}
+
+async function start() {
+  pendingLink =
+    process.argv.find((arg) => arg.startsWith(`${SCHEME}://`)) ?? null
+  settings = createSettings(BrowserWindow.getAllWindows)
+  whisper = createWhisper({
+    windows: BrowserWindow.getAllWindows,
+    model: settings.get().whisperModel,
+    gpu: () => Boolean(settings?.get().whisperGpu)
+  })
+  let gpu = settings.get().whisperGpu
+  spotter = createWhisper({
+    windows: () => [],
+    model: SPOTTER_MODEL,
+    threads: 4
+  })
+  let listening = settings.get().wakeWord
+  settings.onChange((next) => {
+    whisper?.setModel(next.whisperModel)
+    if (next.whisperGpu !== gpu) {
+      gpu = next.whisperGpu
+      whisper?.restart()
+      if (gpu) void whisper?.warm().catch(() => {})
+    }
+    // Al encender la palabra, los motores se preparan ya (la primera frase no espera).
+    if (next.wakeWord && !listening) warmVoice()
+    listening = next.wakeWord
+    applyLoginItem(next.openAtLogin, next.startHidden)
+    if (normalBounds) window?.setAlwaysOnTop(next.compactOnTop, "floating")
+    tray?.refresh()
+  })
+  applyLoginItem(settings.get().openAtLogin, settings.get().startHidden)
+  limitPermissions()
+  if (app.isPackaged) startServer()
+  await waitForServer()
+  await createWindow()
+  quick = createQuickLauncher({
+    url: `${ORIGIN}/quick`,
+    preload: PRELOAD,
+    material: MATERIAL,
+    hotkey: settings.get().quickHotkey
+  })
+  assistant = createAssistant({
+    url: `${ORIGIN}/assistant`,
+    hudUrl: `${ORIGIN}/hud`,
+    preload: PRELOAD,
+    material: MATERIAL,
+    onState: () => tray?.refresh(),
+    hotkey: settings.get().assistantHotkey,
+    hud: () => ({
+      enabled: settings?.get().hud ?? true,
+      position: settings?.get().hudPosition ?? "bottom"
+    })
+  })
+  actions = createActions({
+    say: (text) => assistant?.command({ type: "say", text })
+  })
+  startBriefings({
+    settings,
+    command: (command) => assistant?.command(command),
+    battery: readBattery
+  })
+  // El motor de voz se prepara ya si el asistente escucha (la primera frase no espera).
+  if (settings.get().wakeWord) warmVoice()
+  tray = createTray({
+    accelerator: () => quick?.hotkey.current() ?? "",
+    assistantAccelerator: () => assistant?.hotkey.current() ?? "",
+    assistantPhase: () => assistant?.state()?.phase ?? "off",
+    wakeWord: () => Boolean(settings?.get().wakeWord),
+    toggleWakeWord: () => settings?.set({ wakeWord: !settings.get().wakeWord }),
+    talk: () => assistant?.command({ type: "wake", source: "tray" }),
+    isCompact: () => Boolean(normalBounds),
+    open: focus,
+    ask: () => quick?.toggle(),
+    newChat: () => {
+      focus()
+      window?.webContents.send("new-chat")
+    },
+    toggleCompact: () => setCompact(!normalBounds),
+    quit: () => app.quit()
+  })
+  if (app.isPackaged) {
+    autoUpdater.checkForUpdatesAndNotify().catch(() => {})
+  }
+}
+
+/** El servidor de Next de la app (solo empaquetada). Su salida va a un log. */
+function startServer() {
+  const dir = path.join(process.resourcesPath, "standalone")
+  const log = createWriteStream(
+    path.join(app.getPath("userData"), "server.log")
+  )
+  server = utilityProcess.fork(path.join(dir, "server.js"), [], {
+    cwd: dir,
+    stdio: "pipe",
+    env: {
+      ...process.env,
+      // Dónde están los ajustes del equipo (p. ej. los servidores MCP locales).
+      MAYO_USER_DATA: app.getPath("userData"),
+      NODE_ENV: "production",
+      HOSTNAME: HOST,
+      PORT: String(PORT)
+    }
+  })
+  server.stdout?.pipe(log)
+  server.stderr?.pipe(log)
+  server.on("exit", (code) => {
+    server = null
+    if (code !== 0 && !app.isReady()) app.quit()
+  })
+}
+
+/** Espera a que el servidor responda (hasta 60 s). */
+async function waitForServer() {
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(ORIGIN, { method: "HEAD" })
+      if (response.status < 500) return
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+}
+
+async function createWindow() {
+  const mac = process.platform === "darwin"
+  window = new BrowserWindow({
+    title: "May-O",
+    width: 1280,
+    height: 840,
+    minWidth: NORMAL_MIN_SIZE.width,
+    minHeight: NORMAL_MIN_SIZE.height,
+    show: false,
+    // Con Mica el fondo es transparente: el material se ve detrás del sidebar.
+    backgroundColor: MATERIAL === "mica" ? "#00000000" : "#0b0b0b",
+    backgroundMaterial: MATERIAL === "mica" ? "mica" : undefined,
+    autoHideMenuBar: true,
+    // La barra de May-O es la barra de título; Windows pone sus botones encima
+    // (con Snap Layouts) y macOS sus semáforos.
+    titleBarStyle: mac ? "hiddenInset" : "hidden",
+    titleBarOverlay: mac ? undefined : titleBarOverlay(),
+    trafficLightPosition: mac ? { x: 20, y: 20 } : undefined,
+    webPreferences: {
+      preload: PRELOAD,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      additionalArguments: [`--mayo-material=${MATERIAL}`]
+    }
+  })
+  window.once("ready-to-show", () => {
+    if (!startHidden) window?.show()
+  })
+  window.on("close", (event) => {
+    if (quitting) return
+    // Si se eligió, cerrar sale de May-O del todo.
+    if (settings && !settings.get().closeToTray) {
+      quitting = true
+      app.quit()
+      return
+    }
+    // Cerrar la deja en la bandeja (el invocador rápido sigue funcionando).
+    event.preventDefault()
+    window?.hide()
+    announceTrayOnce()
+  })
+  window.on("closed", () => {
+    window = null
+  })
+
+  const { webContents } = window
+  // Ventanas nuevas (target="_blank"): las páginas, al navegador del sistema;
+  // las de la propia app (p. ej. la vista de un artefacto) se abren aquí.
+  webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith(ORIGIN) || url.startsWith("blob:")) {
+      return { action: "allow" }
+    }
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url)
+    return { action: "deny" }
+  })
+  // Iniciar sesión con Google va al navegador; lo demás (p. ej. el inicio de
+  // sesión de un conector, que vuelve a /api/mcp/oauth/callback) sigue aquí.
+  webContents.on("will-navigate", (event, url) => {
+    if (new URL(url).host !== SUPABASE_HOST) return
+    event.preventDefault()
+    void shell.openExternal(url)
+  })
+
+  // Al iniciar o cerrar sesión, el asistente vuelve a cargar con la cuenta nueva.
+  let signedIn: boolean | null = null
+  webContents.on("did-navigate", (_event, url) => {
+    const route = new URL(url).pathname
+    if (route.startsWith("/auth")) return
+    const now = !/^\/(signin|signup)/.test(route)
+    if (signedIn !== null && now !== signedIn) assistant?.reload()
+    signedIn = now
+  })
+
+  await window.loadURL(ORIGIN)
+  if (pendingLink) {
+    const link = pendingLink
+    pendingLink = null
+    openLink(link)
+  }
+}
+
+/** Lo que la página le pide a la ventana (ver preload.ts). */
+function listenToPage() {
+  ipcMain.on("theme", (_event, theme: unknown) => {
+    if (theme !== "light" && theme !== "dark" && theme !== "system") return
+    // Mica, los botones de la ventana y los menús del sistema siguen el tema.
+    nativeTheme.themeSource = theme
+  })
+  nativeTheme.on("updated", () => {
+    if (process.platform !== "darwin")
+      window?.setTitleBarOverlay(titleBarOverlay())
+  })
+  ipcMain.on("compact:toggle", () => setCompact(!normalBounds))
+  ipcMain.on("compact:sync", (event) => {
+    event.sender.send("compact", Boolean(normalBounds))
+  })
+  ipcMain.on("quick:close", () => quick?.hide())
+  ipcMain.on("quick:ask", (_event, text: unknown) => {
+    if (typeof text !== "string" || !text.trim()) return
+    quick?.hide()
+    focus()
+    window?.webContents.send("ask", text.trim().slice(0, 8000))
+  })
+
+  ipcMain.handle(
+    "stt:transcribe",
+    (
+      event,
+      wav: unknown,
+      language: unknown,
+      prompt: unknown,
+      purpose: unknown
+    ) => {
+      if (!isAppPage(event.senderFrame?.url)) throw new Error("No permitido")
+      if (!(wav instanceof ArrayBuffer) && !ArrayBuffer.isView(wav)) {
+        throw new Error("Audio no válido")
+      }
+      const buffer = ArrayBuffer.isView(wav)
+        ? (wav.buffer.slice(
+            wav.byteOffset,
+            wav.byteOffset + wav.byteLength
+          ) as ArrayBuffer)
+        : wav
+      // «Mayo» con el modelo rápido; si el elegido ya es ese, uno solo.
+      const engine =
+        purpose === "wake" && settings?.get().whisperModel !== SPOTTER_MODEL
+          ? spotter
+          : whisper
+      return engine?.transcribe(
+        buffer,
+        typeof language === "string" ? language.slice(0, 8) : "auto",
+        typeof prompt === "string" ? prompt.slice(0, 800) : undefined
+      )
+    }
+  )
+  ipcMain.handle("stt:status", () => whisper?.status())
+  ipcMain.handle("stt:warm", () => whisper?.warm())
+  ipcMain.handle("settings:get", () => settings?.get())
+  ipcMain.on("assistant:state", (event, state: unknown) => {
+    if (!isAssistantHost(event.sender)) return
+    if (state && typeof state === "object") {
+      assistant?.report(state as Parameters<Assistant["report"]>[0])
+    }
+  })
+  ipcMain.on("assistant:levels", (event, levels: unknown) => {
+    if (!isAssistantHost(event.sender) || !levels || typeof levels !== "object")
+      return
+    const { ai, user } = levels as { ai?: unknown; user?: unknown }
+    if (typeof ai !== "number" || typeof user !== "number") return
+    assistant?.levels({ ai, user })
+  })
+  ipcMain.on("assistant:wake", (event) => {
+    if (!isAppPage(event.senderFrame?.url)) return
+    quick?.hide()
+    assistant?.command({ type: "wake", source: "launcher" })
+  })
+  ipcMain.on("assistant:sleep", (event) => {
+    if (!isAppPage(event.senderFrame?.url)) return
+    assistant?.command({ type: "sleep" })
+  })
+  ipcMain.on("assistant:reset", (event) => {
+    if (!isAppPage(event.senderFrame?.url)) return
+    assistant?.command({ type: "reset" })
+  })
+  ipcMain.handle("apps:names", (event) => {
+    if (!isAppPage(event.senderFrame?.url)) return []
+    return actions?.appNames() ?? []
+  })
+  ipcMain.on("hud:interactive", (_event, interactive: unknown) =>
+    assistant?.setHudInteractive(interactive === true)
+  )
+  ipcMain.on("main:open", (event, route: unknown) => {
+    if (!isAppPage(event.senderFrame?.url)) return
+    if (typeof route !== "string" || !/^\/[\w\-/?=&%.]*$/.test(route)) return
+    focus()
+    void window?.loadURL(`${ORIGIN}${route}`)
+  })
+  // Solo el asistente (y lo que el modelo le pide) toca el computador.
+  ipcMain.handle("action:run", (event, name: unknown, input: unknown) => {
+    // El asistente y la ventana principal (modo Work); nunca el HUD ni el invocador.
+    const allowed =
+      isAssistantHost(event.sender) ||
+      (event.sender === window?.webContents && isAppPage(event.sender.getURL()))
+    if (!allowed) return { ok: false, error: "No permitido" }
+    return actions?.run(name, input) ?? { ok: false, error: "No disponible" }
+  })
+  ipcMain.handle("dialog:pickFolder", async (event, start: unknown) => {
+    if (!isAppPage(event.senderFrame?.url)) return null
+    const owner = BrowserWindow.fromWebContents(event.sender)
+    const options: Electron.OpenDialogOptions = {
+      title: "Carpeta de trabajo",
+      buttonLabel: "Elegir carpeta",
+      properties: ["openDirectory", "createDirectory"],
+      defaultPath:
+        typeof start === "string" && start ? start : app.getPath("documents")
+    }
+    const result = owner
+      ? await dialog.showOpenDialog(owner, options)
+      : await dialog.showOpenDialog(options)
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
+  ipcMain.handle("hotkey:set", (event, name: unknown, accelerator: unknown) => {
+    if (!isAppPage(event.senderFrame?.url)) throw new Error("No permitido")
+    const key = typeof accelerator === "string" ? accelerator : ""
+    const hotkey =
+      name === "quick"
+        ? quick?.hotkey
+        : name === "assistant"
+          ? assistant?.hotkey
+          : undefined
+    if (!hotkey || (key && !ACCELERATOR.test(key))) {
+      return { ok: false, accelerator: hotkey?.current() ?? "" }
+    }
+    const ok = hotkey.set(key)
+    if (ok) {
+      settings?.set(
+        name === "quick" ? { quickHotkey: key } : { assistantHotkey: key }
+      )
+    }
+    tray?.refresh()
+    return { ok, accelerator: hotkey.current() }
+  })
+  ipcMain.handle("app:info", async (event) => {
+    if (!isAppPage(event.senderFrame?.url)) throw new Error("No permitido")
+    const data = app.getPath("userData")
+    const [models, work, screens] = await Promise.all(
+      ["models", "work", "screens"].map((dir) =>
+        folderSize(path.join(data, dir))
+      )
+    )
+    return {
+      version: app.getVersion(),
+      dataDir: data,
+      sizes: { models, work, screens },
+      hotkeys: {
+        quick: quick?.hotkey.current() ?? "",
+        assistant: assistant?.hotkey.current() ?? ""
+      },
+      nvidia: await nvidiaGpu()
+    }
+  })
+  ipcMain.on("app:open-folder", (event, which: unknown) => {
+    if (!isAppPage(event.senderFrame?.url)) return
+    const data = app.getPath("userData")
+    const folder =
+      which === "models"
+        ? path.join(data, "models")
+        : which === "logs"
+          ? app.getPath("logs")
+          : data
+    mkdirSync(folder, { recursive: true })
+    void shell.openPath(folder)
+  })
+  ipcMain.handle("app:check-updates", async (event) => {
+    if (!isAppPage(event.senderFrame?.url)) throw new Error("No permitido")
+    if (!app.isPackaged)
+      return "Las actualizaciones se buscan en la app instalada."
+    try {
+      const result = await autoUpdater.checkForUpdatesAndNotify()
+      const next = result?.updateInfo.version
+      return next && next !== app.getVersion()
+        ? `Descargando la versión ${next}: se instala al cerrar May-O.`
+        : "Tienes la última versión."
+    } catch {
+      return "No se pudo buscar actualizaciones. Revisa tu conexión."
+    }
+  })
+  ipcMain.handle("settings:set", (event, patch: unknown) => {
+    if (!isAppPage(event.senderFrame?.url)) throw new Error("No permitido")
+    return settings?.setFromPage(patch)
+  })
+}
+
+// "Ctrl+Alt+K", "Alt+Space", "F9"…: lo que entiende globalShortcut.
+const ACCELERATOR =
+  /^(?:(?:CommandOrControl|Control|Alt|Shift|Super)\+){0,3}(?:[A-Z0-9]|F(?:[1-9]|1[0-9]|2[0-4])|Space|Up|Down|Left|Right|Home|End|PageUp|PageDown|Insert|Delete)$/
+
+/** Cuánto ocupa una carpeta (0 si no existe). */
+async function folderSize(dir: string): Promise<number> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+  let total = 0
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name)
+    total += entry.isDirectory()
+      ? await folderSize(full)
+      : await stat(full)
+          .then((info) => info.size)
+          .catch(() => 0)
+  }
+  return total
+}
+
+/** La ventana escondida del asistente (la única que ejecuta acciones). */
+function isAssistantHost(sender: Electron.WebContents) {
+  return Boolean(
+    assistant?.windows()[0]?.webContents === sender &&
+    isAppPage(sender.getURL())
+  )
+}
+
+/** Arrancar con la sesión de Windows (escondida en la bandeja, si se eligió). */
+function applyLoginItem(openAtLogin: boolean, hidden: boolean) {
+  if (!app.isPackaged) return
+  app.setLoginItemSettings({ openAtLogin, args: hidden ? ["--hidden"] : [] })
+}
+
+/** Solo las páginas de May-O (no un artefacto ni una web externa) usan el IPC. */
+function isAppPage(url: string | undefined) {
+  return Boolean(url && (url === ORIGIN || url.startsWith(`${ORIGIN}/`)))
+}
+
+/**
+ * Permisos (micrófono, notificaciones, portapapeles…) solo para las páginas de
+ * May-O; un artefacto o una web abierta dentro de la app no los recibe.
+ */
+function limitPermissions() {
+  const { defaultSession } = session
+  defaultSession.setPermissionRequestHandler(
+    (contents, _permission, callback, details) => {
+      callback(isAppPage(details.requestingUrl) || isAppPage(contents.getURL()))
+    }
+  )
+  defaultSession.setPermissionCheckHandler((_contents, _permission, origin) =>
+    isAppPage(origin)
+  )
+}
+
+/** Botones de la ventana transparentes sobre la barra de May-O, con la tinta del tema. */
+function titleBarOverlay() {
+  return {
+    color: "#00000000",
+    symbolColor: nativeTheme.shouldUseDarkColors
+      ? SYMBOL_COLOR.dark
+      : SYMBOL_COLOR.light,
+    height: TITLE_BAR_HEIGHT
+  }
+}
+
+/**
+ * Modo compacto: la ventana pequeña, abajo a la derecha y siempre encima, para
+ * tener la conversación al lado de otra app. La página se acomoda sola (por
+ * debajo de 768px el sidebar se esconde).
+ */
+function setCompact(on: boolean) {
+  if (!window || on === Boolean(normalBounds)) return
+  if (on) {
+    if (window.isMaximized()) window.unmaximize()
+    normalBounds = window.getBounds()
+    const { workArea } = screen.getDisplayMatching(normalBounds)
+    const height = Math.min(COMPACT.height, workArea.height - 32)
+    window.setMinimumSize(COMPACT.minWidth, COMPACT.minHeight)
+    window.setBounds(
+      {
+        x: workArea.x + workArea.width - COMPACT.width - 16,
+        y: workArea.y + workArea.height - height - 16,
+        width: COMPACT.width,
+        height
+      },
+      true
+    )
+    window.setAlwaysOnTop(settings?.get().compactOnTop ?? true, "floating")
+  } else {
+    const bounds = normalBounds
+    normalBounds = null
+    window.setAlwaysOnTop(false)
+    window.setMinimumSize(NORMAL_MIN_SIZE.width, NORMAL_MIN_SIZE.height)
+    if (bounds) window.setBounds(bounds, true)
+  }
+  window.webContents.send("compact", on)
+  tray?.refresh()
+}
+
+/** La primera vez que se cierra, avisa que May-O sigue en la bandeja. */
+function announceTrayOnce() {
+  if (!settings || settings.get().trayHint) return
+  settings.set({ trayHint: true })
+  tray?.notify(
+    "May-O sigue aquí",
+    quick?.hotkey.current()
+      ? `Pregúntale con ${quick.hotkey.current().replace("Space", "Espacio")} desde cualquier app, o ábrela desde la bandeja.`
+      : "Ábrela desde la bandeja o sal desde su menú."
+  )
+}
+
+/** mayo://auth/callback?code=… → <servidor>/auth/callback?code=… */
+function openLink(link: string) {
+  if (!window) {
+    pendingLink = link
+    return
+  }
+  let url: URL
+  try {
+    url = new URL(link)
+  } catch {
+    return
+  }
+  const route = `${url.host}${url.pathname}`.replace(/\/+$/, "")
+  if (!DEEP_LINKS.includes(route)) return
+  void window.loadURL(`${ORIGIN}/${route}${url.search}`)
+  focus()
+}
+
+function focus() {
+  if (!window) return
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+}
+
+/** El nombre de la tarjeta NVIDIA (vendor 0x10de), o `null`. */
+async function nvidiaGpu(): Promise<string | null> {
+  try {
+    const info = (await app.getGPUInfo("basic")) as {
+      gpuDevice?: { vendorId: number; deviceString?: string }[]
+    }
+    const device = info.gpuDevice?.find((item) => item.vendorId === 0x10de)
+    return device ? (device.deviceString ?? "NVIDIA") : null
+  } catch {
+    return null
+  }
+}

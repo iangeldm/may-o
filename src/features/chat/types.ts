@@ -1,0 +1,127 @@
+import type { ReactNode } from "react"
+import type { FileUIPart, LanguageModelUsage, UIMessage } from "ai"
+import type { ChatSummary } from "@/features/shell"
+import type { Effort } from "@/libs/ai/efforts"
+import type { ModelInfo } from "@/libs/ai/models"
+import type { SpeedFacts } from "@/libs/ai/speed"
+
+/**
+ * Lo que se sabe de una respuesta: quién la escribió, cuándo, cuánto costó y
+ * qué tan rápido (las cifras se miden donde se escribe).
+ */
+export interface AnswerFacts extends Partial<SpeedFacts> {
+  model?: string
+  usage?: LanguageModelUsage
+  /** En dólares; `null` si el proveedor no lo informa. */
+  cost?: number | null
+  /** Cuándo se escribió (ISO): la fecha corta bajo cada mensaje. */
+  createdAt?: string
+}
+
+/** Una respuesta anterior a la misma pregunta: al regenerar se guarda aquí. */
+export interface AnswerVersion extends AnswerFacts {
+  parts: UIMessage["parts"]
+}
+
+/** Mensaje del chat. Cada respuesta lleva su modelo, uso de tokens y costo. */
+export type ChatMessage = UIMessage<
+  AnswerFacts & {
+    /** Las respuestas anteriores (de la más vieja a la más nueva), si se regeneró. */
+    versions?: AnswerVersion[]
+    /** Pasado el 80% del límite de gasto: el aviso que se ve bajo la respuesta. */
+    spendWarning?: string
+  }
+>
+
+/** Cómo se pidió una respuesta: una pregunta nueva o regenerar la última. */
+export type TurnTrigger = "submit-message" | "regenerate-message"
+
+/**
+ * Cuándo pide permiso la IA en esta conversación: "manual" sigue lo que dice
+ * cada conexión; "auto" usa las herramientas sin preguntar.
+ */
+export type PermissionMode = "manual" | "auto"
+
+/** Una conversación abierta: lo del sidebar y su modo de permisos. */
+export interface ChatDetail extends ChatSummary {
+  permissionMode: PermissionMode
+}
+
+/**
+ * Otra casa para la conversación (Work y «Mayo · voz», guardadas en el
+ * equipo): adónde se pide la respuesta, su URL, su encabezado y cómo se
+ * guarda lo que cambia. Sin esto, es una conversación del chat.
+ */
+export interface ConversationSpace {
+  /** La ruta que responde (en vez de /api/chat). */
+  api: string
+  /** Base de la URL de la conversación (en vez de /chat). */
+  path: string
+  /** Lo que va en cada envío (p. ej. el proyecto de una conversación nueva). */
+  body: Record<string, unknown>
+  header: ReactNode
+  savePermissionMode: (mode: PermissionMode) => Promise<{ error?: string }>
+  /** Terminó una respuesta (para subirla en su sidebar). */
+  onFinished: (chatId: string, title: string) => void
+  /** El nombre mientras la IA lo escribe. */
+  showTitle: (chatId: string, title: string) => void
+  /** La pantalla de una conversación nueva. */
+  empty: { title: string; detail: ReactNode; suggestions: string[] }
+}
+
+/** El modelo elegido y cómo cambiarlo: lo comparten el cuadro de texto y su selector. */
+export interface ModelChoice {
+  models: ModelInfo[]
+  failedProviders: string[]
+  model: ModelInfo
+  onModelChange: (modelId: string) => void
+  effort: Effort
+  onEffortChange: (effort: Effort) => void
+}
+
+export interface QueuedMessage {
+  id: string
+  text: string
+  files: FileUIPart[]
+  /** La skill pedida con "/comando" al escribirlo, si la hay. */
+  skillId?: string
+}
+
+/** Una conversación encontrada; `snippet` es el texto del mensaje que coincide. */
+export interface ChatSearchResult {
+  id: string
+  title: string
+  projectName: string | null
+  snippet: string | null
+  archived: boolean
+}
+
+export interface ArchivedChat {
+  id: string
+  title: string
+  archivedAt: string
+}
+
+/** Una conversación abierta por su enlace público (solo lectura). */
+export interface SharedChat {
+  title: string
+  updatedAt: string
+  messages: ChatMessage[]
+}
+
+/** Un mensaje en texto, como se exporta o se importa de otra app. */
+export interface PlainMessage {
+  role: "user" | "assistant"
+  text: string
+  createdAt: string
+  /** Quién respondió ("openrouter:…", o "import:ChatGPT" si vino de otra app). */
+  model?: string
+}
+
+/** Una conversación en texto: la que se exporta y la que llega al importar. */
+export interface PlainChat {
+  title: string
+  createdAt: string
+  project?: string | null
+  messages: PlainMessage[]
+}
