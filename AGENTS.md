@@ -1,41 +1,87 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# May-O App (Expo)
+
+La app de May-O para iOS y Android. Es hermana de `../may-o`
+(la web en Next.js): misma funcionalidad, misma UI y el mismo backend
+(Supabase + las rutas `/api` de la web). Todo lo que se ve en pantalla está en
+español.
+
+## Reglas del proyecto
+
+- **La web manda.** El diseño sale de `../may-o/DESIGN.md` y
+  `../may-o/src/styles/globals.css`; sus tokens están transcritos en
+  `src/theme/`. Si cambia algo allá, se cambia aquí.
+- **Código compartido = copia sincronizada.** `scripts/sync-shared.mjs` copia
+  la lógica pura de la web (`config/site.ts`, `types/`, `libs/ai/`,
+  `features/chat/libs/`…) a las mismas rutas de `src/`. Esos archivos empiezan
+  con `// Copiado de may-o/src/...`: **no se editan aquí**. Se cambian en la web
+  y se corre `pnpm sync:shared` (`pnpm sync:check` avisa si quedaron viejos).
+- **Las acciones de la web son `features/*/api/*.ts` aquí**: mismos nombres,
+  mismas consultas, mismos mensajes y el mismo `ActionResult`. Van contra
+  Supabase directo (las políticas RLS limitan cada tabla a su dueño).
+- **Lo que necesita secretos va a la web** con `apiFetch` (`src/libs/api.ts`),
+  que manda `Authorization: Bearer <jwt>`: chat, títulos, lista de modelos y
+  perfil (`/api/profile`). **Nunca se lee `provider_keys.api_key`** desde la
+  app: las claves solo se escriben.
+- **El escritorio no usa este código:** `../may-o-desktop` es Electron con una
+  copia de la web. Aquí se prefiere JS puro, `react-native-svg` y `Animated`
+  de React Native (nada de Reanimated ni Skia) para que la web de Expo siga
+  funcionando.
+- Estilos con `StyleSheet` y `useTheme()` (sin NativeWind). Íconos de
+  `lucide-react-native` con `<Icon>` (`src/components/ui/icon.tsx`).
+- Enlaces con forma de botón o fila: `<LinkButton href>`
+  (`src/components/ui/link-button.tsx`). **Nunca `<Link asChild>` con un
+  Pressable cuyo `style` es función**: el Slot de expo-router lo descarta.
+- **Teléfono primero, adaptado (PRODUCT.md → Platform: adaptive).** La app no
+  copia la web; en ventana angosta (`useCompact()`, < 768):
+  - Diálogos y menús son hojas que suben (`Dialog` y `Menu` lo hacen solos;
+    `Sheet` en `src/components/ui/sheet.tsx`). Lo que abre otra hoja desde un
+    menú espera a `onClosed` (iOS no presenta dos modales a la vez).
+  - Configuración es pantalla completa con lista y secciones
+    (`settings-screen.tsx`).
+  - Toques de `TOUCH` (44 iOS / 48 Android) como mínimo: `minHeight`, nunca
+    `height` fija (el texto crece con Ajustes). `ripple()` para la onda de
+    Android. `haptic()` en acciones clave.
+  - `KEYBOARD_BEHAVIOR` en todo `KeyboardAvoidingView` (Android es borde a
+    borde) y `useReducedMotion()` en toda animación.
+    Todo en `src/theme/platform.ts`.
+- Textos con `<Text variant tone>` (`src/components/ui/text.tsx`): la escala de
+  DESIGN.md.
+
+## Estructura
+
+```
+index.ts                 entrada: polyfills y luego expo-router
+src/app/                 rutas (las mismas que la web: /signin, /chat/[id]…)
+src/theme/               tokens, tipografía y tema (Sistema / Claro / Oscuro)
+src/components/          piezas compartidas (ui/, orbe, markdown, diálogos)
+src/features/<x>/        api/ (las acciones), components/, sections/, hooks/
+src/libs/                supabase/ (cliente y sesión), api.ts
+scripts/sync-shared.mjs  la copia de la lógica de la web
+```
 
 ## Expo has changed — do not trust your training data
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+Expo ships breaking changes every SDK release. Before writing code that touches
+an Expo, EAS or React Native API, read the `expo` major version in
+`package.json` and check `https://docs.expo.dev/versions/v<major>.0.0/` (or
+https://docs.expo.dev/llms.txt).
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
-
-## Commands
-
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+## Comandos
 
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+pnpm start             # servidor de desarrollo (la web debe correr: pnpm dev en ../may-o)
+pnpm check             # tsc --noEmit
+pnpm lint              # expo lint
+pnpm test              # vitest (los tests copiados de la web)
+pnpm sync:shared       # copiar otra vez la lógica de la web
+npx expo install <pkg> # SIEMPRE en vez de pnpm add para paquetes nativos
 ```
 
-Run lint and typecheck before declaring any task done.
+Correr `check`, `lint` y `test` antes de dar algo por terminado.
 
-## Navigation & Routing
+## Reglas de Expo
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
-
-## Building with EAS
-
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
-
-## Rules
-
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- `ios/` y `android/` se generan (CNG): no se editan a mano; se configura en
+  `app.json` y plugins.
+- Expo Go solo trae sus módulos. Con un paquete nativo nuevo hace falta un
+  development build (`npx expo run:android` o `eas build --profile development`).

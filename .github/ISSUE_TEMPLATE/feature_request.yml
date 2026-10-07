@@ -1,0 +1,54 @@
+name: ✨ Solicitud de función
+description: Propón una nueva función o mejora.
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema
+      description: ¿Qué problema resuelve esta propuesta?
+      placeholder: "Me frustra que..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solución propuesta
+      description: Describe cómo te gustaría que funcionara.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+
+  - type: dropdown
+    id: type
+    attributes:
+      label: Tipo de propuesta
+      options:
+        - Traer a la app algo de la web
+        - Nueva capacidad (texto, imágenes, audio, etc.)
+        - Algo propio del teléfono (widgets, notificaciones, gestos…)
+        - Mejora de interfaz / experiencia
+        - Rendimiento
+        - Documentación
+        - Otro
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto adicional
+      description: Enlaces, mockups, límites del plan gratuito del proveedor, etc.
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribución
+      options:
+        - label: Me gustaría implementar esta función.
