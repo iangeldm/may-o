@@ -33,7 +33,7 @@ pnpm prettier:check   # CI format check
 
 Tests use **Vitest** (`vitest.config.mts`): `*.test.ts` next to the pure logic they test, in Node; `server-only` is aliased to an empty module (`src/libs/testing/server-only.ts`). `src/libs/architecture.test.ts` enforces the import rule (also through relative paths) and the battle isolation (battle may only use `shell`). Components are not tested yet.
 
-CI (`.github/workflows/ci.yml`) runs on `master`: `check`, `lint`, `test`, `prettier:check`, then `build` with a placeholder `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_API_URL` (repo variable `vars.NEXT_PUBLIC_API_URL`, falling back to `https://may-o-server.vercel.app`) — keep CI and `package.json` scripts in sync. `.agents`, `.claude` and `.impeccable` are excluded from Prettier; `.impeccable` is gitignored.
+CI (`.github/workflows/ci.yml`) runs on `main`: `check`, `lint`, `test`, `prettier:check`, then `build` with a placeholder `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_API_URL` (repo variable `vars.NEXT_PUBLIC_API_URL`, falling back to `https://may-o-server.vercel.app`) — keep CI and `package.json` scripts in sync. `.agents`, `.claude` and `.impeccable` are excluded from Prettier; `.impeccable` is gitignored.
 
 ## Architecture
 

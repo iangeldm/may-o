@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Gracias por tomarte el tiempo de reportar un error.
-        **No incluyas claves de API ni datos personales.** Para vulnerabilidades de seguridad, usa [SECURITY.md](../blob/master/SECURITY.md).
+        **No incluyas claves de API ni datos personales.** Para vulnerabilidades de seguridad, usa [SECURITY.md](../blob/main/SECURITY.md).
 
   - type: checkboxes
     id: checks
@@ -16,7 +16,7 @@ body:
       options:
         - label: Busqué en los issues existentes y no encontré uno similar.
           required: true
-        - label: Estoy usando la última versión de `master`.
+        - label: Estoy usando la última versión de `main`.
           required: true
 
   - type: textarea

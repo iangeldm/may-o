@@ -64,8 +64,8 @@ pnpm dev
 
 ## Flujo de trabajo
 
-1. Sincroniza tu fork con `upstream/master`.
-2. Crea una rama desde `master` siguiendo la [convención de ramas](#convención-de-ramas).
+1. Sincroniza tu fork con `upstream/main`.
+2. Crea una rama desde `main` siguiendo la [convención de ramas](#convención-de-ramas).
 3. Haz commits pequeños y enfocados.
 4. Antes de abrir el PR, verifica que todo pase localmente:
 
@@ -77,7 +77,7 @@ pnpm dev
    pnpm build
    ```
 
-5. Abre un pull request hacia `master` completando la plantilla.
+5. Abre un pull request hacia `main` completando la plantilla.
 
 ## Convención de ramas
 
