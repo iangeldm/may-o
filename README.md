@@ -77,6 +77,9 @@ pnpm start             # escanea el QR con Expo Go, o `a` para Android
    teléfono**: la IP de tu equipo en la red (`http://192.168.1.20:3000`) o
    `http://10.0.2.2:3000` en el emulador de Android. Las claves de Supabase son
    las mismas públicas de la web.
+   Opcional: `EXPO_PUBLIC_API_URL` apunta a May-O Server (`../may-o-server`,
+   p. ej. `http://192.168.1.20:4000`) para el chat, la batalla, los títulos,
+   las voces, los modelos, el perfil y los documentos.
 2. En Supabase → Authentication → URL Configuration, agrega
    `mayo://auth/callback` (y `exp://**` para desarrollo con Expo Go) a las
    Redirect URLs para que funcione Google. Los conectores MCP vuelven por la

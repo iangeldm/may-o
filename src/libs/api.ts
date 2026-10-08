@@ -1,15 +1,18 @@
 import { fetch as expoFetch } from "expo/fetch"
+import { API_URL, isServerRoute } from "@/config/api"
 import { SITE } from "@/config/site"
 import { supabase } from "@/libs/supabase/client"
 
 /*
- * Las rutas /api de la web. La app manda su sesión en
- * `Authorization: Bearer <jwt>` (la web usa cookies).
+ * Las rutas /api de la web (o de May-O Server, si está configurado: ver
+ * `config/api.ts`). La app manda su sesión en `Authorization: Bearer <jwt>`
+ * (la web usa cookies).
  */
 
 /** "https://may-o.app/api/chat" para `SITE.routes.api.chat`. */
 export function apiUrl(path: string): string {
-  return `${SITE.site.url}${path}`
+  const base = API_URL && isServerRoute(path) ? API_URL : SITE.site.url
+  return `${base}${path}`
 }
 
 /** El encabezado con el token de la sesión (vacío sin sesión). */

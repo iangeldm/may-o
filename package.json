@@ -1,6 +1,6 @@
 {
   "name": "may-o-app",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "May-O para iOS y Android: el asistente personal de IA de la web, hecho con Expo y React Native",
   "license": "MIT",

@@ -7,6 +7,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-10-07
+
+### Added
+
+- `EXPO_PUBLIC_API_URL` (opcional): el chat, la batalla, los títulos, las voces de la nube, los modelos, el perfil y los documentos de proyectos pueden ir a May-O Server (Express) en vez de la web. Sin la variable, todo sigue igual.
+
 ## [0.1.0] - 2026-10-07
 
 Primera versión: May-O para iOS y Android con Expo (SDK 57) y React Native, con la misma cuenta, interfaz y funciones que la web de May-O (v0.13.0).
@@ -30,5 +36,6 @@ Primera versión: May-O para iOS y Android con Expo (SDK 57) y React Native, con
 - Las claves de los proveedores de IA nunca llegan al teléfono: las usa la web en su servidor (la app nunca lee `provider_keys.api_key`).
 - La app solo lleva valores públicos (`EXPO_PUBLIC_*`); los datos se protegen con RLS en Supabase.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-app/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o-app/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/iangelmanuel/may-o-app/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/iangelmanuel/may-o-app/releases/tag/v0.1.0

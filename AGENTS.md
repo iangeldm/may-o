@@ -22,6 +22,11 @@ español.
   que manda `Authorization: Bearer <jwt>`: chat, títulos, lista de modelos y
   perfil (`/api/profile`). **Nunca se lee `provider_keys.api_key`** desde la
   app: las claves solo se escriben.
+- **May-O Server (`../may-o-server`, Express) en pruebas:** si
+  `EXPO_PUBLIC_API_URL` tiene valor, `apiUrl` manda allá las rutas que ya
+  sirve (lista en `src/config/api.ts`: chat, batalla, título, voz, modelos,
+  perfil y documentos de proyectos), con los mismos contratos. `/api/app/*` y
+  `/api/mcp/*` siguen en la web. Vacía = todo a la web.
 - **El escritorio no usa este código:** `../may-o-desktop` es Electron con una
   copia de la web. Aquí se prefiere JS puro, `react-native-svg` y `Animated`
   de React Native (nada de Reanimated ni Skia) para que la web de Expo siga
