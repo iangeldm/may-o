@@ -20,7 +20,7 @@ jobs:
       EXPO_PUBLIC_API_URL: http://127.0.0.1:4000
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
 
@@ -43,7 +43,7 @@ jobs:
       EXPO_PUBLIC_API_URL: https://may-o-server.vercel.app
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
 
