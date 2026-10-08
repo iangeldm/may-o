@@ -7,9 +7,9 @@ import { readApiUrl } from "@/libs/api/create-api"
  * La sesión de la web: la da May-O Server (`/api/auth/*`) y aquí solo se
  * guarda en cookies. `mayo-access` (el token que va como Bearer) la lee
  * también el navegador para sus streams; `mayo-refresh` no sale del servidor.
- * Cuando el token vence se pide otro con `refreshToken` (`getAccessToken` en
- * las actions; el navegador, con `freshAccessToken`). A diferencia de la web,
- * aquí no hay `proxy.ts` que lo renueve antes de cada página.
+ * Cuando el token vence se pide otro con `refreshToken` (lo hace el proxy en
+ * cada página, `getAccessToken` en las actions y `freshAccessToken` en el
+ * navegador).
  */
 
 /** Lo que devuelve May-O Server al iniciar sesión o renovarla. */
@@ -29,7 +29,7 @@ interface SessionUser {
 
 export const NO_SESSION = "Tu sesión terminó. Vuelve a iniciar sesión."
 
-const SESSION_COOKIES = {
+export const SESSION_COOKIES = {
   access: "mayo-access",
   refresh: "mayo-refresh",
   expires: "mayo-expires"
@@ -41,7 +41,7 @@ const MAX_AGE = 60 * 60 * 24 * 30
 const MARGIN_SECONDS = 60
 
 /** Cómo se guarda cada cookie (`httpOnly` solo la de renovar). */
-function cookieOptions(httpOnly: boolean) {
+export function cookieOptions(httpOnly: boolean) {
   return {
     httpOnly,
     sameSite: "lax" as const,
@@ -76,7 +76,7 @@ export async function clearSession(): Promise<void> {
 
 /**
  * El token para May-O Server; si venció, lo renueva (y lo guarda si se puede:
- * en una página no, porque una página no escribe cookies). `null` sin sesión.
+ * en una página no, pero el proxy ya lo habrá hecho). `null` sin sesión.
  */
 export async function getAccessToken(): Promise<string | null> {
   const store = await cookies()
@@ -93,7 +93,7 @@ export async function getAccessToken(): Promise<string | null> {
 }
 
 /** Pide a May-O Server una sesión nueva; `null` si ya no sirve. */
-async function refreshSession(
+export async function refreshSession(
   refreshToken: string
 ): Promise<AuthSession | null> {
   try {
@@ -111,7 +111,7 @@ async function refreshSession(
 }
 
 /** ¿Venció (o está por vencer)? `expiresAt` en segundos. */
-function isExpired(expiresAt: number): boolean {
+export function isExpired(expiresAt: number): boolean {
   return expiresAt - MARGIN_SECONDS < Date.now() / 1000
 }
 

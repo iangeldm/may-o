@@ -7,8 +7,15 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-10-08
+
+### Fixed
+
+- **La sesión ya no se cierra sola al pasar una hora:** el escritorio tiene ahora el `proxy.ts` de la web (`src/libs/session-proxy.ts`), que renueva el token vencido antes de cada página y guarda las cookies nuevas. También manda a `/signin` a quien abre una ruta privada (chat, batalla, proyectos, extensiones, Work, Pulso) sin sesión.
+
 ### Changed
 
+- **Política de cookies al día:** nombra las cookies propias de la sesión (`mayo-access`, `mayo-expires`, `mayo-refresh`) y la de «Continuar con Google» que pone May-O Server (`mayo_oauth`), en vez de las de Supabase. Los documentos legales pasan a la versión `2026-10-08` (`SITE.legal.version`).
 - Dependencias al día: Next.js 16.3.8, React 19.3, TypeScript 6, `@streamdown/code` 2, `cn` y las acciones de GitHub (`checkout` 7, `setup-node` 6, `pnpm/action-setup` 6, `upload-artifact` 6).
 
 ### Removed
@@ -109,7 +116,8 @@ Primera versión: la web de May-O (v0.13.0) dentro de Electron para Windows.
 - La página no tiene acceso a Node ni a Electron (`contextIsolation`, `sandbox`); solo ve `window.mayoDesktop`.
 - El instalador no lleva secretos: los conectores de Google y Slack no están hasta que pasen por la web desplegada.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.1.0...v0.2.0

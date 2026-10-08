@@ -1,6 +1,6 @@
 {
   "name": "may-o-desktop",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "May-O para Windows y macOS: la web de May-O (Next.js) dentro de Electron",
   "license": "MIT",
