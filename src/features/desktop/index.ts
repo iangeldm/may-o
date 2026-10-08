@@ -13,10 +13,7 @@ export type {
   AssistantToolStep,
   DesktopActionResult,
   DesktopInfo,
-  DesktopSettings,
   HotkeyName,
-  HudPosition,
-  MayoDesktop,
   SttStatus,
   WhisperModel
 } from "./types"

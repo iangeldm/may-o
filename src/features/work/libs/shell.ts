@@ -39,7 +39,7 @@ function args(command: string) {
   ]
 }
 
-export interface CommandResult {
+interface CommandResult {
   command: string
   cwd: string
   exitCode: number | null

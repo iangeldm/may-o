@@ -1,6 +1,6 @@
 import type { OrbState } from "@/components/orb"
 
-export interface CallStatus {
+interface CallStatus {
   orb: OrbState
   label: string
   caption: string

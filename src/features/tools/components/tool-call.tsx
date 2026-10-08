@@ -31,7 +31,7 @@ import { isConnectorTool, toolLabel } from "../libs/tool-names"
 
 type ToolPart = ToolUIPart | DynamicToolUIPart
 
-export interface ToolCallInfo {
+interface ToolCallInfo {
   Icon: LucideIcon
   /** Lo que hizo, en pasado: "Cargó la skill «Corregir»". */
   label: string

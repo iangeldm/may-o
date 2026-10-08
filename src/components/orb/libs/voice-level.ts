@@ -4,7 +4,7 @@
  * navegador). "user": tu micrófono en la llamada.
  */
 
-export type VoiceChannel = "ai" | "user"
+type VoiceChannel = "ai" | "user"
 
 // Un solo AudioContext para toda la app (el navegador limita cuántos hay).
 let context: AudioContext | null = null

@@ -68,9 +68,19 @@ instalador (en `127.0.0.1:47831`, solo visible desde tu equipo) y abre una
 ventana con él. La página no ve Node ni Electron: solo `window.mayoDesktop`, y
 el proceso principal valida cada mensaje.
 
+El backend es [May-O Server](https://github.com/iangelmanuel/may-o-server)
+(Express), el mismo de la web y del teléfono: la cuenta, el chat, la batalla,
+los proyectos, las extensiones, los conectores, las voces de la nube y las
+claves de IA viven allá. La app no habla con Supabase: la sesión viene del
+servidor (`/api/auth/*`) y se guarda en cookies de la app; «Entrar con Google»
+se abre en tu navegador y vuelve por `mayo://auth/callback`. Lo que sigue en tu
+equipo: **Work** (herramientas, archivos y conversaciones; el modelo responde a
+través del servidor), el **asistente de voz**, los **servidores MCP locales**
+(stdio) y **Pulso**.
+
 | Pieza                | Dónde                                      | Qué hace                                                                    |
 | -------------------- | ------------------------------------------ | --------------------------------------------------------------------------- |
-| Servidor y página    | `app/`, `src/` (copia de la web)           | Chat, cuentas (Supabase), modelos, proyectos, extensiones, Work             |
+| Servidor y página    | `app/`, `src/` (copia de la web)           | La interfaz; los datos de la cuenta los pide a May-O Server; Work local     |
 | Proceso principal    | `electron/`                                | Ventanas, bandeja, atajos, voz local, acciones del PC, navegador de Mayo    |
 | Asistente de voz     | `src/features/assistant`                   | Escucha, entiende, decide qué decir y pide las acciones                     |
 | Agente del PC (Work) | `src/features/work`                        | Archivos, terminal, permisos y deshacer, guardado en `%APPDATA%\May-O\work` |
@@ -82,26 +92,35 @@ estructura del código, en [`docs/arquitectura.md`](./docs/arquitectura.md).
 ## Empezar (desarrollo)
 
 Requisitos: Windows 10/11, [Node.js](https://nodejs.org) 20.9+,
-[pnpm](https://pnpm.io) 11 y un proyecto de [Supabase](https://supabase.com)
-(el mismo de la web).
+[pnpm](https://pnpm.io) 11 y [May-O Server](https://github.com/iangelmanuel/may-o-server):
+el de producción (`https://may-o-server.vercel.app`, el valor de
+`.env.example`) o uno local (`http://127.0.0.1:4000`).
 
 ```bash
 git clone https://github.com/iangelmanuel/may-o-desktop.git
 cd may-o-desktop
 pnpm install
-cp .env.example .env   # NEXT_PUBLIC_SUPABASE_URL y _PUBLISHABLE_KEY
+cp .env.example .env   # NEXT_PUBLIC_API_URL: la URL de May-O Server
 pnpm dev               # Next en 127.0.0.1:47831 + la ventana de Electron
 ```
 
-En Supabase → Authentication → URL Configuration → Redirect URLs agrega
-`mayo://auth/callback` (Google) y `http://127.0.0.1:47831/**`, y aplica
-`supabase/migrations/*.sql`. No hace falta tener la web corriendo: la app trae
-su propio servidor. `pnpm dev` y `pnpm build` descargan whisper.cpp y
-onnxruntime-web la primera vez.
+| Variable                          | Valor                                                                                                 |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_URL`             | **Obligatoria.** May-O Server: `https://may-o-server.vercel.app` (o `http://127.0.0.1:4000` en local) |
+| `NEXT_PUBLIC_SITE_URL`            | `http://127.0.0.1:47831` (puerto fijo, también en `pnpm dev`)                                         |
+| `NEXT_PUBLIC_ENABLE_LOCAL_MODELS` | `true`: Ollama, LM Studio… corren en tu equipo                                                        |
+
+En May-O Server, `ALLOWED_ORIGINS` (CORS) debe incluir
+`http://127.0.0.1:47831` (también es la vuelta permitida de los conectores);
+`mayo://auth/callback` ya lo acepta el servidor como vuelta de «Entrar con
+Google», y en Supabase Auth la URL de vuelta es la del servidor
+(`<servidor>/api/auth/callback`). No hace falta tener la web corriendo: la interfaz va en
+la app. `pnpm dev` y `pnpm build` descargan whisper.cpp y onnxruntime-web la
+primera vez.
 
 > Todo lo de `.env` queda dentro del instalador: ahí solo van valores
 > públicos. Las claves de IA se conectan en la app, en **Configuración →
-> Proveedores**, y solo las lee el servidor local.
+> Proveedores**, y las guarda y usa May-O Server; nunca vuelven a la app.
 
 | Comando               | Qué hace                                           |
 | --------------------- | -------------------------------------------------- |
@@ -119,11 +138,13 @@ onnxruntime-web la primera vez.
 
 1. Sube `version` en `package.json` y mueve lo de `[Unreleased]` del
    [CHANGELOG](./CHANGELOG.md) a la nueva versión.
-2. Crea y sube la etiqueta: `git tag v0.2.0 && git push --tags`.
+2. Crea y sube la etiqueta: `git tag v0.3.0 && git push --tags`.
 3. El workflow [`release.yml`](./.github/workflows/release.yml) compila el
-   instalador y lo publica en GitHub Releases (necesita los secretos
-   `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). Las apps
-   instaladas lo encuentran solas.
+   instalador y lo publica en GitHub Releases (con el `GITHUB_TOKEN` del
+   workflow). `NEXT_PUBLIC_API_URL` queda dentro del instalador al compilar: el
+   workflow usa la variable del repositorio `NEXT_PUBLIC_API_URL` o, sin ella,
+   `https://may-o-server.vercel.app`. Las apps instaladas encuentran la versión
+   nueva solas.
 
 También se puede publicar desde tu equipo con `GH_TOKEN` (permiso `repo`) y
 `pnpm release`.
@@ -140,8 +161,9 @@ puede ser distinto. Un arreglo o una función nueva de la web se trae a mano
 
 - macOS (whisper.cpp y el instalador por ahora son solo de Windows).
 - Firma de código del instalador.
-- Conectores de Google y Slack (necesitan secretos que no pueden ir en el
-  instalador: pasarán por la web desplegada).
+- Conectores de Google y Slack: van por May-O Server (sus secretos
+  `GOOGLE_MCP_*` / `SLACK_MCP_*` viven solo allá, nunca en el instalador) y
+  aparecen cuando el servidor los tiene configurados.
 
 ## Documentación
 

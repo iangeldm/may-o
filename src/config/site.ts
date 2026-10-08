@@ -5,7 +5,7 @@
  * Se lee así: SITE.<categoría>.<dato> (p. ej. SITE.limits.chat.titleLength).
  *
  * 1. Identidad: brand, site, location, contact, social, businessHours, legal.
- * 2. La app: routes, ai, storage, limits, voice.
+ * 2. La app: desktop, routes, ai, limits, voice, assistant.
  * 3. SEO: seo (metadatos, Open Graph, JSON-LD, manifest).
  *
  * Lo que NO va aquí: los textos de la interfaz (viven con su componente),
@@ -76,7 +76,6 @@ export const SITE = {
     email: "iangelmanuel02@gmail.com",
     countryCode: "+57",
     phone: "317 611 5270",
-    phoneDisplay: () => `${SITE.contact.countryCode} ${SITE.contact.phone}`,
     whatsapp: () =>
       `${SITE.contact.countryCode}${SITE.contact.phone.replace(/\s/g, "")}`
   },
@@ -126,11 +125,11 @@ export const SITE = {
 
   /**
    * La app de escritorio (Electron). Google no deja iniciar sesión dentro de
-   * una ventana de la app: se abre en el navegador y vuelve por `mayo://`
-   * (electron/main.ts la pasa a `routes.authCallback` en la ventana).
+   * una ventana de la app: May-O Server (`/api/auth/google`) lo abre en el
+   * navegador y vuelve por `mayo://` (electron/main.ts la pasa a
+   * `/auth/callback` en la ventana).
    */
   desktop: {
-    scheme: "mayo",
     authReturn: "mayo://auth/callback"
   },
 
@@ -146,9 +145,6 @@ export const SITE = {
     share: "/share",
     /** Extensiones: las propias, las de la comunidad y las conexiones MCP. */
     extensions: "/extensions",
-    /** El JSON Schema del manifiesto (público, para los editores). */
-    pluginSchema: "/plugins/schema.json",
-    authCallback: "/auth/callback",
     /** El invocador rápido del escritorio (su propia ventana; electron/main.ts la abre). */
     quick: "/quick",
     /** El asistente de voz (ventana escondida) y su HUD flotante (escritorio). */
@@ -164,7 +160,11 @@ export const SITE = {
       terms: "/terminos",
       cookies: "/cookies"
     },
-    /** Route handlers que llama el navegador. */
+    /**
+     * Rutas de streaming. `chat`, `battle`, `speech` y `title` (el de Chat) son
+     * de May-O Server (`apiUrl`); `work`, `title` de Work y `mcpOAuthCallback`
+     * son route handlers del Next local.
+     */
     api: {
       chat: "/api/chat",
       /** Las conversaciones de Work y de la voz (se guardan en el equipo). */
@@ -181,18 +181,8 @@ export const SITE = {
   ai: {
     /** "openrouter/free": OpenRouter elige un modelo gratuito disponible. */
     defaultModelId: "openrouter:openrouter/free",
-    /** Si un proveedor no manda su lista de modelos en este tiempo, se omite. */
-    modelsTimeoutMs: 8000,
-    /** Cuánto se guarda la lista pública de OpenRouter (1 hora). */
-    modelsCacheSeconds: 60 * 60,
     /** Tokens para pensar según el esfuerzo (Anthropic y Google). */
     thinkingBudget: { low: 2048, medium: 8192, high: 16_384 },
-    /** Cada cuántas respuestas de un chat de proyecto se actualiza su memoria. */
-    memoryEveryTurns: 4,
-    /** Tamaño de los embeddings de documentos (OpenAI y Google lo aceptan). */
-    embeddingDimensions: 768,
-    /** Pasos máximos de una respuesta que usa herramientas (llamar, leer, seguir). */
-    maxToolSteps: 6,
     /** Cada cuánto se redibuja una respuesta mientras llega (ms). */
     streamThrottleMs: 50,
     /** Herramientas máximas por respuesta (OpenAI no acepta más de 128). */
@@ -229,26 +219,11 @@ export const SITE = {
       checkpointMaxFiles: 5000,
       /** Turnos que se pueden deshacer por conversación (los más viejos se borran). */
       checkpointTurns: 20,
-      /** Ancho máximo de una captura de pantalla que ve el modelo. */
-      screenMaxWidth: 1600,
-      /** Capturas que se guardan (las del historial más viejas ya no se ven). */
-      screenKeep: 4,
       /** Proyectos y conversaciones de Work (son locales, pero con tope). */
       maxProjects: 200,
       maxThreads: 2000,
       projectNameLength: 80
     }
-  },
-
-  /** Adjuntos en Supabase Storage. */
-  storage: {
-    bucket: "attachments",
-    /** Así queda un adjunto en el mensaje guardado: "storage:<ruta>". */
-    prefix: "storage:",
-    /** Cuánto dura la URL firmada para ver un adjunto (1 hora). */
-    signedUrlSeconds: 60 * 60,
-    /** Documentos de los proyectos: <userId>/<projectId>/<fileId>-<nombre>. */
-    projectFilesBucket: "project-files"
   },
 
   limits: {
@@ -257,13 +232,10 @@ export const SITE = {
       titleLength: 60,
       /** El nombre que se escribe al renombrar. */
       renameLength: 80,
-      /** Conversaciones que muestra el sidebar. */
-      sidebarChats: 100,
-      /** Lo que se escribe en el buscador y cuántos resultados trae. */
-      searchLength: 100,
-      searchResults: 20,
       /** Respuestas anteriores que se guardan al regenerar. */
       answerVersions: 5,
+      /** Lo que se escribe en el buscador. */
+      searchLength: 100,
       /** Conversaciones por envío al importar (van en tandas) y largo de cada mensaje. */
       importBatch: 20,
       importMessageChars: 20_000
@@ -287,20 +259,14 @@ export const SITE = {
       /** Largo máximo de lo que la IA recuerda de la persona. */
       memoryChars: 2000
     },
-    /** Archivos que lista Control de datos. */
-    sentFiles: 200,
     projects: {
       nameLength: 60,
       descriptionLength: 200,
       instructionsLength: 8000,
       filesPerProject: 20,
       fileSizeMb: 10,
-      /** Texto que se guarda de un documento (el resto se descarta). */
-      maxTextChars: 400_000,
       /** Largo máximo de la memoria del proyecto. */
-      memoryChars: 3000,
-      /** Trozos de documentos que se pasan al modelo en cada respuesta. */
-      retrievedChunks: 6
+      memoryChars: 3000
     },
     /** Las skills de un plugin (el manifiesto las valida). */
     skills: {
@@ -309,7 +275,6 @@ export const SITE = {
       instructionsLength: 8000
     },
     connections: {
-      perUser: 10,
       nameLength: 40
     },
     plugins: {
@@ -321,9 +286,7 @@ export const SITE = {
       descriptionLength: 300,
       /** Cada servidor MCP del manifiesto y el nombre de su clave. */
       serverNameLength: 40,
-      secretLabelLength: 60,
-      /** Nota del administrador al rechazar. */
-      reviewNoteLength: 500
+      secretLabelLength: 60
     },
     battle: {
       /** Modelos que pueden pelear a la vez (tope de seguridad). */
@@ -331,10 +294,6 @@ export const SITE = {
       promptMaxLength: 8000,
       /** Las instrucciones avanzadas (el prompt de competencia). */
       instructionsMaxLength: 4000
-    },
-    /** Configuración → Modelos: cuántos modelos se pueden ocultar. */
-    models: {
-      hiddenMax: 2000
     },
     /** Límites de gasto al mes, en dólares (Configuración → Uso). */
     spend: {
@@ -358,8 +317,6 @@ export const SITE = {
     dictationPauseMs: 700,
     /** Largo mínimo de cada trozo leído (después de la primera frase). */
     minChunkChars: 80,
-    /** Texto máximo por pedido a las voces de la nube. */
-    maxSpeechChars: 4000,
     /** Dónde se guardan en el navegador la voz, el micrófono y el idioma. */
     storageKeys: {
       voice: "may-o:voice",
@@ -384,8 +341,6 @@ export const SITE = {
     wakeHeadMs: 2500,
     /** Una frase que espera turno más que esto ya no despierta (ruido acumulado). */
     staleCandidateMs: 5000,
-    /** Tras despertar, no vuelve a despertar en este tiempo. */
-    wakeCooldownMs: 2000,
     /** Tope de una frase hablada. */
     maxPhraseMs: 20_000,
     /** Sin hablarle en este tiempo, lo anterior deja de ser contexto (sigue en «Mayo · voz»). */

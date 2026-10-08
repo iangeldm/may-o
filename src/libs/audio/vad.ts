@@ -11,7 +11,7 @@ const VAD_URL = "/voice/silero_vad.onnx"
 // Silero v4 trabaja con ventanas de 512 muestras (32 ms) a 16 kHz.
 const WINDOW = 512
 
-export interface Vad {
+interface Vad {
   /** La probabilidad de voz (0 a 1) del trozo, el máximo de sus ventanas. */
   process: (chunk: Float32Array) => Promise<number>
   reset: () => void
@@ -84,7 +84,7 @@ export interface SegmenterOptions {
   noSpeechTimeoutMs?: number
 }
 
-export type SegmenterEvent =
+type SegmenterEvent =
   | { type: "start" }
   | { type: "end"; audio: Float32Array; speechMs: number }
   | { type: "discard" }
@@ -109,10 +109,6 @@ export class SpeechSegmenter {
       noSpeechTimeoutMs: 0,
       ...options
     }
-  }
-
-  get isSpeaking() {
-    return this.speaking
   }
 
   /** Cambia la pausa que cierra la frase (también la que está en curso). */

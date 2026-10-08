@@ -21,7 +21,7 @@ import {
   sendToRecycleBin,
   systemInfo
 } from "./system"
-import { type WorkContext, createWorkContext } from "./work-context"
+import { createWorkContext } from "./work-context"
 
 /*
  * Las herramientas del agente del PC (modo Work y asistente de voz). Corren en
@@ -351,4 +351,3 @@ export function workTools(input: WorkToolsInput): ToolSet {
   }
 }
 
-export type { WorkContext }

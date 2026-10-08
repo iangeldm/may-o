@@ -1,8 +1,8 @@
 "use server"
 
+import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
-import { startOAuth } from "@/libs/mcp/oauth"
-import { NO_SESSION, getSession } from "@/libs/supabase/session"
+import { OAUTH_RETURN, api, apiError } from "@/libs/api/server"
 import type { ActionResult } from "@/types/action-result"
 
 /**
@@ -12,30 +12,13 @@ import type { ActionResult } from "@/types/action-result"
 export async function reconnectConnection(
   connectionId: string
 ): Promise<ActionResult> {
-  const { supabase, user } = await getSession()
-  if (!user) return { error: NO_SESSION }
-
-  const { data: connection } = await supabase
-    .from("mcp_connections")
-    .select("name, url, auth_type, catalog_id")
-    .eq("id", connectionId)
-    .eq("user_id", user.id)
-    .maybeSingle()
-  if (!connection || connection.auth_type !== "oauth") {
-    return { error: "Esa conexión no usa inicio de sesión." }
-  }
-
-  try {
-    const url = await startOAuth({
-      id: connectionId,
-      url: connection.url,
-      catalogId: connection.catalog_id
-    })
-    if (url) return { redirect: url.toString() }
-    return { message: `${connection.name} ya tiene una sesión activa.` }
-  } catch {
-    return {
-      error: `${connection.name} no dejó iniciar sesión desde ${SITE.brand.name}. Intenta más tarde.`
-    }
-  }
+  const result = await api
+    .post<ActionResult>(
+      `/connections/${connectionId}/reconnect`,
+      {},
+      OAUTH_RETURN
+    )
+    .catch(apiError)
+  revalidatePath(SITE.routes.extensions, "layout")
+  return result
 }

@@ -2,7 +2,7 @@
 
 import { SITE } from "@/config/site"
 import { localWorkAvailable, readVoiceTurns } from "@/features/work/server"
-import { getSession } from "@/libs/supabase/session"
+import { getSession } from "@/libs/session"
 import { type Pulse, type PulseTurn, buildPulse } from "../libs/pulse"
 
 /** Las métricas del asistente de los últimos días (`null` sin sesión), de este equipo. */

@@ -9,7 +9,7 @@ import {
 } from "@/libs/mcp/local-servers"
 import { describeTools } from "@/libs/mcp/mcp-client"
 import { closeLocalClient, getLocalClient } from "@/libs/mcp/stdio-pool"
-import { NO_SESSION, getSession } from "@/libs/supabase/session"
+import { NO_SESSION, getSession } from "@/libs/session"
 import type { ActionResult } from "@/types/action-result"
 
 const inputSchema = z.object({

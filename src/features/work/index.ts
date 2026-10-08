@@ -7,7 +7,6 @@ export {
 } from "./libs/work-labels"
 export { isWorkTool } from "./libs/work-names"
 export { VOICE_THREAD_ID } from "./types"
-export type { WorkIndex, WorkProject, WorkThread } from "./types"
 export { WorkSpace } from "./sections/work-space"
 export { WorkConversation } from "./sections/work-conversation"
 export { WorkOnboarding } from "./sections/work-onboarding"

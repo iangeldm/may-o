@@ -1,20 +1,22 @@
 "use server"
 
-import { getSession } from "@/libs/supabase/session"
+import { api } from "@/libs/api/server"
 import { type Routine, routineStepSchema } from "../libs/routines"
+
+/** Una rutina tal como la guarda el servidor. */
+interface RoutineRow {
+  id: string
+  name: string
+  phrases: string[]
+  steps: unknown
+  enabled: boolean
+}
 
 /** Las rutinas de voz de la persona (`[]` sin sesión). */
 export async function getRoutines(): Promise<Routine[]> {
-  const { supabase, user } = await getSession()
-  if (!user) return []
+  const rows = await api.get<RoutineRow[]>("/routines").catch(() => [])
 
-  const { data } = await supabase
-    .from("voice_routines")
-    .select("id, name, phrases, steps, enabled")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: true })
-
-  return (data ?? []).map((row) => ({
+  return rows.map((row) => ({
     id: row.id,
     name: row.name,
     phrases: row.phrases,

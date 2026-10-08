@@ -6,7 +6,7 @@ import { PerspectiveCamera, Scene, WebGLRenderer } from "three"
  * puede traer uno negativo) y fuera de la pantalla no se anima.
  */
 
-export interface Stage {
+interface Stage {
   renderer: WebGLRenderer
   scene: Scene
   camera: PerspectiveCamera

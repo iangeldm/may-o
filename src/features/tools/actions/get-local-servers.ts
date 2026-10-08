@@ -1,7 +1,7 @@
 "use server"
 
 import { readLocalServers } from "@/libs/mcp/local-servers"
-import { getSession } from "@/libs/supabase/session"
+import { getSession } from "@/libs/session"
 import type { LocalServerSummary } from "../types"
 
 /** Los servidores MCP locales de este equipo (`[]` sin sesión o en la web). */

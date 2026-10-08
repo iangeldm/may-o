@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
-import { NO_SESSION } from "@/libs/supabase/session"
+import { NO_SESSION } from "@/libs/session"
 import { deleteThread } from "../libs/local-store"
 import { workUser } from "../libs/work-user"
 import { VOICE_THREAD_ID } from "../types"

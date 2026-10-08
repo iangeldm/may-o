@@ -1,49 +1,8 @@
-import { createAnthropic } from "@ai-sdk/anthropic"
-import { createGoogleGenerativeAI } from "@ai-sdk/google"
-import { createOpenAI } from "@ai-sdk/openai"
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
-import { createOpenRouter } from "@openrouter/ai-sdk-provider"
-import type {
-  JSONValue,
-  LanguageModel,
-  LanguageModelUsage,
-  ProviderMetadata
-} from "ai"
+import type { JSONValue, LanguageModelUsage, ProviderMetadata } from "ai"
 import "server-only"
 import { getUsage } from "tokenlens"
 import { SITE } from "@/config/site"
 import { type Effort } from "@/libs/ai/efforts"
-import { type ProviderCredential, findProvider } from "@/libs/ai/providers"
-
-/** El modelo de un proveedor, listo para `streamText`. */
-export function createLanguageModel(
-  credential: ProviderCredential,
-  modelId: string
-): LanguageModel {
-  const { apiKey } = credential
-
-  switch (credential.provider) {
-    case "openrouter":
-      return createOpenRouter({ apiKey })(modelId, {
-        plugins: [{ id: "file-parser", pdf: { engine: "pdf-text" } }],
-        usage: { include: true }
-      })
-    case "openai":
-      return createOpenAI({ apiKey })(modelId)
-    case "anthropic":
-      return createAnthropic({ apiKey })(modelId)
-    case "google":
-      return createGoogleGenerativeAI({ apiKey })(modelId)
-    default: {
-      const provider = findProvider(credential.provider)
-      return createOpenAICompatible({
-        name: credential.provider,
-        baseURL: credential.baseUrl ?? provider?.baseUrl ?? "",
-        apiKey: apiKey || undefined
-      })(modelId)
-    }
-  }
-}
 
 /** Opciones de razonamiento: cada proveedor las pide a su manera. */
 export function reasoningOptions(

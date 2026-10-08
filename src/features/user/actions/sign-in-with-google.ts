@@ -3,21 +3,15 @@
 import type { Route } from "next"
 import { redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { createClient } from "@/libs/supabase/server"
+import { readApiUrl } from "@/libs/api/create-api"
 
 /**
- * Escritorio: Google vuelve a `mayo://auth/callback` (el navegador del sistema
- * abre la app y ella termina en `/auth/callback`, donde está la cookie PKCE).
+ * Escritorio: Google se abre en el navegador del sistema (electron/main.ts
+ * manda allá `/api/auth/google`) y vuelve a `mayo://auth/callback` con la
+ * sesión, que la ventana guarda en `/auth/callback`.
  * `as Route`: la URL es externa y `typedRoutes` solo conoce las nuestras.
  */
 export async function signInWithGoogle(): Promise<void> {
-  const supabase = await createClient()
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo: SITE.desktop.authReturn }
-  })
-
-  if (error || !data.url) redirect(`${SITE.routes.signIn}?error=google`)
-
-  redirect(data.url as Route)
+  const returnTo = encodeURIComponent(SITE.desktop.authReturn)
+  redirect(`${readApiUrl()}/api/auth/google?returnTo=${returnTo}` as Route)
 }

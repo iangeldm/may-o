@@ -2,18 +2,14 @@
 
 import { revalidatePath } from "next/cache"
 import { SITE } from "@/config/site"
-import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
+import { api, apiError } from "@/libs/api/server"
 import type { ActionResult } from "@/types/action-result"
-import { removeInstalled } from "../libs/install"
 
 /** Desinstala un plugin: borra sus skills y conexiones de la cuenta. */
 export async function uninstallPlugin(pluginId: string): Promise<ActionResult> {
-  const { supabase, user } = await getSession()
-  if (!user) return { error: NO_SESSION }
-
-  const removed = await removeInstalled(supabase, user.id, pluginId)
-  if (!removed) return { error: SAVE_ERROR }
-
+  const result = await api
+    .delete<ActionResult>(`/plugins/${pluginId}/install`)
+    .catch(apiError)
   revalidatePath(SITE.routes.extensions, "layout")
-  return { message: "Extensión desinstalada." }
+  return result
 }

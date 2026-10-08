@@ -94,7 +94,7 @@ async function searchWeb(query: string) {
 }
 
 /** Título, enlace y resumen de cada resultado del HTML de DuckDuckGo. */
-export function parseSearchResults(html: string) {
+function parseSearchResults(html: string) {
   const results: { title: string; url: string; snippet: string }[] = []
   const blocks = html.split(/class="result__body"|class="result results_links/)
   for (const block of blocks.slice(1)) {

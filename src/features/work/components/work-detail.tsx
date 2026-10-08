@@ -66,7 +66,7 @@ export function WorkDetail({ name, input, output }: WorkDetailProps) {
 }
 
 /** Una terminal: el comando, su salida y si terminó bien. */
-export function TerminalBlock({
+function TerminalBlock({
   command,
   output,
   exitCode,
@@ -115,7 +115,7 @@ export function TerminalBlock({
 }
 
 /** Las líneas que salen (−) y las que entran (+). */
-export function FileDiff({
+function FileDiff({
   before,
   after,
   maxLines = 40

@@ -21,7 +21,7 @@ export const STAGES = [
   { key: "voice", label: "Voz" }
 ] as const
 
-export interface HudLine {
+interface HudLine {
   text: string
   tone: "ink" | "muted" | "error"
 }

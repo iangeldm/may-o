@@ -1,6 +1,6 @@
 "use server"
 
-import { NO_SESSION } from "@/libs/supabase/session"
+import { NO_SESSION } from "@/libs/session"
 import { deleteProject } from "../libs/local-store"
 import { workUser } from "../libs/work-user"
 

@@ -7,7 +7,7 @@ import type { AssistantTimings } from "@/features/desktop"
  */
 
 export type TurnSource = "wake" | "hotkey" | "followup" | "briefing" | "routine"
-export type TurnOutcome = "answered" | "no_speech" | "cancelled" | "error"
+type TurnOutcome = "answered" | "no_speech" | "cancelled" | "error"
 
 /** Lo que se guarda de cada turno (tabla voice_turns). */
 export interface VoiceTurnRecord {

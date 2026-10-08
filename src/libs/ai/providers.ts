@@ -20,13 +20,6 @@ export type ProviderId =
   | "localai"
   | "browser"
 
-/** Credenciales con la clave completa. Solo servidor. */
-export interface ProviderCredential {
-  provider: ProviderId
-  apiKey: string
-  baseUrl: string | null
-}
-
 export interface Provider {
   id: ProviderId
   name: string

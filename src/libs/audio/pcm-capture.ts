@@ -7,7 +7,7 @@ import { SAMPLE_RATE } from "./wav"
  */
 
 /** 1280 muestras = 80 ms a 16 kHz. */
-export const CHUNK_SAMPLES = 1280
+const CHUNK_SAMPLES = 1280
 
 // El AudioWorklet manda cada bloque de 128 muestras al hilo principal.
 const WORKLET = `
@@ -21,7 +21,7 @@ class Capture extends AudioWorkletProcessor {
 registerProcessor("mayo-capture", Capture)
 `
 
-export interface PcmCapture {
+interface PcmCapture {
   stop: () => void
 }
 

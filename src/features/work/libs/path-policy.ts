@@ -96,7 +96,7 @@ export function resolvePath(raw: string, context: PathContext): ResolvedPath {
 }
 
 /** ¿`child` está dentro de `parent` (o es la misma)? Sin distinguir mayúsculas. */
-export function isInside(child: string, parent: string): boolean {
+function isInside(child: string, parent: string): boolean {
   const relative = win.relative(lower(parent), lower(child))
   return (
     relative === "" || (!relative.startsWith("..") && !win.isAbsolute(relative))
@@ -117,7 +117,7 @@ export function isBlocked(
   return BLOCKED_DIRS.some((dir) => isInside(value, drive + dir))
 }
 
-export function isSensitive(target: string): boolean {
+function isSensitive(target: string): boolean {
   const value = lower(target)
   return (
     SENSITIVE_PARTS.some((part) => value.includes(`\\${part}`)) ||
@@ -126,7 +126,7 @@ export function isSensitive(target: string): boolean {
 }
 
 /** «Escritorio», «descargas» → la clave de `known`. */
-export function foldKey(text: string): string {
+function foldKey(text: string): string {
   return text
     .toLowerCase()
     .normalize("NFD")

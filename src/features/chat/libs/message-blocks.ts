@@ -17,7 +17,7 @@ export type TrailStep =
   | { kind: "files"; files: FileUIPart[] }
 
 /** Lo que se dibuja de una respuesta: hilos de trabajo y las demás partes. */
-export type MessageBlock =
+type MessageBlock =
   | { kind: "trail"; steps: TrailStep[] }
   | { kind: "part"; part: Part; index: number }
 

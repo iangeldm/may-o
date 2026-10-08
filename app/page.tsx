@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { getSession } from "@/libs/supabase/session"
+import { getSession } from "@/libs/session"
 
 /** El escritorio no tiene landing: con sesión va al chat; sin ella, a entrar. */
 export default async function Home() {

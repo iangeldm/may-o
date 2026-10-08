@@ -2,7 +2,7 @@
 
 import { z } from "zod"
 import { appendVoiceTurn, localWorkAvailable } from "@/features/work/server"
-import { getSession } from "@/libs/supabase/session"
+import { getSession } from "@/libs/session"
 
 const schema = z.object({
   chatId: z.string().max(64).nullable(),
@@ -20,7 +20,7 @@ const schema = z.object({
   answerChars: z.number().int().min(0)
 })
 
-export type VoiceTurnInput = z.input<typeof schema>
+type VoiceTurnInput = z.input<typeof schema>
 
 /**
  * Guarda un turno del asistente de voz (para Pulso) en este equipo, como todo

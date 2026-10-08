@@ -2,7 +2,7 @@
 
 import { readLocalServers, writeLocalServers } from "@/libs/mcp/local-servers"
 import { closeLocalClient } from "@/libs/mcp/stdio-pool"
-import { NO_SESSION, getSession } from "@/libs/supabase/session"
+import { NO_SESSION, getSession } from "@/libs/session"
 import type { ActionResult } from "@/types/action-result"
 
 /** Quita un servidor MCP local de este equipo (y lo apaga). */

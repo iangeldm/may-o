@@ -30,7 +30,7 @@ const NORMAL = [
 // Muy sensible: hasta lo que suena parecido (más falsos despertares).
 const LOOSE = [...NORMAL, "may o", "ma yo", "mayoh", "maya"]
 
-export interface WakeMatch {
+interface WakeMatch {
   /** Lo que dijo después del nombre ("abre Spotify"), o "" si solo lo llamó. */
   rest: string
 }

@@ -7,9 +7,37 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
-### Added
+## [0.3.1] - 2026-10-08
 
-- `NEXT_PUBLIC_API_URL` (opcional): el chat, la batalla, los títulos y las voces de la nube pueden ir a May-O Server (Express) con el token de la sesión. Work y el asistente de voz siguen en el equipo. Sin la variable, todo sigue igual.
+### Changed
+
+- `src/libs/api/create-api.ts` vuelve a ser idéntico al de la web y la app: `readApiUrl` acepta `NEXT_PUBLIC_API_URL` sin protocolo (toma `https://`) y avisa con un mensaje claro si no es una URL. Los comentarios de `src/libs/api` muestran la URL real del servidor (`https://may-o-server.vercel.app`).
+
+### Removed
+
+- Las migraciones de Supabase del escritorio (`voice_assistant`, `work_mode`, `local_work`): se mudaron a May-O Server, el dueño de la base de datos.
+
+## [0.3.0] - 2026-10-08
+
+May-O Server es el backend: la app ya no habla con Supabase ni guarda claves de IA. Work, el asistente de voz, los servidores MCP locales y Pulso siguen en tu equipo.
+
+### Changed
+
+- **May-O Server es el backend** (`NEXT_PUBLIC_API_URL`, ahora obligatoria): las server actions ya no hablan con la base de datos, llaman al servidor con `api` (`src/libs/api`). El chat, la batalla, los títulos, las voces de la nube, los proyectos, las extensiones, las habilidades, los conectores y los ajustes de la cuenta van allá con el token de la sesión. El servidor debe permitir `http://127.0.0.1:47831` en su CORS.
+- **La sesión viene de May-O Server** (`/api/auth/*`) y vive en cookies propias de la app (`src/libs/session.ts`). «Entrar con Google» abre `<API>/api/auth/google` en el navegador del sistema y vuelve por `mayo://auth/callback#access_token=…`.
+- **Work usa el modelo a través del servidor** (`libs/ai/server/remote-model.ts`): la clave del proveedor no sale de allá, y el uso, las habilidades, los permisos y los conectores remotos también se piden al servidor. Las herramientas, los archivos, los proyectos de Work y «Mayo · voz» siguen solo en tu equipo.
+- La vuelta del inicio de sesión de un conector la recibe May-O Server y la termina con `POST /mcp/oauth/finish`.
+- El instalador apunta a May-O Server de producción (`https://may-o-server.vercel.app`); los workflows de CI y de publicación lo toman de la variable del repositorio `NEXT_PUBLIC_API_URL`, con esa URL por defecto. Los conectores de Google y Slack van por el servidor y aparecen cuando él tiene sus credenciales.
+
+### Removed
+
+- Las rutas locales `/api/chat`, `/api/battle`, `/api/speech`, `/api/models`, `/api/profile`, `/api/projects/:id/files`, `/api/app/:action` y `/api/mcp/oauth/finish`. `/api/title` queda solo para Work.
+- Supabase en la app (`@supabase/ssr`, `@supabase/supabase-js`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) y los SDK de los proveedores de IA: ahora viven en May-O Server.
+- El código que quedó sin uso al pasar al servidor: la reescritura de memorias, el cálculo de los límites de gasto, la lista de conectores, el filtro de chats compartidos, las instrucciones de la batalla, los tipos generados de Supabase, las migraciones viejas de `supabase/` y la dependencia `motion`.
+
+### Security
+
+- El instalador ya no lleva la URL ni la clave pública de Supabase; las claves de IA y las de los conectores (también `GOOGLE_MCP_*` y `SLACK_MCP_*`) viven solo en May-O Server.
 
 ## [0.2.0] - 2026-10-07
 
@@ -73,6 +101,8 @@ Primera versión: la web de May-O (v0.13.0) dentro de Electron para Windows.
 - La página no tiene acceso a Node ni a Electron (`contextIsolation`, `sandbox`); solo ve `window.mayoDesktop`.
 - El instalador no lleva secretos: los conectores de Google y Slack no están hasta que pasen por la web desplegada.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/iangelmanuel/may-o-desktop/releases/tag/v0.1.0

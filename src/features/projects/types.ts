@@ -38,8 +38,3 @@ export interface ProjectChat {
   updatedAt: string
 }
 
-export interface ProjectChunk {
-  fileName: string
-  position: number
-  content: string
-}

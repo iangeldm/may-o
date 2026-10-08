@@ -36,9 +36,9 @@ jobs:
 
     env:
       NEXT_PUBLIC_SITE_URL: http://127.0.0.1:47831
-      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci
       NEXT_PUBLIC_ENABLE_LOCAL_MODELS: "true"
+      # May-O Server (el único backend). No es secreto: va dentro del instalador.
+      NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://may-o-server.vercel.app' }}
 
     steps:
       - uses: actions/checkout@v5

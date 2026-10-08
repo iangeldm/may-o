@@ -24,15 +24,17 @@ import {
   voiceHistory
 } from "@/features/work/server"
 import { type Effort } from "@/libs/ai/efforts"
-import { messageText, withoutPendingTools } from "@/libs/ai/messages"
-import { getModelCredential } from "@/libs/ai/server/credentials"
+import { withoutPendingTools } from "@/libs/ai/messages"
 import { toFriendlyError } from "@/libs/ai/server/friendly-error"
 import {
   createCostMeter,
-  createLanguageModel,
   reasoningOptions
 } from "@/libs/ai/server/language-model"
-import { recordUsage } from "@/libs/ai/server/record-usage"
+import {
+  checkModel,
+  recordUsage,
+  remoteLanguageModel
+} from "@/libs/ai/server/remote-model"
 import { createSpeedMeter } from "@/libs/ai/speed"
 import { getProfile } from "@/libs/profile"
 
@@ -80,10 +82,10 @@ export async function POST(request: Request) {
     return new Response("Conversación no válida.", { status: 400 })
   }
 
-  // 2. La clave del proveedor del modelo elegido.
-  const key = await getModelCredential(model)
+  // 2. El modelo elegido (su clave y el límite de gasto los revisa May-O Server).
+  const key = await checkModel(model)
   if ("error" in key) return new Response(key.error, { status: 400 })
-  const { credential, credentials, source, modelId, spendWarning } = key
+  const { source, spendWarning } = key
 
   // 3. La conversación (se crea con su primer mensaje) y su carpeta.
   const userId = profile.id
@@ -137,11 +139,7 @@ export async function POST(request: Request) {
   const dir = userDir(userId)
   const { system, tools } = await buildAssistantContext({
     profile,
-    chatId: id,
-    projectId: null,
     skillId: body.skillId ?? null,
-    question: messageText(lastQuestion),
-    credentials,
     canUseTools: Boolean(body.tools),
     voice: Boolean(voice),
     desktop: Boolean(desktop),
@@ -155,7 +153,7 @@ export async function POST(request: Request) {
   // 6. Responder en streaming.
   const speed = createSpeedMeter()
   const result = streamText({
-    model: createLanguageModel(credential, modelId),
+    model: remoteLanguageModel(model, key),
     system,
     // Con las herramientas: las capturas de pantalla del historial se vuelven imagen.
     messages: await convertToModelMessages(withoutPendingTools(messages), {

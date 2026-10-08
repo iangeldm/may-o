@@ -1,7 +1,7 @@
 import { type ToolSet, tool } from "ai"
 import "server-only"
 import { z } from "zod"
-import { createClient } from "@/libs/supabase/server"
+import { api } from "@/libs/api/server"
 import type { PromptSkill } from "./skill-prompt"
 
 /** Las skills de una respuesta: las disponibles y la pedida con "/". */
@@ -10,44 +10,14 @@ interface ChatSkills {
   forced: PromptSkill | null
 }
 
-const COLUMNS = "id, name, description, instructions, command"
-
-/**
- * Las activas, las del proyecto (aunque estén apagadas) y la del "/"
- * (`skillId`).
- */
+/** Las activas y la del "/" (`skillId`), con sus instrucciones (May-O Server). */
 export async function loadChatSkills(
-  projectId: string | null,
   skillId: string | null
 ): Promise<ChatSkills> {
-  const supabase = await createClient()
-
-  const [{ data: enabled }, { data: links }, { data: forced }] =
-    await Promise.all([
-      supabase.from("skills").select(COLUMNS).eq("enabled", true),
-      projectId
-        ? supabase
-            .from("project_skills")
-            .select(`skills(${COLUMNS})`)
-            .eq("project_id", projectId)
-        : Promise.resolve({ data: [] }),
-      skillId
-        ? supabase
-            .from("skills")
-            .select(COLUMNS)
-            .eq("id", skillId)
-            .maybeSingle()
-        : Promise.resolve({ data: null })
-    ])
-
-  const fromProject = (links ?? []).flatMap((link) =>
-    link.skills ? [link.skills] : []
-  )
-  const byId = new Map(
-    [...(enabled ?? []), ...fromProject].map((skill) => [skill.id, skill])
-  )
-
-  return { available: [...byId.values()], forced: forced ?? null }
+  const query: Record<string, string> = skillId ? { skillId } : {}
+  return api
+    .get<ChatSkills>("/skills/chat", { query })
+    .catch(() => ({ available: [], forced: null }))
 }
 
 /**

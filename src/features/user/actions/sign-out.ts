@@ -2,10 +2,11 @@
 
 import { redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { createClient } from "@/libs/supabase/server"
+import { api } from "@/libs/api/server"
+import { clearSession } from "@/libs/session"
 
 export async function signOut(): Promise<void> {
-  const supabase = await createClient()
-  await supabase.auth.signOut()
+  await api.post("/auth/sign-out").catch(() => undefined)
+  await clearSession()
   redirect(SITE.routes.signIn)
 }

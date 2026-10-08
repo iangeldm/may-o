@@ -28,7 +28,7 @@ export type WorkAction =
   | { kind: "command"; risk: CommandRisk; cwd: ResolvedPath }
   | { kind: "kill" }
 
-export interface ApprovalContext {
+interface ApprovalContext {
   mode: PermissionMode
   /** La persona ya dijo "Sí, siempre" a esta herramienta. */
   allowed: boolean
@@ -57,35 +57,5 @@ export function needsApproval(
       if (!action.cwd.inside) return action.risk !== "readOnly"
       if (action.risk === "readOnly") return false
       return mode === "manual" && !allowed
-  }
-}
-
-/** Por qué pregunta (la tarjeta de permiso y la voz lo dicen). */
-export function approvalReason(action: WorkAction): string | null {
-  switch (action.kind) {
-    case "read":
-      return action.target.sensitive ? "Archivo con datos sensibles" : null
-    case "write":
-      return action.targets.some((target) => target.sensitive)
-        ? "Archivo con datos sensibles"
-        : action.targets.some((target) => !target.inside)
-          ? "Fuera de la carpeta de trabajo"
-          : null
-    case "create":
-      return action.target.sensitive
-        ? "Archivo con datos sensibles"
-        : !action.target.inside && !action.target.userFolder
-          ? "Fuera de la carpeta de trabajo"
-          : null
-    case "delete":
-      return "Va a la Papelera"
-    case "kill":
-      return "Cierra un programa"
-    case "command":
-      return action.risk === "dangerous"
-        ? "Comando que borra o cambia el sistema"
-        : !action.cwd.inside
-          ? "Fuera de la carpeta de trabajo"
-          : "Ejecuta un comando"
   }
 }

@@ -2,7 +2,6 @@ import type { ToolSet } from "ai"
 import "server-only"
 import { SITE } from "@/config/site"
 import { DESKTOP_PROMPT, desktopTools } from "@/features/assistant/server"
-import { buildProjectContext, projectTools } from "@/features/projects/server"
 import {
   buildSkillsPrompt,
   loadChatSkills,
@@ -15,7 +14,6 @@ import {
 } from "@/features/tools/server"
 import { VOICE_PROMPT } from "@/features/voice/server"
 import { isWorkTool, workPrompt, workTools } from "@/features/work/server"
-import type { ProviderCredential } from "@/libs/ai/providers"
 import type { Profile } from "@/types/profile"
 import { artifactPrompt, artifactTool } from "./artifact-tool"
 import { limitTools } from "./limit-tools"
@@ -35,12 +33,7 @@ const VOICE_HIDDEN = new Set([
 /** Todo lo que cambia las instrucciones y las herramientas de una respuesta. */
 interface AssistantContextInput {
   profile: Profile
-  chatId: string
-  projectId: string | null
   skillId: string | null
-  /** El último mensaje de la persona (para buscar en los documentos). */
-  question: string
-  credentials: ProviderCredential[]
   canUseTools: boolean
   /** Viene del modo voz: respuesta corta y en texto plano. */
   voice: boolean
@@ -66,18 +59,15 @@ interface AssistantContext {
 }
 
 /**
- * Instrucciones: May-O → artefactos (no en voz) → proyecto → skills → voz →
- * escritorio. Herramientas: computador (asistente del escritorio), web, skills,
- * proyecto y MCP; en voz, sin las que piden permiso (nadie ve el botón), salvo
+ * Las de Work y el asistente de voz. Instrucciones: May-O → artefactos (no
+ * en voz) → skills → voz → escritorio. Herramientas: computador (asistente del
+ * escritorio), web, skills y MCP (las skills, los permisos y los conectores
+ * remotos llegan de May-O Server); en voz, sin las que piden permiso (nadie ve el botón), salvo
  * en el asistente del escritorio, que las confirma en voz alta.
  */
 export async function buildAssistantContext({
   profile,
-  chatId,
-  projectId,
   skillId,
-  question,
-  credentials,
   canUseTools,
   voice,
   desktop = false,
@@ -85,18 +75,14 @@ export async function buildAssistantContext({
   autoApprove = false
 }: AssistantContextInput): Promise<AssistantContext> {
   const allowed = canUseTools ? await loadAllowedTools() : new Set<string>()
-  const [project, skills, mcp] = await Promise.all([
-    projectId
-      ? buildProjectContext(projectId, chatId, question, credentials)
-      : null,
-    loadChatSkills(projectId, skillId),
+  const [skills, mcp] = await Promise.all([
+    loadChatSkills(skillId),
     canUseTools ? loadMcpTools(allowed) : {}
   ])
 
   const system = [
     buildSystemPrompt(profile, { voice }),
     !voice && artifactPrompt(canUseTools),
-    project,
     buildSkillsPrompt(skills.available, skills.forced, canUseTools),
     voice && VOICE_PROMPT,
     desktop && DESKTOP_PROMPT,
@@ -130,7 +116,6 @@ export async function buildAssistantContext({
       : {}),
     ...webTools(),
     ...skillTools(skills.available),
-    ...(projectId ? projectTools(projectId, credentials, allowed) : {}),
     ...mcp
   }
   const usable = Object.fromEntries(

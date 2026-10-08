@@ -7,7 +7,7 @@ import { isWorkTool } from "./work-names"
  * Node: corre en la página.
  */
 
-export interface WorkLabel {
+interface WorkLabel {
   /** Lo que hizo, en pasado. */
   label: string
   /** Lo que está haciendo. */

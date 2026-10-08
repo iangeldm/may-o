@@ -23,7 +23,7 @@ const MAX_ELEMENTS = 150
 const RISKY =
   /\b(pagar|paga|comprar|compra|checkout|pay|buy|order|pedido|confirmar|confirm|enviar|send|submit|publicar|post|eliminar|borrar|delete|remove|transferir|transfer|suscrib|subscribe)/i
 
-export interface PageSnapshot {
+interface PageSnapshot {
   title: string
   url: string
   text: string
@@ -31,7 +31,7 @@ export interface PageSnapshot {
   scrolled: string
 }
 
-export interface MayoBrowser {
+interface MayoBrowser {
   navigate: (input: {
     url?: string
     query?: string

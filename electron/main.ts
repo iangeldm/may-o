@@ -49,10 +49,10 @@ const ORIGIN = `http://${HOST}:${PORT}`
 const SCHEME = "mayo"
 // Las rutas que pueden llegar por mayo:// (mayo://auth/callback → /auth/callback).
 const DEEP_LINKS = ["auth/callback"]
-// Iniciar sesión en Supabase/Google va al navegador del sistema: Google no deja
-// hacerlo dentro de la app. Lo pone scripts/build-electron.mjs desde .env.
-const SUPABASE_HOST = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? ORIGIN)
-  .host
+// "Entrar con Google" (May-O Server → Google) va al navegador del sistema:
+// Google no deja hacerlo dentro de la app. Lo pone scripts/build-electron.mjs
+// desde .env.
+const GOOGLE_START = `${(process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "")}/api/auth/google`
 const PRELOAD = path.join(__dirname, "preload.js")
 // La barra de arriba de la app mide 56px (h-14): los botones de la ventana también.
 // El modelo que oye «Mayo»: frases cortas, tiene que ser rápido.
@@ -314,7 +314,7 @@ async function createWindow() {
   // Iniciar sesión con Google va al navegador; lo demás (p. ej. el inicio de
   // sesión de un conector, que vuelve a /api/mcp/oauth/callback) sigue aquí.
   webContents.on("will-navigate", (event, url) => {
-    if (new URL(url).host !== SUPABASE_HOST) return
+    if (!url.startsWith(GOOGLE_START)) return
     event.preventDefault()
     void shell.openExternal(url)
   })
@@ -640,7 +640,7 @@ function announceTrayOnce() {
   )
 }
 
-/** mayo://auth/callback?code=… → <servidor>/auth/callback?code=… */
+/** mayo://auth/callback#access_token=… → <servidor>/auth/callback#access_token=… */
 function openLink(link: string) {
   if (!window) {
     pendingLink = link
@@ -654,7 +654,7 @@ function openLink(link: string) {
   }
   const route = `${url.host}${url.pathname}`.replace(/\/+$/, "")
   if (!DEEP_LINKS.includes(route)) return
-  void window.loadURL(`${ORIGIN}/${route}${url.search}`)
+  void window.loadURL(`${ORIGIN}/${route}${url.search}${url.hash}`)
   focus()
 }
 

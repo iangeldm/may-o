@@ -14,8 +14,8 @@ const { combinedEnv } = nextEnv.loadEnvConfig(process.cwd(), !production)
 
 // El proceso principal no lee .env: lo que necesita va escrito en main.js.
 const define = {
-  "process.env.NEXT_PUBLIC_SUPABASE_URL": JSON.stringify(
-    combinedEnv.NEXT_PUBLIC_SUPABASE_URL ?? ""
+  "process.env.NEXT_PUBLIC_API_URL": JSON.stringify(
+    combinedEnv.NEXT_PUBLIC_API_URL ?? ""
   )
 }
 

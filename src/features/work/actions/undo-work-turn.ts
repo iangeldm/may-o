@@ -2,7 +2,7 @@
 
 import { stat } from "node:fs/promises"
 import path from "node:path"
-import { NO_SESSION } from "@/libs/supabase/session"
+import { NO_SESSION } from "@/libs/session"
 import { undoLast } from "../libs/checkpoints"
 import { isValidId, userDir } from "../libs/local-store"
 import { sendToRecycleBin } from "../libs/system"

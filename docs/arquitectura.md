@@ -6,7 +6,7 @@ May-O se divide en **features**: carpetas que agrupan todo lo de una parte de la
 src/
   components/ libs/ hooks/ config/ types/   ← BASE: lo que usan varias features
   features/<nombre>/                         ← FEATURES: cada parte de la app
-app/                                         ← páginas y rutas de la API
+app/                                         ← páginas y las pocas rutas locales (Work, títulos de Work, vuelta OAuth)
 ```
 
 ## La regla de imports
@@ -61,38 +61,29 @@ Todas siguen los mismos pasos:
 ```ts
 "use server"
 
-/** Cambia el nombre de una conversación. */
+/** El nombre de una conversación (a mano o el que escribe la IA). */
 export async function renameChat(
   chatId: string,
   title: string
 ): Promise<ActionResult> {
-  // 1. Leer y validar la entrada.
-  const name = title.trim().slice(0, SITE.limits.chat.renameLength)
-  if (!name) return { error: "Escribe un nombre." }
+  // 1. May-O Server valida, revisa la sesión (el token va solo) y guarda.
+  const result = await api
+    .patch<ActionResult>(`/chats/${chatId}`, { title })
+    .catch(apiError)
 
-  // 2. La sesión: nunca se recibe un id de usuario.
-  const { supabase, user } = await getSession()
-  if (!user) return { error: NO_SESSION }
-
-  // 3. Solo las filas del usuario (RLS también lo exige).
-  const { error } = await supabase
-    .from("chats")
-    .update({ title: name })
-    .eq("id", chatId)
-    .eq("user_id", user.id)
-  if (error) return { error: SAVE_ERROR }
-
-  // 4. Refrescar lo que cambió y devolver.
+  // 2. Refrescar lo que cambió y devolver lo que respondió el servidor.
   revalidatePath(SITE.routes.chat, "layout")
-  return {}
+  return result
 }
 ```
 
-Las lecturas (`get-*`) devuelven datos, y `[]` o `null` sin sesión. Las escrituras devuelven `ActionResult` en español. Lo que se sale del molde (`sign-in` aún no tiene sesión, `review-plugin` exige admin…) lo dice en un comentario.
+Las acciones no tienen lógica de base de datos: llaman a **May-O Server** (el único backend) con `api` de `@/libs/api/server`, que manda el token de la sesión. Nunca reciben un id de usuario.
+
+Las lecturas (`get-*`) devuelven datos, y `[]` o `null` si el servidor falla (`.catch(() => [])`). Las escrituras devuelven `ActionResult` en español (`.catch(apiError)` trae el mensaje del servidor). Lo que se sale del molde (`sign-in` aún no tiene sesión, `review-plugin` exige admin…) lo dice en un comentario.
 
 ## La batalla va sola
 
-La batalla (`battle-ai`) prueba a los modelos **sin ayuda**: nada de skills, herramientas, proyectos, extensiones, memoria ni personalización. Del resto solo toma el marco (`AppShell` de `shell`), y `/api/battle` solo usa `battle-ai/server` y la base. `architecture.test.ts` falla si alguien le conecta otra feature.
+La batalla (`battle-ai`) prueba a los modelos **sin ayuda**: nada de skills, herramientas, proyectos, extensiones, memoria ni personalización. Del resto solo toma el marco (`AppShell` de `shell`); `/api/battle` es de May-O Server. `architecture.test.ts` falla si alguien le conecta otra feature.
 
 ## Por dónde empezar
 
@@ -101,7 +92,7 @@ La batalla (`battle-ai`) prueba a los modelos **sin ayuda**: nada de skills, her
 3. **Su pantalla**, `src/features/projects/sections/projects.tsx`.
 4. **Una acción**, por ejemplo `src/features/projects/actions/create-project.ts`.
 5. **El marco:** `src/features/shell/sections/app-shell.tsx` (qué le da `frame` a cada pantalla).
-6. **El chat:** `app/api/chat/route.ts` está numerado paso a paso; `src/features/chat/libs/assistant-context.ts` junta instrucciones y herramientas de proyectos, skills, tools y voz; `src/features/chat/hooks/use-conversation.ts` tiene todo lo que hace la conversación en el navegador.
+6. **El chat:** `/api/chat` vive en May-O Server (`../may-o-server`); aquí, `app/api/work/route.ts` (Work, local) usa `src/features/chat/libs/assistant-context.ts`, que junta instrucciones y herramientas de skills, tools y voz; `src/features/chat/hooks/use-conversation.ts` tiene todo lo que hace la conversación en el navegador.
 
 ## Props: cuántas y cómo
 
