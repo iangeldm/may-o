@@ -25,7 +25,7 @@
     "dev:next": "node scripts/prepare-voice.mjs && next dev -H 127.0.0.1 -p 47831",
     "dev:electron": "node scripts/build-electron.mjs && wait-on -t 120000 http-get://127.0.0.1:47831 && electron .",
     "build": "node scripts/prepare-voice.mjs && next build && node scripts/prepare-standalone.mjs && node scripts/build-electron.mjs --production",
-    "dist": "pnpm build && electron-builder --win",
+    "dist": "pnpm build && electron-builder --win --publish never",
     "release": "pnpm build && electron-builder --win --publish always",
     "check": "tsc --noEmit",
     "lint": "eslint",
