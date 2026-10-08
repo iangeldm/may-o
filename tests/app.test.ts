@@ -1,6 +1,6 @@
 import request from "supertest"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { createApp } from "@/app"
+import { createApp } from "@/create-app"
 
 /*
  * Pruebas de la tubería HTTP (middlewares, validación y errores) sin hablar

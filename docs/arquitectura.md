@@ -107,7 +107,7 @@ aiRoutes.post(
 
 ## El recorrido de una petición
 
-`app.ts` arma la cadena una sola vez:
+`create-app.ts` arma la cadena una sola vez:
 
 1. `securityHeaders` (helmet) y `corsPolicy` (lista blanca de `ALLOWED_ORIGINS`).
 2. `requestLogger` (pino-http, con `X-Request-Id` y los tokens tapados).
@@ -126,7 +126,7 @@ Express 5 pasa al `errorHandler` los errores de las funciones `async` sin tener 
 ```text
 src/
   index.ts          arranca y apaga limpio (SIGINT/SIGTERM)
-  app.ts            createApp() (las pruebas la usan sin abrir un puerto)
+  create-app.ts     createApp() (las pruebas la usan sin abrir un puerto)
   config/
     env.ts          variables de entorno validadas con zod (único lugar que lee process.env)
     site.ts         SITE: límites, tiempos y datos fijos (copia parcial del SITE de la web)

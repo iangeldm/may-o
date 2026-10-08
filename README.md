@@ -75,6 +75,8 @@ variables están en [`.env.example`](./.env.example); ninguna es secreta: las
 claves de IA viven en Supabase y se conectan desde May-O, en **Configuración →
 Proveedores**.
 
+Para publicarlo en Vercel, sigue [`docs/despliegue.md`](./docs/despliegue.md).
+
 | Comando               | Qué hace                                      |
 | --------------------- | --------------------------------------------- |
 | `pnpm dev`            | Servidor de desarrollo (se recarga solo)      |
@@ -96,7 +98,8 @@ Sin estas variables, cada app sigue usando su backend de siempre.
 | May-O App (teléfono)                                           | `EXPO_PUBLIC_API_URL=http://<IP de tu PC>:4000` | Chat, batalla, títulos, voces, modelos, perfil y documentos                    |
 
 Para el teléfono, arranca el servidor con `HOST=0.0.0.0` (misma red Wi-Fi). Para
-el escritorio, `ALLOWED_ORIGINS` debe incluir `http://127.0.0.1:47831`.
+el escritorio, `ALLOWED_ORIGINS` debe incluir `http://127.0.0.1:47831`. Desplegado
+en Vercel, ambas apps usan `https://may-o-server.vercel.app`.
 
 ## Rutas
 
@@ -119,6 +122,7 @@ Entradas, respuestas y errores de cada una en [`docs/api.md`](./docs/api.md).
 | ------------------------------------------------ | ----------------------------------------------------- |
 | [`docs/arquitectura.md`](./docs/arquitectura.md) | Las capas MVC, el recorrido de una petición y por qué |
 | [`docs/api.md`](./docs/api.md)                   | Cada ruta: entrada, respuesta, errores y curl         |
+| [`docs/despliegue.md`](./docs/despliegue.md)     | Desplegar en Vercel paso a paso y sus límites         |
 | [`AGENTS.md`](./AGENTS.md)                       | Reglas para agentes de IA que trabajan en el código   |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md)           | Cómo contribuir y cómo agregar una ruta               |
 | [`SECURITY.md`](./SECURITY.md)                   | Cómo reportar una vulnerabilidad sin hacerla pública  |

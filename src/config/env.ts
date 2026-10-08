@@ -33,7 +33,12 @@ const Env = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   LOG_LEVEL: z
     .enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"])
-    .default("info")
+    .default("info"),
+  // Vercel la pone sola ("1"): ahí no se escucha un puerto, se exporta la app.
+  VERCEL: z
+    .string()
+    .optional()
+    .transform((value) => value === "1")
 })
 
 export type ServerEnv = z.infer<typeof Env>
