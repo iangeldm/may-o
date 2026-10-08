@@ -4,7 +4,22 @@ Guía para agentes de IA (Claude Code, Codex…) que trabajan en este repositori
 
 ## Proyecto
 
-**May-O Server**: el backend de May-O en **Express 5 + Supabase**, en TypeScript. Sirve las mismas rutas `/api/*` que hoy sirve la web (`../may-o`, Next.js) con los mismos contratos, para que **may-o-desktop** y **may-o-app** solo cambien la URL base. La web todavía no lo usa: primero se prueba aquí. Textos para personas en español (`es-CO`), con "tú".
+**May-O Server**: el backend de May-O en **Express 5 + Supabase**, en TypeScript. Es el único backend de la web (`../may-o`), el escritorio (`../may-o-desktop`) y la app (`../may-o-app`): las server actions de Next y las funciones de la app solo llaman a sus rutas. Es el único que habla con Supabase, también para la sesión (`/api/auth/*`). En el escritorio, Work corre en el equipo (archivos, terminal) pero usa el modelo, las skills, los conectores y el uso por aquí (`/api/models/stream`…). Textos para personas en español (`es-CO`), con "tú".
+
+Producción: **`https://may-o-server.vercel.app`** (`PUBLIC_URL`). Local: `http://127.0.0.1:4000`.
+
+## Sistema May-O
+
+Cuatro repos hermanos en `../`, sin monorepo:
+
+| Repo                  | Qué es                                                 | Qué guarda o corre en el cliente                                                                                                                                                  |
+| --------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `may-o-server` (este) | El **único backend** (Express 5 + Supabase, en Vercel) | Nada de cliente. Habla con Supabase (Auth, Postgres con RLS, Storage) y con los proveedores de IA. Los secretos de los conectores (`GOOGLE_MCP_*`, `SLACK_MCP_*`) viven solo aquí |
+| `may-o` (web)         | Cliente Next.js 16 en `https://may-o.vercel.app`       | Páginas y server actions que llaman aquí; la sesión en sus cookies. Sin acceso a Supabase                                                                                         |
+| `may-o-desktop`       | Electron: copia de la web en `http://127.0.0.1:47831`  | Work (`/api/work`: archivos y terminal del equipo), el asistente de voz, los MCP locales (stdio) y Pulso; el modelo de Work pasa por `/api/models/stream`                         |
+| `may-o-app`           | Cliente Expo (teléfono)                                | Solo pantallas; vuelve de Google y de los conectores por `mayo://` (Expo Go: `exp://`)                                                                                            |
+
+El esquema de Supabase vive **aquí**: `supabase/migrations/*.sql` (todas, también `voice_routines`; los clientes ya no tienen migraciones). Se aplican al proyecto de `SUPABASE_URL`; después de un cambio, regenera `src/types/database.types.ts`.
 
 No hay monorepo: la lógica pura (`src/libs/ai`, `src/libs/chat`, `src/libs/projects`…) es **copia** de `may-o-desktop/src`. Cuando allá cambie algo, se trae a mano (`git diff` en el escritorio y se aplica aquí). Cada archivo copiado lo dice en su comentario.
 
@@ -22,33 +37,71 @@ pnpm prettier
 
 **Vercel** (guía en `docs/despliegue.md`): `vercel.json` (`framework: null`, `pnpm build`, 300 s, todo → `/api`) y `api/index.js`, que reexporta `dist/index.js`. No uses el preset Express: compila `src/` archivo por archivo y deja los `@/…` sin resolver. `src/index.ts` exporta la app y no escucha si `ENV.VERCEL`. Trabajo después de responder → `waitUntil` de `@vercel/functions`. Cuerpo máximo en Vercel: 4.5 MB.
 
-## Arquitectura (MVC por capas)
+## Arquitectura (MVC)
 
 ```
 src/
   index.ts        arranca (listen, apagado limpio) y exporta la app para Vercel
   create-app.ts   createApp(): seguridad → registro → límites → JSON → rutas → 404 → errores
   config/         env.ts (zod sobre process.env; nadie más lee process.env) y site.ts (SITE)
-  routes/         Router de Express por recurso; index.ts los une bajo /api
+  routes/         un Router por recurso (chats.routes.ts → ChatsController); index.ts los une bajo /api
   middlewares/    auth (Bearer → req.auth), rate-limit, validate (zod), error, not-found, request-logger, security (helmet + CORS)
   validators/     esquemas zod de cada body/params
-  controllers/    clases; HTTP ↔ service; métodos flecha; una instancia exportada por archivo
-  services/       clases; lógica de negocio; se crean por petición con `req.auth`
-  models/         clases; una por tabla; único lugar que habla con Supabase
+  controllers/    una clase por archivo de rutas, con métodos static: TODA la lógica de cada ruta
+  models/         una clase por tabla, con métodos static: lo único que habla con Supabase
+  utils/          lógica que comparten varios controllers (credenciales, turno del chat, conectores, http…)
   libs/           lógica pura sin capas (IA, prompts, red, logger, errores)
   types/          tipos compartidos (database.types.ts generado, chat, auth, express.d.ts)
 tests/            pruebas de la tubería HTTP con supertest
 ```
 
-**Flujo:** `route → middlewares → controller → service → model → Supabase`. La "vista" es la respuesta: JSON, stream de UI del AI SDK, texto por partes o mp3.
+**Flujo:** `route (middlewares) → Controller.metodo → Model.metodo → Supabase`. La "vista" es la respuesta: JSON, stream de UI del AI SDK, texto por partes o mp3.
 
-**Reglas de capas** (las hace cumplir `eslint.config.mjs`):
+```ts
+// routes/chats.routes.ts
+chatsRoutes.patch(
+  "/:id",
+  validate({ params: ChatParams, body: RenameBody }),
+  ChatsController.rename
+)
 
-- Un **model** no importa Express, services ni controllers. Recibe el cliente de Supabase con el token de la persona y su id (`BaseModel`), filtra siempre por `user_id` (además de RLS).
-- Un **service** no conoce `req`/`res` (no importa Express). Extiende `BaseService`, usa `this.model(XModel)` y otros services. Lanza `HttpError` cuando algo no se puede (`badRequest`, `notFound`…).
-- Un **controller** no importa models ni tiene lógica: lee lo validado, llama al service y responde con los helpers de `BaseController` (`json`, `sendUIStream`, `sendTextStream`, `sendBytes`).
+// controllers/chats.controller.ts
+export class ChatsController {
+  static async rename(req: Request, res: Response) {
+    const name = req.body.title.trim().slice(0, renameLength)
+    if (!name) return res.json({ error: "Escribe un nombre." })
+
+    const saved = await ChatModel.rename(
+      getAuth(req),
+      req.params.id as string,
+      name
+    )
+    res.json(saved ? {} : { error: "No pudimos cambiar el nombre." })
+  }
+}
+
+// models/chat.model.ts
+export class ChatModel {
+  static async rename(auth: RequestAuth, id: string, title: string) {
+    const { error } = await auth.supabase
+      .from("chats")
+      .update({ title })
+      .eq("id", id)
+      .eq("user_id", auth.user.id)
+    return !error
+  }
+}
+```
+
+**Reglas** (las capas las hace cumplir `eslint.config.mjs`):
+
+- Sin `this` ni instancias: controllers y models son clases con métodos `static`.
+- Un **controller** lee lo validado (`req.body`, `req.params`), hace la lógica y responde (`res.json(...)`, o `sendUIStream`/`sendTextStream`/`sendBytes`/`sendLines` de `utils/http.ts`). Quién llama: `getAuth(req)`. Lo que solo usa ese controller va como función privada al final de su archivo.
+- Un **model** recibe `auth` (`{ supabase, user }`: el cliente con el token de la persona) como primer argumento, filtra siempre por `user_id` (además de RLS) y no conoce Express. `AuthModel` es Supabase Auth (iniciar, crear, renovar sesiones).
+- **utils/** es solo para lo que usan varios controllers (no una capa más: funciones normales).
 - **libs** no importa ninguna capa.
 - Las rutas usan `validate({ body, params })` y, si llaman a un modelo de IA, `aiLimit`.
+- Ruta nueva: un esquema en `validators/`, un método `static` en el controller de ese recurso (y en su model si toca la base de datos) y la línea en su `*.routes.ts`.
 
 ## Seguridad
 
@@ -64,20 +117,29 @@ tests/            pruebas de la tubería HTTP con supertest
 | Ruta                           | Respuesta                         |
 | ------------------------------ | --------------------------------- |
 | GET `/api/health`              | `{ ok, name, version }` (pública) |
+| `/api/auth/*`                  | `{ session }` · Google (públicas) |
 | GET `/api/profile`             | `Profile` sin claves              |
 | GET `/api/models`              | `{ models, failed }`              |
+| POST `/api/models/stream`      | NDJSON (Work del escritorio)      |
 | POST `/api/chat`               | UI message stream (`useChat`)     |
 | POST `/api/battle`             | UI message stream                 |
 | POST `/api/title`              | texto por partes                  |
 | POST `/api/speech`             | `audio/mpeg`                      |
 | POST `/api/projects/:id/files` | `ActionResult` (multipart `file`) |
 
-Siguen en la web: `/api/app/:action`, `/api/mcp/oauth/*`. Sigue en el escritorio (local): `/api/work`. Pendiente v1.1: conectores MCP en el chat (`ChatContextService`).
+Y una ruta por cada server action de la web (chats, proyectos, skills, extensiones, conectores, permisos, perfil, claves, gasto, uso, voces, rutinas): tabla completa en `docs/api.md`. Públicas: `/api/health`, `/api/auth/*`, `/api/shared/:shareId`, `/api/mcp/oauth/callback`. Sigue en el escritorio (local): `/api/work`.
+
+## Vueltas de OAuth
+
+- **Entrar con Google:** `GET /api/auth/google?returnTo=` → Supabase con `redirectTo=<PUBLIC_URL>/api/auth/callback` (verificador PKCE en la cookie `mayo_oauth`) → `GET /api/auth/callback` → `returnTo#access_token=…&refresh_token=…&expires_at=…` (o `#error=google`). Web: `<web>/auth/callback`; escritorio y teléfono: `mayo://auth/callback` (Expo Go: `exp://…`).
+- **Conectores MCP:** el cliente manda `x-app-return`; el servicio vuelve a `<PUBLIC_URL>/api/mcp/oauth/callback` (`SITE.server.mcpOAuthCallback`), que solo reenvía `code`/`state` a esa dirección (`state = app.<uuid>.<vuelta en base64url>`); el cliente termina con `POST /api/mcp/oauth/finish`. Web y escritorio: `<origen>/api/mcp/oauth/callback`; teléfono: `mayo://mcp-oauth`.
+- Toda vuelta pasa por `safeAppReturn` (`libs/mcp/app-return.ts`): esquemas `mayo:`, `exp:`, `exps:` o un origen de `ALLOWED_ORIGINS`.
+- `PUBLIC_URL` en Vercel: si falta, `env.ts` usa `https://$VERCEL_PROJECT_PRODUCTION_URL`.
 
 ## Convenciones
 
 - Prettier: sin punto y coma, comillas dobles, sin comas finales, 80 columnas; imports ordenados (`@trivago/prettier-plugin-sort-imports`).
-- Archivos en kebab-case con el sufijo de su capa (`chat.service.ts`). Clases en PascalCase; la instancia de un controller en camelCase (`chatController`).
+- Archivos en kebab-case con el sufijo de su capa (`chats.controller.ts`, `chat.model.ts`). Clases en PascalCase con métodos `static` (`ChatsController.rename`, `ChatModel.rename`).
 - Comentarios en español: `/** */` de una línea arriba de lo exportado cuando el nombre no lo dice todo; `/* */` arriba del archivo para el porqué; pasos numerados (`// 1. …`) en los métodos largos.
 - Nunca un número mágico ni una ruta escritos a mano: van en `SITE` (`src/config/site.ts`).
 - Conventional Commits; ramas `feat/`, `fix/`, `docs/`, `refactor/`, `chore/` desde `main` (ver `CONTRIBUTING.md`). Lo visible para clientes va a `CHANGELOG.md` en `[Unreleased]`.

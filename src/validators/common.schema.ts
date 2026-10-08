@@ -21,3 +21,18 @@ export const clientId = z
 
 /** Ids de filas de la base de datos (proyectos, skills). */
 export const uuid = z.uuid("El id no es válido.")
+
+/** Un campo de texto de un formulario (falta = vacío). */
+export const formText = z.string().default("")
+
+/** Un checkbox: marcado llega como "on" (formulario) o `true` (JSON). */
+export const checkbox = z
+  .union([z.boolean(), z.string()])
+  .optional()
+  .transform((value) => value === true || value === "on")
+
+/** Parámetro `:id` de una ruta con id de la base de datos. */
+export const IdParams = z.object({ id: uuid })
+
+/** Parámetro `:id` de una conversación (lo crea el cliente). */
+export const ChatParams = z.object({ id: clientId })

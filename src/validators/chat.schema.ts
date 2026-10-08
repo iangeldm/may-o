@@ -7,7 +7,8 @@ import { clientId, modelId, uuid } from "./common.schema"
  * y `convertToModelMessages` rechaza lo que no entiende.
  */
 
-const message = z.object({
+/** Un mensaje del chat (las partes las revisa el AI SDK). */
+export const message = z.object({
   id: clientId,
   role: z.enum(["user", "assistant", "system"]),
   parts: z

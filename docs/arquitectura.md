@@ -2,20 +2,29 @@
 
 Cómo está organizado May-O Server y por dónde empezar a leerlo.
 
-## La idea
+## Sistema May-O
 
-May-O tiene tres apps: la web (`may-o`, Next.js), el escritorio (`may-o-desktop`, Electron) y el teléfono (`may-o-app`, Expo). Hasta ahora el backend vivía dentro de la web, en sus rutas `app/api/*`. Este servidor saca ese backend a una app propia, con **los mismos contratos**, para que el escritorio y el teléfono solo cambien la URL a la que llaman.
+Cuatro proyectos: este servidor y tres clientes. El servidor
+(`https://may-o-server.vercel.app`) es su único backend: el único que habla con
+Supabase (también para la sesión), con los proveedores de IA y con los
+servicios de los conectores que piden un cliente registrado (Google, Slack: sus
+secretos viven solo aquí).
 
 ```text
-  May-O Desktop ─┐                       ┌─▶ Supabase (Auth, Postgres con RLS, Storage)
-                 ├──▶  May-O Server  ─────┤
-  May-O App ─────┘   (Express 5, /api)    └─▶ Proveedores de IA (con las claves de cada persona)
+  May-O (web) ───┐                       ┌─▶ Supabase (Auth, Postgres con RLS, Storage)
+  May-O Desktop ─┼──▶  May-O Server  ─────┼─▶ Proveedores de IA (con las claves de cada persona)
+  May-O App ─────┘   (Express 5, /api)    └─▶ Servidores MCP (conectores)
 ```
 
-Lo que **no** se mueve aquí:
+| Proyecto        | Qué es                                               | Qué queda en el cliente                                                                                                                                                               |
+| --------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `may-o`         | Web Next.js (`https://may-o.vercel.app`)             | Páginas y server actions que llaman aquí; la sesión en sus cookies. No habla con Supabase                                                                                             |
+| `may-o-desktop` | Electron, copia de la web (`http://127.0.0.1:47831`) | Work (`/api/work`: archivos y terminal del equipo), el asistente de voz, los MCP locales (stdio) y Pulso. Usa el modelo, las skills y los conectores por aquí (`/api/models/stream`…) |
+| `may-o-app`     | Expo (teléfono)                                      | Solo pantallas; vuelve de Google y de los conectores por `mayo://`                                                                                                                    |
 
-- `/api/work` (Work y el asistente de voz) toca archivos y programas del equipo de la persona: sigue en el escritorio.
-- `/api/app/:action` (extensiones, conexiones) y el OAuth de MCP: siguen en la web por ahora.
+El esquema de la base de datos vive aquí, en `supabase/migrations/` (todas las
+migraciones, también las que crean `voice_routines`), con sus tipos generados
+en `src/types/database.types.ts`.
 
 ## Capas (MVC)
 
@@ -26,72 +35,59 @@ petición
 routes/        qué método y ruta, qué middlewares
   │            validate(zod) · aiLimit · multer
   ▼
-controllers/   HTTP ↔ service: lee lo validado, responde (JSON, stream, audio)
-  │
+controllers/   la lógica de la ruta (métodos static) y la respuesta
+  │            (comparten lo repetido en utils/)
   ▼
-services/      la lógica: qué se puede hacer y en qué orden
-  │
-  ▼
-models/        una clase por tabla: el único lugar que habla con Supabase
+models/        una clase por tabla (métodos static): lo único que habla con Supabase
   │
   ▼
 Supabase (con el token de la persona → RLS)
 ```
 
-La "vista" de este MVC es la respuesta: JSON, el stream de UI del [AI SDK](https://ai-sdk.dev) (el formato que entiende `useChat`), texto por partes o un mp3.
+La "vista" de este MVC es la respuesta: JSON, el stream de UI del [AI SDK](https://ai-sdk.dev) (el formato que entiende `useChat`), texto por partes, un mp3 o líneas NDJSON.
 
-| Capa           | Puede usar                           | No puede usar             |
-| -------------- | ------------------------------------ | ------------------------- |
-| `routes/`      | controllers, middlewares, validators | models, services          |
-| `controllers/` | services, libs, tipos                | models (ESLint lo impide) |
-| `services/`    | models, otros services, libs         | Express (`req`, `res`)    |
-| `models/`      | el cliente de Supabase, tipos        | Express, services         |
-| `libs/`        | otras libs, config                   | ninguna capa              |
+| Capa           | Puede usar                           | No puede usar               |
+| -------------- | ------------------------------------ | --------------------------- |
+| `routes/`      | controllers, middlewares, validators | —                           |
+| `controllers/` | models, utils, libs, tipos           | routes                      |
+| `utils/`       | models, libs, tipos                  | routes, controllers         |
+| `models/`      | el cliente de Supabase, libs, tipos  | Express, controllers, utils |
+| `libs/`        | otras libs, config                   | ninguna capa                |
+
+No hay services ni instancias: controllers y models son clases con métodos `static`, sin `this`.
 
 ### Cómo se ve cada pieza
 
-**Model** — recibe el cliente de la petición y el id de quien llama:
+**Model** — recibe `auth` (el cliente con el token de la persona y quién es):
 
 ```ts
-export class ChatModel extends BaseModel {
-  async find(id: string): Promise<ChatDetail | null> {
-    const { data } = await this.db
+export class ChatModel {
+  static async find(auth: RequestAuth, id: string): Promise<ChatDetail | null> {
+    const { data } = await auth.supabase
       .from("chats")
       .select("id, title, permission_mode, project_id")
       .eq("id", id)
-      .eq("user_id", this.userId)
+      .eq("user_id", auth.user.id)
       .maybeSingle()
     // …
   }
 }
 ```
 
-**Service** — se crea por petición con `req.auth` y pide sus models con `this.model(...)`:
+**Controller** — la lógica de cada ruta, en un método `static`:
 
 ```ts
-export class TitleService extends BaseService {
-  async write(input: TitleInput, signal: AbortSignal) {
-    const chat = await this.model(ChatModel).find(input.chatId)
+export class AiController {
+  static async title(req: Request, res: Response) {
+    const auth = getAuth(req)
+    const chat = await ChatModel.find(auth, req.body.chatId)
     if (!chat) throw HttpError.notFound("No encontramos esta conversación.")
-    // …
+
+    const key = await getModelCredential(auth, req.body.model) // utils/credentials.ts
+    // … streamText …
+    await sendTextStream(res, toTextStream({ stream: result.stream }))
   }
 }
-```
-
-**Controller** — métodos flecha (se pasan al router sin perder `this`), una instancia por archivo:
-
-```ts
-class TitleController extends BaseController {
-  write = async (req: Request, res: Response) => {
-    const stream = await new TitleService(this.auth(req)).write(
-      req.body as TitleBody,
-      abortOnClose(res)
-    )
-    await this.sendTextStream(res, stream)
-  }
-}
-
-export const titleController = new TitleController()
 ```
 
 **Route**:
@@ -101,9 +97,11 @@ aiRoutes.post(
   "/title",
   aiLimit,
   validate({ body: TitleBody }),
-  titleController.write
+  AiController.title
 )
 ```
+
+**utils/** — solo lo que usan varios controllers: `credentials` (clave y límite de gasto de un modelo), `chat-turn` y `chat-context` (lo que hace el chat antes de responder; también los modelos del navegador), `connections` (abrir y probar conectores MCP), `attachments`, `memory`, `profile`, `usage` y `http` (`getAuth` y las respuestas en streaming).
 
 ## El recorrido de una petición
 
@@ -114,9 +112,9 @@ aiRoutes.post(
 3. `generalLimit`: peticiones por minuto por IP.
 4. `express.json` con tope de tamaño.
 5. `routes` bajo `/api`:
-   - `/health` es pública.
+   - Públicas: `/health`, `/auth/*`, `/shared/:shareId` y `/mcp/oauth/callback`.
    - `requireUser` valida el Bearer con Supabase y deja `req.auth = { user, supabase }`.
-   - Cada ruta: `aiLimit` (por persona) → `validate` → controller.
+   - Cada ruta: `aiLimit` (por persona) → `validate` → `XController.metodo`.
 6. `notFound` y al final `errorHandler`: `HttpError` → su código y mensaje; cualquier otro error → 500 genérico (el detalle solo va al registro).
 
 Express 5 pasa al `errorHandler` los errores de las funciones `async` sin tener que envolverlas en `try/catch`.
@@ -133,9 +131,9 @@ src/
   routes/           index.ts + un router por recurso
   middlewares/      auth, rate-limit, validate, error, not-found, request-logger, security
   validators/       esquemas zod de cada ruta
-  controllers/      base.controller.ts + uno por recurso
-  services/         base.service.ts + la lógica (chat, chat-turn, chat-context, battle, title…)
-  models/           base.model.ts + una clase por tabla
+  controllers/      uno por archivo de rutas, con métodos static (la lógica)
+  models/           una clase por tabla con métodos static (+ auth.model.ts: Supabase Auth)
+  utils/            lo que comparten varios controllers
   libs/
     ai/             proveedores, modelos, costos, gasto, memoria, errores amables
     chat/           mensajes, prompt del sistema, artefactos, tope de herramientas

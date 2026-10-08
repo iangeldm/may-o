@@ -1,6 +1,6 @@
 {
   "name": "may-o-server",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "private": true,
   "description": "El backend de May-O: Express + Supabase para la app de escritorio y la de teléfono",
   "license": "MIT",
@@ -44,8 +44,10 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.74",
     "@ai-sdk/google": "^4.0.90",
+    "@ai-sdk/mcp": "^2.0.69",
     "@ai-sdk/openai": "^4.0.86",
     "@ai-sdk/openai-compatible": "^3.0.65",
+    "@ai-sdk/provider": "4.0.24",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@supabase/supabase-js": "^2.117.2",
     "@vercel/functions": "^3.9.11",
@@ -59,6 +61,7 @@
     "pino-http": "^11.0.0",
     "tokenlens": "^1.3.1",
     "unpdf": "^1.8.1",
+    "yaml": "^2.9.1",
     "zod": "^4.6.5"
   },
   "devDependencies": {

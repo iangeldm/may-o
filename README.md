@@ -2,7 +2,7 @@
 
 <img src="./docs/img/may-o-server-mockup.webp" width="860" alt="Portada de May-O Server: el orbe azul de May-O junto a una terminal que muestra las rutas /api respondiendo, con el título «El backend de May-O, en Express»" />
 
-### El backend de May-O: Express 5 + Supabase, con las mismas rutas `/api` para el escritorio y el teléfono
+### El backend de May-O: Express 5 + Supabase, con las mismas rutas `/api` para la web, el escritorio y el teléfono
 
 [![CI](https://github.com/iangelmanuel/may-o-server/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o-server/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -21,15 +21,39 @@
 ## Qué es
 
 [May-O](https://github.com/iangelmanuel/may-o) es un asistente personal de IA al
-estilo de Jarvis, por texto y por voz. Hasta ahora su backend vivía dentro de la
-web (Next.js); **May-O Server** lo saca a una app propia en Express, con **los
-mismos contratos**: [May-O Desktop](https://github.com/iangelmanuel/may-o-desktop)
-y la app del teléfono solo cambian la URL a la que llaman. Está en `v0.x` y en
-pruebas: la web todavía usa su propio backend.
+estilo de Jarvis, por texto y por voz. Su backend vivía dentro de la web
+(Next.js); **May-O Server** lo saca a una app propia en Express y es **el único
+backend** de los tres clientes: la [web](https://github.com/iangelmanuel/may-o),
+[May-O Desktop](https://github.com/iangelmanuel/may-o-desktop) y la app del
+teléfono. Ningún cliente habla con Supabase: la sesión, cada server action de la
+web y el streaming pasan por aquí, con las mismas respuestas. Está en `v0.x` y
+corre en **[may-o-server.vercel.app](https://may-o-server.vercel.app/api/health)**.
 
+### Sistema May-O
+
+| Proyecto                                                       | Rol                                                                                    | Qué queda en el cliente                                                                                                     |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **May-O Server** (este repo)                                   | El único backend: Supabase, proveedores de IA y secretos de los conectores             | —                                                                                                                           |
+| [May-O](https://github.com/iangelmanuel/may-o) (web)           | Cliente Next.js en [may-o.vercel.app](https://may-o.vercel.app), sin acceso a Supabase | Las páginas; la sesión en sus cookies                                                                                       |
+| [May-O Desktop](https://github.com/iangelmanuel/may-o-desktop) | Copia de la web en Electron (Windows y macOS), en `http://127.0.0.1:47831`             | Work (archivos y terminal del equipo, con el modelo por `/api/models/stream`), el asistente de voz, los MCP locales y Pulso |
+| May-O App                                                      | Cliente Expo para el teléfono                                                          | Solo las pantallas; vuelve por `mayo://`                                                                                    |
+
+Ningún cliente lleva secretos: las claves de IA de cada persona viven en
+Supabase y las de los conectores de Google y Slack, solo en este servidor.
+
+- **Sesión.** Entrar con correo o con Google (`/api/auth/*`), renovar y salir;
+  la sesión vuelve al cliente en el fragmento de la URL.
 - **Chat en streaming.** El formato de `useChat` del AI SDK: historial guardado,
-  adjuntos, artefactos, skills, proyectos con documentos y memoria que se
-  reescribe sola.
+  adjuntos, artefactos, skills, conectores MCP, proyectos con documentos y
+  memoria que se reescribe sola.
+- **Todo lo que guarda la cuenta.** Conversaciones (fijar, archivar, compartir,
+  exportar e importar), proyectos, extensiones, skills, conectores y sus
+  permisos, perfil, claves, límites de gasto, uso y rutinas de voz.
+- **Conectores MCP con OAuth.** El servicio vuelve a
+  `/api/mcp/oauth/callback`, que reenvía el código al cliente que lo pidió
+  (`x-app-return`); el cliente lo termina en `/api/mcp/oauth/finish`.
+- **Work del escritorio.** Las herramientas corren en el equipo, pero el modelo
+  pasa por `/api/models/stream`: la clave nunca sale del servidor.
 - **Batalla, títulos y voces.** La batalla de modelos sin guardar, el nombre de
   cada conversación escrito por la IA y las voces de OpenAI y ElevenLabs.
 - **Modelos de 8 proveedores.** OpenRouter (gratis), OpenAI, Anthropic, Google,
@@ -53,27 +77,41 @@ cada consulta usa el token de quien llama y RLS protege cada fila. Las claves de
 IA son de cada persona y solo las lee el servidor.
 
 ```text
-route → middlewares → controller → service → model → Supabase
+route → middlewares → controller → model → Supabase
 ```
 
 ## Empezar
 
 Requisitos: [Node.js](https://nodejs.org) 22.9+, [pnpm](https://pnpm.io) 11 y
-un proyecto de [Supabase](https://supabase.com) con el esquema de May-O (las
-migraciones están en el repo de la [web](https://github.com/iangelmanuel/may-o)).
+un proyecto de [Supabase](https://supabase.com) con el esquema de May-O
+aplicado (`supabase/migrations/*.sql`, en orden).
 
 ```bash
 git clone https://github.com/iangelmanuel/may-o-server.git
 cd may-o-server
 pnpm install
-cp .env.example .env   # SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY
+cp .env.example .env   # SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY y ALLOWED_ORIGINS
 pnpm dev               # http://127.0.0.1:4000/api
 ```
 
 Comprueba que está arriba con `curl http://127.0.0.1:4000/api/health`. Las
-variables están en [`.env.example`](./.env.example); ninguna es secreta: las
-claves de IA viven en Supabase y se conectan desde May-O, en **Configuración →
-Proveedores**.
+claves de IA no van en el `.env`: viven en Supabase y se conectan desde May-O,
+en **Configuración → Proveedores**.
+
+### Variables de entorno
+
+Todas en [`.env.example`](./.env.example).
+
+| Variable                                                                                             | Para qué                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`                                                           | El mismo proyecto de Supabase que usan los clientes (obligatorias)                                                                                                                                                                          |
+| `ALLOWED_ORIGINS`                                                                                    | Orígenes de navegador que pueden llamar, separados por coma: el de la web y `http://127.0.0.1:47831` (el escritorio). También son las únicas vueltas permitidas de Google y de los conectores, aparte de los esquemas de la app (`mayo://`) |
+| `PUBLIC_URL`                                                                                         | La dirección pública del servidor (`http://127.0.0.1:4000` en local, `https://may-o-server.vercel.app` en producción). Regístrala en Supabase (`<PUBLIC_URL>/api/auth/callback`) y en Google/Slack (`<PUBLIC_URL>/api/mcp/oauth/callback`)  |
+| `HOST`, `PORT`                                                                                       | Dónde escucha (`127.0.0.1:4000`; `0.0.0.0` para el teléfono en tu Wi-Fi). En Vercel no se usan                                                                                                                                              |
+| `GOOGLE_MCP_CLIENT_ID`, `GOOGLE_MCP_CLIENT_SECRET`, `SLACK_MCP_CLIENT_ID`, `SLACK_MCP_CLIENT_SECRET` | Opcionales: los conectores de Google y Slack. Sin ellas no aparecen                                                                                                                                                                         |
+| `ENABLE_LOCAL_MODELS`                                                                                | Proveedores locales (Ollama, LM Studio…). Solo si el servidor corre en tu equipo                                                                                                                                                            |
+| `TRUST_PROXY`                                                                                        | Saltos de proxy a confiar para leer la IP real (`1` en Vercel)                                                                                                                                                                              |
+| `LOG_LEVEL`                                                                                          | `trace` · `debug` · `info` · `warn` · `error` · `fatal` · `silent`                                                                                                                                                                          |
 
 Para publicarlo en Vercel, sigue [`docs/despliegue.md`](./docs/despliegue.md).
 
@@ -90,29 +128,41 @@ Para publicarlo en Vercel, sigue [`docs/despliegue.md`](./docs/despliegue.md).
 
 ## Conectar las apps
 
-Sin estas variables, cada app sigue usando su backend de siempre.
+Cada cliente necesita la URL del servidor; es obligatoria, porque ya no tienen
+otro backend.
 
-| App                                                            | Variable                                        | Qué pasa por el servidor                                                       |
-| -------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------ |
-| [May-O Desktop](https://github.com/iangelmanuel/may-o-desktop) | `NEXT_PUBLIC_API_URL=http://127.0.0.1:4000`     | Chat, batalla, títulos y voces. Work y el asistente de voz siguen en el equipo |
-| May-O App (teléfono)                                           | `EXPO_PUBLIC_API_URL=http://<IP de tu PC>:4000` | Chat, batalla, títulos, voces, modelos, perfil y documentos                    |
+| App                                                            | Variable              | Desarrollo                  | Producción                        |
+| -------------------------------------------------------------- | --------------------- | --------------------------- | --------------------------------- |
+| [May-O](https://github.com/iangelmanuel/may-o) (web)           | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:4000`     | `https://may-o-server.vercel.app` |
+| [May-O Desktop](https://github.com/iangelmanuel/may-o-desktop) | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:4000`     | `https://may-o-server.vercel.app` |
+| May-O App (teléfono)                                           | `EXPO_PUBLIC_API_URL` | `http://<IP de tu PC>:4000` | `https://may-o-server.vercel.app` |
 
-Para el teléfono, arranca el servidor con `HOST=0.0.0.0` (misma red Wi-Fi). Para
-el escritorio, `ALLOWED_ORIGINS` debe incluir `http://127.0.0.1:47831`. Desplegado
-en Vercel, ambas apps usan `https://may-o-server.vercel.app`.
+`ALLOWED_ORIGINS` debe incluir el origen de la web (`http://localhost:3000` en
+desarrollo, `https://may-o.vercel.app` en producción) y `http://127.0.0.1:47831`
+(el escritorio, también instalado); la app nativa no manda `Origin` y vuelve por
+`mayo://` (`exp://` en Expo Go). Para el teléfono en local, arranca el servidor
+con `HOST=0.0.0.0` (misma red Wi-Fi). Las vueltas de Google y de los conectores
+están en [`docs/despliegue.md`](./docs/despliegue.md#6-inicios-de-sesión-externos).
 
 ## Rutas
 
-| Ruta                           | Respuesta                                 |
-| ------------------------------ | ----------------------------------------- |
-| `GET /api/health`              | Estado del servidor (pública)             |
-| `GET /api/profile`             | El perfil, sin claves                     |
-| `GET /api/models`              | Los modelos de todas las claves           |
-| `POST /api/chat`               | La respuesta en streaming (`useChat`)     |
-| `POST /api/battle`             | Un modelo de la batalla, sin guardar      |
-| `POST /api/title`              | El nombre de una conversación, por partes |
-| `POST /api/speech`             | El audio (`audio/mpeg`) de un texto       |
-| `POST /api/projects/:id/files` | Sube un documento a un proyecto           |
+Todas cuelgan de `/api`. Son públicas `health`, `auth/*`, `shared/:shareId` y
+`mcp/oauth/callback`; el resto exige `Authorization: Bearer <token>`.
+
+| Área                              | Rutas                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Estado                            | `GET /health`                                                                                                                                                                                                                                                                                                                                                         |
+| Sesión                            | `POST /auth/sign-in`, `/auth/sign-up`, `/auth/refresh`, `/auth/sign-out`; `GET /auth/google?returnTo=` → Google → `GET /auth/callback`                                                                                                                                                                                                                                |
+| IA (streaming, con límite propio) | `POST /chat`, `/battle`, `/title`, `/speech`                                                                                                                                                                                                                                                                                                                          |
+| Modelos                           | `GET /models`; `POST /models/check` y `/models/stream` (Work del escritorio)                                                                                                                                                                                                                                                                                          |
+| Conversaciones (`/chats`)         | `GET`, `POST`, `DELETE /`; `GET /archived`, `/search`, `/export`; `POST /import`, `/browser-turn`, `/browser-turn/finish`; `GET`, `PATCH`, `DELETE /:id`; `GET`, `POST /:id/messages`; `POST /:id/pin`, `/:id/archive`, `/:id/move`, `/:id/permission`, `/:id/rewind`; `DELETE /:id/last-answer`; `GET`, `POST`, `DELETE /:id/share`. Pública: `GET /shared/:shareId` |
+| Proyectos (`/projects`)           | `GET`, `POST /`; `GET /names`; `DELETE /files/:fileId`; `GET`, `PATCH`, `DELETE /:id`; `PATCH /:id/memory`; `GET /:id/chats`; `GET`, `POST /:id/files` (multipart); `GET`, `PUT /:id/skills`                                                                                                                                                                          |
+| Skills (`/skills`)                | `GET /`, `/commands`, `/chat`                                                                                                                                                                                                                                                                                                                                         |
+| Extensiones (`/plugins`)          | `GET`, `POST /`; `GET /review`; `GET /:slug`; `DELETE /:id`; `POST /:id/submit`, `/:id/review`; `POST`, `DELETE /:id/install`                                                                                                                                                                                                                                         |
+| Conectores MCP                    | `GET /connectors`; `GET`, `POST /connections`; `GET /connections/tools`; `POST /connections/catalog/:catalogId`, `/connections/:id/reconnect`, `/connections/:id/test`, `/connections/:id/call`; `PATCH /connections/:id/enabled`, `/connections/:id/approval`; `DELETE /connections/:id`; `POST /mcp/oauth/finish`. Pública: `GET /mcp/oauth/callback`               |
+| Permisos de herramientas          | `GET`, `POST /tool-permissions`; `DELETE /tool-permissions/:tool`                                                                                                                                                                                                                                                                                                     |
+| Perfil (`/profile`)               | `GET /`; `PATCH /name`, `/username`, `/preferences`, `/memory`, `/hidden-models`, `/model-filter`, `/model-visibility`                                                                                                                                                                                                                                                |
+| Cuenta                            | `PUT`, `DELETE /provider-keys/:provider`; `GET`, `PUT /spend-limits`; `DELETE /spend-limits/:scope`; `GET`, `POST /usage`; `GET /sent-files`, `/voices`; `GET`, `POST /routines`; `PUT`, `DELETE /routines/:id`                                                                                                                                                       |
 
 Entradas, respuestas y errores de cada una en [`docs/api.md`](./docs/api.md).
 
@@ -129,8 +179,6 @@ Entradas, respuestas y errores de cada una en [`docs/api.md`](./docs/api.md).
 
 ## Lo que viene
 
-- Conectores MCP dentro del chat.
-- Migrar `/api/app/:action` (extensiones y conexiones) y el OAuth de MCP desde la web.
 - Límites de peticiones compartidos entre instancias (Redis/Upstash).
 - El agente de May-O en el servidor: sesiones y eventos en vivo (SSE).
 

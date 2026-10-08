@@ -5,14 +5,53 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-10-08
+
 ### Added
 
+- **Las migraciones de Supabase viven aquí** (`supabase/migrations/`, 20 archivos): las que estaban en la web y las del escritorio (`voice_routines`). Los clientes ya no tienen esquema.
+
+### Changed
+
+- En Vercel, sin `PUBLIC_URL` se usa la URL de producción del proyecto (`https://$VERCEL_PROJECT_PRODUCTION_URL`) en vez de `http://127.0.0.1:4000`.
+- Documentación: producción en `https://may-o-server.vercel.app`, `ALLOWED_ORIGINS` con la web (`https://may-o.vercel.app`) y la configuración de Supabase, Google y Slack en `docs/despliegue.md`.
+
+## [0.2.0] - 2026-10-08
+
+### Added
+
+- El servidor es el backend completo de la web, el escritorio y la app: cada
+  server action de la web es una ruta (`/api/chats`, `/api/projects`,
+  `/api/plugins`, `/api/connections`, `/api/tool-permissions`, `/api/skills`,
+  `/api/profile/*`, `/api/provider-keys`, `/api/spend-limits`, `/api/usage`,
+  `/api/sent-files`, `/api/voices`, `/api/routines`, `/api/shared/:id`) con la
+  misma respuesta.
+- Conectores MCP en el chat y su inicio de sesión (OAuth):
+  `/api/mcp/oauth/callback` reenvía el código al cliente (el que dijo
+  `x-app-return`: un esquema de la app o un origen de `ALLOWED_ORIGINS`) y
+  `/api/mcp/oauth/finish` lo termina. Nuevas variables `PUBLIC_URL`,
+  `GOOGLE_MCP_*` y `SLACK_MCP_*`.
+- La sesión de los tres clientes: `/api/auth/sign-in`, `/sign-up`,
+  `/refresh`, `/sign-out` y "Entrar con Google" (`/api/auth/google` →
+  Google → `/api/auth/callback`, que vuelve al cliente con la sesión en el
+  fragmento). Ningún cliente habla ya con Supabase.
+- Work del escritorio por el servidor: `/api/models/check`,
+  `/api/models/stream` (un paso del modelo; la clave no sale del servidor),
+  `POST /api/usage`, `/api/skills/chat`, `/api/connections/tools` y
+  `/api/connections/:id/call`.
 - Despliegue en Vercel: `vercel.json`, entrada `api/index.js` sobre la build de tsup y guía paso a paso en `docs/despliegue.md`.
 
 ### Changed
 
+- Estructura más simple: sin services. Cada archivo de rutas tiene su
+  controller con la lógica en métodos `static`, y los models son clases con
+  métodos `static` (sin `this` ni instancias). Lo que comparten varios
+  controllers vive en `src/utils/`.
+- CORS acepta `PUT` y el encabezado `X-App-Return`. El `.env.example` agrega
+  la web (`http://localhost:3000`) a `ALLOWED_ORIGINS`.
 - `src/index.ts` exporta la app y solo escucha un puerto fuera de Vercel (`VERCEL=1`); `src/app.ts` pasa a `src/create-app.ts`.
 - Las memorias que se reescriben después de responder usan `waitUntil` para que Vercel no congele la función antes de tiempo.
+- `GET /api/health` responde la versión `0.2.0`.
 
 ## [0.1.0] - 2026-10-07
 
@@ -25,5 +64,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 - Pruebas de la tubería HTTP con supertest y las pruebas de la lógica copiada del escritorio.
 - Archivos para GitHub: CI (tipos, lint, pruebas, formato y build), plantillas de issues y PR, Dependabot, guías de contribución, seguridad y soporte, y documentación en `docs/`.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-server/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/iangelmanuel/may-o-server/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/iangelmanuel/may-o-server/releases/tag/v0.1.0

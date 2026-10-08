@@ -22,8 +22,13 @@ export const corsPolicy = cors({
     }
     callback(null, false)
   },
-  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Authorization", "Content-Type", "X-Request-Id"],
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: [
+    "Authorization",
+    "Content-Type",
+    "X-Request-Id",
+    "X-App-Return"
+  ],
   exposedHeaders: ["X-Request-Id", "RateLimit", "RateLimit-Policy"],
   maxAge: 600
 })

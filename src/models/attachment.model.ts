@@ -1,5 +1,5 @@
 import { SITE } from "@/config/site"
-import { BaseModel } from "./base.model"
+import type { RequestAuth } from "@/types/auth"
 
 const { bucket: BUCKET, signedUrlSeconds } = SITE.storage
 
@@ -8,26 +8,54 @@ const { bucket: BUCKET, signedUrlSeconds } = SITE.storage
  * <userId>/<chatId>/<uuid>-<nombre>; la primera carpeta es la persona, y las
  * políticas del bucket lo exigen.
  */
-export class AttachmentModel extends BaseModel {
+export class AttachmentModel {
   /** Sube un archivo y devuelve su ruta; `null` si falló. */
-  async upload(
+  static async upload(
+    auth: RequestAuth,
     chatId: string,
     fileName: string,
     file: Blob,
     contentType: string
   ): Promise<string | null> {
-    const path = `${this.userId}/${chatId}/${crypto.randomUUID()}-${fileName}`
-    const { error } = await this.db.storage
+    const path = `${auth.user.id}/${chatId}/${crypto.randomUUID()}-${fileName}`
+    const { error } = await auth.supabase.storage
       .from(BUCKET)
       .upload(path, file, { contentType })
     return error ? null : path
   }
 
   /** Una URL temporal para ver el archivo; "" si no se pudo firmar. */
-  async sign(path: string): Promise<string> {
-    const { data } = await this.db.storage
+  static async sign(auth: RequestAuth, path: string): Promise<string> {
+    const { data } = await auth.supabase.storage
       .from(BUCKET)
       .createSignedUrl(path, signedUrlSeconds)
     return data?.signedUrl ?? ""
+  }
+
+  /** Varias URLs temporales en una llamada, en el mismo orden ("" si falló). */
+  static async signMany(auth: RequestAuth, paths: string[]): Promise<string[]> {
+    const { data } = await auth.supabase.storage
+      .from(BUCKET)
+      .createSignedUrls(paths, signedUrlSeconds)
+    return paths.map((_, index) => data?.[index]?.signedUrl ?? "")
+  }
+
+  /** Las carpetas de conversaciones con adjuntos de la persona. */
+  static async listChatFolders(auth: RequestAuth): Promise<string[]> {
+    const { data } = await auth.supabase.storage.from(BUCKET).list(auth.user.id)
+    return (data ?? []).map((folder) => folder.name)
+  }
+
+  /** Borra los adjuntos de una conversación. */
+  static async deleteChat(auth: RequestAuth, chatId: string): Promise<void> {
+    const folder = `${auth.user.id}/${chatId}`
+    const { data: files } = await auth.supabase.storage
+      .from(BUCKET)
+      .list(folder)
+    if (!files?.length) return
+
+    await auth.supabase.storage
+      .from(BUCKET)
+      .remove(files.map((file) => `${folder}/${file.name}`))
   }
 }
