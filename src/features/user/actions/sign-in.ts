@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation"
 import { SITE } from "@/config/site"
-import { createClient } from "@/libs/supabase/server"
+import { api, apiError } from "@/libs/api/server"
+import { type AuthSession, saveSession } from "@/libs/session"
 import type { ActionResult } from "@/types/action-result"
 
 /** Inicia sesión con correo y contraseña y entra al chat. */
@@ -10,19 +11,14 @@ export async function signIn(
   _previous: ActionResult,
   formData: FormData
 ): Promise<ActionResult> {
-  const email = String(formData.get("email") ?? "").trim()
-  const password = String(formData.get("password") ?? "")
-  const fields = { email }
+  const result = await api
+    .post<ActionResult & { session?: AuthSession }>(
+      "/auth/sign-in",
+      Object.fromEntries(formData)
+    )
+    .catch(apiError)
+  if (!result.session) return result
 
-  if (!email || !password) {
-    return { error: "Escribe tu correo y tu contraseña.", fields }
-  }
-
-  const supabase = await createClient()
-  const { error } = await supabase.auth.signInWithPassword({ email, password })
-  if (error) {
-    return { error: "El correo o la contraseña no son correctos.", fields }
-  }
-
+  await saveSession(result.session)
   redirect(SITE.routes.chat)
 }

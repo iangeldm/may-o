@@ -11,26 +11,6 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/libs/utils"
 
-export interface QueueMessagePart {
-  type: string
-  text?: string
-  url?: string
-  filename?: string
-  mediaType?: string
-}
-
-export interface QueueMessage {
-  id: string
-  parts: QueueMessagePart[]
-}
-
-export interface QueueTodo {
-  id: string
-  title: string
-  description?: string
-  status?: "pending" | "completed"
-}
-
 export type QueueItemProps = ComponentProps<"li">
 
 export const QueueItem = ({ className, ...props }: QueueItemProps) => (
@@ -85,27 +65,6 @@ export const QueueItemContent = ({
   />
 )
 
-export type QueueItemDescriptionProps = ComponentProps<"div"> & {
-  completed?: boolean
-}
-
-export const QueueItemDescription = ({
-  completed = false,
-  className,
-  ...props
-}: QueueItemDescriptionProps) => (
-  <div
-    className={cn(
-      "ml-6 text-xs",
-      completed
-        ? "text-muted-foreground/40 line-through"
-        : "text-muted-foreground",
-      className
-    )}
-    {...props}
-  />
-)
-
 export type QueueItemActionsProps = ComponentProps<"div">
 
 export const QueueItemActions = ({
@@ -147,21 +106,6 @@ export const QueueItemAttachment = ({
 }: QueueItemAttachmentProps) => (
   <div
     className={cn("mt-1 flex flex-wrap gap-2", className)}
-    {...props}
-  />
-)
-
-export type QueueItemImageProps = ComponentProps<"img">
-
-export const QueueItemImage = ({
-  className,
-  ...props
-}: QueueItemImageProps) => (
-  <img
-    alt=""
-    className={cn("h-8 w-8 rounded object-cover", className)}
-    height={32}
-    width={32}
     {...props}
   />
 )

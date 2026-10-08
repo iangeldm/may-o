@@ -49,7 +49,7 @@ const MicSelectorContext = createContext<MicSelectorContextType>({
   width: 200
 })
 
-export const useAudioDevices = () => {
+const useAudioDevices = () => {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { streamTitle } from "./stream-title"
 
+// May-O Server: aquí basta con la ruta y sin token.
+vi.mock("@/libs/api", () => ({
+  apiUrl: (path: string) => path,
+  apiHeaders: async () => ({})
+}))
+
 // Una respuesta que llega en trozos, como la de `/api/title`.
 function streamed(chunks: string[], ok = true) {
   const encoder = new TextEncoder()

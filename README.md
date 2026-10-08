@@ -38,27 +38,44 @@ IA ni trae claves propias: cada persona conecta las suyas. Está en `v0.x`.
 
 Hecho con [Next.js](https://nextjs.org) 16 y [React](https://react.dev) 19 en
 [TypeScript](https://www.typescriptlang.org), [Tailwind CSS](https://tailwindcss.com)
-4, el [AI SDK](https://ai-sdk.dev) 7 para los modelos, [Supabase](https://supabase.com)
-para cuentas y datos, y [three.js](https://threejs.org) para el orbe. La decisión
-que lo define: las claves de IA son de cada persona y solo las lee el servidor;
-cada tabla tiene RLS y ninguna consulta usa una clave de servicio.
+4, el [AI SDK](https://ai-sdk.dev) 7 en el navegador y [three.js](https://threejs.org)
+para el orbe. El backend es **May-O Server** (`../may-o-server`, Express), el
+mismo de la app de teléfono y la de escritorio: la sesión, los datos
+([Supabase](https://supabase.com)), los modelos, la voz y los conectores pasan
+por ahí, y la web no habla con Supabase. Las server actions lo llaman con `api`
+(`src/libs/api/server.ts`) y el navegador hace streaming directo a sus rutas
+`/api/chat`, `/api/battle`, `/api/title` y `/api/speech`. La decisión que lo
+define: las claves de IA son de cada persona y solo las lee el servidor; cada
+tabla tiene RLS y ninguna consulta usa una clave de servicio.
 
 ## Empezar
 
 Requisitos: [Node.js](https://nodejs.org) 20.9+, [pnpm](https://pnpm.io) 11 y
-[Supabase](https://supabase.com).
+May-O Server corriendo (con su proyecto de [Supabase](https://supabase.com)).
 
 ```bash
 git clone https://github.com/iangelmanuel/may-o.git
 cd may-o
 pnpm install
-cp .env.example .env   # NEXT_PUBLIC_SUPABASE_URL y _PUBLISHABLE_KEY
+cp .env.example .env   # NEXT_PUBLIC_API_URL: la dirección de May-O Server
 pnpm dev               # http://localhost:3000
 ```
 
-En Supabase, aplica `supabase/migrations/*.sql`. Las variables opcionales están
-en [`.env.example`](./.env.example); las claves de IA se conectan en la app, en
-**Configuración → Proveedores**.
+El esquema de la base de datos (migraciones de Supabase) vive en May-O Server. El
+`ALLOWED_ORIGINS` del servidor debe incluir la dirección de la web
+(`http://localhost:3000` en desarrollo, `https://may-o.vercel.app` en producción), y las claves de los conectores de
+Google y Slack (`GOOGLE_MCP_*`, `SLACK_MCP_*`) van en el `.env` del servidor.
+Las claves de IA se conectan en la app, en **Configuración → Proveedores**.
+
+| Variable                          | Qué es                                                                                                                               |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_API_URL`             | **Obligatoria.** May-O Server, sin `/` final: `http://127.0.0.1:4000` en desarrollo, `https://may-o-server.vercel.app` en producción |
+| `NEXT_PUBLIC_SITE_URL`            | URL pública del sitio, sin `/` final (SEO, sitemap, Open Graph): `https://may-o.vercel.app` en producción                            |
+| `NEXT_PUBLIC_ENABLE_LOCAL_MODELS` | `"true"` solo si corre en tu equipo (Ollama, LM Studio…); si no, `false`                                                             |
+
+La única ruta propia que queda es `/api/mcp/oauth/callback`: May-O Server le
+reenvía el código del inicio de sesión de un conector y ella lo termina en el
+servidor. "Entrar con Google" vuelve a la página `/auth/callback`.
 
 | Comando               | Qué hace                                      |
 | --------------------- | --------------------------------------------- |

@@ -128,27 +128,3 @@ function formatPath(path: PropertyKey[]): string {
     )
     .join("")
 }
-
-export const MANIFEST_TEMPLATE = `# Tu plugin para ${SITE.brand.name}. Un plugin no ejecuta código: trae skills
-# (instrucciones) y, si quieres, servidores MCP remotos.
-name: Mi plugin
-slug: mi-plugin
-version: 1.0.0
-description: Qué hace tu plugin, en una o dos frases.
-category: productividad
-icon: sparkles
-
-skills:
-  - name: Mi skill
-    command: mi-skill
-    description: Cuándo debe usarla la IA.
-    instructions: |
-      Qué debe hacer la IA, paso a paso, y cómo responder.
-
-# mcp:
-#   - name: Mi servidor
-#     url: https://ejemplo.com/mcp
-#     auth: bearer          # none | bearer | header
-#     secretLabel: Clave de Mi servidor
-#     secretUrl: https://ejemplo.com/claves
-`

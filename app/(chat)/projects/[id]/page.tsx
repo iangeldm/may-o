@@ -8,7 +8,7 @@ import {
 } from "@/features/projects"
 import { loadShell } from "@/features/shell/server"
 import { getSkills } from "@/features/skills"
-import { getProjectSkills } from "@/features/skills/server"
+import { getProjectSkills } from "@/features/skills/actions/get-project-skills"
 import { buildMetadata } from "@/libs/seo"
 
 export const metadata = buildMetadata({

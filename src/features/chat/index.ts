@@ -5,11 +5,4 @@ export { getChat } from "./actions/get-chat"
 export { getMessages } from "./actions/get-messages"
 export { getSharedChat } from "./actions/get-shared-chat"
 export { SharedConversation } from "./sections/shared-conversation"
-export type {
-  ChatMessage,
-  ChatSearchResult,
-  PermissionMode,
-  PlainChat,
-  PlainMessage,
-  TurnTrigger
-} from "./types"
+export type { ChatSearchResult, PlainChat, PlainMessage } from "./types"

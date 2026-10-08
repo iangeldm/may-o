@@ -117,21 +117,3 @@ export const InlineCitationSource = ({
     {children}
   </div>
 )
-
-export type InlineCitationQuoteProps = ComponentProps<"blockquote">
-
-export const InlineCitationQuote = ({
-  children,
-  className,
-  ...props
-}: InlineCitationQuoteProps) => (
-  <blockquote
-    className={cn(
-      "border-l-2 border-muted pl-3 text-sm text-muted-foreground italic",
-      className
-    )}
-    {...props}
-  >
-    {children}
-  </blockquote>
-)

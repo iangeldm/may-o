@@ -7,6 +7,39 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-10-08
+
+Limpieza después de la mudanza a May-O Server, para que la web, el escritorio
+y la app tengan la misma forma de llamar al servidor.
+
+### Changed
+
+- `src/libs/api/create-api.ts` es el mismo archivo en la web, el escritorio y la app (la app lo copia con `pnpm sync:shared`). `readApiUrl` acepta `NEXT_PUBLIC_API_URL` sin protocolo (toma `https://`) y avisa con un mensaje claro si no es una URL.
+
+### Removed
+
+- Código que quedó de cuando la web era su propio backend y ya nadie usaba: el cálculo de los límites de gasto (`checkSpend`, `spendByScope`, `spendStatuses`, `isFreeModel`, `monthStart` y sus mensajes; los aplica el servidor), el catálogo de conectores (`CONNECTORS`; lo da `GET /api/connectors`), `PLUGIN_COLUMNS` y `toPluginDetail`, `storageType`, `ProjectChunk`, `toTranscript`, `WEB_INSTRUCTIONS` y `buildInstructions` de la batalla, `MANIFEST_TEMPLATE` y los tipos generados de Supabase (`src/libs/supabase/database.types.ts`).
+- Las migraciones de Supabase (`supabase/migrations/`): se mudaron a May-O Server, el dueño de la base de datos.
+
+## [0.14.0] - 2026-10-08
+
+La web deja de ser su propio backend: todo pasa por May-O Server, el mismo
+servidor que usan la app de teléfono y la de escritorio.
+
+### Changed
+
+- **Todo el backend vive en May-O Server** (`../may-o-server`): las server actions ya no hablan con la base de datos, llaman al servidor con `api` (`src/libs/api/server.ts`, creado por `createApi` en `src/libs/api/create-api.ts`), y el chat, la batalla, los títulos y la voz de la nube van directo allá desde el navegador con `apiUrl` + `apiHeaders` (`src/libs/api/index.ts`). Nueva variable obligatoria `NEXT_PUBLIC_API_URL`; el `ALLOWED_ORIGINS` del servidor debe incluir la dirección de la web. Las claves de los conectores (`GOOGLE_MCP_*`, `SLACK_MCP_*`) pasan al `.env` del servidor.
+- **La sesión también pasa por May-O Server:** entrar, crear la cuenta, salir y "Entrar con Google" (va y vuelve por el servidor a `/auth/callback`, que ahora es una página: lee la sesión del fragmento de la dirección y la guarda con `finishSignIn`, después de comprobarla con el servidor). La sesión se guarda en cookies propias (`src/libs/session.ts`) y el proxy la renueva (`src/libs/session-proxy.ts`). La web ya no usa Supabase ni sus variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
+- **Conectores con inicio de sesión:** May-O Server recibe el código del servicio y lo reenvía a `/api/mcp/oauth/callback`, que lo termina en el servidor (`POST /mcp/oauth/finish`) con la sesión de la persona y vuelve a Conectores con el resultado.
+- El perfil (`getProfile`) se pide a May-O Server en una sola petición por render.
+
+### Removed
+
+- Las rutas `/api/chat`, `/api/battle`, `/api/title`, `/api/speech`, `/api/models`, `/api/profile`, `/api/projects/:id/files`, `/api/app/:action` y `/api/mcp/oauth/finish` (ahora son de May-O Server), y el route handler `app/auth/callback/route.ts` (reemplazado por la página).
+- La lógica de servidor que se mudó a May-O Server, con sus tests: armado del contexto del asistente (prompt, herramientas, artefactos, límite de herramientas), proyectos (fragmentos, embeddings, búsqueda, memoria), skills, herramientas MCP y web, guardas de URL y red de MCP, OAuth de conectores, memoria de la persona, voces de la nube, credenciales, límites de gasto y registro de uso (`src/libs/ai/server/`, `src/libs/mcp/`, `src/libs/supabase/` y los `server.ts` de chat, projects, skills, tools, user, voice y battle-ai).
+- La vuelta del OAuth de un conector hacia la app (`app-return`): ahora la maneja May-O Server.
+- Dependencias que ya no usa la web: `@supabase/ssr`, `@supabase/supabase-js`, `@ai-sdk/anthropic`, `@ai-sdk/google`, `@ai-sdk/mcp`, `@ai-sdk/openai`, `@ai-sdk/openai-compatible`, `@openrouter/ai-sdk-provider` y `unpdf`.
+
 ## [0.13.0] - 2026-10-04
 
 La web se abre a las apps: lo necesario para que la app de teléfono y la de
@@ -454,7 +487,9 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/iangelmanuel/may-o/compare/v0.14.0...v0.14.1
+[0.14.0]: https://github.com/iangelmanuel/may-o/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/iangelmanuel/may-o/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/iangelmanuel/may-o/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/iangelmanuel/may-o/compare/v0.11.0...v0.11.1

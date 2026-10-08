@@ -13,6 +13,7 @@ import { SITE } from "@/config/site"
 import { BROWSER_PREFIX } from "@/libs/ai/browser/catalog"
 import type { Effort } from "@/libs/ai/efforts"
 import type { ModelInfo } from "@/libs/ai/models"
+import { apiHeaders, apiUrl } from "@/libs/api"
 import { createBrowserTransport } from "../libs/browser-transport"
 import { NEW_CHAT_TITLE, buildTitle } from "../libs/messages"
 import type { ChatMessage, PermissionMode, QueuedMessage } from "../types"
@@ -228,7 +229,8 @@ function createChatTransport() {
   let body: Record<string, unknown> = {}
 
   const server = new DefaultChatTransport<ChatMessage>({
-    api: SITE.routes.api.chat,
+    api: apiUrl(SITE.routes.api.chat),
+    headers: apiHeaders,
     body: () => body,
     prepareSendMessagesRequest: ({ id, messages, trigger, body }) => ({
       body: { id, message: messages.at(-1), trigger, ...body }

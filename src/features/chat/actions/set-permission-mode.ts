@@ -1,6 +1,6 @@
 "use server"
 
-import { NO_SESSION, SAVE_ERROR, getSession } from "@/libs/supabase/session"
+import { api, apiError } from "@/libs/api/server"
 import type { ActionResult } from "@/types/action-result"
 import type { PermissionMode } from "../types"
 
@@ -12,19 +12,8 @@ export async function setPermissionMode(
   chatId: string,
   mode: PermissionMode
 ): Promise<ActionResult> {
-  if (mode !== "manual" && mode !== "auto") {
-    return { error: "Modo de permisos no válido." }
-  }
-
-  const { supabase, user } = await getSession()
-  if (!user) return { error: NO_SESSION }
-
-  const { error } = await supabase
-    .from("chats")
-    .update({ permission_mode: mode })
-    .eq("id", chatId)
-    .eq("user_id", user.id)
-  if (error) return { error: SAVE_ERROR }
-
-  return {}
+  const result = await api
+    .post<ActionResult>(`/chats/${chatId}/permission`, { mode })
+    .catch(apiError)
+  return result
 }

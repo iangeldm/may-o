@@ -83,18 +83,6 @@ describe("arquitectura", () => {
           .map((target) => `${relative(ROOT, file)} → ${target}`)
     )
     expect(featureProblems).toEqual([])
-
-    const routeFile = join(ROOT, "app", "api", "battle", "route.ts")
-    const routeProblems = importsOf(routeFile).filter(
-      (target) =>
-        target.startsWith("features/") &&
-        !target.startsWith("features/battle-ai")
-    )
-    expect(routeProblems).toEqual([])
-
-    // Cada modelo responde solo con el reto: sin herramientas ni contexto.
-    const route = readFileSync(routeFile, "utf8")
-    expect(route).not.toMatch(/\btools\s*:/)
-    expect(route).not.toMatch(/buildAssistantContext|buildSystemPrompt/)
+    // La ruta de la batalla vive en May-O Server (BattleService, aislado igual).
   })
 })

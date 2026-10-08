@@ -1,29 +1,16 @@
 import { NextResponse } from "next/server"
 import { SITE } from "@/config/site"
-import { appReturnOfState } from "@/libs/mcp/app-return"
-import { completeOAuth } from "@/libs/mcp/complete-oauth"
+import { api } from "@/libs/api/server"
 
 /**
- * Vuelta del inicio de sesión de un servicio: código → tokens, prueba y vuelve
- * a Conectores. Si lo empezó la app, le pasa el código y ella lo termina.
+ * Vuelta del inicio de sesión de un conector: May-O Server recibe el código
+ * del servicio y lo reenvía aquí; con la sesión de la persona (cookies) se
+ * termina en el servidor y se vuelve a Conectores con el resultado.
  */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams
   const code = params.get("code")
   const state = params.get("state")
-
-  // 1. Empezado en la app: este navegador no tiene su sesión; vuelve allá.
-  const appReturn = state ? appReturnOfState(state) : null
-  if (appReturn) {
-    const target = new URL(appReturn)
-    if (params.get("error") || !code) {
-      target.searchParams.set("error", "No se completó el inicio de sesión.")
-    } else {
-      target.searchParams.set("code", code)
-      target.searchParams.set("state", state ?? "")
-    }
-    return NextResponse.redirect(target)
-  }
 
   const back = (result: Record<string, string>) => {
     const query = new URLSearchParams({
@@ -36,16 +23,20 @@ export async function GET(request: Request) {
     )
   }
 
-  // 2. Lo que devolvió el servicio.
+  // 1. Lo que devolvió el servicio.
   if (params.get("error") || !code || !state) {
     return back({ oauth_error: "No se completó el inicio de sesión." })
   }
 
-  // 3. Tokens, prueba y de vuelta a Extensiones con el resultado.
-  const outcome = await completeOAuth(code, state)
-  if ("signIn" in outcome) {
-    return NextResponse.redirect(new URL(SITE.routes.signIn, request.url))
-  }
-  if ("error" in outcome) return back({ oauth_error: outcome.error })
-  return back({ connected: outcome.connected })
+  // 2. Tokens y prueba en el servidor; de vuelta a Extensiones con el resultado.
+  const outcome = await api
+    .post<{ connected?: string; error?: string }>("/mcp/oauth/finish", {
+      code,
+      state
+    })
+    .catch((error: Error) => ({ connected: undefined, error: error.message }))
+  if (outcome.connected) return back({ connected: outcome.connected })
+  return back({
+    oauth_error: outcome.error ?? "No se completó el inicio de sesión."
+  })
 }

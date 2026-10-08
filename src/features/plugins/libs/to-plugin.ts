@@ -1,12 +1,7 @@
 import { SITE } from "@/config/site"
 import { usesKey } from "@/libs/mcp/types"
-import type { Json } from "@/libs/supabase/database.types"
-import type { PluginDetail, PluginStatus, PluginSummary } from "../types"
+import type { PluginStatus, PluginSummary } from "../types"
 import type { Manifest } from "./manifest"
-
-/** Las columnas de `plugins` que usan las actions. */
-export const PLUGIN_COLUMNS =
-  "id, slug, name, description, category, icon, version, author_id, author_name, official, installs, status, manifest, review_note, published_at, updated_at"
 
 interface PluginRow {
   id: string
@@ -21,19 +16,17 @@ interface PluginRow {
   official: boolean
   installs: number
   status: string
-  manifest: Json
-  review_note: string | null
+  manifest: unknown
   published_at: string | null
-  updated_at: string
 }
 
-/** Una fila de la base de datos → la tarjeta del marketplace. */
-export function toPluginSummary(
+/** Una fila de `plugins` → la tarjeta del marketplace. */
+function toPluginSummary(
   row: PluginRow,
   userId: string,
   installedVersion: string | null
 ): PluginSummary {
-  const manifest = row.manifest as unknown as Manifest
+  const manifest = row.manifest as Manifest
 
   return {
     id: row.id,
@@ -66,21 +59,6 @@ export function toPluginSummary(
   }
 }
 
-/** Lo mismo con todo lo que trae (para su página y la revisión). */
-export function toPluginDetail(
-  row: PluginRow,
-  userId: string,
-  installedVersion: string | null
-): PluginDetail {
-  return {
-    ...toPluginSummary(row, userId, installedVersion),
-    manifest: row.manifest as unknown as Manifest,
-    reviewNote: row.review_note,
-    installedVersion,
-    updatedAt: row.updated_at
-  }
-}
-
 /** Cómo se verá la tarjeta de un manifiesto que aún no se guarda (editor). */
 export function previewSummary(manifest: Manifest): PluginSummary {
   return toPluginSummary(
@@ -97,10 +75,8 @@ export function previewSummary(manifest: Manifest): PluginSummary {
       official: false,
       installs: 0,
       status: "draft",
-      manifest: manifest as unknown as Json,
-      review_note: null,
-      published_at: null,
-      updated_at: ""
+      manifest,
+      published_at: null
     },
     "preview",
     null

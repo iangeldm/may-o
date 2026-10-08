@@ -1,4 +1,5 @@
 import { SITE } from "@/config/site"
+import { apiHeaders, apiUrl } from "@/libs/api"
 import { cleanTitle } from "./messages"
 
 /**
@@ -11,9 +12,9 @@ export async function streamTitle(
   onText: (title: string) => void
 ): Promise<string | null> {
   try {
-    const response = await fetch(SITE.routes.api.title, {
+    const response = await fetch(apiUrl(SITE.routes.api.title), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(await apiHeaders()) },
       body: JSON.stringify({ chatId, model })
     })
     if (!response.ok || !response.body) return null

@@ -21,19 +21,16 @@ export interface SentFile {
   createdAt: string
 }
 
-export const SETTINGS_TABS = [
-  "general",
-  "personalization",
-  "providers",
-  "models",
-  "usage",
-  "data",
-  "skills",
-  "connectors",
-  "extensions"
-] as const
-
-export type SettingsTab = (typeof SETTINGS_TABS)[number]
+export type SettingsTab =
+  | "general"
+  | "personalization"
+  | "providers"
+  | "models"
+  | "usage"
+  | "data"
+  | "skills"
+  | "connectors"
+  | "extensions"
 
 /** En Habilidades, Conectores y Extensiones: lo tuyo o descubrir. */
 export type SettingsScope = ExtensionsScope
