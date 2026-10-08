@@ -1,0 +1,13 @@
+# dependencias y compilado
+/node_modules
+/dist
+/coverage
+
+# variables de entorno (solo se sube el ejemplo)
+.env*
+!.env.example
+
+# varios
+.DS_Store
+*.log
+*.tsbuildinfo
