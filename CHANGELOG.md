@@ -7,6 +7,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.14.3] - 2026-10-08
+
+### Changed
+
+- **Política de privacidad:** dice que tus datos pasan por el servidor de May-O (alojado en Vercel) entre la web, el escritorio, el teléfono y los demás servicios, además de Supabase.
+
 ## [0.14.2] - 2026-10-08
 
 ### Changed
@@ -498,7 +504,8 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.14.2...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.14.3...HEAD
+[0.14.3]: https://github.com/iangelmanuel/may-o/compare/v0.14.2...v0.14.3
 [0.14.2]: https://github.com/iangelmanuel/may-o/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/iangelmanuel/may-o/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/iangelmanuel/may-o/compare/v0.13.0...v0.14.0

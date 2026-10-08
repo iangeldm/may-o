@@ -152,9 +152,11 @@ const SECTIONS: LegalSection[] = [
         </p>
         <ul>
           <li>
-            <strong>Infraestructura (encargados):</strong> Supabase (base de
-            datos, autenticación y archivos) y Vercel (alojamiento del sitio).
-            Tratan tus datos solo para prestarnos su servicio.
+            <strong>Infraestructura (encargados):</strong> Vercel (alojamiento
+            del sitio y del servidor de {BRAND}, por donde pasan tus datos entre
+            la web, la app de escritorio, la del teléfono y los demás servicios)
+            y Supabase (base de datos, autenticación y archivos). Tratan tus
+            datos solo para prestarnos su servicio.
           </li>
           <li>
             <strong>Google:</strong> si entras con tu cuenta de Google, Google
