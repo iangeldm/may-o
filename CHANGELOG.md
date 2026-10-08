@@ -7,6 +7,14 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencias al día: Next.js 16.3.8, React 19.3, TypeScript 6, `@streamdown/code` 2, `cn` y las acciones de GitHub (`checkout` 7, `setup-node` 6, `pnpm/action-setup` 6, `upload-artifact` 6).
+
+### Removed
+
+- Dependabot (`.github/dependabot.yml`): las dependencias se actualizan a mano.
+
 ## [0.3.1] - 2026-10-08
 
 ### Changed
