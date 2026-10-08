@@ -16,6 +16,7 @@ import { isDesktopTool, runDesktopTool } from "@/features/assistant"
 import { BROWSER_PREFIX } from "@/libs/ai/browser/catalog"
 import type { Effort } from "@/libs/ai/efforts"
 import type { ModelInfo } from "@/libs/ai/models"
+import { apiHeaders, apiUrl } from "@/libs/api"
 import { createBrowserTransport } from "../libs/browser-transport"
 import { NEW_CHAT_TITLE, buildTitle } from "../libs/messages"
 import type { ChatMessage, PermissionMode, QueuedMessage } from "../types"
@@ -251,8 +252,11 @@ function useChatTransport(api: string, body: Record<string, unknown>) {
 function createChatTransport(api: string) {
   let body: Record<string, unknown> = {}
 
+  // El chat puede ir a May-O Server; Work (/api/work) siempre es local.
+  const remote = api === SITE.routes.api.chat
   const server = new DefaultChatTransport<ChatMessage>({
-    api,
+    api: remote ? apiUrl(api) : api,
+    headers: remote ? apiHeaders : undefined,
     body: () => body,
     prepareSendMessagesRequest: ({ id, messages, trigger, body }) => ({
       body: { id, message: messages.at(-1), trigger, ...body }

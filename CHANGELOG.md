@@ -7,6 +7,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- `NEXT_PUBLIC_API_URL` (opcional): el chat, la batalla, los títulos y las voces de la nube pueden ir a May-O Server (Express) con el token de la sesión. Work y el asistente de voz siguen en el equipo. Sin la variable, todo sigue igual.
+
 ## [0.2.0] - 2026-10-07
 
 El asistente de voz «Hey Mayo», Work (el agente del PC) y la capa de escritorio de Windows. Basada en la web de May-O v0.13.0.

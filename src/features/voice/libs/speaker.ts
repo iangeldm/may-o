@@ -1,5 +1,6 @@
 import { pulse, trackAudio } from "@/components/orb"
 import { SITE } from "@/config/site"
+import { apiHeaders, apiUrl } from "@/libs/api"
 import { canSpeak, getVoices } from "./browser-voices"
 import { toSpeechText } from "./speech-text"
 
@@ -236,9 +237,9 @@ async function fetchAudio(
   voiceId: string,
   signal: AbortSignal
 ): Promise<string> {
-  const response = await fetch(SITE.routes.api.speech, {
+  const response = await fetch(apiUrl(SITE.routes.api.speech), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(await apiHeaders()) },
     body: JSON.stringify({ voice: voiceId, text }),
     signal
   })

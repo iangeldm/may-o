@@ -1,11 +1,13 @@
 import { Chat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
 import { SITE } from "@/config/site"
+import { apiHeaders, apiUrl } from "@/libs/api"
 import type { BattleMessage } from "../types"
 
 // Cada carril manda solo su modelo y el prompt de la ronda.
 const transport = new DefaultChatTransport<BattleMessage>({
-  api: SITE.routes.api.battle,
+  api: apiUrl(SITE.routes.api.battle),
+  headers: apiHeaders,
   prepareSendMessagesRequest: ({ body }) => ({ body: body ?? {} })
 })
 

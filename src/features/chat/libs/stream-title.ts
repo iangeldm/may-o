@@ -1,4 +1,5 @@
 import { SITE } from "@/config/site"
+import { apiHeaders, apiUrl } from "@/libs/api"
 import { cleanTitle } from "./messages"
 
 /**
@@ -13,9 +14,14 @@ export async function streamTitle(
   local = false
 ): Promise<string | null> {
   try {
-    const response = await fetch(SITE.routes.api.title, {
+    // Los títulos de Work los escribe el Next local (sus conversaciones viven aquí).
+    const route = SITE.routes.api.title
+    const response = await fetch(local ? route : apiUrl(route), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(local ? {} : await apiHeaders())
+      },
       body: JSON.stringify({ chatId, model, local })
     })
     if (!response.ok || !response.body) return null
