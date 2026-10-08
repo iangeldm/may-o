@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ## [Unreleased]
 
+### Removed
+
+- Dependabot (`.github/dependabot.yml`): las dependencias se actualizan a mano.
+
 ## [0.2.1] - 2026-10-08
 
 ### Added
