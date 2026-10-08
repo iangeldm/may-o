@@ -7,8 +7,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-10-08
+
 ### Changed
 
+- **Política de cookies al día:** nombra las cookies propias de la sesión (`mayo-access`, `mayo-expires`, `mayo-refresh`) y la de «Continuar con Google» que pone May-O Server (`mayo_oauth`), en vez de las de Supabase. Los documentos legales pasan a la versión `2026-10-08` (`SITE.legal.version`).
 - Dependencias al día: Next.js 16.3.8, React 19.3, TypeScript 6, `@ai-sdk/react`, `lucide-react`, `motion`, `cn`, Prettier, Vitest y las acciones de GitHub (`checkout` 7, `setup-node` 6, `pnpm/action-setup` 6).
 
 ### Removed
@@ -495,7 +498,8 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.14.1...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/v0.14.2...HEAD
+[0.14.2]: https://github.com/iangelmanuel/may-o/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/iangelmanuel/may-o/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/iangelmanuel/may-o/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/iangelmanuel/may-o/compare/v0.12.0...v0.13.0

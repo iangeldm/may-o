@@ -13,18 +13,23 @@ const SUMMARY = [
 /** Lo que se guarda en el navegador: nombre, para qué y cuánto dura. */
 const STORED = [
   {
-    name: "sb-…-auth-token",
+    name: "mayo-access, mayo-expires",
     kind: "Cookie necesaria",
-    purpose:
-      "Mantiene tu sesión iniciada de forma segura (la pone Supabase, nuestro proveedor de autenticación).",
-    duration: "Hasta que cierres sesión o venza la sesión"
+    purpose: `Mantiene tu sesión iniciada: el token con el que ${BRAND} habla con su servidor y cuándo vence.`,
+    duration: "Hasta 30 días, o hasta que cierres sesión"
   },
   {
-    name: "sb-…-auth-token-code-verifier",
+    name: "mayo-refresh",
     kind: "Cookie necesaria",
     purpose:
-      "Comprueba que la vuelta de “Continuar con Google” viene de tu propio inicio de sesión.",
-    duration: "Mientras dura el inicio de sesión con Google"
+      "Renueva tu sesión cuando el token vence. Solo la lee el servidor (no es accesible desde la página).",
+    duration: "Hasta 30 días, o hasta que cierres sesión"
+  },
+  {
+    name: "mayo_oauth",
+    kind: "Cookie necesaria",
+    purpose: `Comprueba que la vuelta de “Continuar con Google” viene de tu propio inicio de sesión. La pone el servidor de ${BRAND} en su propio dominio.`,
+    duration: "10 minutos, mientras dura el inicio de sesión con Google"
   },
   {
     name: "theme",
