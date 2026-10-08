@@ -7,6 +7,14 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencias al día: parches de Expo SDK 57 (`expo install --fix`), `lucide-react-native` 1.52 y las acciones de GitHub (`checkout` 7, `setup-node` 6, `pnpm/action-setup` 6).
+
+### Removed
+
+- Dependabot (`.github/dependabot.yml`): las dependencias se actualizan a mano.
+
 ## [0.3.1] - 2026-10-08
 
 ### Fixed
