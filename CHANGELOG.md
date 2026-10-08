@@ -7,8 +7,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-10-08
+
 ### Changed
 
+- Los documentos legales pasan a la versión `2026-10-08` (copia de `config/site.ts` de la web).
+- `pnpm sync:shared` ignora los saltos de línea de Windows: ya no marca como desactualizados archivos iguales.
 - Dependencias al día: parches de Expo SDK 57 (`expo install --fix`), `lucide-react-native` 1.52 y las acciones de GitHub (`checkout` 7, `setup-node` 6, `pnpm/action-setup` 6).
 
 ### Removed
@@ -83,7 +87,8 @@ Primera versión: May-O para iOS y Android con Expo (SDK 57) y React Native, con
 - Las claves de los proveedores de IA nunca llegan al teléfono: las usa la web en su servidor (la app nunca lee `provider_keys.api_key`).
 - La app solo lleva valores públicos (`EXPO_PUBLIC_*`); los datos se protegen con RLS en Supabase.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/iangelmanuel/may-o-app/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/iangelmanuel/may-o-app/compare/v0.1.0...v0.2.0

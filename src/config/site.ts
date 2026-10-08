@@ -113,7 +113,7 @@ export const SITE = {
     ownerId: "",
     /** Dirección física; vacía = "a solicitud por correo". */
     address: "",
-    version: "2026-10-01",
+    version: "2026-10-08",
     /** Desde qué edad se puede crear una cuenta. */
     minAge: 18
   },

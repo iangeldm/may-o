@@ -100,6 +100,9 @@ const FILES = [
 const HEADER = (file) =>
   `// Copiado de may-o/src/${file} (scripts/sync-shared.mjs). No editar aquí.\n`
 
+// Saltos de línea de Windows (git con autocrlf) no cuentan como cambio.
+const lf = (text) => text.replaceAll("\r\n", "\n")
+
 const check = process.argv.includes("--check")
 const changed = []
 
@@ -112,9 +115,9 @@ for (const file of FILES) {
   }
   const text =
     HEADER(file) +
-    readFileSync(source, "utf8").replaceAll("NEXT_PUBLIC_", "EXPO_PUBLIC_")
+    lf(readFileSync(source, "utf8")).replaceAll("NEXT_PUBLIC_", "EXPO_PUBLIC_")
   const target = join(APP, file)
-  const current = existsSync(target) ? readFileSync(target, "utf8") : null
+  const current = existsSync(target) ? lf(readFileSync(target, "utf8")) : null
   if (current === text) continue
 
   changed.push(file)
