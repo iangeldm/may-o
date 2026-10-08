@@ -93,6 +93,11 @@ pnpm start             # escanea el QR con Expo Go, o `a` para Android
 4. El reconocimiento de voz necesita un development build
    (`npx expo run:android` o EAS): en Expo Go la app avisa en vez de escuchar.
    iOS se compila en una Mac o con EAS (`npx eas-cli build`).
+5. EAS compila en la nube sin tu `.env`: los perfiles de `eas.json`
+   (`development`, `preview` con APK, `production`) ya traen
+   `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_SITE_URL` de producción. La primera vez:
+   `npx eas-cli login` y `npx eas-cli init` (agrega el `projectId` a
+   `app.json`); luego `npx eas-cli build -p android --profile preview`.
 
 | Comando               | Qué hace                                        |
 | --------------------- | ----------------------------------------------- |

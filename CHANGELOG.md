@@ -7,6 +7,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-10-08
+
+### Added
+
+- `eas.json` con los perfiles `development`, `preview` (APK) y `production`, que traen `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_SITE_URL` de producción (EAS compila sin el `.env`). Pasos en el README.
+
 ## [0.3.2] - 2026-10-08
 
 ### Changed
@@ -87,7 +93,8 @@ Primera versión: May-O para iOS y Android con Expo (SDK 57) y React Native, con
 - Las claves de los proveedores de IA nunca llegan al teléfono: las usa la web en su servidor (la app nunca lee `provider_keys.api_key`).
 - La app solo lleva valores públicos (`EXPO_PUBLIC_*`); los datos se protegen con RLS en Supabase.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/iangelmanuel/may-o-app/compare/v0.2.0...v0.3.0

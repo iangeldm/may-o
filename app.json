@@ -2,7 +2,7 @@
   "expo": {
     "name": "May-O",
     "slug": "may-o",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "mayo",
