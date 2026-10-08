@@ -19,9 +19,14 @@ export const SITE = {
     timezone: "America/Bogota"
   },
 
+  /** La versión vigente de los documentos legales (la que acepta quien entra). */
+  legal: {
+    version: "2026-10-01"
+  },
+
   /** Lo propio del servidor: rutas, límites de peticiones y tamaños. */
   server: {
-    version: "0.1.0",
+    version: "0.2.1",
     /** Todas las rutas cuelgan de aquí: los clientes solo cambian la URL base. */
     apiPrefix: "/api",
     /** Cuerpo JSON máximo (los adjuntos llegan como data: en el mensaje). */
@@ -34,7 +39,14 @@ export const SITE = {
       ai: 30
     },
     /** Hasta cuánto puede durar una respuesta en streaming antes de cortarla. */
-    streamTimeoutMs: 120_000
+    streamTimeoutMs: 120_000,
+    /** Adonde vuelve el inicio de sesión (OAuth) de un conector MCP. */
+    mcpOAuthCallback: "/api/mcp/oauth/callback",
+    /** Adonde vuelve Google al iniciar sesión (registrar en Supabase → Auth → URLs). */
+    authCallback: "/api/auth/callback",
+    /** Cookie que guarda el verificador PKCE mientras la persona está en Google. */
+    oauthCookie: "mayo_oauth",
+    oauthCookieSeconds: 600
   },
 
   ai: {
@@ -48,6 +60,7 @@ export const SITE = {
     maxToolSteps: 6,
     maxTools: 128,
     mcpTimeoutMs: 10_000,
+    mcpToolTimeoutMs: 30_000,
     readUrlChars: 20_000
   },
 
@@ -62,17 +75,56 @@ export const SITE = {
     chat: {
       titleLength: 60,
       renameLength: 80,
-      answerVersions: 5
+      sidebarChats: 100,
+      searchLength: 100,
+      searchResults: 20,
+      answerVersions: 5,
+      importBatch: 20,
+      importMessageChars: 20_000
+    },
+    account: {
+      passwordMinLength: 8,
+      nameMaxLength: 80,
+      usernameMinLength: 3,
+      usernameMaxLength: 20
     },
     personalization: {
+      nicknameMaxLength: 60,
+      occupationMaxLength: 80,
+      textMaxLength: 2000,
       memoryChars: 2000
     },
+    sentFiles: 200,
     projects: {
+      nameLength: 60,
+      descriptionLength: 200,
+      instructionsLength: 8000,
       filesPerProject: 20,
       fileSizeMb: 10,
       maxTextChars: 400_000,
       memoryChars: 3000,
       retrievedChunks: 6
+    },
+    skills: {
+      nameLength: 40,
+      descriptionLength: 200,
+      instructionsLength: 8000
+    },
+    connections: {
+      perUser: 10,
+      nameLength: 40
+    },
+    plugins: {
+      manifestChars: 40_000,
+      nameLength: 40,
+      slugLength: 40,
+      descriptionLength: 300,
+      serverNameLength: 40,
+      secretLabelLength: 60,
+      reviewNoteLength: 500
+    },
+    models: {
+      hiddenMax: 2000
     },
     battle: {
       promptMaxLength: 8000,
@@ -80,7 +132,8 @@ export const SITE = {
     },
     spend: {
       /** Desde qué parte del límite (0 a 1) se avisa bajo la respuesta. */
-      warnAt: 0.8
+      warnAt: 0.8,
+      maxAmount: 100_000
     }
   },
 

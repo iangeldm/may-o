@@ -5,27 +5,28 @@ import globals from "globals"
 import tseslint from "typescript-eslint"
 
 /*
- * Las capas solo miran hacia abajo: routes → controllers → services → models.
- * Un model no conoce Express, un service no conoce req/res y libs no importa
- * ninguna capa. Ver AGENTS.md.
+ * Las capas solo miran hacia abajo: routes → controllers → (utils) → models.
+ * Un model solo habla con Supabase (no conoce Express), los utils son lógica
+ * que comparten varios controllers y libs no importa ninguna capa. Ver
+ * AGENTS.md.
  */
 const LAYERS = {
   "src/libs/**": [
     "@/routes",
     "@/controllers",
-    "@/services",
+    "@/utils",
     "@/models",
     "@/middlewares"
   ],
   "src/models/**": [
     "@/routes",
     "@/controllers",
-    "@/services",
+    "@/utils",
     "@/middlewares",
     "express"
   ],
-  "src/services/**": ["@/routes", "@/controllers", "@/middlewares", "express"],
-  "src/controllers/**": ["@/routes", "@/models"]
+  "src/utils/**": ["@/routes", "@/controllers"],
+  "src/controllers/**": ["@/routes"]
 }
 
 const layerRules = Object.entries(LAYERS).map(([files, blocked]) => ({
@@ -36,8 +37,7 @@ const layerRules = Object.entries(LAYERS).map(([files, blocked]) => ({
       {
         patterns: blocked.map((group) => ({
           group: [group, `${group}/**`],
-          message:
-            "Respeta las capas: routes → controllers → services → models."
+          message: "Respeta las capas: routes → controllers → utils → models."
         }))
       }
     ]

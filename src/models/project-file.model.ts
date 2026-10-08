@@ -1,5 +1,5 @@
 import { SITE } from "@/config/site"
-import { BaseModel } from "./base.model"
+import type { RequestAuth } from "@/types/auth"
 
 const BUCKET = SITE.storage.projectFilesBucket
 
@@ -15,42 +15,51 @@ export interface ChunkRow {
 }
 
 /** Los documentos de los proyectos (`project_files`, `project_chunks` y su bucket). */
-export class ProjectFileModel extends BaseModel {
-  async count(projectId: string): Promise<number> {
-    const { count } = await this.db
+export class ProjectFileModel {
+  static async count(auth: RequestAuth, projectId: string): Promise<number> {
+    const { count } = await auth.supabase
       .from("project_files")
       .select("id", { count: "exact", head: true })
       .eq("project_id", projectId)
-      .eq("user_id", this.userId)
+      .eq("user_id", auth.user.id)
     return count ?? 0
   }
 
   /** Sube el archivo al bucket; `false` si falló. */
-  async uploadFile(
+  static async uploadFile(
+    auth: RequestAuth,
     storagePath: string,
     file: Blob,
     contentType: string
   ): Promise<boolean> {
-    const { error } = await this.db.storage
+    const { error } = await auth.supabase.storage
       .from(BUCKET)
       .upload(storagePath, file, { contentType })
     return !error
   }
 
-  async download(storagePath: string): Promise<Blob | null> {
-    const { data } = await this.db.storage.from(BUCKET).download(storagePath)
+  static async download(
+    auth: RequestAuth,
+    storagePath: string
+  ): Promise<Blob | null> {
+    const { data } = await auth.supabase.storage
+      .from(BUCKET)
+      .download(storagePath)
     return data
   }
 
-  async insert(input: {
-    id: string
-    projectId: string
-    name: string
-    mime: string
-    size: number
-    storagePath: string
-  }): Promise<boolean> {
-    const { error } = await this.db.from("project_files").insert({
+  static async insert(
+    auth: RequestAuth,
+    input: {
+      id: string
+      projectId: string
+      name: string
+      mime: string
+      size: number
+      storagePath: string
+    }
+  ): Promise<boolean> {
+    const { error } = await auth.supabase.from("project_files").insert({
       id: input.id,
       project_id: input.projectId,
       name: input.name,
@@ -62,7 +71,8 @@ export class ProjectFileModel extends BaseModel {
   }
 
   /** `false` si una tanda no se pudo guardar. */
-  async insertChunks(
+  static async insertChunks(
+    auth: RequestAuth,
     projectId: string,
     fileId: string,
     chunks: ChunkRow[]
@@ -70,14 +80,14 @@ export class ProjectFileModel extends BaseModel {
     const rows = chunks.map((chunk) => ({
       file_id: fileId,
       project_id: projectId,
-      user_id: this.userId,
+      user_id: auth.user.id,
       position: chunk.position,
       content: chunk.content,
       embedding: chunk.embedding,
       embedding_model: chunk.embeddingModel
     }))
     for (let start = 0; start < rows.length; start += INSERT_BATCH) {
-      const { error } = await this.db
+      const { error } = await auth.supabase
         .from("project_chunks")
         .insert(rows.slice(start, start + INSERT_BATCH))
       if (error) return false
@@ -85,19 +95,89 @@ export class ProjectFileModel extends BaseModel {
     return true
   }
 
-  async markReady(fileId: string, chunkCount: number): Promise<void> {
-    await this.db
+  static async markReady(
+    auth: RequestAuth,
+    fileId: string,
+    chunkCount: number
+  ): Promise<void> {
+    await auth.supabase
       .from("project_files")
       .update({ status: "ready", chunk_count: chunkCount, error: null })
       .eq("id", fileId)
-      .eq("user_id", this.userId)
+      .eq("user_id", auth.user.id)
   }
 
-  async markError(fileId: string, error: string): Promise<void> {
-    await this.db
+  /** Los documentos de un proyecto, del más viejo al más nuevo. */
+  static async list(auth: RequestAuth, projectId: string) {
+    const { data } = await auth.supabase
+      .from("project_files")
+      .select("id, name, size, status, error, chunk_count, created_at")
+      .eq("project_id", projectId)
+      .eq("user_id", auth.user.id)
+      .order("created_at")
+
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      size: row.size,
+      status: row.status,
+      error: row.error,
+      chunkCount: row.chunk_count,
+      createdAt: row.created_at
+    }))
+  }
+
+  /** Dónde está guardado el archivo; `null` si el documento no existe. */
+  static async findStoragePath(
+    auth: RequestAuth,
+    fileId: string
+  ): Promise<string | null> {
+    const { data } = await auth.supabase
+      .from("project_files")
+      .select("storage_path")
+      .eq("id", fileId)
+      .eq("user_id", auth.user.id)
+      .maybeSingle()
+    return data?.storage_path ?? null
+  }
+
+  /** Borra su archivo y la fila (sus trozos se borran en cascada). */
+  static async delete(
+    auth: RequestAuth,
+    fileId: string,
+    storagePath: string
+  ): Promise<boolean> {
+    await auth.supabase.storage.from(BUCKET).remove([storagePath])
+    const { error } = await auth.supabase
+      .from("project_files")
+      .delete()
+      .eq("id", fileId)
+      .eq("user_id", auth.user.id)
+    return !error
+  }
+
+  /** Borra del bucket todos los archivos de un proyecto. */
+  static async deleteFolder(
+    auth: RequestAuth,
+    projectId: string
+  ): Promise<void> {
+    const bucket = auth.supabase.storage.from(BUCKET)
+    const folder = `${auth.user.id}/${projectId}`
+    const { data: files } = await bucket.list(folder)
+    if (files?.length) {
+      await bucket.remove(files.map((file) => `${folder}/${file.name}`))
+    }
+  }
+
+  static async markError(
+    auth: RequestAuth,
+    fileId: string,
+    error: string
+  ): Promise<void> {
+    await auth.supabase
       .from("project_files")
       .update({ status: "error", error })
       .eq("id", fileId)
-      .eq("user_id", this.userId)
+      .eq("user_id", auth.user.id)
   }
 }

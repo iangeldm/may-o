@@ -1,12 +1,65 @@
+import type {
+  LanguageModelV4,
+  LanguageModelV4CallOptions
+} from "@ai-sdk/provider"
+import { wrapLanguageModel } from "ai"
 import type { Request, Response } from "express"
-import { ModelService } from "@/services/model.service"
-import { BaseController } from "./base.controller"
+import { createLanguageModel } from "@/libs/ai/language-model"
+import { listModels } from "@/libs/ai/provider-models"
+import { fromWire } from "@/libs/ai/wire"
+import { HttpError } from "@/libs/errors/http-error"
+import { abortOnClose } from "@/libs/stream"
+import { ProfileModel } from "@/models/profile.model"
+import { ProviderKeyModel } from "@/models/provider-key.model"
+import { getModelCredential } from "@/utils/credentials"
+import { getAuth, sendLines } from "@/utils/http"
 
-class ModelsController extends BaseController {
-  /** GET /api/models — `{ models, failed }` con todas las claves de quien llama. */
-  list = async (req: Request, res: Response) => {
-    this.json(res, await new ModelService(this.auth(req)).list())
+/** /api/models: la lista, y usar un modelo desde el equipo (Work del escritorio). */
+export class ModelsController {
+  /** GET /api/models — `{ models, failed }` de todas las claves de quien llama. */
+  static async list(req: Request, res: Response) {
+    const auth = getAuth(req)
+    const [profile, credentials] = await Promise.all([
+      ProfileModel.find(auth),
+      ProviderKeyModel.list(auth)
+    ])
+    if (!profile) return res.json({ models: [], failed: [] })
+    res.json(await listModels(credentials, profile.show_paid_models))
+  }
+
+  /** POST /api/models/check — `{ source, modelId, spendWarning }` o `{ error }` (sin la clave). */
+  static async check(req: Request, res: Response) {
+    const key = await getModelCredential(getAuth(req), req.body.model)
+    if ("error" in key) return res.json({ error: key.error })
+    res.json({
+      source: key.source,
+      modelId: key.modelId,
+      spendWarning: key.spendWarning
+    })
+  }
+
+  /**
+   * POST /api/models/stream — un paso del modelo para Work: las herramientas
+   * corren en el equipo, pero la clave nunca sale de aquí. Llegan las opciones
+   * de la llamada y sale cada parte del stream, una por línea (`libs/ai/wire.ts`).
+   * Cada paso vuelve a revisar la clave y el límite de gasto.
+   */
+  static async stream(req: Request, res: Response) {
+    const key = await getModelCredential(getAuth(req), req.body.model)
+    if ("error" in key) throw HttpError.badRequest(key.error)
+
+    // Sin middleware: solo lleva el modelo de su proveedor a la versión actual.
+    const model = wrapLanguageModel({
+      model: createLanguageModel(
+        key.credential,
+        key.modelId
+      ) as LanguageModelV4,
+      middleware: []
+    })
+    const { stream } = await model.doStream({
+      ...(fromWire(req.body.options) as LanguageModelV4CallOptions),
+      abortSignal: abortOnClose(res)
+    })
+    await sendLines(res, stream)
   }
 }
-
-export const modelsController = new ModelsController()

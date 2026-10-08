@@ -126,3 +126,73 @@ describe("límites", () => {
     expect(statuses.at(-1)).toBe(429)
   })
 })
+
+describe("rutas de la cuenta", () => {
+  it.each([
+    ["get", "/api/chats"],
+    ["get", "/api/projects"],
+    ["get", "/api/plugins"],
+    ["get", "/api/connections"],
+    ["get", "/api/usage"],
+    ["get", "/api/routines"],
+    ["patch", "/api/profile/name"]
+  ] as const)("%s %s sin token es 401", async (method, path) => {
+    const response = await request(app)[method](path)
+    expect(response.status).toBe(401)
+  })
+
+  it("una conversación compartida con un enlace raro es null sin sesión", async () => {
+    const response = await request(app).get("/api/shared/no-es-uuid")
+    expect(response.status).toBe(200)
+    expect(response.body).toBeNull()
+  })
+
+  it("la vuelta de OAuth sin state no redirige a ninguna parte", async () => {
+    const response = await request(app).get("/api/mcp/oauth/callback?code=x")
+    expect(response.status).toBe(400)
+  })
+
+  it("mover una conversación a un proyecto que no es uuid es 400", async () => {
+    const response = await request(app)
+      .post("/api/chats/c1/move")
+      .set(withSession)
+      .send({ projectId: "abc" })
+    expect(response.status).toBe(400)
+  })
+})
+
+describe("sesión con May-O Server", () => {
+  it("entrar sin datos responde el error del formulario", async () => {
+    const response = await request(app).post("/api/auth/sign-in").send({})
+    expect(response.status).toBe(200)
+    expect(response.body.error).toBe("Escribe tu correo y tu contraseña.")
+  })
+
+  it("crear la cuenta sin aceptar los términos no llega a Supabase", async () => {
+    const response = await request(app).post("/api/auth/sign-up").send({
+      fullName: "Ana",
+      email: "ana@ejemplo.co",
+      password: "segura123"
+    })
+    expect(response.body.error).toContain("acepta los términos")
+  })
+
+  it("Google no abre si la vuelta no es de un cliente permitido", async () => {
+    const response = await request(app).get(
+      "/api/auth/google?returnTo=https://otra-pagina.com"
+    )
+    expect(response.status).toBe(400)
+  })
+
+  it("la vuelta de Google sin su cookie no inicia sesión", async () => {
+    const response = await request(app).get("/api/auth/callback?code=x")
+    expect(response.status).toBe(400)
+  })
+
+  it("el modelo desde el equipo exige sesión", async () => {
+    const response = await request(app)
+      .post("/api/models/stream")
+      .send({ model: "openai:gpt-5", options: {} })
+    expect(response.status).toBe(401)
+  })
+})
