@@ -1,3 +1,3 @@
-// Los polyfills van antes que todo (el cliente de Supabase y el AI SDK los usan).
+// Los polyfills van antes que todo (el AI SDK los usa).
 import "expo-router/entry"
 import "./src/polyfills"

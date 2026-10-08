@@ -1,6 +1,6 @@
 // Copiado de may-o/src/features/plugins/libs/manifest.test.ts (scripts/sync-shared.mjs). No editar aquí.
 import { describe, expect, it } from "vitest"
-import { MANIFEST_TEMPLATE, parseManifest } from "./manifest"
+import { parseManifest } from "./manifest"
 
 const VALID_YAML = `
 name: Traducción
@@ -36,10 +36,6 @@ describe("parseManifest", () => {
       })
     )
     expect("manifest" in result).toBe(true)
-  })
-
-  it("la plantilla del editor es válida", () => {
-    expect("manifest" in parseManifest(MANIFEST_TEMPLATE)).toBe(true)
   })
 
   it("explica cada error con su ruta", () => {

@@ -7,6 +7,45 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-10-08
+
+### Fixed
+
+- Las voces de la nube no aparecían: la app las pedía a `/api/app/getCloudVoices`, una ruta que ya no existe. Ahora usa `GET /api/voices` (`getCloudVoices` en `src/features/voice/api/voices.ts`, como la action de la web).
+
+### Changed
+
+- El cliente de May-O Server vive en `src/libs/api/`, como en la web y el escritorio: `index.ts` (`api`, `apiFetch`, `apiUrl`, `apiHeaders`) y `create-api.ts`, que ahora se copia de la web con `pnpm sync:shared`. `readApiUrl` reemplaza a `src/config/api.ts`.
+- La lista de modelos (`getModels` en `src/features/chat/api/chats.ts`) y la subida de documentos de proyectos usan `api` como el resto de las llamadas; `authHeaders` pasa a llamarse `apiHeaders` (el nombre de la web).
+
+### Removed
+
+- `apiPost` y `apiJson` (reemplazados por `api`), los tipos de Supabase copiados de la web y el código sin uso que la web también quitó (cálculo de límites de gasto, catálogo de conectores, `buildInstructions` de la batalla, `MANIFEST_TEMPLATE`…).
+
+## [0.3.0] - 2026-10-08
+
+### Changed
+
+- Todo pasa por May-O Server: conversaciones, proyectos, skills, extensiones,
+  conectores, perfil y Configuración llaman a sus rutas (`api` en
+  `src/libs/api/`) en vez de hablar con Supabase. `EXPO_PUBLIC_API_URL` es
+  obligatoria: sin ella la app no arranca.
+- La sesión viene de May-O Server (`/api/auth/*`) y se guarda en el teléfono
+  (`src/libs/session.ts`, que la renueva antes de vencer); "Entrar con Google"
+  va y vuelve por el servidor.
+- El inicio de sesión de los conectores MCP vuelve a la app
+  (`mayo://mcp-oauth`) por May-O Server y se termina allá
+  (`/api/mcp/oauth/finish`).
+- `EXPO_PUBLIC_SITE_URL` (la web) ya solo sirve para los enlaces públicos:
+  conversaciones compartidas y páginas legales.
+
+### Removed
+
+- `@supabase/supabase-js` y las variables `EXPO_PUBLIC_SUPABASE_URL` /
+  `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: la app ya no habla con Supabase.
+- Dependencias y código sin uso: `expo-auth-session`, `expo-device`, `nanoid`,
+  `ComingSoon` y las copias de `url-guard` y `limit-tools` (viven en el servidor).
+
 ## [0.2.0] - 2026-10-07
 
 ### Added
@@ -36,6 +75,8 @@ Primera versión: May-O para iOS y Android con Expo (SDK 57) y React Native, con
 - Las claves de los proveedores de IA nunca llegan al teléfono: las usa la web en su servidor (la app nunca lee `provider_keys.api_key`).
 - La app solo lleva valores públicos (`EXPO_PUBLIC_*`); los datos se protegen con RLS en Supabase.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-app/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/iangelmanuel/may-o-app/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/iangelmanuel/may-o-app/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/iangelmanuel/may-o-app/releases/tag/v0.1.0

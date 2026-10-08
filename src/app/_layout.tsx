@@ -12,7 +12,7 @@ import { Slot } from "expo-router"
 import * as SplashScreen from "expo-splash-screen"
 import { StatusBar } from "expo-status-bar"
 import { SafeAreaProvider } from "react-native-safe-area-context"
-import { SessionProvider } from "@/libs/supabase/session-provider"
+import { SessionProvider } from "@/libs/session-provider"
 import { ThemeProvider, useTheme } from "@/theme"
 
 SplashScreen.preventAutoHideAsync().catch(() => {})

@@ -2,7 +2,7 @@
   "expo": {
     "name": "May-O",
     "slug": "may-o",
-    "version": "0.2.0",
+    "version": "0.3.1",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "mayo",
@@ -50,7 +50,6 @@
       ],
       "expo-sharing",
       "expo-audio",
-      "expo-speech-recognition",
       [
         "expo-speech-recognition",
         {

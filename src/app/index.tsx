@@ -1,6 +1,6 @@
 import { type Href, Redirect } from "expo-router"
 import { SITE } from "@/config/site"
-import { useSession } from "@/libs/supabase/session-provider"
+import { useSession } from "@/libs/session-provider"
 
 /** La app no tiene landing: con sesión, al chat; sin ella, a iniciar sesión. */
 export default function Index() {

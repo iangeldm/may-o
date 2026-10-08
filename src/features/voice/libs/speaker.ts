@@ -20,7 +20,7 @@ function isCloudVoice(voiceId: string): boolean {
   return voiceId.startsWith("openai:") || voiceId.startsWith("elevenlabs:")
 }
 
-export function systemVoiceId(voiceId: string): string {
+function systemVoiceId(voiceId: string): string {
   return voiceId.replace(/^browser:/, "")
 }
 

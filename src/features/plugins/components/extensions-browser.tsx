@@ -34,7 +34,7 @@ interface Marketplace {
 }
 
 /** Carga el marketplace y lo recarga cuando algo cambia (instalar, conectar). */
-export function useMarketplace() {
+function useMarketplace() {
   const [data, setData] = useState<Marketplace | null>(null)
   const [failed, setFailed] = useState(false)
   const [version, setVersion] = useState(0)

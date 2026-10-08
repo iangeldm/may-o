@@ -13,13 +13,13 @@
 
 1. Lee el [README](./README.md), en especial la sección de instalación y variables de entorno.
 2. Busca en los [issues](https://github.com/iangelmanuel/may-o-app/issues?q=is%3Aissue) y [discusiones](https://github.com/iangelmanuel/may-o-app/discussions) existentes.
-3. Verifica que usas Node.js 20.9+, que ejecutaste `pnpm install` y que la web está corriendo y se ve desde el teléfono (`EXPO_PUBLIC_SITE_URL`).
+3. Verifica que usas Node.js 20.9+, que ejecutaste `pnpm install` y que May-O Server se ve desde el teléfono (`EXPO_PUBLIC_API_URL`).
 
 ## Problemas comunes
 
-- **No carga el chat ni los modelos:** el teléfono no llega a la web. Usa la IP de tu equipo en la red (no `localhost`) o `http://10.0.2.2:3000` en el emulador de Android.
+- **No carga el chat ni los modelos:** el teléfono no llega a May-O Server. Usa `https://may-o-server.vercel.app`, o para un server local la IP de tu equipo en la red (no `localhost`, y el server con `HOST=0.0.0.0`) o `http://10.0.2.2:4000` en el emulador de Android.
 - **No escucha:** el reconocimiento de voz necesita un development build (`npx expo run:android` o EAS); en Expo Go la app avisa en vez de escuchar.
-- **Google no vuelve a la app:** agrega `mayo://auth/callback` (y `exp://**` en desarrollo) a las Redirect URLs de Supabase.
+- **Google no vuelve a la app:** el ida y vuelta lo hace May-O Server. En Supabase solo va el callback del servidor (`https://may-o-server.vercel.app/api/auth/callback`); el servidor devuelve a `mayo://auth/callback` (o `exp://` con Expo Go). Revisa que `EXPO_PUBLIC_API_URL` apunte al servidor correcto.
 
 ## Problemas con modelos de IA
 

@@ -5,11 +5,10 @@ import {
   useEffect,
   useState
 } from "react"
-import type { Session } from "@supabase/supabase-js"
-import { supabase } from "./client"
+import { type AuthSession, getSession, onSessionChange } from "./session"
 
 interface SessionValue {
-  session: Session | null
+  session: AuthSession | null
   /** Mientras se lee la sesión guardada en el equipo. */
   loading: boolean
 }
@@ -19,7 +18,7 @@ const SessionContext = createContext<SessionValue>({
   loading: true
 })
 
-/** La sesión de Supabase para toda la app (el `proxy.ts` de la web la usa igual). */
+/** La sesión (de May-O Server) para toda la app; el marco redirige con ella. */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [value, setValue] = useState<SessionValue>({
     session: null,
@@ -27,15 +26,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   })
 
   useEffect(() => {
-    supabase.auth
-      .getSession()
-      .then(({ data }) => setValue({ session: data.session, loading: false }))
+    getSession()
+      .then((session) => setValue({ session, loading: false }))
       .catch(() => setValue({ session: null, loading: false }))
 
-    const { data } = supabase.auth.onAuthStateChange((_event, session) =>
-      setValue({ session, loading: false })
-    )
-    return () => data.subscription.unsubscribe()
+    return onSessionChange((session) => setValue({ session, loading: false }))
   }, [])
 
   return <SessionContext value={value}>{children}</SessionContext>

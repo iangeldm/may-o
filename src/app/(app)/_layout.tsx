@@ -6,7 +6,7 @@ import { SITE } from "@/config/site"
 import { ShellProvider } from "@/features/shell"
 import { AppFrame } from "@/features/shell/components/app-frame"
 import { signOut } from "@/features/user/api/auth"
-import { useSession } from "@/libs/supabase/session-provider"
+import { useSession } from "@/libs/session-provider"
 import { useTheme } from "@/theme"
 
 /**

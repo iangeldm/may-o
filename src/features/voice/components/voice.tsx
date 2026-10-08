@@ -19,8 +19,8 @@ import { Icon } from "@/components/ui/icon"
 import { Menu } from "@/components/ui/menu"
 import { Text } from "@/components/ui/text"
 import { SITE } from "@/config/site"
-import { apiPost } from "@/libs/api"
 import { RADIUS, TYPE, alpha, useTheme } from "@/theme"
+import { getCloudVoices } from "../api/voices"
 import {
   useAnswerSpeaker,
   useDictation,
@@ -319,7 +319,7 @@ const LANGUAGES = [
 ]
 
 /** Idioma y voz de la llamada (compartidos con el dictado y la lectura). */
-export function CallOptions() {
+function CallOptions() {
   const { colors } = useTheme()
   const [language, setLanguage] = useVoiceSetting("language")
   const current = LANGUAGES.find((item) => item.id === language)
@@ -381,9 +381,7 @@ function VoicePicker() {
   useEffect(() => {
     let cancelled = false
     Promise.all([
-      apiPost<VoiceOption[]>("/api/app/getCloudVoices", { args: [] }).catch(
-        () => []
-      ),
+      getCloudVoices(),
       Speech.getAvailableVoicesAsync().catch(() => [])
     ]).then(([cloud, system]) => {
       if (cancelled) return

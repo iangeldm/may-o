@@ -7,80 +7,77 @@ import type {
   Connection,
   ToolPermission
 } from "@/features/tools/types"
-import { apiPost } from "@/libs/api"
+import { api, apiError } from "@/libs/api"
 import type { CatalogConnector } from "@/libs/mcp/catalog"
 import type { ActionResult } from "@/types/action-result"
 import type { PluginDetail, PluginSummary } from "../types"
 
 /*
- * Extensiones y conectores van a la web (/api/app/<acción>): instalar copia
- * skills y servidores, y los conectores hablan con servidores MCP, todo con
- * claves que solo tiene el servidor. Son las mismas acciones de la web.
+ * Extensiones y conectores: las mismas rutas de May-O Server que usan la web
+ * y el escritorio. Instalar copia skills y servidores, y los conectores hablan
+ * con servidores MCP, todo con claves que solo tiene el servidor.
  */
 
-// Adónde vuelve el inicio de sesión de un conector (la web lo reenvía aquí).
+// Adónde vuelve el inicio de sesión de un conector (el servidor lo reenvía aquí).
 const OAUTH_RETURN = Linking.createURL("mcp-oauth")
+const RETURN_HEADERS = { headers: { "x-app-return": OAUTH_RETURN } }
 
-const FAILED: ActionResult = {
-  error: "No pudimos hablar con el servidor. Revisa tu conexión."
-}
-
-async function call<T>(action: string, ...args: unknown[]): Promise<T> {
-  return apiPost<T>(
-    `/api/app/${action}`,
-    { args },
-    { "x-app-return": OAUTH_RETURN }
-  )
-}
-
-// Las que devuelven `ActionResult`: un fallo de red también es un resultado.
-async function act(action: string, ...args: unknown[]): Promise<ActionResult> {
-  try {
-    return (await call<ActionResult | null>(action, ...args)) ?? {}
-  } catch {
-    return FAILED
-  }
-}
-
-export const getPlugins = () => call<PluginSummary[]>("getPlugins")
+const getPlugins = () => api.get<PluginSummary[]>("/plugins").catch(() => [])
 export const getPlugin = (slug: string) =>
-  call<PluginDetail | null>("getPlugin", slug)
-export const getReviewQueue = () => call<PluginDetail[]>("getReviewQueue")
-export const getConnectors = () => call<CatalogConnector[]>("getConnectors")
-export const getConnections = () => call<Connection[]>("getConnections")
-export const getToolPermissions = () =>
-  call<ToolPermission[]>("getToolPermissions")
+  api
+    .get<PluginDetail | null>(`/plugins/${encodeURIComponent(slug)}`)
+    .catch(() => null)
+export const getReviewQueue = () =>
+  api.get<PluginDetail[]>("/plugins/review").catch(() => [])
+const getConnectors = () =>
+  api.get<CatalogConnector[]>("/connectors").catch(() => [])
+const getConnections = () =>
+  api.get<Connection[]>("/connections").catch(() => [])
+const getToolPermissions = () =>
+  api.get<ToolPermission[]>("/tool-permissions").catch(() => [])
 
 export const installPlugin = (id: string, secrets: Record<string, string>) =>
-  act("installPlugin", id, secrets)
-export const uninstallPlugin = (id: string) => act("uninstallPlugin", id)
-export const submitPlugin = (id: string) => act("submitPlugin", id)
-export const deletePlugin = (id: string) => act("deletePlugin", id)
+  api.post<ActionResult>(`/plugins/${id}/install`, { secrets }).catch(apiError)
+export const uninstallPlugin = (id: string) =>
+  api.delete<ActionResult>(`/plugins/${id}/install`).catch(apiError)
+export const submitPlugin = (id: string) =>
+  api.post<ActionResult>(`/plugins/${id}/submit`).catch(apiError)
+export const deletePlugin = (id: string) =>
+  api.delete<ActionResult>(`/plugins/${id}`).catch(apiError)
 export const reviewPlugin = (
   id: string,
   reviewedAt: string,
   decision: "published" | "rejected",
   note: string
-) => act("reviewPlugin", id, reviewedAt, decision, note)
-export async function savePlugin(
+) =>
+  api
+    .post<ActionResult>(`/plugins/${id}/review`, { reviewedAt, decision, note })
+    .catch(apiError)
+export const savePlugin = (
   id: string | null,
   text: string,
   secrets: Record<string, string>
-): Promise<ActionResult & { slug?: string }> {
-  try {
-    return await call("savePlugin", id, text, secrets)
-  } catch {
-    return FAILED
-  }
-}
+) =>
+  api
+    .post<ActionResult & { slug?: string }>("/plugins", { id, text, secrets })
+    .catch(apiError)
 
-export const connectCatalog = (id: string) => act("connectCatalog", id)
+export const connectCatalog = (id: string) =>
+  api
+    .post<ActionResult>(`/connections/catalog/${id}`, {}, RETURN_HEADERS)
+    .catch(apiError)
 export const reconnectConnection = (id: string) =>
-  act("reconnectConnection", id)
-export const testConnection = (id: string) => act("testConnection", id)
-export const deleteConnection = (id: string) => act("deleteConnection", id)
+  api
+    .post<ActionResult>(`/connections/${id}/reconnect`, {}, RETURN_HEADERS)
+    .catch(apiError)
+export const testConnection = (id: string) =>
+  api.post<ActionResult>(`/connections/${id}/test`).catch(apiError)
+export const deleteConnection = (id: string) =>
+  api.delete<ActionResult>(`/connections/${id}`).catch(apiError)
 export const setConnectionApproval = (id: string, approval: ApprovalMode) =>
-  act("setConnectionApproval", id, approval)
+  api
+    .patch<ActionResult>(`/connections/${id}/approval`, { approval })
+    .catch(apiError)
 export const saveConnection = (
   id: string | null,
   fields: {
@@ -90,9 +87,14 @@ export const saveConnection = (
     headerName: string
     secret: string
   }
-) => act("saveConnection", id, fields)
+) =>
+  api
+    .post<ActionResult>("/connections", { id, ...fields }, RETURN_HEADERS)
+    .catch(apiError)
 export const revokeToolPermission = (tool: string) =>
-  act("revokeToolPermission", tool)
+  api
+    .delete<ActionResult>(`/tool-permissions/${encodeURIComponent(tool)}`)
+    .catch(apiError)
 
 /** Todo lo que muestra el marketplace, de una vez. */
 export async function loadMarketplace(): Promise<{
@@ -115,9 +117,10 @@ export async function loadMarketplace(): Promise<{
 
 /**
  * Inicia sesión en un servicio (OAuth de un conector): lo abre en el
- * navegador del sistema; la web reenvía el código a la app y aquí se termina.
+ * navegador del sistema; el servidor reenvía el código a la app y aquí se
+ * termina.
  */
-export async function finishServiceLogin(
+async function finishServiceLogin(
   authorizationUrl: string
 ): Promise<{ connected?: string; error?: string; cancelled?: boolean }> {
   const result = await WebBrowser.openAuthSessionAsync(
@@ -133,14 +136,12 @@ export async function finishServiceLogin(
     return { error: read("error") || "No se completó el inicio de sesión." }
   }
 
-  try {
-    return await apiPost("/api/mcp/oauth/finish", {
+  return api
+    .post<{ connected?: string; error?: string }>("/mcp/oauth/finish", {
       code: read("code"),
       state: read("state")
     })
-  } catch {
-    return FAILED
-  }
+    .catch(apiError)
 }
 
 /**

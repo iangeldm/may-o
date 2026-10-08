@@ -417,7 +417,7 @@ const AUTH_LABELS = {
   oauth: "Inicias sesión en el servicio"
 }
 
-export function PluginContents({ manifest }: { manifest: Manifest }) {
+function PluginContents({ manifest }: { manifest: Manifest }) {
   const { colors } = useTheme()
   return (
     <View style={styles.contents}>

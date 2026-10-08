@@ -13,7 +13,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
-**[La web](https://github.com/iangelmanuel/may-o)** &nbsp;•&nbsp; **[Escritorio](https://github.com/iangelmanuel/may-o-desktop)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
+**[La web](https://github.com/iangelmanuel/may-o)** &nbsp;•&nbsp; **[May-O Server](https://github.com/iangelmanuel/may-o-server)** &nbsp;•&nbsp; **[Escritorio](https://github.com/iangelmanuel/may-o-desktop)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
 
 </div>
 
@@ -39,18 +39,23 @@ una se ve en la otra. Está en `v0.x`.
 - **El orbe.** El mismo plasma de la web (su shader, con `expo-gl`), que late
   con tu voz y la de la IA.
 
-| Proyecto                                                         | Tecnología          | Para               |
-| ---------------------------------------------------------------- | ------------------- | ------------------ |
-| [`may-o`](https://github.com/iangelmanuel/may-o)                 | Next.js             | La web y su `/api` |
-| `may-o-app` (este)                                               | Expo / React Native | iOS y Android      |
-| [`may-o-desktop`](https://github.com/iangelmanuel/may-o-desktop) | Electron + Next.js  | Windows            |
+| Proyecto                                                         | Tecnología          | Para                             |
+| ---------------------------------------------------------------- | ------------------- | -------------------------------- |
+| [`may-o-server`](https://github.com/iangelmanuel/may-o-server)   | Express             | El backend de todos los clientes |
+| [`may-o`](https://github.com/iangelmanuel/may-o)                 | Next.js             | La web                           |
+| `may-o-app` (este)                                               | Expo / React Native | iOS y Android                    |
+| [`may-o-desktop`](https://github.com/iangelmanuel/may-o-desktop) | Electron + Next.js  | Windows                          |
 
 ## Cómo funciona
 
-La app no tiene servidor propio. Lee y guarda en
-[Supabase](https://supabase.com) con tu sesión (protegido por RLS) y le pide a
-la web lo que necesita un servidor: el chat, los modelos, los títulos y las
-herramientas (`/api/*` con `Authorization: Bearer`). Las claves de IA nunca
+La app no tiene servidor propio ni habla con la base de datos: todo pasa por
+[May-O Server](https://github.com/iangelmanuel/may-o-server) (`../may-o-server`,
+Express), el mismo backend de la web y el escritorio. Conversaciones,
+proyectos, extensiones, conectores, configuración, el chat, los modelos, los
+títulos y las voces son rutas `/api/*` que la app llama con
+`Authorization: Bearer <token>`. La sesión también la da el servidor
+(`/api/auth/*`) y se guarda en el teléfono; "Entrar con Google" y el inicio de
+sesión de los conectores MCP van y vuelven por él. Las claves de IA nunca
 llegan al teléfono.
 
 La lógica pura (tipos, formatos, reglas del chat, manifiestos de extensiones…)
@@ -61,30 +66,31 @@ es una copia de la web: `pnpm sync:shared` la trae de `../may-o` y
 ## Empezar
 
 Requisitos: [Node.js](https://nodejs.org) 20.9+, [pnpm](https://pnpm.io) 11,
-un teléfono con [Expo Go](https://expo.dev/go) o un emulador, y la
-[web de May-O](https://github.com/iangelmanuel/may-o) corriendo (con su
-Supabase). Para `sync:shared`, clona ambos repos en la misma carpeta.
+un teléfono con [Expo Go](https://expo.dev/go) o un emulador, y
+[May-O Server](https://github.com/iangelmanuel/may-o-server) corriendo (con
+`HOST=0.0.0.0` para que el teléfono lo alcance). Para `sync:shared`, clona
+también la [web](https://github.com/iangelmanuel/may-o) en la misma carpeta.
 
 ```bash
 git clone https://github.com/iangelmanuel/may-o-app.git
 cd may-o-app
 pnpm install
-cp .env.example .env   # la web vista desde el teléfono + Supabase
+cp .env.example .env   # May-O Server y la web vistos desde el teléfono
 pnpm start             # escanea el QR con Expo Go, o `a` para Android
 ```
 
-1. `EXPO_PUBLIC_SITE_URL` es la dirección de la web **vista desde el
-   teléfono**: la IP de tu equipo en la red (`http://192.168.1.20:3000`) o
-   `http://10.0.2.2:3000` en el emulador de Android. Las claves de Supabase son
-   las mismas públicas de la web.
-   Opcional: `EXPO_PUBLIC_API_URL` apunta a May-O Server (`../may-o-server`,
-   p. ej. `http://192.168.1.20:4000`) para el chat, la batalla, los títulos,
-   las voces, los modelos, el perfil y los documentos.
-2. En Supabase → Authentication → URL Configuration, agrega
-   `mayo://auth/callback` (y `exp://**` para desarrollo con Expo Go) a las
-   Redirect URLs para que funcione Google. Los conectores MCP vuelven por la
-   web a `mayo://mcp-oauth`.
-3. El reconocimiento de voz necesita un development build
+1. `EXPO_PUBLIC_API_URL` (**obligatoria**) es la dirección de May-O Server
+   **vista desde el teléfono**: la IP de tu equipo en la red
+   (`http://192.168.1.20:4000`) o `http://10.0.2.2:4000` en el emulador de
+   Android. Sin ella la app no arranca.
+2. `EXPO_PUBLIC_SITE_URL` es la dirección de la web, solo para los enlaces
+   públicos (conversaciones compartidas y páginas legales), p. ej.
+   `http://192.168.1.20:3000`.
+3. Google y los conectores MCP vuelven a la app por May-O Server
+   (`mayo://auth/callback` y `mayo://mcp-oauth`; `exp://` con Expo Go): el
+   servidor ya acepta esos esquemas. Lo que pide Google se configura en el
+   servidor (ver su README).
+4. El reconocimiento de voz necesita un development build
    (`npx expo run:android` o EAS): en Expo Go la app avisa en vez de escuchar.
    iOS se compila en una Mac o con EAS (`npx eas-cli build`).
 
@@ -104,7 +110,7 @@ pnpm start             # escanea el QR con Expo Go, o `a` para Android
 ## Pendiente
 
 - Publicar en Google Play y App Store (builds con EAS).
-- Leer los documentos de los proyectos en la app (hoy se leen en la web).
+- Leer los documentos de los proyectos en la app (hoy los lee May-O Server).
 
 ## Documentación
 

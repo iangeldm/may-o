@@ -1,9 +1,7 @@
 export { ThemeProvider, useTheme, type ThemeChoice } from "./theme-provider"
 export {
-  DARK,
   FLOAT_SHADOW,
   LAYOUT,
-  LIGHT,
   OVERLAY_SHADOW,
   RADIUS,
   alpha,

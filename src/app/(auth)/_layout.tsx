@@ -1,6 +1,6 @@
 import { type Href, Redirect, Slot } from "expo-router"
 import { SITE } from "@/config/site"
-import { useSession } from "@/libs/supabase/session-provider"
+import { useSession } from "@/libs/session-provider"
 
 /** Como el `proxy.ts` de la web: con sesión, el acceso lleva al chat. */
 export default function AuthLayout() {

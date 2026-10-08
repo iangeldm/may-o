@@ -30,7 +30,7 @@ Muchos modelos, una interfaz, ahora en el bolsillo. La app no copia la web: es e
 - Todo lo de la web: chat con streaming y cualquier modelo, proyectos, configuración completa, batalla de modelos, extensiones y conectores MCP, voz.
 - Expo SDK 57 / React Native 0.86, expo-router. JS puro, `react-native-svg` y `Animated`; nada de Reanimated ni Skia.
 - Estilos con `StyleSheet` y `useTheme()`; los tokens vienen de la web (`src/theme/`).
-- Backend compartido: Supabase directo (RLS) y las rutas `/api` de la web con `Authorization: Bearer`.
+- Backend compartido: May-O Server (`EXPO_PUBLIC_API_URL`, producción `https://may-o-server.vercel.app`), sus rutas `/api` con `Authorization: Bearer`. La app no habla con Supabase.
 - Adaptativa: cada sistema conserva lo suyo. iOS: gesto de volver deslizando desde el borde, hojas que suben desde abajo, áreas seguras. Android: botón y gesto Atrás del sistema, borde a borde con sus barras, respuesta táctil al tocar.
 
 ## Brand Commitments

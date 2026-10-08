@@ -21,7 +21,7 @@ export const FILE_ERRORS = {
   permission: "Sin permiso no podemos abrir tus fotos ni la cámara."
 }
 
-export type PickError = keyof typeof FILE_ERRORS
+type PickError = keyof typeof FILE_ERRORS
 
 export interface PickResult {
   files: FileUIPart[]

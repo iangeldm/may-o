@@ -22,7 +22,7 @@ const FILES = [
   "components/orb/libs/plasma-shaders.ts",
   "types/action-result.ts",
   "types/profile.ts",
-  "libs/supabase/database.types.ts",
+  "libs/api/create-api.ts",
   "libs/ai/efforts.ts",
   "libs/ai/messages.ts",
   "libs/ai/models.ts",
@@ -41,8 +41,6 @@ const FILES = [
   "libs/format.test.ts",
   "libs/mcp/types.ts",
   "libs/mcp/catalog.ts",
-  "libs/mcp/url-guard.ts",
-  "libs/mcp/url-guard.test.ts",
   "features/tools/libs/connection-status.ts",
   "features/tools/libs/connection-status.test.ts",
   "features/voice/types.ts",
@@ -74,7 +72,6 @@ const FILES = [
   "features/battle-ai/libs/chart.ts",
   "features/battle-ai/libs/chart.test.ts",
   "features/battle-ai/libs/instructions.ts",
-  "features/battle-ai/libs/instructions.test.ts",
   "features/battle-ai/libs/metrics.ts",
   "features/battle-ai/libs/metrics.test.ts",
   "features/battle-ai/libs/preview.ts",
@@ -91,8 +88,6 @@ const FILES = [
   "features/chat/types.ts",
   "features/chat/libs/artifacts.ts",
   "features/chat/libs/artifacts.test.ts",
-  "features/chat/libs/limit-tools.ts",
-  "features/chat/libs/limit-tools.test.ts",
   "features/chat/libs/message-blocks.ts",
   "features/chat/libs/messages.ts",
   "features/chat/libs/messages.test.ts",
@@ -131,10 +126,8 @@ for (const file of FILES) {
 if (check && changed.length > 0) {
   console.error(`Desactualizados:\n  ${changed.join("\n  ")}`)
   process.exitCode = 1
-} else {
-  console.log(
-    changed.length > 0
-      ? `Sincronizados ${changed.length} archivos.`
-      : "Todo al día."
-  )
+} else if (changed.length > 0) {
+  console.log(`Sincronizados ${changed.length} archivos.`)
+} else if (!process.exitCode) {
+  console.log("Todo al día.")
 }

@@ -33,7 +33,7 @@ Al participar en este proyecto aceptas cumplir nuestro [Código de Conducta](./C
    - Pasos para reproducir el problema.
    - Comportamiento esperado y comportamiento actual.
    - Teléfono, sistema (iOS o Android y su versión) y si usas Expo Go, un development build o la app instalada.
-   - Si corres el código: versión de Node.js y de la web (`may-o`) a la que apunta la app.
+   - Si corres el código: versión de Node.js y el May-O Server (`EXPO_PUBLIC_API_URL`) al que apunta la app.
    - Capturas o logs relevantes (**sin claves de API ni datos personales**).
 
 > Las vulnerabilidades de seguridad **no** se reportan en issues públicos. Consulta [SECURITY.md](./SECURITY.md).
@@ -44,7 +44,7 @@ Abre un issue con la plantilla **Solicitud de función** describiendo el problem
 
 ## Configurar el entorno
 
-Requisitos: Node.js **20.9+**, pnpm **11+**, un teléfono con [Expo Go](https://expo.dev/go) o un emulador, y la [web de May-O](https://github.com/iangelmanuel/may-o) corriendo (la app usa su `/api`). Junto a este repo debe estar `../may-o`: `pnpm sync:shared` copia de ahí la lógica compartida.
+Requisitos: Node.js **20.9+**, pnpm **11+**, un teléfono con [Expo Go](https://expo.dev/go) o un emulador, y [May-O Server](https://github.com/iangelmanuel/may-o-server) al alcance del teléfono (el de producción, `https://may-o-server.vercel.app`, o uno local con `HOST=0.0.0.0`). Junto a este repo debe estar `../may-o`: `pnpm sync:shared` copia de ahí la lógica compartida.
 
 ```bash
 # 1. Haz fork del repositorio y clónalo
@@ -57,7 +57,7 @@ git remote add upstream https://github.com/iangelmanuel/may-o-app.git
 # 3. Instala dependencias
 pnpm install
 
-# 4. Configura las variables de entorno (EXPO_PUBLIC_SITE_URL = la web vista desde el teléfono)
+# 4. Configura las variables de entorno (EXPO_PUBLIC_API_URL = May-O Server visto desde el teléfono)
 cp .env.example .env
 
 # 5. Inicia Expo y abre la app en Expo Go o en el emulador

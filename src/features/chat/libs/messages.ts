@@ -56,18 +56,6 @@ export function answerFacts(facts: AnswerFacts): AnswerFacts {
   }
 }
 
-/** La charla en texto (la leen las memorias y los modelos del navegador). */
-export function toTranscript(
-  messages: ChatMessage[]
-): { role: "user" | "assistant"; text: string }[] {
-  return messages
-    .filter((item) => item.role === "user" || item.role === "assistant")
-    .map((item) => ({
-      role: item.role as "user" | "assistant",
-      text: messageText(item)
-    }))
-}
-
 /**
  * Deja el título que escribió el modelo como nombre de chat: la primera
  * línea, sin "Título:", comillas, Markdown ni punto final.
