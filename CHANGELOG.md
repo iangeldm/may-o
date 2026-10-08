@@ -5,6 +5,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-10-08
+
+### Changed
+
+- `SITE.legal.version` pasa a `2026-10-08` (la política de cookies cambió): es la versión que se guarda al aceptar los términos.
+
 ### Removed
 
 - Dependabot (`.github/dependabot.yml`): las dependencias se actualizan a mano.
@@ -68,7 +74,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 - Pruebas de la tubería HTTP con supertest y las pruebas de la lógica copiada del escritorio.
 - Archivos para GitHub: CI (tipos, lint, pruebas, formato y build), plantillas de issues y PR, Dependabot, guías de contribución, seguridad y soporte, y documentación en `docs/`.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/iangelmanuel/may-o-server/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/iangelmanuel/may-o-server/releases/tag/v0.1.0

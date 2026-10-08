@@ -1,6 +1,6 @@
 {
   "name": "may-o-server",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "El backend de May-O: Express + Supabase para la app de escritorio y la de teléfono",
   "license": "MIT",

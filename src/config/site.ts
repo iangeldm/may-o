@@ -21,12 +21,12 @@ export const SITE = {
 
   /** La versión vigente de los documentos legales (la que acepta quien entra). */
   legal: {
-    version: "2026-10-01"
+    version: "2026-10-08"
   },
 
   /** Lo propio del servidor: rutas, límites de peticiones y tamaños. */
   server: {
-    version: "0.2.1",
+    version: "0.2.2",
     /** Todas las rutas cuelgan de aquí: los clientes solo cambian la URL base. */
     apiPrefix: "/api",
     /** Cuerpo JSON máximo (los adjuntos llegan como data: en el mensaje). */
