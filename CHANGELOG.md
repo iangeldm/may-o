@@ -5,6 +5,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ## [Unreleased]
 
+### Added
+
+- Despliegue en Vercel: `vercel.json`, entrada `api/index.js` sobre la build de tsup y guía paso a paso en `docs/despliegue.md`.
+
+### Changed
+
+- `src/index.ts` exporta la app y solo escucha un puerto fuera de Vercel (`VERCEL=1`); `src/app.ts` pasa a `src/create-app.ts`.
+- Las memorias que se reescriben después de responder usan `waitUntil` para que Vercel no congele la función antes de tiempo.
+
 ## [0.1.0] - 2026-10-07
 
 ### Added

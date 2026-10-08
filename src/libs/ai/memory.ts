@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions"
 import { type LanguageModel, generateText } from "ai"
 import { SITE } from "@/config/site"
 
@@ -68,8 +69,9 @@ export function isMemoryTurn(answers: number): boolean {
 
 /**
  * Deja `rewrite` para después de responder. `finish(null)` si no toca o
- * falló; se cancela con `signal`. En Express el proceso sigue vivo después
- * de responder, así que basta con esperar la promesa (en Next era `after`).
+ * falló; se cancela con `signal`. En Vercel la función se congela al
+ * responder: `waitUntil` la mantiene viva hasta que termine (fuera de Vercel
+ * no hace nada y el proceso sigue vivo solo; en Next era `after`).
  */
 export function scheduleAfterAnswer(
   signal: AbortSignal,
@@ -81,10 +83,12 @@ export function scheduleAfterAnswer(
   })
   signal.addEventListener("abort", () => finish(null))
 
-  void transcript
-    .then((lines) => (lines ? rewrite(lines) : undefined))
-    // Una memoria que falla no puede tumbar el servidor: se intenta en otro turno.
-    .catch(() => undefined)
+  waitUntil(
+    transcript
+      .then((lines) => (lines ? rewrite(lines) : undefined))
+      // Una memoria que falla no puede tumbar el servidor: se intenta en otro turno.
+      .catch(() => undefined)
+  )
 
   return { finish }
 }

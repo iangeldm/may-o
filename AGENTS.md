@@ -20,12 +20,14 @@ pnpm test      # Vitest (+ supertest)
 pnpm prettier
 ```
 
+**Vercel** (guía en `docs/despliegue.md`): `vercel.json` (`framework: null`, `pnpm build`, 300 s, todo → `/api`) y `api/index.js`, que reexporta `dist/index.js`. No uses el preset Express: compila `src/` archivo por archivo y deja los `@/…` sin resolver. `src/index.ts` exporta la app y no escucha si `ENV.VERCEL`. Trabajo después de responder → `waitUntil` de `@vercel/functions`. Cuerpo máximo en Vercel: 4.5 MB.
+
 ## Arquitectura (MVC por capas)
 
 ```
 src/
-  index.ts        arranca (listen, apagado limpio)
-  app.ts          createApp(): seguridad → registro → límites → JSON → rutas → 404 → errores
+  index.ts        arranca (listen, apagado limpio) y exporta la app para Vercel
+  create-app.ts   createApp(): seguridad → registro → límites → JSON → rutas → 404 → errores
   config/         env.ts (zod sobre process.env; nadie más lee process.env) y site.ts (SITE)
   routes/         Router de Express por recurso; index.ts los une bajo /api
   middlewares/    auth (Bearer → req.auth), rate-limit, validate (zod), error, not-found, request-logger, security (helmet + CORS)

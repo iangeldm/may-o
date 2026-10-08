@@ -45,7 +45,12 @@ const layerRules = Object.entries(LAYERS).map(([files, blocked]) => ({
 }))
 
 export default defineConfig([
-  globalIgnores(["dist/**", "coverage/**", "src/types/database.types.ts"]),
+  globalIgnores([
+    "dist/**",
+    ".vercel/**",
+    "coverage/**",
+    "src/types/database.types.ts"
+  ]),
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
