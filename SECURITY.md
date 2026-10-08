@@ -8,7 +8,7 @@ El proyecto está en desarrollo temprano. Solo la última versión publicada rec
 
 | Versión      | Soportada          |
 | ------------ | ------------------ |
-| `master`     | :white_check_mark: |
+| `main`       | :white_check_mark: |
 | Última `0.x` | :white_check_mark: |
 | Anteriores   | :x:                |
 
