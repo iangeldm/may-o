@@ -37,4 +37,3 @@ export interface ProjectChat {
   title: string
   updatedAt: string
 }
-
