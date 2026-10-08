@@ -47,8 +47,10 @@ mac:
   icon: build/icon.png
   category: public.app-category.productivity
 
-# Actualizaciones automáticas (electron-updater) desde GitHub Releases.
+# Actualizaciones automáticas (electron-updater) desde GitHub Releases de un
+# repo público solo de descargas: este repo es privado y las apps instaladas
+# no podrían leer sus releases.
 publish:
   provider: github
   owner: iangelmanuel
-  repo: may-o-desktop
+  repo: may-o-desktop-releases

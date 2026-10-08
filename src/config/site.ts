@@ -130,7 +130,9 @@ export const SITE = {
    * `/auth/callback` en la ventana).
    */
   desktop: {
-    authReturn: "mayo://auth/callback"
+    authReturn: "mayo://auth/callback",
+    /** La vuelta del inicio de sesión de un conector (electron/main.ts la pasa a `/api/mcp/oauth/callback`). */
+    connectorReturn: "mayo://mcp-oauth"
   },
 
   /** Las páginas de la app (las usan enlaces, redirecciones y el proxy). */

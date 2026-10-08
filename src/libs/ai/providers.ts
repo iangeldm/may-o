@@ -171,10 +171,13 @@ export const PROVIDERS: Provider[] = [
 export const LOCAL_MODELS_ENABLED =
   process.env.NEXT_PUBLIC_ENABLE_LOCAL_MODELS === "true"
 
+/**
+ * Sin los locales en el escritorio: el chat y Work usan los modelos a través
+ * de May-O Server, que no llega a `localhost` de este equipo.
+ * (`LOCAL_MODELS_ENABLED` sigue sirviendo para los servidores MCP locales.)
+ */
 export function availableProviders(): Provider[] {
-  return PROVIDERS.filter(
-    (provider) => provider.kind !== "local" || LOCAL_MODELS_ENABLED
-  )
+  return PROVIDERS.filter((provider) => provider.kind !== "local")
 }
 
 export function findProvider(id: string): Provider | undefined {

@@ -17,12 +17,13 @@ export const api = createApi({
 
 /**
  * Al iniciar sesión en un conector, el servidor reenvía el código a esta
- * dirección (route handler que lo termina con la sesión de la persona).
+ * dirección. En el escritorio el inicio de sesión va en el navegador del
+ * sistema (Google no lo deja en una ventana de la app), así que vuelve por
+ * `mayo://` y electron/main.ts lo pasa al route handler, que lo termina con la
+ * sesión de la persona.
  */
 export const OAUTH_RETURN = {
-  headers: {
-    "x-app-return": `${SITE.site.url}${SITE.routes.api.mcpOAuthCallback}`
-  }
+  headers: { "x-app-return": SITE.desktop.connectorReturn }
 }
 
 export { apiError } from "./create-api"

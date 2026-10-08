@@ -47,12 +47,12 @@ const HOST = "127.0.0.1"
 const PORT = 47831
 const ORIGIN = `http://${HOST}:${PORT}`
 const SCHEME = "mayo"
-// Las rutas que pueden llegar por mayo:// (mayo://auth/callback → /auth/callback).
-const DEEP_LINKS = ["auth/callback"]
-// "Entrar con Google" (May-O Server → Google) va al navegador del sistema:
-// Google no deja hacerlo dentro de la app. Lo pone scripts/build-electron.mjs
-// desde .env.
-const GOOGLE_START = `${(process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "")}/api/auth/google`
+// Lo que puede llegar por mayo:// y la ruta de la app que lo recibe: la vuelta
+// de "Entrar con Google" y la del inicio de sesión de un conector.
+const DEEP_LINKS: Record<string, string> = {
+  "auth/callback": "/auth/callback",
+  "mcp-oauth": "/api/mcp/oauth/callback"
+}
 const PRELOAD = path.join(__dirname, "preload.js")
 // La barra de arriba de la app mide 56px (h-14): los botones de la ventana también.
 // El modelo que oye «Mayo»: frases cortas, tiene que ser rápido.
@@ -311,10 +311,11 @@ async function createWindow() {
     if (/^https?:\/\//.test(url)) void shell.openExternal(url)
     return { action: "deny" }
   })
-  // Iniciar sesión con Google va al navegador; lo demás (p. ej. el inicio de
-  // sesión de un conector, que vuelve a /api/mcp/oauth/callback) sigue aquí.
+  // Salir de la app (entrar con Google, el inicio de sesión de un conector) va
+  // al navegador del sistema: Google no lo deja en una ventana embebida. La
+  // vuelta llega por mayo:// (openLink).
   webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith(GOOGLE_START)) return
+    if (url.startsWith(ORIGIN) || !/^https?:\/\//.test(url)) return
     event.preventDefault()
     void shell.openExternal(url)
   })
@@ -640,7 +641,10 @@ function announceTrayOnce() {
   )
 }
 
-/** mayo://auth/callback#access_token=… → <servidor>/auth/callback#access_token=… */
+/**
+ * mayo://auth/callback#access_token=… → <servidor>/auth/callback#access_token=…
+ * y mayo://mcp-oauth?code=…&state=… → <servidor>/api/mcp/oauth/callback?code=…
+ */
 function openLink(link: string) {
   if (!window) {
     pendingLink = link
@@ -652,9 +656,9 @@ function openLink(link: string) {
   } catch {
     return
   }
-  const route = `${url.host}${url.pathname}`.replace(/\/+$/, "")
-  if (!DEEP_LINKS.includes(route)) return
-  void window.loadURL(`${ORIGIN}/${route}${url.search}${url.hash}`)
+  const target = DEEP_LINKS[`${url.host}${url.pathname}`.replace(/\/+$/, "")]
+  if (!target) return
+  void window.loadURL(`${ORIGIN}${target}${url.search}${url.hash}`)
   focus()
 }
 

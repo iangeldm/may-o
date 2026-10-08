@@ -1,13 +1,18 @@
 name: Release
 
-# Publica el instalador en GitHub Releases al subir una etiqueta v* (p. ej. v0.2.0).
+# Publica el instalador en GitHub Releases de iangelmanuel/may-o-desktop-releases
+# (público: las apps instaladas se actualizan desde ahí) al subir una etiqueta
+# v* (p. ej. v0.2.0). El GITHUB_TOKEN del workflow no puede escribir en otro
+# repo: necesita el secret RELEASES_TOKEN (token fine-grained con «Contents:
+# Read and write» solo en may-o-desktop-releases). Sin él, el workflow avisa y
+# no publica (se puede publicar desde el equipo con `pnpm release`).
 # La versión sale de package.json: súbela antes de crear la etiqueta.
 on:
   push:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   windows:
@@ -19,18 +24,26 @@ jobs:
       # May-O Server (el único backend). No es secreto: va dentro del instalador.
       # La variable del repositorio NEXT_PUBLIC_API_URL lo cambia si hace falta.
       NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://may-o-server.vercel.app' }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
 
     steps:
-      - uses: actions/checkout@v7
+      - if: env.GH_TOKEN == ''
+        run: echo "::warning::Falta el secret RELEASES_TOKEN; no se publica. Publica con pnpm release desde tu equipo."
 
-      - uses: pnpm/action-setup@v6
+      - if: env.GH_TOKEN != ''
+        uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v6
+      - if: env.GH_TOKEN != ''
+        uses: pnpm/action-setup@v6
+
+      - if: env.GH_TOKEN != ''
+        uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      - if: env.GH_TOKEN != ''
+        run: pnpm install --frozen-lockfile
 
-      - run: pnpm release
+      - if: env.GH_TOKEN != ''
+        run: pnpm release

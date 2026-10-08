@@ -7,14 +7,14 @@
 ### May-O para Windows: chat, un asistente de voz que actúa en tu PC y un agente que trabaja en tus carpetas
 
 [![CI](https://github.com/iangelmanuel/may-o-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o-desktop/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/iangelmanuel/may-o-desktop?include_prereleases)](https://github.com/iangelmanuel/may-o-desktop/releases)
+[![Release](https://img.shields.io/github/v/release/iangelmanuel/may-o-desktop-releases?include_prereleases)](https://github.com/iangelmanuel/may-o-desktop-releases/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white)](https://www.electronjs.org)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
-**[Descargar](https://github.com/iangelmanuel/may-o-desktop/releases/latest)** &nbsp;•&nbsp; **[La web](https://github.com/iangelmanuel/may-o)** &nbsp;•&nbsp; **[Arquitectura](./docs/arquitectura.md)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
+**[Descargar](https://github.com/iangelmanuel/may-o-desktop-releases/releases/latest)** &nbsp;•&nbsp; **[La web](https://github.com/iangelmanuel/may-o)** &nbsp;•&nbsp; **[Arquitectura](./docs/arquitectura.md)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
 
 </div>
 
@@ -50,7 +50,7 @@ puede hacer en tu equipo. Está en `v0.x` y por ahora es solo para Windows.
 ## Descargar
 
 Baja `May-O Setup x.y.z.exe` de la
-[última versión](https://github.com/iangelmanuel/may-o-desktop/releases/latest)
+[última versión](https://github.com/iangelmanuel/may-o-desktop-releases/releases/latest)
 e instálalo. La app se actualiza sola.
 
 La primera vez que le hablas, May-O descarga el modelo de voz (de 57 a 547 MB,
@@ -140,14 +140,17 @@ primera vez.
    [CHANGELOG](./CHANGELOG.md) a la nueva versión.
 2. Crea y sube la etiqueta: `git tag v0.3.0 && git push --tags`.
 3. El workflow [`release.yml`](./.github/workflows/release.yml) compila el
-   instalador y lo publica en GitHub Releases (con el `GITHUB_TOKEN` del
-   workflow). `NEXT_PUBLIC_API_URL` queda dentro del instalador al compilar: el
+   instalador y lo publica en los releases del repo público
+   [`may-o-desktop-releases`](https://github.com/iangelmanuel/may-o-desktop-releases)
+   (este repo es privado: las apps instaladas no podrían leer sus releases).
+   Necesita el secret `RELEASES_TOKEN`: un token fine-grained con «Contents:
+   Read and write» solo en `may-o-desktop-releases`. `NEXT_PUBLIC_API_URL` queda dentro del instalador al compilar: el
    workflow usa la variable del repositorio `NEXT_PUBLIC_API_URL` o, sin ella,
    `https://may-o-server.vercel.app`. Las apps instaladas encuentran la versión
    nueva solas.
 
-También se puede publicar desde tu equipo con `GH_TOKEN` (permiso `repo`) y
-`pnpm release`.
+También se puede publicar desde tu equipo con `GH_TOKEN` (el mismo token, o
+`gh auth token`) y `pnpm release`.
 
 ## Traer cambios de la web
 

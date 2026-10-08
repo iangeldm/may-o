@@ -13,7 +13,6 @@ import { SubmitButton } from "@/components/form/submit-button"
 import { StatusPill, type StatusTone } from "@/components/status-pill"
 import { SITE } from "@/config/site"
 import {
-  LOCAL_MODELS_ENABLED,
   type Provider,
   type ProviderId,
   availableProviders
@@ -89,11 +88,7 @@ export function ProvidersTab({
 
       <TabSection
         title="En tu equipo"
-        description={
-          LOCAL_MODELS_ENABLED
-            ? "Servidores de modelos que corren en este equipo. Escribe su dirección; la clave es opcional."
-            : `Ollama, LM Studio, llama.cpp, vLLM o LocalAI. Se activan cuando ${SITE.brand.name} corre en tu propio equipo con NEXT_PUBLIC_ENABLE_LOCAL_MODELS="true".`
-        }
+        description={`Ollama, LM Studio, llama.cpp, vLLM o LocalAI todavía no están disponibles: ${SITE.brand.name} usa los modelos a través de su servidor, que no llega a tu equipo. Para usar un modelo sin internet, prueba los del navegador.`}
       >
         {local.length > 0 && (
           <ul className="flex flex-col gap-1">{local.map(renderRow)}</ul>

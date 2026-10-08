@@ -7,6 +7,18 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-10-08
+
+### Fixed
+
+- **Conectores de Google (y cualquier otro) desde el escritorio:** el inicio de sesión se abre en el navegador del sistema (Google rechaza las ventanas embebidas con `disallowed_useragent`) y vuelve a la app por `mayo://mcp-oauth`, como en el teléfono. `electron/main.ts` manda al navegador cualquier navegación fuera de la app y `DEEP_LINKS` pasa cada `mayo://` a su página.
+
+### Changed
+
+- **Actualizaciones automáticas desde un repo público:** los instaladores se publican en [`may-o-desktop-releases`](https://github.com/iangelmanuel/may-o-desktop-releases); este repo es privado y las apps instaladas no podían leer sus releases. **Quien tenga la 0.3.2 o anterior debe instalar la 0.3.3 a mano una vez**; desde ahí se actualiza sola. `release.yml` publica con el secret `RELEASES_TOKEN` (sin él avisa y no publica).
+- **Modelos locales (Ollama, LM Studio…) ocultos:** el chat y Work usan los modelos a través de May-O Server, que no llega a este equipo; Configuración → Proveedores lo explica y sugiere los modelos del navegador.
+- **Política de privacidad:** dice que tus datos pasan por el servidor de May-O (alojado en Vercel).
+
 ## [0.3.2] - 2026-10-08
 
 ### Fixed
@@ -116,7 +128,8 @@ Primera versión: la web de May-O (v0.13.0) dentro de Electron para Windows.
 - La página no tiene acceso a Node ni a Electron (`contextIsolation`, `sandbox`); solo ve `window.mayoDesktop`.
 - El instalador no lleva secretos: los conectores de Google y Slack no están hasta que pasen por la web desplegada.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.2.0...v0.3.0
