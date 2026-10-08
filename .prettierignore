@@ -1,4 +1,4 @@
 node_modules
 .expo
 dist
-src/libs/supabase/database.types.ts
+pnpm-lock.yaml
