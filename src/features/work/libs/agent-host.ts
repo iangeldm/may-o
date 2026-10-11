@@ -12,7 +12,11 @@ import {
 import { buildAgentFace } from "@/features/chat/server"
 import { checkModel, remoteLanguageModel } from "@/libs/ai/server/remote-model"
 import type { Profile } from "@/types/profile"
-import { readDesktopSettings, userDataDir, workStore } from "./local-store"
+import {
+  globalInstructionsFile,
+  readDesktopSettings,
+  workStore
+} from "./local-store"
 
 /*
  * El AgentHost del escritorio: lo que Work, la voz y los trabajos programados
@@ -63,7 +67,7 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
 
   const model = remoteLanguageModel(input.model, input.check)
   const auxModel = await resolveAuxModel(settings.auxModel, model)
-  const globalFile = path.join(userDataDir(), "MAYO.md")
+  const globalFile = globalInstructionsFile()
 
   return {
     host: {

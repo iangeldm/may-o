@@ -5,7 +5,7 @@ import path from "node:path"
 import { type MemoryOp, applyMemoryOps, archiveSkill } from "@/agent"
 import { scanText } from "@/agent/prompt/scan"
 import { NO_SESSION } from "@/libs/session"
-import { userDataDir, workStore } from "../libs/local-store"
+import { globalInstructionsFile, workStore } from "../libs/local-store"
 import { workUser } from "../libs/work-user"
 
 type Change =
@@ -14,7 +14,7 @@ type Change =
   | { kind: "archiveSkill"; name: string }
 
 /**
- * Cambia lo que el agente sabe: las instrucciones para todo (MAYO.md global),
+ * Cambia lo que el agente sabe: las instrucciones para todo (AGENTS.md global),
  * borrar algo de su memoria o archivar una skill personal.
  */
 export async function saveAgentKnowledge(
@@ -32,8 +32,9 @@ export async function saveAgentKnowledge(
           error: `Eso parece una instrucción peligrosa (${scan.reasons.join(", ")}): no lo guardé.`
         }
       }
-      mkdirSync(userDataDir(), { recursive: true })
-      writeFileSync(path.join(userDataDir(), "MAYO.md"), text, "utf8")
+      const file = globalInstructionsFile()
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, text, "utf8")
       return { message: "Guardado. Vale desde la próxima conversación." }
     }
     if (change.kind === "forget") {

@@ -12,7 +12,7 @@ import { Section, Toggle } from "./settings-parts"
 
 /*
  * Configuración → Asistente, lo del agente: el modelo barato, el revisor de
- * comandos, los trabajos programados, las instrucciones para todo (MAYO.md),
+ * comandos, los trabajos programados, las instrucciones para todo (AGENTS.md),
  * lo que aprendió (memoria) y sus skills. Todo de este equipo.
  */
 
@@ -90,7 +90,7 @@ export function AgentSettings({
 
       <Section
         title="Instrucciones para todo"
-        description="Lo que May-O debe saber en todas las conversaciones de Work y por voz (además del MAYO.md o AGENTS.md de cada proyecto)."
+        description="Lo que May-O debe saber en todas las conversaciones de Work y por voz (además del AGENTS.md de cada proyecto)."
       >
         <textarea
           aria-label="Instrucciones para todo"

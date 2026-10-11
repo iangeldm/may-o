@@ -8,9 +8,10 @@ import { guardContext } from "./scan"
 /*
  * Las instrucciones del proyecto que entran al prompt:
  *
- *   global     <userData>/MAYO.md (Configuración → Asistente)
+ *   global     <userData>/AGENTS.md (Configuración → Asistente)
  *   proyecto   subiendo desde la carpeta de trabajo hasta la raíz del repo,
- *              el primero que exista de MAYO.md → AGENTS.md → CLAUDE.md
+ *              el primero que exista de AGENTS.md → CLAUDE.md (el mismo
+ *              formato que usan Codex, opencode y Claude Code)
  *   anidados   al leer un archivo de una subcarpeta con su propio AGENTS.md,
  *              se agrega al resultado como <recordatorio> (una vez por turno)
  *
@@ -18,7 +19,7 @@ import { guardContext } from "./scan"
  * final si se pasa).
  */
 
-export const INSTRUCTION_FILES = ["MAYO.md", "AGENTS.md", "CLAUDE.md"]
+export const INSTRUCTION_FILES = ["AGENTS.md", "CLAUDE.md"]
 
 export interface InstructionSource {
   label: string
@@ -58,7 +59,7 @@ export function loadInstructions(
   }))
 }
 
-/** El primer MAYO.md / AGENTS.md / CLAUDE.md subiendo hasta la raíz del repo. */
+/** El primer AGENTS.md / CLAUDE.md subiendo hasta la raíz del repo. */
 export function findProjectFile(workspace: string): string | null {
   let dir = path.resolve(workspace)
   for (let depth = 0; depth < 12; depth++) {

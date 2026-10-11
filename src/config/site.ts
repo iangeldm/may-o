@@ -267,7 +267,7 @@ export const SITE = {
         budgetWarnRatio: 0.8
       },
       retry: { attempts: 5, initialMs: 2000, maxMs: 30_000 },
-      /** MAYO.md / AGENTS.md: tope de lo que entra al prompt. */
+      /** AGENTS.md / CLAUDE.md: tope de lo que entra al prompt. */
       instructionsChars: 20_000,
       /** Subagentes a la vez. */
       parallelTasks: 3,

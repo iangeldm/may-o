@@ -105,7 +105,10 @@ export async function POST(request: Request) {
     id,
     projectId: body.projectId ?? null,
     title: buildTitle(message),
-    permissionMode: body.permissionMode === "auto" ? "auto" : "manual"
+    permissionMode:
+      body.permissionMode === "auto" || body.permissionMode === "plan"
+        ? body.permissionMode
+        : "manual"
   })
   const project = thread?.projectId
     ? await getProject(userId, thread.projectId)
@@ -164,12 +167,15 @@ export async function POST(request: Request) {
     emit: (event) => (emitNow ? emitNow(event) : pending.push(event))
   })
 
-  // 7. El perfil: forzado con /codigo, /estudio… o elegido al empezar.
+  // 7. El perfil: el modo Plan manda; si no, forzado con /code, /study… o elegido al empezar.
+  const planning = thread.permissionMode === "plan"
   let agentProfile: MainProfileId = isMainProfile(thread.profile)
     ? thread.profile
     : "asistente"
   const forced = forcedProfile(questionText)
-  if (forced) {
+  if (planning) {
+    agentProfile = "plan"
+  } else if (forced) {
     agentProfile = forced
     await updateThread(userId, id, { profile: forced })
     host.emit({ type: "profile.changed", profile: forced, reason: "forced" })
@@ -196,7 +202,7 @@ export async function POST(request: Request) {
     modelId: model,
     auxModel: host.auxModel,
     force:
-      /^\/compactar\b/i.test(questionText) ||
+      /^\/compact\b/i.test(questionText) ||
       store.meta(`forceCompact:${id}`) === "1",
     // La voz guarda todo, pero el modelo solo ve lo reciente: lo viejo va resumido.
     keepMessages: voice ? SITE.assistant.historyMessages : undefined,
@@ -264,7 +270,8 @@ export async function POST(request: Request) {
         threadId: id,
         turnId,
         profile: agentProfile,
-        mode: thread.permissionMode,
+        // En Plan no se cambia nada: los permisos son los de Manual.
+        mode: thread.permissionMode === "auto" ? "auto" : "manual",
         allowed,
         messages: toModelMessages,
         noTools: !canUseTools,
@@ -354,8 +361,8 @@ function textOf(message: ChatMessage | undefined) {
 
 /**
  * Comandos del composer que cambian lo que ve el modelo (el mensaje guardado
- * queda igual): /init pide escribir el MAYO.md; /compactar ya se hizo;
- * /codigo, /estudio… solo cambian el perfil.
+ * queda igual): /init pide escribir el AGENTS.md; /compact ya se hizo;
+ * /code, /study y /assistant solo cambian el perfil.
  */
 function expandCommands(messages: ChatMessage[], questionId?: string) {
   return messages.map((message) => {
@@ -366,18 +373,15 @@ function expandCommands(messages: ChatMessage[], questionId?: string) {
         if (part.type !== "text") return part
         const text = part.text.trim()
         if (/^\/init\b/i.test(text)) return { ...part, text: INIT_PROMPT }
-        if (/^\/compactar\b/i.test(text)) {
+        if (/^\/compact\b/i.test(text)) {
           return {
             ...part,
             text:
-              text.replace(/^\/compactar\b/i, "").trim() ||
+              text.replace(/^\/compact\b/i, "").trim() ||
               "Compacté la conversación. Resume en una frase dónde quedamos."
           }
         }
-        const stripped = text.replace(
-          /^\/(codigo|código|asistente|estudio|plan)\b/i,
-          ""
-        )
+        const stripped = text.replace(/^\/(code|assistant|study)\b/i, "")
         return stripped !== text
           ? { ...part, text: stripped.trim() || "Hola" }
           : part

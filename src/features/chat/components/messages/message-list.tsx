@@ -6,7 +6,7 @@ import { ArrowDownIcon, CircleAlertIcon, TriangleAlertIcon } from "lucide-react"
 import { useStickToBottom } from "use-stick-to-bottom"
 import type { ReadAloud } from "@/features/voice"
 import { type ModelInfo, findModel } from "@/libs/ai/models"
-import type { RetryNotice } from "../../hooks/use-conversation"
+import type { PlanChoice, RetryNotice } from "../../hooks/use-conversation"
 import { hasContent, showVersion } from "../../libs/messages"
 import type { ChatMessage } from "../../types"
 import { RetryNote } from "./agent-parts"
@@ -33,6 +33,7 @@ interface MessageListProps {
   /** El agente de Work: responder sus preguntas y ver sus reintentos. */
   agent?: {
     onClarify: (toolCallId: string, answers: Record<string, string>) => void
+    onPlan: (toolCallId: string, choice: PlanChoice) => void
     retry: RetryNotice | null
   }
   readAloud: ReadAloud
@@ -135,6 +136,9 @@ export function MessageList({
                   onToolApproval={view === message ? onToolApproval : undefined}
                   onClarify={
                     view === message && isLast ? agent?.onClarify : undefined
+                  }
+                  onPlan={
+                    view === message && isLast ? agent?.onPlan : undefined
                   }
                   readAloud={readAloud}
                   artifacts={{ openId: openArtifactId, onOpen: onOpenArtifact }}

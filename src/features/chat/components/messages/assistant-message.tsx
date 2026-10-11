@@ -21,6 +21,7 @@ import { ToolCall } from "@/features/tools"
 import type { ReadAloud } from "@/features/voice"
 import { messageText } from "@/libs/ai/messages"
 import type { ModelInfo } from "@/libs/ai/models"
+import type { PlanChoice } from "../../hooks/use-conversation"
 import {
   isArtifactCall,
   messageArtifacts,
@@ -28,13 +29,14 @@ import {
   toolArtifact,
   withoutArtifacts
 } from "../../libs/artifacts"
-import { isClarify, messageBlocks } from "../../libs/message-blocks"
+import { isClarify, isPlanExit, messageBlocks } from "../../libs/message-blocks"
 import type { ChatMessage } from "../../types"
 import { ArtifactCard } from "../artifacts/artifact-card"
 import { DownloadAll } from "../artifacts/download-menu"
 import {
   ClarifyCard,
   CompactionNote,
+  PlanCard,
   ProfileNote,
   SteerNote,
   TodoList
@@ -65,6 +67,8 @@ interface AssistantMessageProps {
   ) => void
   /** Responder una pregunta del agente (clarify). */
   onClarify?: (toolCallId: string, answers: Record<string, string>) => void
+  /** Elegir cómo seguir después del plan (modo Plan). */
+  onPlan?: (toolCallId: string, choice: PlanChoice) => void
   /** Sin ella (p. ej. en un chat compartido) no hay "Leer en voz alta". */
   readAloud?: ReadAloud
   /** Qué artefacto está abierto en el panel y cómo abrir otro. */
@@ -82,6 +86,7 @@ export function AssistantMessage({
   regenerate,
   onToolApproval,
   onClarify,
+  onPlan,
   readAloud,
   artifacts,
   versions
@@ -134,6 +139,24 @@ export function AssistantMessage({
                 artifact={artifact}
                 active={artifact.id === artifacts.openId}
                 onOpen={() => artifacts.onOpen(artifact.id)}
+              />
+            )
+          }
+          // El plan del modo Plan: se lee y se elige cómo ejecutarlo.
+          if (isPlanExit(part)) {
+            const plan = String((part.input as { plan?: string })?.plan ?? "")
+            if (!plan) return null
+            return (
+              <PlanCard
+                key={part.toolCallId}
+                toolCallId={part.toolCallId}
+                plan={plan}
+                chosen={
+                  part.state === "output-available"
+                    ? (part.output as PlanChoice)
+                    : undefined
+                }
+                onChoose={onPlan}
               />
             )
           }

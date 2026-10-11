@@ -40,7 +40,7 @@ export type TurnTrigger = "submit-message" | "regenerate-message"
  * Cuándo pide permiso la IA en esta conversación: "manual" sigue lo que dice
  * cada conexión; "auto" usa las herramientas sin preguntar.
  */
-export type PermissionMode = "manual" | "auto"
+export type PermissionMode = "manual" | "auto" | "plan"
 
 /** Una conversación abierta: lo del sidebar y su modo de permisos. */
 export interface ChatDetail extends ChatSummary {
@@ -69,6 +69,8 @@ export interface ConversationSpace {
   empty: { title: string; detail: ReactNode; suggestions: string[] }
   /** Adónde va lo que se escribe mientras responde (el agente lo recibe al vuelo). */
   steer?: string
+  /** Ofrece el modo Plan en el selector de modo (Work, no la voz). */
+  planMode?: boolean
   /** Comandos "/" propios de este espacio (además de las skills). */
   commands?: { command: string; description: string }[]
 }

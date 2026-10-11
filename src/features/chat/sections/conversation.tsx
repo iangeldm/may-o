@@ -83,6 +83,7 @@ export function Conversation({
     regenerate,
     answerApproval,
     answerClarify,
+    answerPlan,
     retry
   } = useConversation({
     chatId,
@@ -168,7 +169,11 @@ export function Conversation({
         setInCall(true)
       }}
       onOpenSettings={frame.openSettings}
-      permission={{ mode: permissionMode, onChange: changePermissionMode }}
+      permission={{
+        mode: permissionMode,
+        onChange: changePermissionMode,
+        withPlan: Boolean(space?.planMode)
+      }}
       extraCommands={space?.commands}
     />
   )
@@ -212,7 +217,21 @@ export function Conversation({
               onRegenerate={regenerate}
               onEdit={edit}
               onToolApproval={answerApproval}
-              agent={space ? { onClarify: answerClarify, retry } : undefined}
+              agent={
+                space
+                  ? {
+                      onClarify: answerClarify,
+                      // Ejecutar el plan cambia el modo antes de seguir.
+                      onPlan: async (toolCallId, choice) => {
+                        if (choice.choice !== "revise") {
+                          await changePermissionMode(choice.choice)
+                        }
+                        answerPlan(toolCallId, choice)
+                      },
+                      retry
+                    }
+                  : undefined
+              }
               readAloud={readAloud}
               openArtifactId={artifacts.openId}
               onOpenArtifact={artifacts.show}

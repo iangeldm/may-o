@@ -7,8 +7,8 @@ import type { AgentRuntime } from "../runtime"
 
 /*
  * Planificación visible: la lista de tareas (todo), las preguntas con opciones
- * (clarify, la responde la cara: formulario en Work, en voz de a una) y salir
- * del modo plan (plan_exit, la persona aprueba el plan).
+ * (clarify, la responde la cara: formulario en Work, en voz de a una) y
+ * presentar el plan en el modo Plan (plan_exit: la persona elige cómo seguir).
  */
 
 export const clarifyQuestionSchema = z.object({
@@ -71,10 +71,17 @@ export function planTools(runtime: AgentRuntime): ToolSet {
         inputSchema: clarifyInputSchema
       })
     }),
-    ...(runtime.profile.current === "plan" && {
+    /*
+     * Modo Plan (selector Modo): sin `execute`, la cara muestra el plan y la
+     * persona elige cómo seguir: ejecutarlo en Automático, en Manual (con
+     * aprobación) o pedir cambios. Al elegir, la conversación sale del modo
+     * Plan y el siguiente paso ya tiene todas las herramientas.
+     */
+    // Siempre definida (el historial la entiende); solo está activa en Plan (registry).
+    ...(host.interactive && {
       plan_exit: tool({
         description:
-          "Presenta tu plan terminado para que la persona lo apruebe. Si lo aprueba, sales del modo plan y lo ejecutas; si lo rechaza, te dice qué cambiar.",
+          "Presenta tu plan terminado. La persona elige ejecutarlo en Automático, en Manual (aprobando cada cambio) o te pide cambios. Llámala una sola vez, cuando el plan esté completo.",
         inputSchema: z.object({
           plan: z
             .string()
@@ -84,18 +91,28 @@ export function planTools(runtime: AgentRuntime): ToolSet {
               "El plan en Markdown: qué cambiarás, en qué archivos, en qué orden y cómo lo verificarás."
             )
         }),
-        needsApproval: () => host.interactive,
-        execute: async () => {
-          runtime.profile.current = "codigo"
-          store.updateThread(threadId, { profile: "codigo" })
-          host.emit({
-            type: "profile.changed",
-            profile: "codigo",
-            reason: "plan"
-          })
-          return { aprobado: true, nota: buildSwitch.trim() }
-        }
+        toModelOutput: ({ output }) => ({
+          type: "text" as const,
+          value: planChoiceText(output)
+        })
       })
     })
   }
+}
+
+/** Lo que eligió la persona sobre el plan, dicho al modelo. */
+function planChoiceText(output: unknown): string {
+  const { choice, feedback } = (output ?? {}) as {
+    choice?: string
+    feedback?: string
+  }
+  if (choice === "auto" || choice === "manual") {
+    const how =
+      choice === "auto"
+        ? "en modo Automático (trabaja sin pedir permiso salvo lo peligroso)"
+        : "en modo Manual (la app le pedirá aprobación de los cambios)"
+    return `La persona aprobó el plan y eligió ejecutarlo ${how}.${feedback ? ` Además dijo: ${feedback}` : ""}
+${buildSwitch.trim()}`
+  }
+  return `La persona quiere cambios en el plan: ${feedback || "(sin detalle)"}. Sigues en modo Plan: ajústalo y vuelve a presentarlo con plan_exit.`
 }

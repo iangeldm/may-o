@@ -5,6 +5,7 @@ import {
   BookOpenIcon,
   CheckIcon,
   CompassIcon,
+  MapIcon,
   PlugIcon,
   PlusIcon,
   PuzzleIcon,
@@ -253,28 +254,44 @@ const PERMISSION_MODES = [
     label: "Automático",
     hint: "Usa las herramientas sin preguntar. Solo en chats de confianza.",
     Icon: ZapIcon
+  },
+  {
+    mode: "plan" as const,
+    label: "Plan",
+    hint: "Solo investiga y te propone un plan; tú eliges cómo ejecutarlo.",
+    Icon: MapIcon
   }
 ]
 
-/** Cuándo pide permiso la IA en esta conversación (por defecto, Manual). */
+/**
+ * El modo de la conversación (por defecto, Manual): cuándo pide permiso la IA
+ * y, en Work, Plan (solo investiga y propone).
+ */
 export function PermissionPicker({
   mode,
-  onChange
+  onChange,
+  withPlan = false
 }: {
   mode: PermissionMode
   onChange: (mode: PermissionMode) => void
+  /** Plan solo existe en Work (el agente del PC). */
+  withPlan?: boolean
 }) {
-  const current =
-    PERMISSION_MODES.find((item) => item.mode === mode) ?? PERMISSION_MODES[0]
+  const modes = PERMISSION_MODES.filter(
+    (item) => withPlan || item.mode !== "plan"
+  )
+  const current = modes.find((item) => item.mode === mode) ?? modes[0]
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Modo de permisos: ${current.label}`}
+        aria-label={`Modo: ${current.label}`}
         className={`flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm font-medium transition-colors hover:bg-muted aria-expanded:bg-muted ${
           mode === "auto"
             ? "text-warning"
-            : "text-muted-foreground hover:text-foreground"
+            : mode === "plan"
+              ? "text-info"
+              : "text-muted-foreground hover:text-foreground"
         }`}
       >
         <current.Icon className="size-4" />
@@ -287,9 +304,9 @@ export function PermissionPicker({
         className="w-72 rounded-xl p-1"
       >
         <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-          Modo de permisos
+          Modo
         </DropdownMenuLabel>
-        {PERMISSION_MODES.map((item) => (
+        {modes.map((item) => (
           <DropdownMenuItem
             key={item.mode}
             onSelect={() => onChange(item.mode)}

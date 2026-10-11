@@ -6,18 +6,22 @@ import {
   CircleDashedIcon,
   CornerDownRightIcon,
   LoaderCircleIcon,
+  MapIcon,
   MessageCircleQuestionIcon,
   RefreshCwIcon,
-  ScrollTextIcon
+  ScrollTextIcon,
+  ShieldCheckIcon,
+  ZapIcon
 } from "lucide-react"
+import { Markdown } from "@/components/markdown"
 import { cn } from "@/libs/utils"
-import type { RetryNotice } from "../../hooks/use-conversation"
+import type { PlanChoice, RetryNotice } from "../../hooks/use-conversation"
 
 /*
  * Lo que el motor del agente (Work y la voz) agrega a una respuesta además
  * del texto y las herramientas: la lista de tareas, el perfil, lo que se le
- * dijo mientras trabajaba, el resumen de la conversación, sus preguntas y
- * los reintentos.
+ * dijo mientras trabajaba, el resumen de la conversación, sus preguntas, el
+ * plan del modo Plan y los reintentos.
  */
 
 interface TodoItem {
@@ -273,5 +277,103 @@ export function ClarifyCard({
         Responder
       </button>
     </form>
+  )
+}
+
+const PLAN_CHOICES = {
+  auto: "Lo ejecuta en Automático",
+  manual: "Lo ejecuta en Manual, con tu aprobación",
+  revise: "Pediste cambios"
+} as const
+
+interface PlanCardProps {
+  toolCallId: string
+  plan: string
+  /** Ya elegido: se muestra qué se eligió. */
+  chosen?: PlanChoice
+  onChoose?: (toolCallId: string, choice: PlanChoice) => void
+}
+
+/**
+ * El plan del modo Plan y cómo seguir: ejecutarlo en Automático (trabaja
+ * solo), en Manual (aprobando los cambios) o pedir cambios.
+ */
+export function PlanCard({
+  toolCallId,
+  plan,
+  chosen,
+  onChoose
+}: PlanCardProps) {
+  const [feedback, setFeedback] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  function choose(choice: PlanChoice["choice"]) {
+    if (!onChoose) return
+    setBusy(true)
+    onChoose(toolCallId, {
+      choice,
+      ...(feedback.trim() && { feedback: feedback.trim() })
+    })
+  }
+
+  return (
+    <div className="flex flex-col gap-4 rounded-xl bg-sidebar p-4">
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <MapIcon className="size-4" />
+        Plan
+      </p>
+      <div className="max-h-[28rem] overflow-y-auto text-sm">
+        <Markdown
+          text={plan}
+          isWriting={false}
+        />
+      </div>
+      {chosen ? (
+        <p className="text-sm text-muted-foreground">
+          {PLAN_CHOICES[chosen.choice]}
+          {chosen.feedback && `: «${chosen.feedback}»`}
+        </p>
+      ) : (
+        <>
+          <input
+            value={feedback}
+            onChange={(event) => setFeedback(event.target.value)}
+            placeholder="¿Algo que cambiar o agregar? (opcional)"
+            maxLength={1000}
+            className="h-9 rounded-lg bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              disabled={busy || !onChoose || !feedback.trim()}
+              onClick={() => choose("revise")}
+              className="mr-auto h-8 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+            >
+              Pedir cambios
+            </button>
+            <button
+              type="button"
+              disabled={busy || !onChoose}
+              onClick={() => choose("manual")}
+              title="Te pide aprobación antes de cada cambio"
+              className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              <ShieldCheckIcon className="size-4" />
+              Ejecutar en Manual
+            </button>
+            <button
+              type="button"
+              disabled={busy || !onChoose}
+              onClick={() => choose("auto")}
+              title="Trabaja solo; lo peligroso igual pregunta"
+              className="flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-sm font-medium text-background transition-opacity hover:opacity-85 disabled:opacity-50"
+            >
+              <ZapIcon className="size-4" />
+              Ejecutar en Automático
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   )
 }

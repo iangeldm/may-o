@@ -242,12 +242,39 @@ describe("bucle del agente", () => {
 
   it("el modo plan no ve herramientas que cambian cosas", async () => {
     const { host, model } = setup([{ text: "Este es el plan…" }])
-    await run(host, "/plan arregla todo", { profile: "plan" })
+    await run(host, "arregla todo", { profile: "plan" })
     const tools = (model.calls[0].tools ?? []).map((item) => item.name)
     expect(tools).toContain("fs_read")
     expect(tools).toContain("plan_exit")
     expect(tools).not.toContain("fs_write")
     expect(tools).not.toContain("sh_run")
+  })
+
+  it("en modo Plan, presentar el plan pausa la respuesta hasta que la persona elige", async () => {
+    const { host, model } = setup([
+      {
+        tools: [
+          {
+            name: "plan_exit",
+            input: { plan: "1. Leer suma.js\n2. Agregar pruebas" }
+          }
+        ]
+      },
+      { text: "no debería llegar aquí" }
+    ])
+    const { steps } = await run(host, "agrega pruebas", { profile: "plan" })
+    expect(steps).toHaveLength(1)
+    expect(steps[0].toolCalls[0].toolName).toBe("plan_exit")
+    expect(steps[0].toolResults).toHaveLength(0)
+    expect(model.calls).toHaveLength(1)
+  })
+
+  it("fuera del modo Plan, plan_exit no está activa", async () => {
+    const { host, model } = setup([{ text: "hola" }])
+    await run(host, "hola")
+    const tools = (model.calls[0].tools ?? []).map((item) => item.name)
+    expect(tools).not.toContain("plan_exit")
+    expect(tools).toContain("fs_write")
   })
 
   it("en el último paso apaga las herramientas y pide cerrar", async () => {

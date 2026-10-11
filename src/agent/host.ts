@@ -19,7 +19,7 @@ export interface AgentHost {
   workspace: string | null
   /** Datos locales de esta persona: SQLite, memoria, spill, snapshots. */
   dataDir: string
-  /** <userData>/MAYO.md (instrucciones para todo), si existe. */
+  /** <userData>/AGENTS.md (instrucciones para todo), si existe. */
   globalInstructions: string | null
   /** ¿Hay una persona que pueda aprobar o responder? (cron: no). */
   interactive: boolean

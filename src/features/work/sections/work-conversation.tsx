@@ -39,22 +39,21 @@ const WORK_SUGGESTIONS = [
 
 // Los comandos "/" del agente (los entiende /api/work por el texto).
 const WORK_COMMANDS = [
+  { command: "code", description: "Perfil código: programar en esta carpeta" },
   {
-    command: "plan",
-    description: "Pensar y proponer un plan antes de tocar nada"
+    command: "assistant",
+    description: "Perfil asistente: tareas del día a día"
   },
-  { command: "codigo", description: "Modo código: programar en esta carpeta" },
-  { command: "asistente", description: "Modo asistente: tareas del día a día" },
   {
-    command: "estudio",
-    description: "Modo estudio: resúmenes, tarjetas y quizzes"
+    command: "study",
+    description: "Perfil estudio: resúmenes, tarjetas y quizzes"
   },
   {
     command: "init",
-    description: "Explorar el proyecto y escribir su MAYO.md"
+    description: "Explorar el proyecto y escribir su AGENTS.md"
   },
   {
-    command: "compactar",
+    command: "compact",
     description: "Resumir la conversación para liberar espacio"
   }
 ]
@@ -135,6 +134,7 @@ export function WorkConversation({
     savePermissionMode: (mode) => setWorkPermission(threadId, mode),
     steer: SITE.routes.api.workSteer,
     commands: WORK_COMMANDS,
+    planMode: !voice,
     onFinished: (id, fallback) => {
       setStarted(true)
       list.moveToTop(id, fallback, projectId)

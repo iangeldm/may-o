@@ -10,18 +10,19 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Added
 
 - **Un solo motor de agente para Work y «Mayo» (`src/agent`):** el bucle propio sobre el AI SDK (`prepareStep`) con guardas (repetir la misma llamada pregunta, ciclos, resultados repetidos, presupuesto de pasos con aviso y un último paso sin herramientas, tres rechazos detienen el turno), reintentos con `retry-after` y aviso «reintentando en N s…», y reparación de llamadas mal hechas.
-- **Perfiles:** Código, Asistente, Estudio y Plan, elegidos solos (o con `/codigo`, `/asistente`, `/estudio`, `/plan` y «Mayo, modo estudio»). El modo Plan solo lee y termina con un plan que apruebas.
-- **Prompt en tres niveles** (estable, contexto, volátil) armado una vez por conversación, con reglas por familia de modelo y las **instrucciones del proyecto**: `MAYO.md`, `AGENTS.md` o `CLAUDE.md` (y los de subcarpetas al leer un archivo), revisadas contra inyecciones. `/init` escribe el `MAYO.md` del proyecto.
+- **Perfiles:** Código, Asistente y Estudio, elegidos solos (o con `/code`, `/assistant`, `/study` y «Mayo, modo estudio»).
+- **Modo Plan:** el selector de permisos pasa a llamarse **Modo** (Manual, Automático y, en Work, Plan). En Plan el agente solo investiga y presenta un plan; tú eliges ejecutarlo en Automático (trabaja solo) o en Manual (con aprobación), o pides cambios.
+- **Prompt en tres niveles** (estable, contexto, volátil) armado una vez por conversación, con reglas por familia de modelo y las **instrucciones del proyecto**: `AGENTS.md` o `CLAUDE.md` (y los de subcarpetas al leer un archivo), revisadas contra inyecciones. `/init` escribe el `AGENTS.md` del proyecto.
 - **Herramientas nuevas:** lista de tareas visible, preguntas con opciones (formulario en Work, en voz de a una), subagentes (explorar, investigar, organizar; hasta 3 a la vez, también en segundo plano), `fs_multi_edit`, `fs_read` que ve imágenes, buscar en conversaciones pasadas, memoria local, skills locales y del proyecto, y trabajos programados.
 - **Editar tolerante:** `fs_edit` encuentra el texto aunque cambien espacios o sangría, conserva CRLF/BOM, exige leer antes y muestra el diff real.
 - **Salidas grandes** se guardan en disco y el agente lee solo lo que necesita.
 - **Memoria y aprendizaje:** `MEMORY.md` y `USER.md` locales con presupuesto, un repaso en segundo plano cada 10 turnos que guarda preferencias o crea skills, y un curador que archiva las skills que nadie usa.
-- **Contexto largo:** se podan salidas viejas y se resume con plantilla fija (`/compactar` a mano); la voz recuerda lo de antes resumido en vez de olvidarlo.
+- **Contexto largo:** se podan salidas viejas y se resume con plantilla fija (`/compact` a mano); la voz recuerda lo de antes resumido en vez de olvidarlo.
 - **Encaminar:** lo que escribes o dices mientras trabaja le llega en su siguiente paso.
 - **Permisos:** reglas por patrón (`mayo.config.json` del proyecto), "Sí, siempre" por tipo de comando (`git commit *`), lista de cosas que nunca hace (también en Auto), revisor opcional de comandos en Auto, contenido de afuera marcado como datos (y lo que escribe o envía después pide permiso), comandos sin credenciales en su entorno, y "No, mejor…" para corregirlo.
 - **Actividad** (`/actividad`): lo que hizo May-O (archivos y comandos) con fotos del proyecto por turno para volver atrás y rehacer (shadow git, sin tocar tu repo), y los trabajos programados con correr ya, pausar y borrar.
 - **Trabajos programados:** «cada lunes a las 8 resúmeme mis correos»; corren con May-O abierta o en la bandeja y avisan con una notificación o en voz (nada si no hay novedades).
-- **Configuración → Asistente:** modelo auxiliar, revisor de comandos, trabajos programados, instrucciones para todo, lo que aprendió y tus skills.
+- **Configuración → Asistente:** modelo auxiliar, revisor de comandos, trabajos programados, instrucciones para todo (`AGENTS.md` global), lo que aprendió y tus skills.
 - **Evals:** `pnpm eval` (15 tareas con resultado comprobable, grabar y reproducir).
 
 ### Changed

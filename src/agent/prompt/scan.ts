@@ -1,7 +1,7 @@
 // Patrones adaptados de hermes-agent (MIT, © 2025 Nous Research): tools/threat_patterns.py
 
 /*
- * Lo que entra al prompt desde archivos (MAYO.md, AGENTS.md, memoria,
+ * Lo que entra al prompt desde archivos (AGENTS.md, CLAUDE.md, memoria,
  * skills) se revisa antes: un texto que intenta cambiar tus reglas, esconder
  * algo o sacar secretos no entra, y se avisa.
  */

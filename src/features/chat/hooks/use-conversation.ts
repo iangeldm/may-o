@@ -238,6 +238,15 @@ export function useConversation({
     chat.addToolApprovalResponse({ id: approvalId, approved, reason })
   }
 
+  /** Lo que eligió la persona sobre el plan (plan_exit): la respuesta sigue sola. */
+  function answerPlan(toolCallId: string, output: PlanChoice) {
+    void chat.addToolOutput({
+      tool: "plan_exit" as never,
+      toolCallId,
+      output: output as never
+    })
+  }
+
   /** Las respuestas a una pregunta del agente (clarify): la respuesta sigue sola. */
   function answerClarify(toolCallId: string, answers: Record<string, string>) {
     void chat.addToolOutput({
@@ -260,6 +269,7 @@ export function useConversation({
     regenerate,
     answerApproval,
     answerClarify,
+    answerPlan,
     retry
   }
 }
@@ -348,6 +358,12 @@ function voiceRequest(reasoning: boolean) {
   return { voice: true, effort: reasoning ? ("low" as const) : undefined }
 }
 
+/** Cómo seguir después del plan: ejecutarlo (Auto o Manual) o pedir cambios. */
+export interface PlanChoice {
+  choice: "auto" | "manual" | "revise"
+  feedback?: string
+}
+
 /** Un reintento del modelo en curso: hasta cuándo espera y por qué. */
 export interface RetryNotice {
   until: number
@@ -368,6 +384,6 @@ function endsWithClientTool(messages: ChatMessage[]): boolean {
   return step.some((part) => {
     if (!isToolUIPart(part)) return false
     const name = getToolOrDynamicToolName(part)
-    return isDesktopTool(name) || name === "clarify"
+    return isDesktopTool(name) || name === "clarify" || name === "plan_exit"
   })
 }

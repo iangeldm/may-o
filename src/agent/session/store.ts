@@ -31,7 +31,8 @@ export interface ThreadRow {
   id: string
   projectId: string | null
   title: string
-  permissionMode: "manual" | "auto"
+  /** Manual, Auto o Plan (solo investiga y propone). */
+  permissionMode: "manual" | "auto" | "plan"
   pinned: boolean
   /** Perfil activo del agente (codigo, asistente, estudio, plan). */
   profile: string | null
@@ -669,7 +670,10 @@ function toThread(row: ThreadRecord): ThreadRow {
     id: row.id,
     projectId: row.project_id,
     title: row.title,
-    permissionMode: row.permission_mode === "auto" ? "auto" : "manual",
+    permissionMode:
+      row.permission_mode === "auto" || row.permission_mode === "plan"
+        ? row.permission_mode
+        : "manual",
     pinned: row.pinned === 1,
     profile: row.profile,
     createdAt: row.created_at,

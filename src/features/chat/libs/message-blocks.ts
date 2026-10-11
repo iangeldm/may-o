@@ -66,8 +66,9 @@ function isTrailPart(part: Part): boolean {
     isToolUIPart(part) &&
     !isArtifactCall(part) &&
     part.state !== "approval-requested" &&
-    // Una pregunta del agente se responde fuera del hilo.
-    !isClarify(part)
+    // Una pregunta del agente o su plan se responden fuera del hilo.
+    !isClarify(part) &&
+    !isPlanExit(part)
   )
 }
 
@@ -77,6 +78,11 @@ function trailStep(part: Part): TrailStep | null {
     return part.text.trim() ? { kind: "reasoning", text: part.text } : null
   }
   return isToolUIPart(part) ? { kind: "tool", part } : null
+}
+
+/** El plan del modo Plan (plan_exit): se dibuja con las opciones para seguir. */
+export function isPlanExit(part: Part): part is ToolPart {
+  return isToolUIPart(part) && part.type === "tool-plan_exit"
 }
 
 /** Una pregunta del agente (clarify): se dibuja como formulario. */

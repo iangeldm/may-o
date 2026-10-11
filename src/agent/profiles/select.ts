@@ -7,16 +7,17 @@ import type { MainProfileId } from "./profiles"
 /*
  * Elegir el perfil: una regla barata decide casi siempre (¿la carpeta es un
  * repo? ¿el pedido habla de código o de estudiar?) y, si hay duda, un modelo
- * pequeño confirma. La persona puede forzarlo con /codigo, /estudio,
- * /asistente o /plan, o diciendo «Mayo, modo estudio».
+ * pequeño confirma. La persona puede forzarlo con /code, /study o
+ * /assistant, o diciendo «Mayo, modo estudio». Plan no es un perfil que se
+ * elija aquí: es un modo de la conversación (selector Modo).
  */
 
 const CODE_WORDS =
   /\b(c[oó]digo|programa(r|ci[oó]n)?|funci[oó]n|bug|error de compilaci[oó]n|test(s)?|pruebas? unitarias?|refactor|commit|git|repo(sitorio)?|typescript|javascript|python|react|next\.?js|npm|pnpm|api|endpoint|script|compila|depura|stack ?trace|lint)\b/i
 const STUDY_WORDS =
   /\b(estudi(ar|o)|aprend(er|o)|expl[ií]ca(me)?|res[uú]me(n|me)?|tarjetas|flashcards|quiz|examen|repaso|repasar|ens[eé]ñame|resumen del pdf|mapa conceptual)\b/i
-const FORCED = /^\/(codigo|código|asistente|estudio|plan)\b/i
-const SPOKEN = /\bmodo (c[oó]digo|asistente|estudio|plan)\b/i
+const FORCED = /^\/(code|assistant|study)\b/i
+const SPOKEN = /\bmodo (c[oó]digo|asistente|estudio)\b/i
 
 /** El perfil que la persona pidió explícitamente en el mensaje, si lo hizo. */
 export function forcedProfile(text: string): MainProfileId | null {
@@ -79,7 +80,9 @@ function isCodeFolder(dir: string) {
 
 function normalize(word: string): MainProfileId | null {
   const value = word.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
-  if (value.startsWith("codigo")) return "codigo"
+  if (value.startsWith("codigo") || value === "code") return "codigo"
+  if (value === "assistant") return "asistente"
+  if (value === "study") return "estudio"
   if (value.startsWith("estudio")) return "estudio"
   if (value.startsWith("plan")) return "plan"
   if (value.startsWith("asistente")) return "asistente"

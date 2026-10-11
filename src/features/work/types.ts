@@ -75,7 +75,7 @@ export interface WorkActivity {
 
 /** Lo que el agente sabe en este equipo (Configuración → Asistente). */
 export interface AgentKnowledge {
-  /** <userData>/MAYO.md: instrucciones para todas las conversaciones. */
+  /** <userData>/AGENTS.md: instrucciones para todas las conversaciones. */
   instructions: string
   memory: { MEMORY: string[]; USER: string[] }
   usage: { file: "MEMORY" | "USER"; percent: number }[]

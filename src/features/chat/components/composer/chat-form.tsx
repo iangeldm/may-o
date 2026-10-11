@@ -62,6 +62,8 @@ interface ChatFormProps {
   permission?: {
     mode: PermissionMode
     onChange: (mode: PermissionMode) => void
+    /** Ofrecer el modo Plan (Work). */
+    withPlan?: boolean
   }
   /** Comandos "/" del espacio (Work: /init, /compactar, /plan…), además de las skills. */
   extraCommands?: { command: string; description: string }[]
@@ -232,6 +234,7 @@ function Composer({
                 <PermissionPicker
                   mode={permission.mode}
                   onChange={permission.onChange}
+                  withPlan={permission.withPlan}
                 />
               )}
               <VoiceControls

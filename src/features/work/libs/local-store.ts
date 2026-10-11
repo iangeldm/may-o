@@ -1,4 +1,4 @@
-import { promises as fs } from "node:fs"
+import { existsSync, promises as fs, renameSync } from "node:fs"
 import path from "node:path"
 import "server-only"
 import { type AgentStore, openStore } from "@/agent/session/store"
@@ -41,6 +41,18 @@ export function userDataDir() {
       "may-o-desktop"
     )
   )
+}
+
+/**
+ * <userData>/AGENTS.md: las instrucciones para todas las conversaciones del
+ * agente (como el AGENTS.md de cada proyecto). Si quedó un MAYO.md de antes,
+ * se renombra.
+ */
+export function globalInstructionsFile(): string {
+  const file = path.join(userDataDir(), "AGENTS.md")
+  const legacy = path.join(userDataDir(), "MAYO.md")
+  if (!existsSync(file) && existsSync(legacy)) renameSync(legacy, file)
+  return file
 }
 
 /** La carpeta de esta persona (cada cuenta tiene la suya en el mismo equipo). */

@@ -26,7 +26,7 @@ import surfaceWork from "./text/surface-work.md"
  * mensajes. Tres niveles:
  *
  *   ESTABLE    identidad, reglas, guía de herramientas presentes, perfil, familia
- *   CONTEXTO   MAYO.md / AGENTS.md, foto del workspace, entorno, superficie
+ *   CONTEXTO   AGENTS.md / CLAUDE.md, foto del workspace, entorno, superficie
  *   VOLÁTIL    skills, memoria (foto al empezar), sobre la persona
  */
 
