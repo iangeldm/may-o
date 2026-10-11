@@ -16,6 +16,7 @@ import { CallOptions, setSpeechRate, speechRate } from "@/features/voice"
 import type { ModelInfo } from "@/libs/ai/models"
 import { findProvider } from "@/libs/ai/providers"
 import { cn } from "@/libs/utils"
+import { AgentSettings } from "../components/agent-settings"
 import { RoutinesEditor } from "../components/routines-editor"
 import { Choice, Section, Toggle } from "../components/settings-parts"
 
@@ -111,6 +112,12 @@ export function AssistantSettings({ models }: { models: ModelInfo[] }) {
           ))}
         </select>
       </Section>
+
+      <AgentSettings
+        settings={settings}
+        update={update}
+        models={brains}
+      />
 
       <Section
         title="Voz"

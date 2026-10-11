@@ -13,6 +13,7 @@ export type {
   AssistantToolStep,
   DesktopActionResult,
   DesktopInfo,
+  DesktopSettings,
   HotkeyName,
   SttStatus,
   WhisperModel
