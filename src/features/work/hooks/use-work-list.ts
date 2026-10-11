@@ -65,6 +65,7 @@ export function useWorkList(initial: WorkIndex) {
             title,
             permissionMode: "manual",
             pinned: false,
+            profile: null,
             createdAt: now,
             updatedAt: now
           }

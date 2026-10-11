@@ -4,7 +4,6 @@ import {
   spawn,
   spawnSync
 } from "node:child_process"
-import "server-only"
 import { SITE } from "@/config/site"
 
 /*

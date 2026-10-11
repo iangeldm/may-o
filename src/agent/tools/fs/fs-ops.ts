@@ -1,8 +1,12 @@
 import { promises as fs } from "node:fs"
 import path from "node:path"
 import { SITE } from "@/config/site"
+import {
+  type PathContext,
+  type ResolvedPath,
+  resolvePath
+} from "../../permissions/path-policy"
 import { matchesGlob } from "./glob"
-import { type PathContext, type ResolvedPath, resolvePath } from "./path-policy"
 
 /*
  * Lo que el agente hace con archivos y carpetas. Cada operación recibe rutas

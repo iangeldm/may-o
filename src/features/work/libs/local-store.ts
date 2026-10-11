@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs"
 import path from "node:path"
 import "server-only"
+import { type AgentStore, openStore } from "@/agent/session/store"
 import { SITE } from "@/config/site"
 import type { ChatMessage, PermissionMode } from "@/features/chat"
 import {
@@ -11,12 +12,12 @@ import {
 } from "../types"
 
 /*
- * Donde viven Work y la voz: archivos JSON en este equipo, nunca en la base
- * de datos. El servidor de Next corre en el PC de la persona (escritorio), así
- * que lee y escribe aquí directamente.
+ * Donde viven Work y la voz: en este equipo, nunca en la base de datos. El
+ * servidor de Next corre en el PC de la persona (escritorio), así que lee y
+ * escribe aquí directamente. Esta es la cara de Work sobre el store del motor
+ * (src/agent/session/store.ts).
  *
- *   <userData>/work/<usuario>/index.json          proyectos y conversaciones
- *   <userData>/work/<usuario>/threads/<id>.json   los mensajes de cada una
+ *   <userData>/work/<usuario>/mayo.db             SQLite: proyectos, conversaciones, mensajes…
  *   <userData>/work/<usuario>/voice-turns.jsonl   los turnos de voz (Pulso)
  *   <userData>/work/<usuario>/checkpoints/…       copias para deshacer
  *   <userData>/work/<usuario>/screens/…           capturas de pantalla
@@ -65,7 +66,7 @@ export async function defaultWorkPermission(): Promise<PermissionMode> {
   return settings.workPermission === "auto" ? "auto" : "manual"
 }
 
-// --- Escritura ordenada y atómica ---------------------------------------------
+// --- Escritura ordenada ---------------------------------------------------------
 
 const locks = new Map<string, Promise<unknown>>()
 
@@ -88,91 +89,53 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
   }
 }
 
-/** Escribe en un archivo aparte y lo renombra: nunca queda a medias. */
-async function writeJson(file: string, value: unknown) {
-  await fs.mkdir(path.dirname(file), { recursive: true })
-  const temporary = `${file}.${process.pid}.tmp`
-  await fs.writeFile(temporary, JSON.stringify(value), "utf8")
-  await fs.rename(temporary, file)
+/** El store SQLite de esta persona (lo abre y migra los JSON la primera vez). */
+export function workStore(userId: string): AgentStore {
+  return openStore(userDir(userId))
 }
-
-const indexFile = (userId: string) => path.join(userDir(userId), "index.json")
-const threadFile = (userId: string, id: string) =>
-  path.join(userDir(userId), "threads", `${id}.json`)
 
 // --- Proyectos y conversaciones ---------------------------------------------------
 
 export async function readIndex(userId: string): Promise<WorkIndex> {
-  const index = await readJson<WorkIndex>(indexFile(userId), {
-    projects: [],
-    threads: []
-  })
+  const store = workStore(userId)
   // Las más recientes primero (como el sidebar del chat).
-  index.threads.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  return index
-}
-
-async function changeIndex<T>(
-  userId: string,
-  change: (index: WorkIndex) => T
-): Promise<T> {
-  return locked(userId, async () => {
-    const index = await readJson<WorkIndex>(indexFile(userId), {
-      projects: [],
-      threads: []
-    })
-    const result = change(index)
-    await writeJson(indexFile(userId), index)
-    return result
-  })
+  return { projects: store.projects(), threads: store.threads().map(toThread) }
 }
 
 export async function getProject(
   userId: string,
   id: string
 ): Promise<WorkProject | null> {
-  const { projects } = await readIndex(userId)
-  return projects.find((project) => project.id === id) ?? null
+  return workStore(userId).project(id)
 }
 
-export function createProject(
+export async function createProject(
   userId: string,
   input: { name: string; folder: string }
 ): Promise<WorkProject | null> {
-  return changeIndex(userId, (index) => {
-    if (index.projects.length >= LIMITS.maxProjects) return null
-    const project: WorkProject = {
-      id: crypto.randomUUID(),
-      name: input.name.trim().slice(0, LIMITS.projectNameLength),
-      folder: input.folder,
-      createdAt: new Date().toISOString()
-    }
-    index.projects.unshift(project)
-    return project
-  })
+  const store = workStore(userId)
+  if (store.projects().length >= LIMITS.maxProjects) return null
+  const project: WorkProject = {
+    id: crypto.randomUUID(),
+    name: input.name.trim().slice(0, LIMITS.projectNameLength),
+    folder: input.folder,
+    createdAt: new Date().toISOString()
+  }
+  store.insertProject(project)
+  return project
 }
 
-export function updateProject(
+export async function updateProject(
   userId: string,
   id: string,
   patch: Partial<Pick<WorkProject, "name" | "folder">>
 ): Promise<boolean> {
-  return changeIndex(userId, (index) => {
-    const project = index.projects.find((item) => item.id === id)
-    if (!project) return false
-    Object.assign(project, patch)
-    return true
-  })
+  return workStore(userId).updateProject(id, patch)
 }
 
 /** Borra el proyecto y sus conversaciones (la carpeta del equipo no se toca). */
 export async function deleteProject(userId: string, id: string) {
-  const removed = await changeIndex(userId, (index) => {
-    const threads = index.threads.filter((thread) => thread.projectId === id)
-    index.projects = index.projects.filter((project) => project.id !== id)
-    index.threads = index.threads.filter((thread) => thread.projectId !== id)
-    return threads.map((thread) => thread.id)
-  })
+  const removed = workStore(userId).deleteProject(id)
   await Promise.all(
     removed.map((threadId) => removeThreadFiles(userId, threadId))
   )
@@ -183,10 +146,9 @@ export async function getThread(
   id: string
 ): Promise<WorkThread | null> {
   if (!isValidId(id)) return null
-  const { threads } = await readIndex(userId)
-  const thread = threads.find((item) => item.id === id) ?? null
+  const thread = workStore(userId).thread(id)
   if (!thread && id === VOICE_THREAD_ID) return voiceThread()
-  return thread
+  return thread ? toThread(thread) : null
 }
 
 /** La de la voz existe siempre (se guarda con su primer mensaje). */
@@ -198,6 +160,7 @@ function voiceThread(): WorkThread {
     title: VOICE_TITLE,
     permissionMode: "manual",
     pinned: false,
+    profile: null,
     createdAt: now,
     updatedAt: now
   }
@@ -213,14 +176,15 @@ export function ensureThread(
     permissionMode: PermissionMode
   }
 ): Promise<WorkThread | null> {
-  return changeIndex(userId, (index) => {
-    const existing = index.threads.find((thread) => thread.id === input.id)
-    if (existing) return existing
+  return locked(userId, async () => {
+    const store = workStore(userId)
+    const existing = store.thread(input.id)
+    if (existing) return toThread(existing)
     const voice = input.id === VOICE_THREAD_ID
-    if (!voice && !index.projects.some((p) => p.id === input.projectId)) {
+    if (!voice && !(input.projectId && store.project(input.projectId))) {
       return null
     }
-    if (index.threads.length >= LIMITS.maxThreads) return null
+    if (store.countThreads() >= LIMITS.maxThreads) return null
     const thread = voice
       ? voiceThread()
       : {
@@ -230,104 +194,70 @@ export function ensureThread(
           title: input.title,
           permissionMode: input.permissionMode
         }
-    index.threads.unshift(thread)
+    store.insertThread(thread)
     return thread
   })
 }
 
-export function updateThread(
+export async function updateThread(
   userId: string,
   id: string,
-  patch: Partial<Pick<WorkThread, "title" | "permissionMode" | "pinned">>
+  patch: Partial<
+    Pick<WorkThread, "title" | "permissionMode" | "pinned" | "profile">
+  >
 ): Promise<boolean> {
-  return changeIndex(userId, (index) => {
-    const thread = index.threads.find((item) => item.id === id)
-    if (!thread) return false
-    Object.assign(thread, patch)
-    return true
-  })
+  return workStore(userId).updateThread(id, patch)
 }
 
 export async function deleteThread(userId: string, id: string) {
-  await changeIndex(userId, (index) => {
-    index.threads = index.threads.filter((thread) => thread.id !== id)
-  })
+  workStore(userId).deleteThread(id)
   await removeThreadFiles(userId, id)
 }
 
 async function removeThreadFiles(userId: string, id: string) {
-  await fs.rm(threadFile(userId, id), { force: true })
   await fs.rm(path.join(userDir(userId), "checkpoints", id), {
     recursive: true,
     force: true
   })
 }
 
+function toThread(row: WorkThread): WorkThread {
+  return row
+}
+
 // --- Mensajes -------------------------------------------------------------------
 
-export function readMessages(
+export async function readMessages(
   userId: string,
   id: string
 ): Promise<ChatMessage[]> {
-  return readJson<ChatMessage[]>(threadFile(userId, id), [])
-}
-
-/** Cambia los mensajes de una conversación y la sube en la lista. */
-function changeMessages<T>(
-  userId: string,
-  id: string,
-  change: (messages: ChatMessage[]) => T
-): Promise<T> {
-  return locked(userId, async () => {
-    const messages = await readMessages(userId, id)
-    const result = change(messages)
-    await writeJson(threadFile(userId, id), messages)
-    const index = await readJson<WorkIndex>(indexFile(userId), {
-      projects: [],
-      threads: []
-    })
-    const thread = index.threads.find((item) => item.id === id)
-    if (thread) {
-      thread.updatedAt = new Date().toISOString()
-      await writeJson(indexFile(userId), index)
-    }
-    return result
-  })
+  return workStore(userId).messages<ChatMessage>(id)
 }
 
 /** Guarda un mensaje (o lo reemplaza si ya existe, p. ej. tras un permiso). */
-export function saveMessage(
+export async function saveMessage(
   userId: string,
   id: string,
   message: ChatMessage
 ): Promise<void> {
-  return changeMessages(userId, id, (messages) => {
-    const at = messages.findIndex((item) => item.id === message.id)
-    if (at >= 0) messages[at] = message
-    else messages.push(message)
-  })
+  workStore(userId).saveMessage(id, message)
 }
 
 /** Al regenerar: quita la última respuesta y la devuelve. */
-export function removeLastAnswer(
+export async function removeLastAnswer(
   userId: string,
   id: string
 ): Promise<ChatMessage | null> {
-  return changeMessages(userId, id, (messages) =>
-    messages.at(-1)?.role === "assistant" ? (messages.pop() ?? null) : null
-  )
+  return workStore(userId).removeLastAnswer<ChatMessage>(id)
 }
 
 /** Al editar: quita ese mensaje y todo lo que vino después. */
-export function rewindMessages(
+export async function rewindMessages(
   userId: string,
   id: string,
   messageId: string
 ): Promise<void> {
-  return changeMessages(userId, id, (messages) => {
-    const at = messages.findIndex((item) => item.id === messageId)
-    if (at >= 0) messages.splice(at)
-  })
+  workStore(userId).removeFrom(id, messageId)
 }
 
 // --- Turnos de voz (Pulso) ----------------------------------------------------

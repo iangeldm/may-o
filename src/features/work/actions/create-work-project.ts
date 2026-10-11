@@ -3,10 +3,10 @@
 import { stat } from "node:fs/promises"
 import path from "node:path"
 import { z } from "zod"
+import { isBlocked } from "@/agent/permissions/path-policy"
 import { SITE } from "@/config/site"
 import { NO_SESSION } from "@/libs/session"
 import { createProject } from "../libs/local-store"
-import { isBlocked } from "../libs/path-policy"
 import { workUser } from "../libs/work-user"
 import type { WorkProject } from "../types"
 

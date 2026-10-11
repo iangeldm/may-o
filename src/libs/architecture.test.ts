@@ -12,6 +12,8 @@ const ROOT = resolve(__dirname, "../..")
 const SRC = join(ROOT, "src")
 const BASE = ["components", "libs", "hooks", "config", "types"]
 const IMPORT = /(?:from|import)\s*\(?\s*"([^"]+)"/g
+// Lo que el motor del agente (src/agent) nunca importa.
+const FACES = /^(next|react|react-dom|electron|server-only)(\/|$)/
 const FEATURES = readdirSync(join(SRC, "features"))
 
 // Lo que importa cada archivo, como ruta dentro de `src` ("features/chat/...").
@@ -26,6 +28,14 @@ function importsOf(file: string): string[] {
       return null
     })
     .filter((target): target is string => target !== null)
+}
+
+// Los paquetes (no rutas) que importa un archivo.
+function packagesOf(file: string): string[] {
+  const text = readFileSync(file, "utf8")
+  return [...text.matchAll(IMPORT)]
+    .map(([, spec]) => spec)
+    .filter((spec) => !spec.startsWith(".") && !spec.startsWith("@/"))
 }
 
 function filesIn(dir: string): string[] {
@@ -84,5 +94,17 @@ describe("arquitectura", () => {
     )
     expect(featureProblems).toEqual([])
     // La ruta de la batalla vive en May-O Server (BattleService, aislado igual).
+  })
+
+  it("el motor del agente no importa caras ni features", () => {
+    const problems = filesIn(join(SRC, "agent")).flatMap((file) => [
+      ...importsOf(file)
+        .filter((target) => /^(features|components|hooks)(\/|$)/.test(target))
+        .map((target) => `${relative(SRC, file)} → ${target}`),
+      ...packagesOf(file)
+        .filter((spec) => FACES.test(spec))
+        .map((spec) => `${relative(SRC, file)} → ${spec}`)
+    ])
+    expect(problems).toEqual([])
   })
 })

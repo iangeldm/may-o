@@ -1,4 +1,4 @@
-import { classifyCommand } from "./command-policy"
+import { classifyCommand } from "@/agent/permissions/command-policy"
 import { isWorkTool } from "./work-names"
 
 /*

@@ -1,9 +1,8 @@
 import { existsSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import "server-only"
-import type { PermissionMode } from "./approval"
-import { type PathContext, resolvePath } from "./path-policy"
+import type { PermissionMode } from "./permissions/approval"
+import { type PathContext, resolvePath } from "./permissions/path-policy"
 
 /*
  * Todo lo que una herramienta del agente necesita saber de la conversación:

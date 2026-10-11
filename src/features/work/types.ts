@@ -26,6 +26,8 @@ export interface WorkThread {
   title: string
   permissionMode: PermissionMode
   pinned: boolean
+  /** Perfil del agente elegido (codigo, asistente, estudio, plan); `null` = automático. */
+  profile: string | null
   createdAt: string
   updatedAt: string
 }
@@ -36,10 +38,4 @@ export interface WorkIndex {
   threads: WorkThread[]
 }
 
-/** Un cambio que se puede deshacer, tal como se le muestra a la persona. */
-export interface UndoPreview {
-  /** Lo que vuelve a como estaba ("Restaura app.ts", "Quita Facturas"). */
-  changes: string[]
-  /** Lo que no se puede deshacer (comandos, archivos muy pesados). */
-  notes: string[]
-}
+export type { UndoPreview } from "@/agent/types"

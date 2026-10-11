@@ -1,27 +1,26 @@
 import { type ToolSet, tool } from "ai"
 import { existsSync } from "node:fs"
 import { stat } from "node:fs/promises"
-import "server-only"
 import { z } from "zod"
-import { ToolError } from "@/libs/ai/server/friendly-error"
-import { type WorkAction, needsApproval } from "./approval"
-import type { Checkpoint } from "./checkpoints"
-import { classifyCommand } from "./command-policy"
-import * as files from "./fs-ops"
+import { createWorkContext } from "../context"
+import { ToolError } from "../errors"
+import { type WorkAction, needsApproval } from "../permissions/approval"
+import { classifyCommand } from "../permissions/command-policy"
+import type { Checkpoint } from "../snapshot/checkpoints"
+import * as files from "./fs/fs-ops"
 import {
   listBackground,
   readBackground,
   runCommand,
   startBackground,
   stopBackground
-} from "./shell"
+} from "./shell/shell"
 import {
   killProcess,
   listProcesses,
   sendToRecycleBin,
   systemInfo
-} from "./system"
-import { createWorkContext } from "./work-context"
+} from "./shell/system"
 
 /*
  * Las herramientas del agente del PC (modo Work y asistente de voz). Corren en

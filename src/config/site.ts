@@ -225,6 +225,52 @@ export const SITE = {
       maxProjects: 200,
       maxThreads: 2000,
       projectNameLength: 80
+    },
+    /** El motor del agente (src/agent): topes y tiempos en un solo lugar. */
+    agent: {
+      /** Pasos por turno según quién lo usa. */
+      maxSteps: { work: 40, voice: 15, task: 20, job: 30 },
+      /** Una salida más grande se guarda en disco y el modelo ve una vista. */
+      truncate: { maxLines: 2000, maxBytes: 50_000, turnChars: 200_000 },
+      compaction: {
+        /** Ventanas hasta este tamaño compactan al `smallRatio`; las más grandes al `largeRatio`. */
+        smallWindow: 64_000,
+        smallRatio: 0.75,
+        largeRatio: 0.5,
+        /** Lo reservado para la respuesta al calcular el contexto usable. */
+        outputReserve: 20_000,
+        /** Las salidas de herramientas de los últimos N tokens no se podan. */
+        keepToolTokens: 40_000,
+        /** Ventana supuesta si no conocemos la del modelo. */
+        defaultWindow: 128_000
+      },
+      /** MEMORY.md y USER.md (caracteres). */
+      memory: { memoryChars: 2200, userChars: 1400 },
+      /** Cada cuántos turnos se repasa la conversación para aprender. */
+      reviewEvery: 10,
+      guards: {
+        /** Llamadas idénticas seguidas antes de preguntar. */
+        doomRepeats: 3,
+        /** Ciclos A-B-A-B de hasta este período. */
+        cyclePeriod: 4,
+        /** Un resultado igual al anterior desde este tamaño se resume. */
+        repeatedResultChars: 512,
+        /** Rechazos de permisos en un turno antes de detenerse. */
+        denialLimit: 3,
+        /** Al llegar a esta fracción de los pasos se avisa al modelo. */
+        budgetWarnRatio: 0.8
+      },
+      retry: { attempts: 5, initialMs: 2000, maxMs: 30_000 },
+      /** MAYO.md / AGENTS.md: tope de lo que entra al prompt. */
+      instructionsChars: 20_000,
+      /** Subagentes a la vez. */
+      parallelTasks: 3,
+      /** Más herramientas de conectores que esto: se buscan con tool_search. */
+      bridgeConnectorsAbove: 40,
+      /** Trabajos programados: tope de inactividad y de duración. */
+      jobs: { idleMs: 600_000, tickMs: 60_000 },
+      /** Skills creadas por el agente sin usar en estos días se archivan. */
+      curatorDays: 30
     }
   },
 

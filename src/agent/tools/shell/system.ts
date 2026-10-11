@@ -1,5 +1,4 @@
 import os from "node:os"
-import "server-only"
 import { runScript } from "./shell"
 
 /*

@@ -1,7 +1,7 @@
 "use server"
 
 import path from "node:path"
-import { previewUndo } from "../libs/checkpoints"
+import { previewUndo } from "@/agent/snapshot/checkpoints"
 import { isValidId, userDir } from "../libs/local-store"
 import { workUser } from "../libs/work-user"
 import type { UndoPreview } from "../types"

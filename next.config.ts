@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   typedRoutes: true,
+  // Los prompts y las descripciones de herramientas del agente son .md (src/agent).
+  turbopack: {
+    rules: { "*.md": { type: "raw" } }
+  },
   images: {
     formats: ["image/avif", "image/webp"]
   }
