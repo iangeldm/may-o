@@ -39,3 +39,36 @@ export interface WorkIndex {
 }
 
 export type { UndoPreview } from "@/agent/types"
+
+/** Algo que hizo el agente, tal como lo muestra la página Actividad. */
+export interface WorkActivityEvent {
+  id: number
+  threadId: string
+  threadTitle: string
+  turnId: string
+  /** file.edit, file.create, command, snapshot, revert… */
+  kind: string
+  detail: string
+  undoable: boolean
+  createdAt: string
+  /** Una foto del repo a la que ya se volvió. */
+  reverted: boolean
+}
+
+/** Un trabajo programado, para la página Actividad. */
+export interface WorkJobSummary {
+  id: string
+  title: string
+  when: string
+  enabled: boolean
+  nextRun: string | null
+  lastRun: string | null
+  lastStatus: string | null
+  deliver: "notify" | "voice" | "none"
+  threadId: string | null
+}
+
+export interface WorkActivity {
+  events: WorkActivityEvent[]
+  jobs: WorkJobSummary[]
+}

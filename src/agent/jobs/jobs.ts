@@ -31,6 +31,8 @@ export interface AgentJob {
   lastStatus: string | null
   /** La conversación de Work donde quedan los resultados. */
   threadId: string | null
+  /** El modelo con que se creó ("proveedor:modelo"). */
+  model: string
 }
 
 export function listJobs(store: AgentStore): AgentJob[] {
@@ -50,6 +52,7 @@ export function createJob(
     | "preScript"
     | "workspace"
     | "deliver"
+    | "model"
   > & { schedule: string; threadId?: string | null }
 ): AgentJob {
   const schedule = parseSchedule(input.schedule)
@@ -69,7 +72,8 @@ export function createJob(
     nextRun: nextRun(schedule, now)?.toISOString() ?? null,
     lastRun: null,
     lastStatus: null,
-    threadId: input.threadId ?? null
+    threadId: input.threadId ?? null,
+    model: input.model
   }
   store.saveJob(job)
   return job

@@ -1,4 +1,5 @@
 // Idea de hermes-agent (MIT, © 2025 Nous Research): cron/scheduler.py
+import type { LanguageModelUsage } from "ai"
 import { SITE } from "@/config/site"
 import type { AgentHost } from "../host"
 import { redact } from "../permissions/redact"
@@ -20,6 +21,8 @@ export interface JobOutcome {
   status: "ok" | "silent" | "error"
   /** Lo que se le avisa a la persona (vacío si fue [SILENT]). */
   text: string
+  /** Tokens usados (para los límites de gasto de la cuenta). */
+  usage?: LanguageModelUsage
 }
 
 const running = new Set<string>()
@@ -98,11 +101,12 @@ async function runJob(job: AgentJob, host: AgentHost): Promise<JobOutcome> {
       abortSignal: controller.signal,
       onChunk: touch
     })
-    const text = (await result.text).trim()
+    const [raw, usage] = await Promise.all([result.text, result.totalUsage])
+    const text = raw.trim()
     if (text === SILENT || text.endsWith(SILENT)) {
-      return { job, status: "silent", text: "" }
+      return { job, status: "silent", text: "", usage }
     }
-    return { job, status: "ok", text }
+    return { job, status: "ok", text, usage }
   } finally {
     clearTimeout(idle)
   }

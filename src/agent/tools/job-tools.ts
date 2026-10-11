@@ -61,7 +61,8 @@ export function jobTools(runtime: AgentRuntime): ToolSet {
             preScript: input.preScript ?? null,
             workspace: host.workspace,
             deliver: input.deliver,
-            threadId
+            threadId,
+            model: host.modelId
           })
           return {
             creado: job.id,

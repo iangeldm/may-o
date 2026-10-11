@@ -9,6 +9,7 @@ import {
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  HistoryIcon,
   MicIcon,
   PlusIcon,
   SquarePenIcon
@@ -26,7 +27,7 @@ const ACTION =
 
 interface WorkSidebarProps {
   list: WorkList
-  /** La conversación abierta (o la página: "pulse"). */
+  /** La conversación abierta (o la página: "pulse", "activity"). */
   activeId?: string
   /** El proyecto de la conversación nueva que se está escribiendo. */
   activeProjectId?: string
@@ -97,6 +98,13 @@ export function WorkSidebar({
           onNavigate={onNavigate}
           icon={ActivityIcon}
           label="Pulso"
+        />
+        <NavLink
+          href={SITE.routes.activity}
+          active={activeId === "activity"}
+          onNavigate={onNavigate}
+          icon={HistoryIcon}
+          label="Actividad"
         />
       </nav>
 

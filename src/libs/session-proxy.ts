@@ -14,7 +14,8 @@ const PRIVATE_ROUTES = [
   SITE.routes.projects,
   SITE.routes.extensions,
   SITE.routes.work,
-  SITE.routes.pulse
+  SITE.routes.pulse,
+  SITE.routes.activity
 ]
 const AUTH_ROUTES = [SITE.routes.signIn, SITE.routes.signUp]
 

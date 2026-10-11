@@ -21,6 +21,7 @@ import { type DesktopActions, createActions, readBattery } from "./actions"
 import { type Assistant, createAssistant } from "./assistant"
 import { startBriefings } from "./briefing"
 import { type QuickLauncher, createQuickLauncher } from "./quick"
+import { startScheduler } from "./scheduler"
 import { type SettingsStore, createSettings } from "./settings"
 import { type AppTray, createTray } from "./tray"
 import { type Whisper, createWhisper } from "./whisper"
@@ -192,6 +193,15 @@ async function start() {
     settings,
     command: (command) => assistant?.command(command),
     battery: readBattery
+  })
+  startScheduler({
+    origin: ORIGIN,
+    settings,
+    command: (command) => assistant?.command(command),
+    open: (route) => {
+      focus()
+      void window?.loadURL(`${ORIGIN}${route}`)
+    }
   })
   // El motor de voz se prepara ya si el asistente escucha (la primera frase no espera).
   if (settings.get().wakeWord) warmVoice()

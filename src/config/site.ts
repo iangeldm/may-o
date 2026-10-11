@@ -154,6 +154,8 @@ export const SITE = {
     hud: "/hud",
     /** Pulso: las métricas del asistente de voz (escritorio). */
     pulse: "/pulse",
+    /** Lo que hizo el agente (línea de tiempo, deshacer) y sus trabajos programados. */
+    activity: "/actividad",
     /** Work: el agente del PC, con sus proyectos (carpetas) guardados solo en el equipo. */
     work: "/work",
     /** Las páginas legales (públicas). */
