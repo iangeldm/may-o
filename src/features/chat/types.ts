@@ -67,6 +67,10 @@ export interface ConversationSpace {
   showTitle: (chatId: string, title: string) => void
   /** La pantalla de una conversación nueva. */
   empty: { title: string; detail: ReactNode; suggestions: string[] }
+  /** Adónde va lo que se escribe mientras responde (el agente lo recibe al vuelo). */
+  steer?: string
+  /** Comandos "/" propios de este espacio (además de las skills). */
+  commands?: { command: string; description: string }[]
 }
 
 /** El modelo elegido y cómo cambiarlo: lo comparten el cuadro de texto y su selector. */

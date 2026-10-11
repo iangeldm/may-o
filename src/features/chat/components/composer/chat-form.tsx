@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import type { ChatStatus, FileUIPart } from "ai"
 import { ArrowUpIcon, BookOpenIcon } from "lucide-react"
 import {
@@ -32,6 +32,8 @@ import { MessageQueue } from "./message-queue"
 
 const { maxFiles, maxFileMb } = SITE.limits.attachments
 const NO_COMMANDS: SkillCommand[] = []
+// Los comandos propios del espacio (no son skills de la cuenta).
+const AGENT_COMMAND = "agent:"
 
 // Errores de PromptInput traducidos.
 const FILE_ERRORS = {
@@ -61,6 +63,8 @@ interface ChatFormProps {
     mode: PermissionMode
     onChange: (mode: PermissionMode) => void
   }
+  /** Comandos "/" del espacio (Work: /init, /compactar, /plan…), además de las skills. */
+  extraCommands?: { command: string; description: string }[]
 }
 
 /**
@@ -86,12 +90,25 @@ function Composer({
   onListeningChange,
   onStartCall,
   onOpenSettings,
-  permission
+  permission,
+  extraCommands
 }: ChatFormProps) {
   const { model } = choice
   const controller = usePromptInputController()
   const [notice, setNotice] = useState("")
-  const commands = useActionData(getSkillCommands).data ?? NO_COMMANDS
+  const skillCommands = useActionData(getSkillCommands).data ?? NO_COMMANDS
+  const commands = useMemo(
+    () => [
+      ...(extraCommands ?? []).map((item) => ({
+        id: `${AGENT_COMMAND}${item.command}`,
+        command: item.command,
+        name: item.command,
+        description: item.description
+      })),
+      ...skillCommands
+    ],
+    [extraCommands, skillCommands]
+  )
 
   const text = controller.textInput.value
   const menu = useCommandMenu(text, commands, controller.textInput.setInput)
@@ -124,7 +141,12 @@ function Composer({
     if (!canSend) throw new Error("Nada que enviar")
 
     setNotice("")
-    onSend(text.trim(), files, skill?.id)
+    // Los comandos del espacio no son skills: el servidor los entiende por el texto.
+    onSend(
+      text.trim(),
+      files,
+      skill?.id.startsWith(AGENT_COMMAND) ? undefined : skill?.id
+    )
   }
 
   // "/comando " al inicio del cuadro, conservando lo que ya se escribió.

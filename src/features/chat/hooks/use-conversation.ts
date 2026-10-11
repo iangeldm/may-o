@@ -29,8 +29,17 @@ interface ConversationOptions {
   /** El proyecto de la conversación (solo cuenta al crearla). */
   projectId: string | undefined
   permissionMode: PermissionMode
-  /** Otra ruta que responde y otra URL (Work); por defecto, las del chat. */
-  route?: { api: string; path: string; body: Record<string, unknown> }
+  /**
+   * Otra ruta que responde y otra URL (Work); por defecto, las del chat. Con
+   * `steer`, lo que se escribe mientras responde le llega al agente en su
+   * siguiente paso (en vez de esperar en la cola).
+   */
+  route?: {
+    api: string
+    path: string
+    body: Record<string, unknown>
+    steer?: string
+  }
   hasProvider: boolean
   onNeedKey: () => void
   /** La IA terminó de responder (para subir el chat en el sidebar). */
@@ -57,6 +66,8 @@ export function useConversation({
   onFirstAnswer
 }: ConversationOptions) {
   const queue = useMessageQueue()
+  // "Reintentando en 4 s…": el motor avisa (data-retry) y se borra al seguir.
+  const [retry, setRetry] = useState<RetryNotice | null>(null)
   /*
    * La skill del último mensaje: la respuesta que sigue tras aprobar una
    * herramienta (reenvío automático) también la necesita.
@@ -83,8 +94,16 @@ export function useConversation({
     // Al responder todos los permisos (o tras una acción del PC), la respuesta sigue sola.
     sendAutomaticallyWhen: (options) =>
       lastAssistantMessageIsCompleteWithApprovalResponses(options) ||
-      (endsWithDesktopTool(options.messages) &&
+      (endsWithClientTool(options.messages) &&
         lastAssistantMessageIsCompleteWithToolCalls(options)),
+    onData: (part) => {
+      if (part.type === "data-retry") {
+        const data = part.data as { waitMs: number; detail: string }
+        setRetry({ until: Date.now() + data.waitMs, detail: data.detail })
+      } else {
+        setRetry(null)
+      }
+    },
     // Las acciones del escritorio (pc_*) las ejecuta Electron, no el servidor.
     onToolCall: async ({ toolCall }) => {
       if (!isDesktopTool(toolCall.toolName)) return
@@ -100,6 +119,7 @@ export function useConversation({
       )
     },
     onFinish: ({ messages, isAbort, isError }) => {
+      setRetry(null)
       const url = `${route?.path ?? SITE.routes.chat}/${chatId}`
       if (!isError && window.location.pathname !== url) {
         window.history.replaceState(null, "", url)
@@ -118,7 +138,9 @@ export function useConversation({
       // Si la respuesta espera un permiso, la cola espera a que respondas.
       if (isAbort || isError || awaitsApproval(messages.at(-1))) return
       const next = queue.takeNext()
-      if (next) sendNow(next.text, next.files, next.skillId)
+      if (next) return sendNow(next.text, next.files, next.skillId)
+      // Lo que se escribió para encaminar y no alcanzó a llegar va como mensaje.
+      if (route?.steer) void sendPendingSteer(route.steer)
     }
   })
 
@@ -132,11 +154,36 @@ export function useConversation({
     )
   }
 
-  // Envía un mensaje, o lo pone en la cola si la IA está respondiendo.
+  /*
+   * Envía un mensaje. Si la IA está respondiendo: en Work se le entrega en su
+   * siguiente paso (encaminar); en el chat, espera en la cola.
+   */
   function send(text: string, files: FileUIPart[] = [], skill?: string) {
     if (!hasProvider) return onNeedKey()
+    if (isBusy && route?.steer && files.length === 0 && !skill) {
+      void steer(route.steer, text).catch(() => queue.add(text, files, skill))
+      return
+    }
     if (isBusy) return queue.add(text, files, skill)
     sendNow(text, files, skill)
+  }
+
+  async function steer(api: string, text: string) {
+    const response = await fetch(api, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: chatId, text })
+    })
+    if (!response.ok) throw new Error(await response.text())
+  }
+
+  async function sendPendingSteer(api: string) {
+    const response = await fetch(`${api}?id=${encodeURIComponent(chatId)}`, {
+      method: "DELETE"
+    }).catch(() => null)
+    const { pending = [] } = ((await response?.json().catch(() => ({}))) ??
+      {}) as { pending?: string[] }
+    if (pending.length > 0) sendNow(pending.join("\n\n"), [])
   }
 
   // Lo que se dijo en la llamada: corta la respuesta que esté sonando.
@@ -183,8 +230,21 @@ export function useConversation({
     )
   }
 
-  function answerApproval(approvalId: string, approved: boolean) {
-    chat.addToolApprovalResponse({ id: approvalId, approved })
+  function answerApproval(
+    approvalId: string,
+    approved: boolean,
+    reason?: string
+  ) {
+    chat.addToolApprovalResponse({ id: approvalId, approved, reason })
+  }
+
+  /** Las respuestas a una pregunta del agente (clarify): la respuesta sigue sola. */
+  function answerClarify(toolCallId: string, answers: Record<string, string>) {
+    void chat.addToolOutput({
+      tool: "clarify" as never,
+      toolCallId,
+      output: { answers } as never
+    })
   }
 
   return {
@@ -198,7 +258,9 @@ export function useConversation({
     stop: chat.stop,
     edit,
     regenerate,
-    answerApproval
+    answerApproval,
+    answerClarify,
+    retry
   }
 }
 
@@ -286,18 +348,26 @@ function voiceRequest(reasoning: boolean) {
   return { voice: true, effort: reasoning ? ("low" as const) : undefined }
 }
 
+/** Un reintento del modelo en curso: hasta cuándo espera y por qué. */
+export interface RetryNotice {
+  until: number
+  detail: string
+}
+
 /**
- * El último paso de la respuesta pidió una acción del escritorio (pc_*): al
- * tener su resultado, la respuesta sigue. Las del servidor ya siguen solas.
+ * El último paso de la respuesta pidió algo que se resuelve en la ventana
+ * (una acción del escritorio pc_* o una pregunta clarify): al tener su
+ * resultado, la respuesta sigue. Las del servidor ya siguen solas.
  */
-function endsWithDesktopTool(messages: ChatMessage[]): boolean {
+function endsWithClientTool(messages: ChatMessage[]): boolean {
   const last = messages.at(-1)
   if (last?.role !== "assistant") return false
   const step = last.parts.slice(
     last.parts.findLastIndex((part) => part.type === "step-start") + 1
   )
-  return step.some(
-    (part) =>
-      isToolUIPart(part) && isDesktopTool(getToolOrDynamicToolName(part))
-  )
+  return step.some((part) => {
+    if (!isToolUIPart(part)) return false
+    const name = getToolOrDynamicToolName(part)
+    return isDesktopTool(name) || name === "clarify"
+  })
 }

@@ -171,6 +171,10 @@ export const SITE = {
       chat: "/api/chat",
       /** Las conversaciones de Work y de la voz (se guardan en el equipo). */
       work: "/api/work",
+      /** Mensajes para el agente mientras trabaja (Work y voz). */
+      workSteer: "/api/work/steer",
+      /** Trabajos programados: los corre el proceso de Electron cada minuto. */
+      workJobs: "/api/work/jobs",
       battle: "/api/battle",
       speech: "/api/speech",
       /** El nombre de una conversación nueva, en streaming. */

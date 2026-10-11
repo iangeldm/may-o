@@ -31,10 +31,14 @@ export function messageBlocks(
 ): MessageBlock[] {
   const blocks: MessageBlock[] = []
 
+  // De la lista de tareas solo se ve la última versión.
+  const lastTodo = parts.findLastIndex((part) => part.type === "data-todo")
+
   parts.forEach((part, index) => {
     // Los separadores de pasos y el texto vacío no cortan el hilo.
     if (part.type === "step-start") return
     if (part.type === "text" && !part.text.trim()) return
+    if (part.type === "data-todo" && index !== lastTodo) return
     if (!isTrailPart(part)) {
       blocks.push({ kind: "part", part, index })
       return
@@ -61,7 +65,9 @@ function isTrailPart(part: Part): boolean {
   return (
     isToolUIPart(part) &&
     !isArtifactCall(part) &&
-    part.state !== "approval-requested"
+    part.state !== "approval-requested" &&
+    // Una pregunta del agente se responde fuera del hilo.
+    !isClarify(part)
   )
 }
 
@@ -71,4 +77,9 @@ function trailStep(part: Part): TrailStep | null {
     return part.text.trim() ? { kind: "reasoning", text: part.text } : null
   }
   return isToolUIPart(part) ? { kind: "tool", part } : null
+}
+
+/** Una pregunta del agente (clarify): se dibuja como formulario. */
+export function isClarify(part: Part): part is ToolPart {
+  return isToolUIPart(part) && part.type === "tool-clarify"
 }

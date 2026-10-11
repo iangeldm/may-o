@@ -5,6 +5,7 @@ export { createWorkHost, addLocalRule } from "./libs/agent-host"
 export { isWorkTool } from "./libs/work-names"
 export { createCheckpoint } from "@/agent/snapshot/checkpoints"
 export { voiceHistory } from "./libs/voice-history"
+export { workUser } from "./libs/work-user"
 export {
   appendVoiceTurn,
   defaultWorkPermission,

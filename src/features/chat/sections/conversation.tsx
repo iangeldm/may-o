@@ -81,7 +81,9 @@ export function Conversation({
     stop,
     edit,
     regenerate,
-    answerApproval
+    answerApproval,
+    answerClarify,
+    retry
   } = useConversation({
     chatId,
     initialMessages,
@@ -89,7 +91,12 @@ export function Conversation({
     effort,
     projectId: project?.id,
     permissionMode,
-    route: space && { api: space.api, path: space.path, body: space.body },
+    route: space && {
+      api: space.api,
+      path: space.path,
+      body: space.body,
+      steer: space.steer
+    },
     hasProvider: ready,
     onNeedKey,
     onFinished: (id, title) =>
@@ -162,6 +169,7 @@ export function Conversation({
       }}
       onOpenSettings={frame.openSettings}
       permission={{ mode: permissionMode, onChange: changePermissionMode }}
+      extraCommands={space?.commands}
     />
   )
 
@@ -204,6 +212,7 @@ export function Conversation({
               onRegenerate={regenerate}
               onEdit={edit}
               onToolApproval={answerApproval}
+              agent={space ? { onClarify: answerClarify, retry } : undefined}
               readAloud={readAloud}
               openArtifactId={artifacts.openId}
               onOpenArtifact={artifacts.show}

@@ -37,6 +37,28 @@ const WORK_SUGGESTIONS = [
   "¿Cuánta RAM y disco libre tengo?"
 ]
 
+// Los comandos "/" del agente (los entiende /api/work por el texto).
+const WORK_COMMANDS = [
+  {
+    command: "plan",
+    description: "Pensar y proponer un plan antes de tocar nada"
+  },
+  { command: "codigo", description: "Modo código: programar en esta carpeta" },
+  { command: "asistente", description: "Modo asistente: tareas del día a día" },
+  {
+    command: "estudio",
+    description: "Modo estudio: resúmenes, tarjetas y quizzes"
+  },
+  {
+    command: "init",
+    description: "Explorar el proyecto y escribir su MAYO.md"
+  },
+  {
+    command: "compactar",
+    description: "Resumir la conversación para liberar espacio"
+  }
+]
+
 const VOICE_SUGGESTIONS = [
   "¿Qué tengo abierto en la pantalla?",
   "Abre Spotify y pon música",
@@ -111,6 +133,8 @@ export function WorkConversation({
       />
     ),
     savePermissionMode: (mode) => setWorkPermission(threadId, mode),
+    steer: SITE.routes.api.workSteer,
+    commands: WORK_COMMANDS,
     onFinished: (id, fallback) => {
       setStarted(true)
       list.moveToTop(id, fallback, projectId)
