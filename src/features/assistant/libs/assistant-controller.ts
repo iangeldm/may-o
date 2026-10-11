@@ -136,6 +136,14 @@ export class AssistantController {
   private routines: Routine[] = []
   private routinesLoading: Promise<void> = Promise.resolve()
   private confirming: { approvalId: string } | null = null
+  // Una pregunta del agente (clarify): se hace en voz alta, de a una.
+  private clarifying: {
+    toolCallId: string
+    questions: ClarifyQuestion[]
+    answers: Record<string, string>
+  } | null = null
+  // Ya avisó en este turno que el proveedor está ocupado.
+  private warnedRetry = false
   // Las frases que pueden traer «Mayo» se revisan de a una, en orden.
   private candidates: Promise<void> = Promise.resolve()
   /*
@@ -425,6 +433,7 @@ export class AssistantController {
       await this.speak("¿Sí o no?")
       return this.listen()
     }
+    if (this.clarifying) return this.answerClarify(text)
     if (isUnclear(text) && this.canAskAgain) {
       // Lo llamaste y no se entendió: pregunta una vez en vez de adivinar.
       this.canAskAgain = false
@@ -445,12 +454,28 @@ export class AssistantController {
   }
 
   private async send(text: string, heard: string) {
+    // Trabajando: lo que dices le llega en su siguiente paso («no, en la otra carpeta»).
+    if (this.busy && !isCancel(text)) {
+      const sent = await fetch(SITE.routes.api.workSteer, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: VOICE_THREAD_ID, text })
+      })
+        .then((response) => response.ok)
+        .catch(() => false)
+      if (sent) {
+        this.earcon("done")
+        this.patch({ heard })
+        return
+      }
+    }
     if (this.busy) await this.chat.stop()
     this.stopReading()
     this.lastTurnAt = Date.now()
     this.clock?.sent()
     this.setPhase("thinking", { heard, answer: "", tools: [] })
     this.retried = false
+    this.warnedRetry = false
     this.startFiller()
     void this.chat.sendMessage({
       text,
@@ -516,6 +541,13 @@ export class AssistantController {
         lastAssistantMessageIsCompleteWithToolCalls(options) ||
         lastAssistantMessageIsCompleteWithApprovalResponses(options),
       onToolCall: ({ toolCall }) => this.runToolCall(toolCall),
+      onData: (part) => {
+        // El proveedor está ocupado: se avisa una vez y se sigue intentando.
+        if (part.type !== "data-retry" || this.warnedRetry) return
+        this.warnedRetry = true
+        this.stopFiller()
+        void this.speak("El modelo está ocupado, sigo intentando.")
+      },
       onError: (error) => this.onChatError(error)
     })
     const stopMessages = chat["~registerMessagesCallback"](
@@ -556,6 +588,7 @@ export class AssistantController {
     toolCallId: string
     input: unknown
   }) {
+    if (toolCall.toolName === "clarify") return this.startClarify(toolCall)
     if (!isDesktopTool(toolCall.toolName)) return
     const result = await runDesktopTool(toolCall.toolName, toolCall.input)
     this.clock?.action(result.ok)
@@ -568,6 +601,62 @@ export class AssistantController {
         ? { ...base, output: result.output as never }
         : { ...base, state: "output-error", errorText: result.error }
     )
+  }
+
+  /** El agente pregunta (clarify): la primera pregunta en voz alta. */
+  private startClarify(toolCall: { toolCallId: string; input: unknown }) {
+    const questions =
+      (toolCall.input as { questions?: ClarifyQuestion[] }).questions ?? []
+    if (questions.length === 0) return
+    this.clarifying = {
+      toolCallId: toolCall.toolCallId,
+      questions,
+      answers: {}
+    }
+    void this.askClarify()
+  }
+
+  private async askClarify() {
+    const pending = this.clarifying
+    if (!pending) return
+    const question = pending.questions.find(
+      (item) => !(item.question in pending.answers)
+    )
+    if (!question) return
+    const spoken = `${question.question} ${spokenOptions(question.options.map((option) => option.label))}`
+    this.stopFiller()
+    this.setPhase("confirming", { answer: spoken })
+    await this.speak(spoken)
+    this.listen()
+  }
+
+  /** Lo que respondiste: la opción que nombraste o tus palabras tal cual. */
+  private answerClarify(text: string) {
+    const pending = this.clarifying
+    if (!pending) return
+    const question = pending.questions.find(
+      (item) => !(item.question in pending.answers)
+    )
+    if (question) {
+      const said = normalizeWords(text)
+      const option = question.options.find((item) =>
+        said.includes(normalizeWords(item.label))
+      )
+      pending.answers[question.question] = option?.label ?? text
+    }
+    const missing = pending.questions.some(
+      (item) => !(item.question in pending.answers)
+    )
+    if (missing) return void this.askClarify()
+    this.clarifying = null
+    this.earcon("done")
+    this.engine?.setMode("wake")
+    this.setPhase("thinking")
+    void this.chat.addToolOutput({
+      tool: "clarify" as never,
+      toolCallId: pending.toolCallId,
+      output: { answers: pending.answers } as never
+    })
   }
 
   /** Llegó más respuesta: se lee mientras se escribe; los pasos van al HUD. */
@@ -604,7 +693,13 @@ export class AssistantController {
     const spoken = answer ? spokenText(answer, !this.busy) : ""
     if (answer) this.read(answer.id, spoken)
     // Terminó sin nada que leer (solo herramientas, o una respuesta vacía).
-    if (this.busy || this.confirming || this.state.phase !== "thinking") return
+    if (
+      this.busy ||
+      this.confirming ||
+      this.clarifying ||
+      this.state.phase !== "thinking"
+    )
+      return
     if (this.reading && !this.reading.finished) return
     if (!spoken.trim()) this.afterAnswer()
   }
@@ -646,7 +741,7 @@ export class AssistantController {
 
   /** Terminó de leer: si el modelo sigue (tras una acción), espera; si no, cierra. */
   private afterSpeech() {
-    if (this.busy || this.confirming) return
+    if (this.busy || this.confirming || this.clarifying) return
     this.afterAnswer()
   }
 
@@ -877,4 +972,27 @@ function joinAudio(first: Float32Array, second: Float32Array) {
 
 function capitalize(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+interface ClarifyQuestion {
+  question: string
+  options: { label: string }[]
+}
+
+/** «Documentos, Escritorio o Descargas». */
+function spokenOptions(labels: string[]) {
+  if (labels.length === 0) return ""
+  if (labels.length === 1) return `${labels[0]}?`
+  return `¿${labels.slice(0, -1).join(", ")} o ${labels.at(-1)}?`
+}
+
+/** Para comparar lo que oyó con una opción: sin tildes, mayúsculas ni signos. */
+function normalizeWords(text: string) {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9ñ ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
 }
