@@ -9,7 +9,7 @@ import { SITE } from "@/config/site"
  *   ciclo A-B-A-B    un patrón de período ≤ 4 repetido → aviso; si sigue, se detiene
  *   resultado igual  la misma salida grande otra vez → "igual que el resultado anterior"
  *   presupuesto      al 80% de los pasos, aviso; el último paso va sin herramientas
- *   texto repetido   la respuesta repite el mismo bloque → se detiene
+ *   texto repetido   la respuesta repite el mismo bloque 4+ veces → se detiene
  *   rechazos         3 permisos rechazados en un turno → para y pregunta
  */
 
@@ -127,21 +127,17 @@ export class TurnGuards {
   }
 }
 
-/** Un bloque de 60+ caracteres que se repite 4 veces seguidas o más. */
+/** ¿La respuesta se quedó repitiendo el mismo bloque? */
 export function hasRunawayText(text: string): boolean {
   if (text.length < 400) return false
   const tail = text.slice(-4000)
-  for (const size of [60, 120, 240]) {
-    if (tail.length < size * 4) continue
+  // Un bloque de 20 a 300 caracteres repetido al menos 4 veces al final (y 240+ en total).
+  for (let size = 20; size <= 300; size++) {
+    const span = size * Math.max(4, Math.ceil(240 / size))
+    if (tail.length < span) break
     const unit = tail.slice(-size)
     if (!unit.trim()) continue
-    let count = 0
-    let at = tail.length
-    while (at >= size && tail.slice(at - size, at) === unit) {
-      count += 1
-      at -= size
-    }
-    if (count >= 4) return true
+    if (tail.slice(-span) === unit.repeat(span / size)) return true
   }
   return false
 }

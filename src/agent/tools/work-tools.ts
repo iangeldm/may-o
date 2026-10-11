@@ -8,6 +8,8 @@ import { ToolError } from "../errors"
 import type { WorkAction } from "../permissions/approval"
 import { classifyCommand } from "../permissions/command-policy"
 import { type GateContext, decide } from "../permissions/gate"
+import type { RuleAction } from "../permissions/rules"
+import type { CommandReviewer } from "../permissions/smart-review"
 import { nestedInstructions } from "../prompt/instructions"
 import type { Checkpoint } from "../snapshot/checkpoints"
 import * as files from "./fs/fs-ops"
@@ -63,6 +65,8 @@ export interface WorkToolsInput {
   tracker?: ReadTracker
   /** Anota en la línea de tiempo lo que cambió. */
   record?: (kind: string, detail: string, undoable: boolean) => void
+  /** Revisor smart de comandos (solo modo Auto). */
+  review?: CommandReviewer
 }
 
 export function workTools(input: WorkToolsInput): ToolSet {
@@ -110,6 +114,25 @@ export function workTools(input: WorkToolsInput): ToolSet {
       throw new ToolError(decision.reason ?? "No tengo permiso para eso.")
     }
   }
+  /*
+   * Comandos en modo Auto con el revisor smart: lo que iba solo pasa antes
+   * por el modelo barato (APROBAR sigue, NEGAR se niega, ESCALAR pregunta).
+   */
+  const reviewed = new Map<string, Promise<RuleAction>>()
+  const askCommand =
+    (name: string) =>
+    async (args: unknown): Promise<boolean> => {
+      const { command, cwd } = args as { command: string; cwd?: string }
+      if (ask(name, () => commandAction(command, cwd))(args)) return true
+      const risky =
+        input.review &&
+        context.mode === "auto" &&
+        classifyCommand(command) === "normal"
+      if (!risky || !input.review) return false
+      const verdict = input.review(command)
+      reviewed.set(command, verdict)
+      return (await verdict) === "ask" && gate.interactive
+    }
   const run = <T>(work: () => Promise<T>) =>
     work().catch((error: unknown) => {
       if (error instanceof ToolError) throw error
@@ -417,15 +440,16 @@ export function workTools(input: WorkToolsInput): ToolSet {
         cwd: pathArg.optional(),
         timeoutSeconds: z.number().int().min(1).max(600).optional()
       }),
-      needsApproval: ask(
-        "sh_run",
-        ({ command, cwd }: { command: string; cwd?: string }) =>
-          commandAction(command, cwd)
-      ),
+      needsApproval: askCommand("sh_run"),
       execute: ({ command, cwd, timeoutSeconds }) =>
         run(async () => {
           const [action] = commandAction(command, cwd)
           allow("sh_run", action, command)
+          if ((await reviewed.get(command)) === "deny") {
+            throw new ToolError(
+              "El revisor de seguridad no aprobó este comando. Busca otra forma o pídele a la persona que lo corra."
+            )
+          }
           if (classifyCommand(command) !== "readOnly") {
             await checkpoint?.command(command)
             record("command", command, false)
@@ -444,15 +468,16 @@ export function workTools(input: WorkToolsInput): ToolSet {
         command: z.string().min(1).max(8000),
         cwd: pathArg.optional()
       }),
-      needsApproval: ask(
-        "sh_start",
-        ({ command, cwd }: { command: string; cwd?: string }) =>
-          commandAction(command, cwd)
-      ),
+      needsApproval: askCommand("sh_start"),
       execute: ({ command, cwd }) =>
         run(async () => {
           const [action] = commandAction(command, cwd)
           allow("sh_start", action, command)
+          if ((await reviewed.get(command)) === "deny") {
+            throw new ToolError(
+              "El revisor de seguridad no aprobó este comando. Busca otra forma o pídele a la persona que lo corra."
+            )
+          }
           if (classifyCommand(command) !== "readOnly") {
             await checkpoint?.command(command)
             record("command", command, false)

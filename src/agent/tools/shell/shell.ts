@@ -61,7 +61,7 @@ export function runCommand(
     const child = spawn(/*turbopackIgnore: true*/ powershell(), args(command), {
       cwd,
       windowsHide: true,
-      env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" }
+      env: { ...cleanEnv(), FORCE_COLOR: "0", NO_COLOR: "1" }
     })
     const add = (chunk: Buffer) => {
       // Se guarda un poco más del tope para poder avisar que se recortó.
@@ -150,7 +150,7 @@ export function startBackground(command: string, cwd: string) {
   const child = spawn(/*turbopackIgnore: true*/ powershell(), args(command), {
     cwd,
     windowsHide: true,
-    env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" }
+    env: { ...cleanEnv(), FORCE_COLOR: "0", NO_COLOR: "1" }
   })
   const entry: Background = {
     id,
@@ -241,4 +241,20 @@ export function trim(text: string, max: number = LIMITS.maxOutputChars) {
 
 function stripAnsi(text: string) {
   return text.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "")
+}
+
+// Lo que parece una credencial no pasa a los comandos (idea de hermes, build_subprocess_env).
+const SECRET_ENV =
+  /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|COOKIE|SESSION|SUPABASE|_AUTH|AUTH_)/i
+const KEEP_ENV = new Set(["PATH", "PATHEXT", "SSH_AUTH_SOCK"])
+
+/** Las variables de entorno del proceso, sin claves ni tokens. */
+export function cleanEnv(): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(
+      (entry): entry is [string, string] =>
+        typeof entry[1] === "string" &&
+        (KEEP_ENV.has(entry[0].toUpperCase()) || !SECRET_ENV.test(entry[0]))
+    )
+  ) as NodeJS.ProcessEnv
 }
