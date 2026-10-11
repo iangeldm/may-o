@@ -1,0 +1,42 @@
+import type { LanguageModelV4 } from "@ai-sdk/provider"
+import type { ToolSet } from "ai"
+import type { AgentEvent } from "./events"
+import type { PermissionRule } from "./permissions/rules"
+
+/*
+ * La frontera del motor: todo lo que depende de la cara (ventana, voz,
+ * terminal, trabajo programado) se inyecta aquí. El motor no sabe quién lo
+ * usa.
+ */
+
+export type Surface = "work" | "voice" | "tui" | "headless" | "server"
+export type Platform = "windows" | "macos" | "linux"
+
+export interface AgentHost {
+  surface: Surface
+  platform: Platform
+  /** Carpeta de trabajo (`null` = la carpeta personal). */
+  workspace: string | null
+  /** Datos locales de esta persona: SQLite, memoria, spill, snapshots. */
+  dataDir: string
+  /** <userData>/MAYO.md (instrucciones para todo), si existe. */
+  globalInstructions: string | null
+  /** ¿Hay una persona que pueda aprobar o responder? (cron: no). */
+  interactive: boolean
+  /** El modelo de la conversación, su id ("proveedor:modelo") y su ventana. */
+  model: LanguageModelV4
+  modelId: string
+  contextWindow?: number
+  /** El modelo barato (compactar, repasar, elegir perfil, revisor). */
+  auxModel: () => LanguageModelV4
+  /** Herramientas de esta cara (pc_*, browser_*, web, skills, MCP, artifact). */
+  extraTools: ToolSet
+  /** Secciones de prompt de esta cara (artefactos, voz, escritorio, skills…). */
+  extraPrompt: { stable: string[]; volatile: string[] }
+  /** Reglas de permisos de la persona y del proyecto (rules.ts). */
+  rules: PermissionRule[]
+  /** Revisor smart de comandos en modo Auto (apagado por defecto). */
+  smartReview: boolean
+  /** A dónde va cada evento (UI, consola…). */
+  emit: (event: AgentEvent) => void
+}

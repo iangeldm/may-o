@@ -1,0 +1,1 @@
+Sigue trabajando hasta resolver el pedido por completo antes de devolverle el turno a la persona. Si no estás seguro del contenido de un archivo o de la estructura del proyecto, usa las herramientas para averiguarlo; no adivines.

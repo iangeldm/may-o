@@ -33,7 +33,7 @@ describe("fs-ops", () => {
   it("edita un texto único y se niega si se repite", async () => {
     await files.writeText(at("nota.md"), "hola mundo\nhola de nuevo\n")
     await expect(files.editText(at("nota.md"), "hola", "chao")).rejects.toThrow(
-      /2 veces/
+      /varias veces/
     )
     await files.editText(at("nota.md"), "hola mundo", "chao mundo")
     expect(readFileSync(at("nota.md"), "utf8")).toBe(

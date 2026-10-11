@@ -12,6 +12,7 @@
  * riesgosa. Se mira el comando de cada parte (así «npm run format» no es
  * «format»); dentro de otra consola (`cmd /c …`, `pwsh -c …`) se mira todo.
  */
+import { splitCommand, subshells } from "./command-split"
 
 export type CommandRisk = "readOnly" | "normal" | "dangerous"
 
@@ -172,10 +173,8 @@ export function classifyCommand(command: string): CommandRisk {
   if (DANGEROUS_PATTERNS.some((pattern) => pattern.test(text)))
     return "dangerous"
 
-  const parts = text
-    .split(/\|\||&&|;|\||\r?\n/)
-    .map((part) => part.trim())
-    .filter(Boolean)
+  // Cada comando simple (respetando comillas) y lo que corre dentro de $( … ).
+  const parts = [text, ...subshells(text)].flatMap(splitCommand)
   let risk: CommandRisk = "readOnly"
   for (const part of parts) {
     const words = part.replace(/^&\s*/, "").split(/\s+/)

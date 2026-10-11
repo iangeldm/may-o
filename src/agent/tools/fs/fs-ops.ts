@@ -1,3 +1,4 @@
+import { createTwoFilesPatch } from "diff"
 import { promises as fs } from "node:fs"
 import path from "node:path"
 import { SITE } from "@/config/site"
@@ -7,6 +8,7 @@ import {
   resolvePath
 } from "../../permissions/path-policy"
 import { matchesGlob } from "./glob"
+import { countMatches, replace } from "./replacers"
 
 /*
  * Lo que el agente hace con archivos y carpetas. Cada operación recibe rutas
@@ -28,6 +30,9 @@ const SKIP_DIRS = new Set([
   "appdata"
 ])
 const LIMITS = SITE.ai.work
+const BOM = String.fromCharCode(0xfeff)
+const CRLF = "\r\n"
+const LF = "\n"
 
 export class WorkError extends Error {}
 
@@ -120,36 +125,82 @@ export async function writeText(file: string, content: string) {
   }
 }
 
-/** Reemplazo exacto (como Claude Code): falla si no está o si está varias veces. */
+/**
+ * Cambia una parte de un archivo. Tolera espacios, sangría y escapes
+ * distintos (replacers.ts), conserva los finales de línea y el BOM, y
+ * devuelve el diff para la UI.
+ */
 export async function editText(
   file: string,
   oldText: string,
   newText: string,
   replaceAll = false
 ) {
-  const original = await fs.readFile(file, "utf8")
-  // Respeta los finales de línea del archivo.
-  const crlf = original.includes("\r\n")
-  const from = crlf ? oldText.replace(/\r?\n/g, "\r\n") : oldText
-  const to = crlf ? newText.replace(/\r?\n/g, "\r\n") : newText
-  const count = original.split(from).length - 1
-  if (count === 0)
-    throw new WorkError("No encontré ese texto en el archivo: léelo otra vez.")
-  if (count > 1 && !replaceAll) {
-    throw new WorkError(
-      `El texto aparece ${count} veces: agrega más contexto o usa replaceAll.`
-    )
-  }
-  const updated = replaceAll
-    ? original.split(from).join(to)
-    : original.replace(from, () => to)
-  await fs.writeFile(file, updated, "utf8")
+  const raw = await fs.readFile(file, "utf8")
+  const bom = raw.startsWith(BOM)
+  const original = bom ? raw.slice(1) : raw
+  const crlf = original.includes(CRLF)
+  const normalized = original.replaceAll(CRLF, LF)
+  const from = oldText.replaceAll(CRLF, LF)
+  const to = newText.replaceAll(CRLF, LF)
+  const updated = replace(normalized, from, to, replaceAll)
+  const output = crlf ? updated.replaceAll(LF, CRLF) : updated
+  await fs.writeFile(file, bom ? BOM + output : output, "utf8")
   return {
     path: file,
-    replaced: replaceAll ? count : 1,
-    before: oldText,
-    after: newText
+    replaced: replaceAll ? Math.max(1, countMatches(normalized, from)) : 1,
+    ...fileDiff(file, normalized, updated)
   }
+}
+
+/** Varios cambios en orden sobre el mismo archivo: todos o ninguno. */
+export async function multiEditText(
+  file: string,
+  edits: { oldText: string; newText: string; replaceAll?: boolean }[]
+) {
+  const raw = await fs.readFile(file, "utf8")
+  const bom = raw.startsWith(BOM)
+  const original = bom ? raw.slice(1) : raw
+  const crlf = original.includes(CRLF)
+  const normalized = original.replaceAll(CRLF, LF)
+  let updated = normalized
+  edits.forEach((edit, index) => {
+    try {
+      updated = replace(
+        updated,
+        edit.oldText.replaceAll(CRLF, LF),
+        edit.newText.replaceAll(CRLF, LF),
+        edit.replaceAll
+      )
+    } catch (error) {
+      throw new WorkError(
+        `Cambio ${index + 1}: ${(error as Error).message} (no se aplicó ninguno).`
+      )
+    }
+  })
+  const output = crlf ? updated.replaceAll(LF, CRLF) : updated
+  await fs.writeFile(file, bom ? BOM + output : output, "utf8")
+  return {
+    path: file,
+    edits: edits.length,
+    ...fileDiff(file, normalized, updated)
+  }
+}
+
+/** El diff unificado de un cambio, con cuántas líneas entran y salen. */
+export function fileDiff(file: string, before: string, after: string) {
+  const name = path.basename(file)
+  const patch = createTwoFilesPatch(name, name, before, after, "", "", {
+    context: 3
+  })
+  let additions = 0
+  let deletions = 0
+  for (const line of patch.split(LF).slice(2)) {
+    if (line.startsWith("+") && !line.startsWith("+++")) additions += 1
+    if (line.startsWith("-") && !line.startsWith("---")) deletions += 1
+  }
+  // El modelo no necesita un diff enorme: la UI lo muestra entero.
+  return { diff: patch.slice(0, 20_000), additions, deletions }
 }
 
 export async function makeDir(dir: string) {

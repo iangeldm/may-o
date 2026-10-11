@@ -1,13 +1,17 @@
 import { type ToolSet, tool } from "ai"
 import { existsSync } from "node:fs"
-import { stat } from "node:fs/promises"
+import { readFile, stat } from "node:fs/promises"
+import path from "node:path"
 import { z } from "zod"
 import { createWorkContext } from "../context"
 import { ToolError } from "../errors"
-import { type WorkAction, needsApproval } from "../permissions/approval"
+import type { WorkAction } from "../permissions/approval"
 import { classifyCommand } from "../permissions/command-policy"
+import { type GateContext, decide } from "../permissions/gate"
+import { nestedInstructions } from "../prompt/instructions"
 import type { Checkpoint } from "../snapshot/checkpoints"
 import * as files from "./fs/fs-ops"
+import { ReadTracker } from "./fs/read-tracker"
 import {
   listBackground,
   readBackground,
@@ -23,12 +27,22 @@ import {
 } from "./shell/system"
 
 /*
- * Las herramientas del agente del PC (modo Work y asistente de voz). Corren en
- * el servidor de Next, que en el escritorio es un proceso en la máquina de la
- * persona. Cada una decide si pide permiso según su entrada (approval.ts).
+ * Las herramientas de archivos, terminal y sistema del agente. Corren en el
+ * proceso local (el servidor de Next del escritorio, o la TUI). Cada una
+ * decide si pide permiso según su entrada (permissions/gate.ts): la lista
+ * hardline se niega, lo normal sigue la tabla base y las reglas de la persona.
  */
 
-const path = z
+const IMAGE_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp"
+}
+const MAX_IMAGE_BYTES = 5_000_000
+
+const pathArg = z
   .string()
   .min(1)
   .max(1000)
@@ -36,170 +50,315 @@ const path = z
     "Ruta absoluta, relativa a la carpeta de trabajo, con ~ o el nombre de una carpeta (Escritorio, Documentos, Descargas…)"
   )
 
-interface WorkToolsInput {
+export interface WorkToolsInput {
   workspace: string | null
   mode: "manual" | "auto"
+  /** Herramientas con "Sí, siempre" (se vuelven reglas `allow`). */
   allowed: Set<string>
   /** El punto de restauración del turno (Deshacer). */
   checkpoint?: Checkpoint
+  /** Reglas, presencia de la persona y contaminación del turno. */
+  gate?: Omit<GateContext, "mode">
+  /** Leer antes de editar (uno por conversación). */
+  tracker?: ReadTracker
+  /** Anota en la línea de tiempo lo que cambió. */
+  record?: (kind: string, detail: string, undoable: boolean) => void
 }
 
 export function workTools(input: WorkToolsInput): ToolSet {
   const context = createWorkContext(input)
   const { checkpoint } = input
+  const tracker = input.tracker ?? new ReadTracker()
+  const record = input.record ?? (() => {})
+  const gate: GateContext = {
+    rules: [
+      ...[...input.allowed].map((name) => ({
+        permission: name,
+        pattern: "*",
+        action: "allow" as const
+      })),
+      ...(input.gate?.rules ?? [])
+    ],
+    interactive: input.gate?.interactive ?? true,
+    tainted: input.gate?.tainted ?? (() => false),
+    mode: context.mode
+  }
+  // AGENTS.md de subcarpetas ya mostrados en este turno.
+  const shown = new Set<string>()
+
   // Antes de cambiar algo, cómo estaba (si no hay punto de restauración, nada).
   const save = (target: string) =>
     checkpoint?.before(target) ?? Promise.resolve()
   const where = (raw: string) => files.target(raw, context.paths)
-  const ask = (name: string, action: (args: never) => WorkAction) =>
-    ((args: never) => {
+
+  /** `needsApproval` a partir de la acción y lo que se compara con las reglas. */
+  const ask =
+    <A>(name: string, describe: (args: A) => [WorkAction, string]) =>
+    (args: unknown) => {
       try {
-        return needsApproval(action(args), {
-          mode: context.mode,
-          allowed: context.allowed.has(name)
-        })
+        const [action, subject] = describe(args as A)
+        return decide(name, action, subject, gate).action === "ask"
       } catch {
         // Una ruta bloqueada no pregunta: la herramienta la rechaza.
         return false
       }
-    }) as (args: unknown) => boolean
+    }
+  /** Lo que una regla o la lista hardline niega no corre. */
+  const allow = (name: string, action: WorkAction, subject: string) => {
+    const decision = decide(name, action, subject, gate)
+    if (decision.action === "deny") {
+      throw new ToolError(decision.reason ?? "No tengo permiso para eso.")
+    }
+  }
   const run = <T>(work: () => Promise<T>) =>
     work().catch((error: unknown) => {
+      if (error instanceof ToolError) throw error
       throw new ToolError(
         error instanceof Error ? error.message : String(error)
       )
     })
+
+  const readAction = (raw: string): [WorkAction, string] => {
+    const target = where(raw)
+    return [{ kind: "read", target }, target.path]
+  }
+  const writeAction = (raw: string): [WorkAction, string] => {
+    const target = where(raw)
+    return [{ kind: "write", targets: [target] }, target.path]
+  }
+  const commandAction = (
+    command: string,
+    cwd?: string
+  ): [WorkAction, string] => [
+    { kind: "command", risk: classifyCommand(command), cwd: where(cwd ?? ".") },
+    command
+  ]
 
   return {
     fs_list: tool({
       description:
         "Lista una carpeta (archivos con tamaño y subcarpetas). `depth` 1 a 4 para ver dentro de las subcarpetas.",
       inputSchema: z.object({
-        path: path.default("."),
+        path: pathArg.default("."),
         depth: z.number().int().min(1).max(4).default(1)
       }),
-      needsApproval: ask("fs_list", ({ path }: { path: string }) => ({
-        kind: "read",
-        target: where(path)
-      })),
+      needsApproval: ask("fs_list", ({ path }: { path: string }) =>
+        readAction(path)
+      ),
       execute: ({ path, depth }) =>
         run(() => files.listDir(where(path).path, depth))
     }),
     fs_read: tool({
       description:
-        "Lee un archivo de texto con números de línea. Para archivos largos usa `offset` (línea inicial) y `limit`.",
+        "Lee un archivo de texto con números de línea (o una imagen png/jpg/gif/webp, que verás). Para archivos largos usa `offset` (línea inicial) y `limit`. Léelo antes de editarlo.",
       inputSchema: z.object({
-        path,
+        path: pathArg,
         offset: z.number().int().min(1).default(1),
         limit: z.number().int().min(1).max(4000).optional()
       }),
-      needsApproval: ask("fs_read", ({ path }: { path: string }) => ({
-        kind: "read",
-        target: where(path)
-      })),
-      execute: ({ path, offset, limit }) =>
-        run(() => files.readText(where(path).path, offset, limit))
+      needsApproval: ask("fs_read", ({ path }: { path: string }) =>
+        readAction(path)
+      ),
+      execute: ({ path: raw, offset, limit }) =>
+        run(async () => {
+          const target = where(raw).path
+          const mediaType = IMAGE_TYPES[path.extname(target).toLowerCase()]
+          if (mediaType) return readImage(target, mediaType)
+          const result = await files.readText(target, offset, limit)
+          await tracker.remember(target)
+          const nested = nestedInstructions(
+            target,
+            context.paths.workspace,
+            shown
+          )
+          return nested ? { ...result, instrucciones: nested } : result
+        }),
+      toModelOutput: ({ output }) => imageOutput(output)
     }),
     fs_write: tool({
       description:
-        "Crea un archivo o lo reemplaza entero con `content` (crea las carpetas que falten). Para cambiar una parte usa fs_edit.",
-      inputSchema: z.object({ path, content: z.string().max(2_000_000) }),
+        "Crea un archivo o lo reemplaza entero con `content` (crea las carpetas que falten). Para cambiar una parte usa fs_edit. Para reemplazar uno que existe, léelo antes.",
+      inputSchema: z.object({
+        path: pathArg,
+        content: z.string().max(2_000_000)
+      }),
       needsApproval: ask("fs_write", ({ path }: { path: string }) => {
         const target = where(path)
         // Un archivo nuevo es "crear"; reemplazar uno que existe, "escribir".
         return existsSync(target.path)
-          ? { kind: "write", targets: [target] }
-          : { kind: "create", target }
+          ? [{ kind: "write", targets: [target] }, target.path]
+          : [{ kind: "create", target }, target.path]
       }),
-      execute: ({ path, content }) =>
+      execute: ({ path: raw, content }) =>
         run(async () => {
-          const target = where(path).path
-          await save(target)
-          return files.writeText(target, content)
+          const target = where(raw)
+          const existed = existsSync(target.path)
+          allow(
+            "fs_write",
+            existed
+              ? { kind: "write", targets: [target] }
+              : { kind: "create", target },
+            target.path
+          )
+          if (existed) await tracker.assertFresh(target.path)
+          const before = existed ? await readFile(target.path, "utf8") : ""
+          await save(target.path)
+          const result = await files.writeText(target.path, content)
+          await tracker.remember(target.path)
+          record(existed ? "file.write" : "file.create", target.path, true)
+          return {
+            ...result,
+            ...files.fileDiff(target.path, before, content)
+          }
         })
     }),
     fs_edit: tool({
       description:
-        "Cambia un texto exacto de un archivo por otro. `oldText` debe aparecer una sola vez (o usa `replaceAll`). Lee el archivo antes.",
+        "Cambia una parte de un archivo: `oldText` (lo que hay, con un par de líneas alrededor para que sea único) por `newText`. Tolera diferencias de espacios y sangría. Lee el archivo antes con fs_read. `replaceAll` para cambiar todas las veces que aparece.",
       inputSchema: z.object({
-        path,
+        path: pathArg,
         oldText: z.string().min(1),
         newText: z.string(),
         replaceAll: z.boolean().default(false)
       }),
-      needsApproval: ask("fs_edit", ({ path }: { path: string }) => ({
-        kind: "write",
-        targets: [where(path)]
-      })),
-      execute: ({ path, oldText, newText, replaceAll }) =>
+      needsApproval: ask("fs_edit", ({ path }: { path: string }) =>
+        writeAction(path)
+      ),
+      execute: ({ path: raw, oldText, newText, replaceAll }) =>
         run(async () => {
-          const target = where(path).path
-          await save(target)
-          return files.editText(target, oldText, newText, replaceAll)
+          const [action, subject] = writeAction(raw)
+          allow("fs_edit", action, subject)
+          await tracker.assertFresh(subject)
+          await save(subject)
+          const result = await files.editText(
+            subject,
+            oldText,
+            newText,
+            replaceAll
+          )
+          await tracker.remember(subject)
+          record("file.edit", subject, true)
+          return result
+        })
+    }),
+    fs_multi_edit: tool({
+      description:
+        "Varios cambios en un mismo archivo de una vez (se aplican en orden; si uno falla, no se aplica ninguno). Cada cambio es como fs_edit. Lee el archivo antes.",
+      inputSchema: z.object({
+        path: pathArg,
+        edits: z
+          .array(
+            z.object({
+              oldText: z.string().min(1),
+              newText: z.string(),
+              replaceAll: z.boolean().default(false)
+            })
+          )
+          .min(1)
+          .max(50)
+      }),
+      needsApproval: ask("fs_multi_edit", ({ path }: { path: string }) =>
+        writeAction(path)
+      ),
+      execute: ({ path: raw, edits }) =>
+        run(async () => {
+          const [action, subject] = writeAction(raw)
+          allow("fs_multi_edit", action, subject)
+          await tracker.assertFresh(subject)
+          await save(subject)
+          const result = await files.multiEditText(subject, edits)
+          await tracker.remember(subject)
+          record("file.edit", subject, true)
+          return result
         })
     }),
     fs_mkdir: tool({
       description: "Crea una carpeta (y las que falten en el camino).",
-      inputSchema: z.object({ path }),
-      needsApproval: ask("fs_mkdir", ({ path }: { path: string }) => ({
-        kind: "create",
-        target: where(path)
-      })),
-      execute: ({ path }) =>
+      inputSchema: z.object({ path: pathArg }),
+      needsApproval: ask("fs_mkdir", ({ path }: { path: string }) => {
+        const target = where(path)
+        return [{ kind: "create", target }, target.path]
+      }),
+      execute: ({ path: raw }) =>
         run(async () => {
-          const target = where(path).path
-          await save(target)
-          return files.makeDir(target)
+          const target = where(raw)
+          allow("fs_mkdir", { kind: "create", target }, target.path)
+          await save(target.path)
+          const result = await files.makeDir(target.path)
+          if (result.created) record("folder.create", target.path, true)
+          return result
         })
     }),
     fs_move: tool({
       description:
         "Mueve o renombra un archivo o carpeta. Si `to` es una carpeta existente, lo mete dentro. No sobrescribe.",
-      inputSchema: z.object({ from: path, to: path }),
+      inputSchema: z.object({ from: pathArg, to: pathArg }),
       needsApproval: ask(
         "fs_move",
-        ({ from, to }: { from: string; to: string }) => ({
-          kind: "write",
-          targets: [where(from), where(to)]
-        })
+        ({ from, to }: { from: string; to: string }) => [
+          { kind: "write", targets: [where(from), where(to)] },
+          where(to).path
+        ]
       ),
       execute: ({ from, to }) =>
         run(async () => {
-          const moved = await files.move(where(from).path, where(to).path)
+          const source = where(from)
+          const destination = where(to)
+          allow(
+            "fs_move",
+            { kind: "write", targets: [source, destination] },
+            destination.path
+          )
+          const moved = await files.move(source.path, destination.path)
           await checkpoint?.moved(moved.from, moved.to)
+          record("file.move", `${moved.from} → ${moved.to}`, true)
           return moved
         })
     }),
     fs_copy: tool({
       description:
         "Copia un archivo o carpeta (con todo su contenido). No sobrescribe.",
-      inputSchema: z.object({ from: path, to: path }),
+      inputSchema: z.object({ from: pathArg, to: pathArg }),
       needsApproval: ask(
         "fs_copy",
-        ({ from, to }: { from: string; to: string }) => ({
-          kind: "write",
-          targets: [where(to), ...(where(from).sensitive ? [where(from)] : [])]
-        })
+        ({ from, to }: { from: string; to: string }) => [
+          {
+            kind: "write",
+            targets: [
+              where(to),
+              ...(where(from).sensitive ? [where(from)] : [])
+            ]
+          },
+          where(to).path
+        ]
       ),
       execute: ({ from, to }) =>
         run(async () => {
-          const copied = await files.copy(where(from).path, where(to).path)
+          const destination = where(to)
+          allow(
+            "fs_copy",
+            { kind: "write", targets: [destination] },
+            destination.path
+          )
+          const copied = await files.copy(where(from).path, destination.path)
           // Lo copiado no existía (copy no sobrescribe): deshacer lo quita.
           await save(copied.to).catch(() => {})
+          record("file.copy", copied.to, true)
           return copied
         })
     }),
     fs_delete: tool({
       description:
         "Borra un archivo o carpeta enviándolo a la Papelera de reciclaje (se puede recuperar). Siempre pide permiso.",
-      inputSchema: z.object({ path }),
-      needsApproval: ask("fs_delete", ({ path }: { path: string }) => ({
-        kind: "delete",
-        target: where(path)
-      })),
-      execute: ({ path }) =>
+      inputSchema: z.object({ path: pathArg }),
+      needsApproval: ask("fs_delete", ({ path }: { path: string }) => {
+        const target = where(path)
+        return [{ kind: "delete", target }, target.path]
+      }),
+      execute: ({ path: raw }) =>
         run(async () => {
-          const target = where(path)
+          const target = where(raw)
+          allow("fs_delete", { kind: "delete", target }, target.path)
           if (
             target.path === context.paths.workspace ||
             target.path === context.paths.home
@@ -211,6 +370,7 @@ export function workTools(input: WorkToolsInput): ToolSet {
           const info = await stat(target.path)
           await save(target.path)
           await sendToRecycleBin(target.path, info.isDirectory())
+          record("file.delete", target.path, true)
           return { deleted: target.path, toRecycleBin: true }
         })
     }),
@@ -219,59 +379,56 @@ export function workTools(input: WorkToolsInput): ToolSet {
         "Busca archivos por nombre con un patrón (`*.pdf`, `**/informe*.docx`, `src/**/*.ts`) dentro de una carpeta.",
       inputSchema: z.object({
         pattern: z.string().min(1).max(200),
-        path: path.default(".")
+        path: pathArg.default(".")
       }),
-      needsApproval: ask("fs_find", ({ path }: { path: string }) => ({
-        kind: "read",
-        target: where(path)
-      })),
+      needsApproval: ask("fs_find", ({ path }: { path: string }) =>
+        readAction(path)
+      ),
       execute: ({ pattern, path }) =>
         run(() => files.findFiles(where(path).path, pattern))
     }),
     fs_grep: tool({
       description:
-        "Busca texto (expresión regular, sin distinguir mayúsculas) dentro de los archivos de una carpeta. `glob` filtra qué archivos (`*.ts`).",
+        "Busca texto (expresión regular, sin distinguir mayúsculas) dentro de los archivos de una carpeta. `glob` filtra qué archivos (`*.ts`). Devuelve archivo, línea y el texto.",
       inputSchema: z.object({
         pattern: z.string().min(1).max(300),
-        path: path.default("."),
+        path: pathArg.default("."),
         glob: z.string().max(200).optional()
       }),
-      needsApproval: ask("fs_grep", ({ path }: { path: string }) => ({
-        kind: "read",
-        target: where(path)
-      })),
+      needsApproval: ask("fs_grep", ({ path }: { path: string }) =>
+        readAction(path)
+      ),
       execute: ({ pattern, path, glob }) =>
         run(() => files.grepFiles(where(path).path, pattern, glob))
     }),
     fs_info: tool({
       description: "Tamaño, tipo y fechas de un archivo o carpeta.",
-      inputSchema: z.object({ path }),
-      needsApproval: ask("fs_info", ({ path }: { path: string }) => ({
-        kind: "read",
-        target: where(path)
-      })),
+      inputSchema: z.object({ path: pathArg }),
+      needsApproval: ask("fs_info", ({ path }: { path: string }) =>
+        readAction(path)
+      ),
       execute: ({ path }) => run(() => files.info(where(path).path))
     }),
     sh_run: tool({
       description:
-        "Ejecuta un comando de PowerShell y devuelve su salida y código de salida. `cwd` por defecto es la carpeta de trabajo. Para servidores o procesos que no terminan usa sh_start.",
+        "Ejecuta un comando de PowerShell y devuelve su salida y código de salida. `cwd` por defecto es la carpeta de trabajo. Para servidores o procesos que no terminan usa sh_start. Los comandos no se pueden deshacer.",
       inputSchema: z.object({
         command: z.string().min(1).max(8000),
-        cwd: path.optional(),
+        cwd: pathArg.optional(),
         timeoutSeconds: z.number().int().min(1).max(600).optional()
       }),
       needsApproval: ask(
         "sh_run",
-        ({ command, cwd }: { command: string; cwd?: string }) => ({
-          kind: "command",
-          risk: classifyCommand(command),
-          cwd: where(cwd ?? ".")
-        })
+        ({ command, cwd }: { command: string; cwd?: string }) =>
+          commandAction(command, cwd)
       ),
       execute: ({ command, cwd, timeoutSeconds }) =>
         run(async () => {
+          const [action] = commandAction(command, cwd)
+          allow("sh_run", action, command)
           if (classifyCommand(command) !== "readOnly") {
             await checkpoint?.command(command)
+            record("command", command, false)
           }
           return runCommand(
             command,
@@ -285,20 +442,20 @@ export function workTools(input: WorkToolsInput): ToolSet {
         "Arranca un comando largo en segundo plano (p. ej. `npm run dev`) y devuelve su id. Lee su salida con sh_read y páralo con sh_stop.",
       inputSchema: z.object({
         command: z.string().min(1).max(8000),
-        cwd: path.optional()
+        cwd: pathArg.optional()
       }),
       needsApproval: ask(
         "sh_start",
-        ({ command, cwd }: { command: string; cwd?: string }) => ({
-          kind: "command",
-          risk: classifyCommand(command),
-          cwd: where(cwd ?? ".")
-        })
+        ({ command, cwd }: { command: string; cwd?: string }) =>
+          commandAction(command, cwd)
       ),
       execute: ({ command, cwd }) =>
         run(async () => {
+          const [action] = commandAction(command, cwd)
+          allow("sh_start", action, command)
           if (classifyCommand(command) !== "readOnly") {
             await checkpoint?.command(command)
+            record("command", command, false)
           }
           return startBackground(command, where(cwd ?? ".").path)
         })
@@ -344,8 +501,46 @@ export function workTools(input: WorkToolsInput): ToolSet {
         pid: z.number().int().positive().optional(),
         name: z.string().max(80).optional()
       }),
-      needsApproval: () => true,
-      execute: (args) => run(() => killProcess(args))
+      needsApproval: () => gate.interactive,
+      execute: (args) =>
+        run(async () => {
+          allow("sys_kill", { kind: "kill" }, String(args.name ?? args.pid))
+          record("process.kill", String(args.name ?? args.pid), false)
+          return killProcess(args)
+        })
     })
+  }
+}
+
+async function readImage(file: string, mediaType: string) {
+  const info = await stat(file)
+  if (info.size > MAX_IMAGE_BYTES) {
+    throw new files.WorkError("La imagen pesa más de 5 MB: no la puedo ver.")
+  }
+  return { path: file, image: true, mediaType, bytes: info.size }
+}
+
+/** Una imagen leída con fs_read llega al modelo como imagen. */
+async function imageOutput(output: unknown) {
+  const image = output as { image?: boolean; path?: string; mediaType?: string }
+  if (!image?.image || !image.path || !image.mediaType) {
+    return { type: "json" as const, value: output as never }
+  }
+  const data = await readFile(image.path)
+    .then((buffer) => buffer.toString("base64"))
+    .catch(() => null)
+  if (!data) {
+    return { type: "text" as const, value: "Esa imagen ya no está disponible." }
+  }
+  return {
+    type: "content" as const,
+    value: [
+      { type: "text" as const, text: `Imagen ${path.basename(image.path)}:` },
+      {
+        type: "file" as const,
+        mediaType: image.mediaType,
+        data: { type: "data" as const, data }
+      }
+    ]
   }
 }
