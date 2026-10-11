@@ -119,8 +119,8 @@ export function addLocalRule(userId: string, rule: PermissionRule) {
 /** `permission` de <carpeta>/mayo.config.json (o .mayo/config.json). */
 function projectRules(folder: string | null): PermissionRule[] {
   if (!folder) return []
-  for (const name of ["mayo.config.json", path.join(".mayo", "config.json")]) {
-    const file = path.join(folder, name)
+  for (const name of ["mayo.config.json", ".mayo/config.json"]) {
+    const file = path.join(/*turbopackIgnore: true*/ folder, name)
     if (!existsSync(file)) continue
     try {
       const config = JSON.parse(readFileSync(file, "utf8")) as {

@@ -30,6 +30,7 @@
     "check": "tsc --noEmit",
     "lint": "eslint",
     "test": "vitest run",
+    "eval": "vitest run -c vitest.evals.config.mts",
     "prettier": "prettier --write .",
     "prettier:check": "prettier . --check"
   },

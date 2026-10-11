@@ -63,7 +63,7 @@ export function findProjectFile(workspace: string): string | null {
   let dir = path.resolve(workspace)
   for (let depth = 0; depth < 12; depth++) {
     for (const name of INSTRUCTION_FILES) {
-      const file = path.join(dir, name)
+      const file = path.join(/*turbopackIgnore: true*/ dir, name)
       if (isFile(file)) return file
     }
     // La raíz del repo es el tope: más arriba ya no es este proyecto.
@@ -91,7 +91,7 @@ export function nestedInstructions(
     candidate.toLowerCase().startsWith(root.toLowerCase() + path.sep)
   while (inside(dir)) {
     for (const name of INSTRUCTION_FILES) {
-      const candidate = path.join(dir, name)
+      const candidate = path.join(/*turbopackIgnore: true*/ dir, name)
       const key = candidate.toLowerCase()
       if (!isFile(candidate)) continue
       if (shown.has(key)) return null
