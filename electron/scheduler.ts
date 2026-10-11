@@ -12,6 +12,7 @@ import type { SettingsStore } from "./settings"
  */
 
 const TICK_MS = 60_000
+const FIRST_TICK_MS = 3 * 60_000
 
 interface Outcome {
   title: string
@@ -79,10 +80,21 @@ export function startScheduler({
     notification.show()
   }
 
-  const timer = setInterval(() => void tick(), TICK_MS)
-  // El primero, poco después de abrir (para recuperar lo que se perdió con el PC apagado).
-  setTimeout(() => void tick(), 20_000)
-  return () => clearInterval(timer)
+  /*
+   * Empieza unos minutos después de abrir (y ahí recupera lo que se perdió con
+   * el PC apagado): la primera llamada carga todo el motor del agente y, en
+   * desarrollo, compilarlo junto con la primera página dejaba la ventana en
+   * "Rendering…" al iniciar sesión.
+   */
+  let timer: ReturnType<typeof setInterval> | undefined
+  const start = setTimeout(() => {
+    void tick()
+    timer = setInterval(() => void tick(), TICK_MS)
+  }, FIRST_TICK_MS)
+  return () => {
+    clearTimeout(start)
+    clearInterval(timer)
+  }
 }
 
 function shorten(text: string, max: number) {
