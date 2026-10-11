@@ -1,4 +1,5 @@
 import {
+  type ToolSet,
   convertToModelMessages,
   createUIMessageStream,
   createUIMessageStreamResponse
@@ -206,22 +207,26 @@ export async function POST(request: Request) {
     host.emit({ type: "session.compacted", summary: history.summary })
   }
   const forModel = expandCommands(history.messages, lastQuestion?.id)
-  const modelMessages = await convertToModelMessages(forModel, {
-    tools: host.extraTools,
-    convertDataPart: (part) =>
-      part.type === "data-steer"
-        ? {
-            type: "text",
-            text: `<encaminar>${(part.data as { text: string }).text}</encaminar>`
-          }
-        : undefined
-  })
-  if (history.preface) {
-    modelMessages.unshift({ role: "user", content: history.preface })
+  // Con las herramientas del turno: toModelOutput (imágenes, contenido externo) corre sobre el historial.
+  const toModelMessages = async (tools: ToolSet) => {
+    const converted = await convertToModelMessages(forModel, {
+      tools,
+      convertDataPart: (part) =>
+        part.type === "data-steer"
+          ? {
+              type: "text",
+              text: `<encaminar>${(part.data as { text: string }).text}</encaminar>`
+            }
+          : undefined
+    })
+    return history.preface
+      ? [{ role: "user" as const, content: history.preface }, ...converted]
+      : converted
   }
 
-  // 9. Deshacer: foto del repo (shadow git) al empezar un turno nuevo.
-  if (trigger !== "regenerate-message" && isGitRepo(folder)) {
+  // 9. Deshacer: foto del repo (shadow git) solo al empezar un turno (no al
+  // seguir tras un permiso o una acción del PC).
+  if (stored.at(-1)?.role === "user" && isGitRepo(folder)) {
     await new ShadowGit(store.dataDir, folder)
       .snapshot()
       .then((snapshot) =>
@@ -247,21 +252,21 @@ export async function POST(request: Request) {
   const stream = createUIMessageStream<ChatMessage>({
     originalMessages: stored,
     generateId: () => crypto.randomUUID(),
-    execute: ({ writer }) => {
+    execute: async ({ writer }) => {
       emitNow = (event) => {
         const part = toDataPart(event)
         if (part) writer.write(part as never)
       }
       for (const event of pending.splice(0)) emitNow(event)
 
-      const { result } = runAgent({
+      const { result } = await runAgent({
         host,
         threadId: id,
         turnId,
         profile: agentProfile,
         mode: thread.permissionMode,
         allowed,
-        messages: modelMessages,
+        messages: toModelMessages,
         noTools: !canUseTools,
         denials,
         checkpoint: createCheckpoint(

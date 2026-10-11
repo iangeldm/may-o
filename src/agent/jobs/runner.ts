@@ -90,7 +90,7 @@ async function runJob(job: AgentJob, host: AgentHost): Promise<JobOutcome> {
     ]
       .filter(Boolean)
       .join("\n\n")
-    const { result } = runAgent({
+    const { result } = await runAgent({
       host: { ...host, interactive: false, surface: "headless" },
       threadId: `job-${job.id}`,
       turnId: `job-${Date.now()}`,

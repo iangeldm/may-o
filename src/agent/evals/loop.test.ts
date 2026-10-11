@@ -71,7 +71,7 @@ async function run(
   prompt: string,
   extra: Partial<Parameters<typeof runAgent>[0]> = {}
 ) {
-  const { result } = runAgent({
+  const { result } = await runAgent({
     host,
     threadId: "t",
     turnId: "turno-1",

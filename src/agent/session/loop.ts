@@ -54,7 +54,12 @@ export interface RunAgentInput {
   profile: ProfileId
   mode: "manual" | "auto"
   allowed: Set<string>
-  messages: ModelMessage[]
+  /**
+   * La historia para el modelo. Como función, recibe las herramientas del
+   * turno: así `toModelOutput` (imágenes, contenido externo) corre también
+   * sobre lo que ya pasó.
+   */
+  messages: ModelMessage[] | ((tools: ToolSet) => Promise<ModelMessage[]>)
   /** El modelo no usa herramientas: solo responde con texto. */
   noTools?: boolean
   /** Permisos rechazados ya en este turno (denial breaker). */
@@ -67,7 +72,7 @@ export interface RunAgentInput {
 }
 
 /** Arma el turno y devuelve el resultado de `streamText` y su estado. */
-export function runAgent(input: RunAgentInput) {
+export async function runAgent(input: RunAgentInput) {
   const { host } = input
   const store = openStore(host.dataDir)
   const maxSteps = maxStepsFor(host.surface)
@@ -90,6 +95,10 @@ export function runAgent(input: RunAgentInput) {
   }
 
   const tools = input.noTools ? {} : buildTools(runtime)
+  const messages =
+    typeof input.messages === "function"
+      ? await input.messages(tools)
+      : input.messages
   const firstActive = activeToolNames(tools, runtime)
   const system = systemPrompt({
     host,
@@ -113,7 +122,7 @@ export function runAgent(input: RunAgentInput) {
       })
     ),
     instructions: system,
-    messages: input.messages,
+    messages,
     ...(!input.noTools && { tools, activeTools: firstActive }),
     maxRetries: 0,
     stopWhen: [

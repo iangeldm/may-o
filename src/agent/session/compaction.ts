@@ -152,7 +152,10 @@ export async function prepareHistory<T extends StoredMessage>({
   if ((force || tooMany || size > compactAt(usable)) && visible.length > 2) {
     // Se quedan los mensajes más recientes hasta ~30% de lo usable (y la última pregunta).
     const budget = Math.floor(usable * 0.3)
-    const floor = tooMany ? visible.length - (keepMessages ?? 0) : 0
+    // Con tope de mensajes se deja la mitad: así no se resume en cada turno.
+    const floor = tooMany
+      ? visible.length - Math.max(2, Math.floor((keepMessages ?? 0) / 2))
+      : 0
     let keepFrom = visible.length
     let kept = 0
     while (keepFrom > floor) {

@@ -78,7 +78,7 @@ describe("evals del agente", () => {
         createdAt: now,
         updatedAt: now
       })
-      const { result } = runAgent({
+      const { result } = await runAgent({
         host,
         threadId: "eval",
         turnId: "eval",
