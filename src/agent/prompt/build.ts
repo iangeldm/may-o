@@ -96,7 +96,7 @@ function toolGuide(names: string[]): string {
   const has = (pattern: RegExp) => names.some((name) => pattern.test(name))
   const lines = [
     has(/^fs_/) &&
-      "- Archivos y carpetas: fs_list / fs_find / fs_grep / fs_read para mirar (nunca inventes rutas ni contenidos); fs_edit para cambiar una parte (léelo antes), fs_write para archivos nuevos, fs_mkdir / fs_move / fs_copy, y fs_delete (va a la Papelera). Se pueden deshacer desde la app.",
+      "- Archivos y carpetas: fs_list / fs_find / fs_grep / fs_read para mirar (nunca inventes rutas ni contenidos); fs_edit para cambiar una parte (léelo antes), fs_write para archivos nuevos, fs_mkdir / fs_move / fs_copy, y fs_delete (va a la Papelera). Se pueden deshacer desde la app. Dentro de la carpeta de trabajo creas y editas sin pedir permiso; en las carpetas de la persona (Escritorio, Documentos, Descargas…) crear algo nuevo tampoco lo pide; cambiar lo que ya existe fuera de la carpeta y borrar sí (el permiso lo pide la app: tú solo explica en una frase qué vas a hacer). Las rutas relativas parten de la carpeta de trabajo.",
     has(/^sh_/) &&
       "- Terminal: sh_run para comandos (PowerShell en Windows; los comandos no se pueden deshacer); sh_start / sh_read / sh_stop para lo que no termina (servidores).",
     has(/^sys_/) && "- Equipo: sys_info, sys_processes, sys_kill.",

@@ -1,17 +1,31 @@
-import { convertToModelMessages, isStepCount, streamText } from "ai"
+import {
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse
+} from "ai"
 import path from "node:path"
+import {
+  INIT_PROMPT,
+  type MainProfileId,
+  ShadowGit,
+  forcedProfile,
+  isContextOverflow,
+  isGitRepo,
+  isMainProfile,
+  prepareHistory,
+  reviewConversation,
+  runAgent,
+  selectProfile,
+  shouldReview,
+  toDataPart
+} from "@/agent"
 import { SITE } from "@/config/site"
 import type { ChatMessage, PermissionMode, TurnTrigger } from "@/features/chat"
-import {
-  answerFacts,
-  buildAssistantContext,
-  buildTitle,
-  hasContent,
-  repairArtifactCall
-} from "@/features/chat/server"
+import { answerFacts, buildTitle, hasContent } from "@/features/chat/server"
 import { VOICE_THREAD_ID } from "@/features/work"
 import {
   createCheckpoint,
+  createWorkHost,
   ensureThread,
   getProject,
   isValidId,
@@ -20,8 +34,9 @@ import {
   removeLastAnswer,
   rewindMessages,
   saveMessage,
+  updateThread,
   userDir,
-  voiceHistory
+  workStore
 } from "@/features/work/server"
 import { type Effort } from "@/libs/ai/efforts"
 import { withoutPendingTools } from "@/libs/ai/messages"
@@ -30,19 +45,15 @@ import {
   createCostMeter,
   reasoningOptions
 } from "@/libs/ai/server/language-model"
-import {
-  checkModel,
-  recordUsage,
-  remoteLanguageModel
-} from "@/libs/ai/server/remote-model"
+import { checkModel, recordUsage } from "@/libs/ai/server/remote-model"
 import { createSpeedMeter } from "@/libs/ai/speed"
 import { getProfile } from "@/libs/profile"
 
 /*
- * Las conversaciones de Work y la de la voz («Mayo · voz»): como /api/chat,
- * pero todo se guarda en este equipo (work/libs/local-store.ts), nunca en la
- * base de datos, y sin memoria de la cuenta. Solo existe en el escritorio.
- * Hasta 10 min por respuesta: el agente encadena muchas acciones.
+ * Las conversaciones de Work y la de la voz («Mayo · voz»), con el motor del
+ * agente (src/agent): bucle con guardas, compactación, perfiles, memoria y
+ * permisos. Todo se guarda en este equipo (SQLite), nunca en la base de datos.
+ * Solo existe en el escritorio. Hasta 10 min por respuesta.
  */
 export const maxDuration = 600
 
@@ -126,83 +137,246 @@ export async function POST(request: Request) {
     if (edit) await rewindMessages(userId, id, message.id)
     await saveMessage(userId, id, message)
   }
-
   const stored = await readMessages(userId, id)
-  const messages = id === VOICE_THREAD_ID ? voiceHistory(stored) : stored
 
-  /*
-   * 5. Instrucciones y herramientas. Un turno (tu mensaje y lo que el agente
-   * hizo por él, permisos incluidos) es un punto de restauración.
-   */
-  const lastQuestion = messages.findLast((item) => item.role === "user")
+  // 5. El turno: el mensaje de la persona que lo empezó es su punto de restauración.
+  const lastQuestion = stored.findLast((item) => item.role === "user")
   const turnId = (lastQuestion?.id ?? "turno").replace(/[^a-z0-9-]/gi, "-")
-  const dir = userDir(userId)
-  const { system, tools } = await buildAssistantContext({
+  const questionText = textOf(lastQuestion)
+  const store = workStore(userId)
+  const surface = voice ? "voice" : "work"
+  const canUseTools = Boolean(body.tools)
+
+  // 6. La cara de escritorio para el motor (herramientas, prompts, reglas).
+  const pending: Parameters<typeof toDataPart>[0][] = []
+  let emitNow: ((event: Parameters<typeof toDataPart>[0]) => void) | null = null
+  const { host, accountSkills, allowed } = await createWorkHost({
+    userId,
     profile,
-    skillId: body.skillId ?? null,
-    canUseTools: Boolean(body.tools),
-    voice: Boolean(voice),
+    model,
+    check: key,
+    folder,
+    surface,
     desktop: Boolean(desktop),
-    work: {
+    skillId: body.skillId ?? null,
+    autoApprove: thread.permissionMode === "auto",
+    emit: (event) => (emitNow ? emitNow(event) : pending.push(event))
+  })
+
+  // 7. El perfil: forzado con /codigo, /estudio… o elegido al empezar.
+  let agentProfile: MainProfileId = isMainProfile(thread.profile)
+    ? thread.profile
+    : "asistente"
+  const forced = forcedProfile(questionText)
+  if (forced) {
+    agentProfile = forced
+    await updateThread(userId, id, { profile: forced })
+    host.emit({ type: "profile.changed", profile: forced, reason: "forced" })
+  } else if (!isMainProfile(thread.profile)) {
+    agentProfile = await selectProfile(questionText, {
       workspace: folder,
-      checkpoint: createCheckpoint(path.join(dir, "checkpoints", id), turnId)
-    },
-    autoApprove: thread.permissionMode === "auto"
-  })
+      voice: Boolean(voice),
+      model: host.auxModel(),
+      abortSignal: request.signal
+    })
+    await updateThread(userId, id, { profile: agentProfile })
+    host.emit({
+      type: "profile.changed",
+      profile: agentProfile,
+      reason: "auto"
+    })
+  }
 
-  // 6. Responder en streaming.
+  // 8. Contexto largo: el último resumen y, si no cabe, compactar ahora.
+  const history = await prepareHistory({
+    store,
+    threadId: id,
+    messages: withoutPendingTools(stored),
+    modelId: model,
+    auxModel: host.auxModel,
+    force:
+      /^\/compactar\b/i.test(questionText) ||
+      store.meta(`forceCompact:${id}`) === "1",
+    // La voz guarda todo, pero el modelo solo ve lo reciente: lo viejo va resumido.
+    keepMessages: voice ? SITE.assistant.historyMessages : undefined,
+    abortSignal: request.signal
+  })
+  store.setMeta(`forceCompact:${id}`, "0")
+  if (history.compacted && history.summary) {
+    host.emit({ type: "session.compacted", summary: history.summary })
+  }
+  const forModel = expandCommands(history.messages, lastQuestion?.id)
+  const modelMessages = await convertToModelMessages(forModel, {
+    tools: host.extraTools,
+    convertDataPart: (part) =>
+      part.type === "data-steer"
+        ? {
+            type: "text",
+            text: `<encaminar>${(part.data as { text: string }).text}</encaminar>`
+          }
+        : undefined
+  })
+  if (history.preface) {
+    modelMessages.unshift({ role: "user", content: history.preface })
+  }
+
+  // 9. Deshacer: foto del repo (shadow git) al empezar un turno nuevo.
+  if (trigger !== "regenerate-message" && isGitRepo(folder)) {
+    await new ShadowGit(store.dataDir, folder)
+      .snapshot()
+      .then((snapshot) =>
+        store.addEvent({
+          threadId: id,
+          turnId,
+          kind: "snapshot",
+          detail: snapshot.hash,
+          undoable: true
+        })
+      )
+      .catch(() => undefined)
+  }
+
+  // 10. Responder en streaming (con los eventos del motor como partes data-*).
   const speed = createSpeedMeter()
-  const result = streamText({
-    model: remoteLanguageModel(model, key),
-    system,
-    // Con las herramientas: las capturas de pantalla del historial se vuelven imagen.
-    messages: await convertToModelMessages(withoutPendingTools(messages), {
-      tools
-    }),
-    tools,
-    stopWhen: tools ? isStepCount(SITE.ai.maxWorkSteps) : undefined,
-    abortSignal: request.signal,
-    experimental_repairToolCall: repairArtifactCall,
-    providerOptions: effort ? reasoningOptions(source, effort) : undefined,
-    onChunk: ({ chunk }) => {
-      const writes =
-        chunk.type === "text-delta" ||
-        chunk.type === "reasoning-delta" ||
-        chunk.type === "tool-input-delta"
-      if (writes) speed.wrote()
-    }
-  })
-
   const cost = createCostMeter(source, model)
+  const lastAnswer = stored.at(-1)?.role === "assistant" ? stored.at(-1) : null
+  const denials = (lastAnswer?.parts ?? []).filter(
+    (part) => (part as { state?: string }).state === "output-denied"
+  ).length
 
-  return result.toUIMessageStreamResponse({
-    originalMessages: messages,
-    generateMessageId: () => crypto.randomUUID(),
-    messageMetadata: ({ part }) => {
-      if (part.type === "start") {
-        return {
-          model,
-          createdAt: new Date().toISOString(),
-          ...(versions.length > 0 && { versions }),
-          ...(spendWarning && { spendWarning })
-        }
+  const stream = createUIMessageStream<ChatMessage>({
+    originalMessages: stored,
+    generateId: () => crypto.randomUUID(),
+    execute: ({ writer }) => {
+      emitNow = (event) => {
+        const part = toDataPart(event)
+        if (part) writer.write(part as never)
       }
-      if (part.type === "finish-step") cost.addStep(part.providerMetadata)
-      if (part.type === "finish") {
-        return {
-          usage: part.totalUsage,
-          cost: cost.total(part.totalUsage),
-          ...speed.finish(part.totalUsage.outputTokens ?? 0)
+      for (const event of pending.splice(0)) emitNow(event)
+
+      const { result } = runAgent({
+        host,
+        threadId: id,
+        turnId,
+        profile: agentProfile,
+        mode: thread.permissionMode,
+        allowed,
+        messages: modelMessages,
+        noTools: !canUseTools,
+        denials,
+        checkpoint: createCheckpoint(
+          path.join(userDir(userId), "checkpoints", id),
+          turnId
+        ),
+        accountSkills,
+        providerOptions: effort ? reasoningOptions(source, effort) : undefined,
+        abortSignal: request.signal,
+        onChunk: ({ chunk }) => {
+          const writes =
+            chunk.type === "text-delta" ||
+            chunk.type === "reasoning-delta" ||
+            chunk.type === "tool-input-delta"
+          if (writes) speed.wrote()
         }
+      })
+
+      writer.merge(
+        result.toUIMessageStream<ChatMessage>({
+          sendSources: true,
+          onError: (error) => {
+            if (isContextOverflow(error)) {
+              store.setMeta(`forceCompact:${id}`, "1")
+              return "La conversación es demasiado larga para el modelo: la resumí. Vuelve a enviar tu mensaje."
+            }
+            return toFriendlyError(error)
+          },
+          messageMetadata: ({ part }) => {
+            if (part.type === "start") {
+              return {
+                model,
+                createdAt: new Date().toISOString(),
+                ...(versions.length > 0 && { versions }),
+                ...(spendWarning && { spendWarning })
+              }
+            }
+            if (part.type === "finish-step") cost.addStep(part.providerMetadata)
+            if (part.type === "finish") {
+              return {
+                usage: part.totalUsage,
+                cost: cost.total(part.totalUsage),
+                ...speed.finish(part.totalUsage.outputTokens ?? 0)
+              }
+            }
+          }
+        })
+      )
+    },
+    // Cada paso se guarda apenas termina: si se cierra la app, no se pierde.
+    onStepEnd: async ({ responseMessage }) => {
+      if (hasContent(responseMessage)) {
+        await saveMessage(userId, id, responseMessage)
       }
     },
-    sendSources: true,
-    onFinish: async ({ responseMessage }) => {
-      if (!hasContent(responseMessage)) return
-      await saveMessage(userId, id, responseMessage)
+    onEnd: async ({ messages }) => {
+      const answer = messages.at(-1)
+      if (!answer || answer.role !== "assistant" || !hasContent(answer)) return
+      await saveMessage(userId, id, answer)
       // Solo cifras (modelo, tokens y costo) para tus límites de gasto: el texto no sale del equipo.
-      await recordUsage(model, responseMessage.metadata)
+      await recordUsage(model, answer.metadata)
+      // Aprender en segundo plano (nunca bloquea la respuesta).
+      if (shouldReview(store, id)) {
+        void reviewConversation({
+          store,
+          threadId: id,
+          dataDir: store.dataDir,
+          workspace: folder,
+          model: host.auxModel()
+        }).catch(() => undefined)
+      }
     },
     onError: toFriendlyError
+  })
+
+  return createUIMessageStreamResponse({ stream })
+}
+
+function textOf(message: ChatMessage | undefined) {
+  return (message?.parts ?? [])
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join(" ")
+    .trim()
+}
+
+/**
+ * Comandos del composer que cambian lo que ve el modelo (el mensaje guardado
+ * queda igual): /init pide escribir el MAYO.md; /compactar ya se hizo;
+ * /codigo, /estudio… solo cambian el perfil.
+ */
+function expandCommands(messages: ChatMessage[], questionId?: string) {
+  return messages.map((message) => {
+    if (message.id !== questionId || message.role !== "user") return message
+    return {
+      ...message,
+      parts: message.parts.map((part) => {
+        if (part.type !== "text") return part
+        const text = part.text.trim()
+        if (/^\/init\b/i.test(text)) return { ...part, text: INIT_PROMPT }
+        if (/^\/compactar\b/i.test(text)) {
+          return {
+            ...part,
+            text:
+              text.replace(/^\/compactar\b/i, "").trim() ||
+              "Compacté la conversación. Resume en una frase dónde quedamos."
+          }
+        }
+        const stripped = text.replace(
+          /^\/(codigo|código|asistente|estudio|plan)\b/i,
+          ""
+        )
+        return stripped !== text
+          ? { ...part, text: stripped.trim() || "Hola" }
+          : part
+      })
+    }
   })
 }

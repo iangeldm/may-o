@@ -55,6 +55,15 @@ export interface DesktopSettings {
   followUpSeconds: number
   /** El modo de permisos de una conversación nueva de Work. */
   workPermission: "manual" | "auto"
+  /**
+   * El modelo barato del agente: compactar, repasar la memoria, elegir el
+   * perfil y el revisor de comandos ("" = el de la conversación).
+   */
+  auxModel: string
+  /** En modo Auto, un modelo barato revisa cada comando antes de correrlo. */
+  smartReview: boolean
+  /** Los trabajos programados corren (con May-O abierta o en la bandeja). */
+  jobs: boolean
   /** Nombres que el asistente debe entender bien (uno por línea o con comas). */
   vocabulary: string
 }

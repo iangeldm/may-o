@@ -29,8 +29,10 @@ export interface AgentHost {
   contextWindow?: number
   /** El modelo barato (compactar, repasar, elegir perfil, revisor). */
   auxModel: () => LanguageModelV4
-  /** Herramientas de esta cara (pc_*, browser_*, web, skills, MCP, artifact). */
+  /** Herramientas de esta cara (pc_*, browser_*, web, MCP, artifact). */
   extraTools: ToolSet
+  /** Herramientas del motor que esta cara esconde (en voz, las de programar). */
+  hiddenTools: string[]
   /** Secciones de prompt de esta cara (artefactos, voz, escritorio, skills…). */
   extraPrompt: { stable: string[]; volatile: string[] }
   /** Reglas de permisos de la persona y del proyecto (rules.ts). */

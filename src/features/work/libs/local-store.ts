@@ -33,7 +33,7 @@ export function localWorkAvailable(): boolean {
 }
 
 /** <userData>: Electron la pasa; en desarrollo, la de Electron por nombre. */
-function userDataDir() {
+export function userDataDir() {
   return (
     process.env.MAYO_USER_DATA ??
     path.join(
@@ -59,11 +59,19 @@ export function isValidId(id: unknown): id is string {
  * Vive en <userData>/desktop.json, que escribe Electron.
  */
 export async function defaultWorkPermission(): Promise<PermissionMode> {
-  const settings = await readJson<{ workPermission?: unknown }>(
-    path.join(userDataDir(), "desktop.json"),
-    {}
-  )
+  const settings = await readDesktopSettings()
   return settings.workPermission === "auto" ? "auto" : "manual"
+}
+
+/** Los ajustes de este equipo que usa el agente (los escribe Electron). */
+export function readDesktopSettings(): Promise<{
+  workPermission?: unknown
+  auxModel?: string
+  smartReview?: boolean
+  jobs?: boolean
+  assistantWorkspace?: string
+}> {
+  return readJson(path.join(userDataDir(), "desktop.json"), {})
 }
 
 // --- Escritura ordenada ---------------------------------------------------------

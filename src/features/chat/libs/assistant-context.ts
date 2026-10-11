@@ -1,147 +1,133 @@
 import type { ToolSet } from "ai"
 import "server-only"
-import { SITE } from "@/config/site"
+import { type Skill, listLocalSkills, skillsIndexPrompt } from "@/agent"
 import { DESKTOP_PROMPT, desktopTools } from "@/features/assistant/server"
-import {
-  buildSkillsPrompt,
-  loadChatSkills,
-  skillTools
-} from "@/features/skills/server"
+import { loadChatSkills } from "@/features/skills/server"
 import {
   loadAllowedTools,
   loadMcpTools,
   webTools
 } from "@/features/tools/server"
 import { VOICE_PROMPT } from "@/features/voice/server"
-import { isWorkTool, workPrompt, workTools } from "@/features/work/server"
 import type { Profile } from "@/types/profile"
 import { artifactPrompt, artifactTool } from "./artifact-tool"
-import { limitTools } from "./limit-tools"
-import { buildSystemPrompt } from "./system-prompt"
+import { personPrompt } from "./system-prompt"
 
 // Lo del agente que no sirve al hablar (servidores, editar código, grep).
-const VOICE_HIDDEN = new Set([
+const VOICE_HIDDEN = [
   "fs_edit",
+  "fs_multi_edit",
   "fs_grep",
   "fs_find",
   "sh_start",
   "sh_read",
   "sh_stop",
-  "sys_info"
-])
+  "sys_info",
+  "task",
+  "todo"
+]
 
-/** Todo lo que cambia las instrucciones y las herramientas de una respuesta. */
-interface AssistantContextInput {
+/** Todo lo que la cara de escritorio le da al motor del agente en un turno. */
+interface AgentFaceInput {
   profile: Profile
   skillId: string | null
-  canUseTools: boolean
   /** Viene del modo voz: respuesta corta y en texto plano. */
   voice: boolean
   /**
-   * Viene del asistente de voz del escritorio: herramientas del computador, y
-   * las que piden permiso se quedan (el asistente pregunta en voz alta).
+   * Viene del asistente de voz del escritorio: herramientas del computador
+   * (pc_*, browser_*), que corren en la ventana (no en trabajos programados).
    */
-  desktop?: boolean
-  /**
-   * El agente del PC (Work o el asistente de voz): archivos, terminal y
-   * sistema, en esa carpeta de trabajo (`null` = la carpeta de la persona),
-   * con su punto de restauración (Deshacer) y dónde guardar capturas.
-   */
-  work?: Omit<Parameters<typeof workTools>[0], "mode" | "allowed">
-  /** Modo de permisos "auto": las herramientas se usan sin preguntar. */
-  autoApprove?: boolean
+  desktop: boolean
+  /** Las herramientas del computador que Electron ejecuta (no en trabajos programados). */
+  clientTools: boolean
+  /** Carpeta de trabajo y datos locales (para las skills locales). */
+  workspace: string | null
+  dataDir: string
+  /** Modo de permisos "auto": las de conectores y del PC no preguntan. */
+  autoApprove: boolean
 }
 
-interface AssistantContext {
-  system: string
-  /** `undefined` si el modelo no usa herramientas o no hay ninguna. */
-  tools: ToolSet | undefined
+export interface AgentFace {
+  /** Prompt estable de esta cara (artefactos, voz, escritorio). */
+  stable: string[]
+  /** Prompt volátil (skills, la persona, la skill pedida con "/"). */
+  volatile: string[]
+  /** Herramientas de esta cara (las del PC y la web, artefactos y conectores). */
+  extraTools: ToolSet
+  /** Skills de la cuenta (May-O Server), para load_skill. */
+  accountSkills: Skill[]
+  /** Herramientas con "Sí, siempre" (de la cuenta). */
+  allowed: Set<string>
+  /** Las que esta cara esconde (en voz, las de programar). */
+  hidden: string[]
 }
 
 /**
- * Las de Work y el asistente de voz. Instrucciones: May-O → artefactos (no
- * en voz) → skills → voz → escritorio. Herramientas: computador (asistente del
- * escritorio), web, skills y MCP (las skills, los permisos y los conectores
- * remotos llegan de May-O Server); en voz, sin las que piden permiso (nadie ve el botón), salvo
- * en el asistente del escritorio, que las confirma en voz alta.
+ * Lo que Work y la voz suman al motor (src/agent): las instrucciones y
+ * herramientas que dependen del escritorio. Skills, permisos y conectores
+ * remotos llegan de May-O Server.
  */
-export async function buildAssistantContext({
+export async function buildAgentFace({
   profile,
   skillId,
-  canUseTools,
   voice,
-  desktop = false,
-  work,
-  autoApprove = false
-}: AssistantContextInput): Promise<AssistantContext> {
-  const allowed = canUseTools ? await loadAllowedTools() : new Set<string>()
+  desktop,
+  clientTools,
+  workspace,
+  dataDir,
+  autoApprove
+}: AgentFaceInput): Promise<AgentFace> {
+  const allowed = await loadAllowedTools()
   const [skills, mcp] = await Promise.all([
     loadChatSkills(skillId),
-    canUseTools ? loadMcpTools(allowed) : {}
+    loadMcpTools(allowed)
   ])
+  const accountSkills: Skill[] = skills.available.map((skill) => ({
+    name: skill.name,
+    description: skill.description,
+    body: skill.instructions,
+    source: "account"
+  }))
+  const forced = skills.forced
+    ? `La persona pidió la skill "${skills.forced.name}"${skills.forced.command ? ` (/${skills.forced.command})` : ""}. Síguela en esta respuesta:\n<skill nombre="${skills.forced.name}">\n${skills.forced.instructions}\n</skill>`
+    : ""
 
-  const system = [
-    buildSystemPrompt(profile, { voice }),
-    !voice && artifactPrompt(canUseTools),
-    buildSkillsPrompt(skills.available, skills.forced, canUseTools),
-    voice && VOICE_PROMPT,
-    desktop && DESKTOP_PROMPT,
-    work && workPrompt(work.workspace ?? "tu carpeta personal", { voice })
-  ]
-    .filter(Boolean)
-    .join("\n\n")
-
-  if (!canUseTools) return { system, tools: undefined }
-
-  // Los artefactos van primero, para que el tope de herramientas no los deje fuera.
-  const agent = work
-    ? workTools({
-        ...work,
-        mode: autoApprove ? "auto" : "manual",
-        allowed
-      })
+  const pcTools = clientTools
+    ? desktopTools({ withoutOverlap: !(voice && desktop) })
     : {}
-  // En voz, menos herramientas: elige más rápido y se equivoca menos.
-  const voiceAgent = voice && desktop
-  const agentTools = voiceAgent
-    ? Object.fromEntries(
-        Object.entries(agent).filter(([name]) => !VOICE_HIDDEN.has(name))
-      )
-    : agent
-  const all: ToolSet = {
+  const faceTools: ToolSet = {
     ...(voice ? {} : artifactTool()),
-    ...agentTools,
-    ...(desktop || work
-      ? desktopTools({ withoutOverlap: Boolean(work) && !voiceAgent })
-      : {}),
+    ...pcTools,
     ...webTools(),
-    ...skillTools(skills.available),
     ...mcp
   }
-  const usable = Object.fromEntries(
-    Object.entries(all)
-      .map(([name, tool]): [string, typeof tool] => [
-        name,
-        // Las del agente deciden solas (lo peligroso pregunta también en Auto).
-        autoApprove && !isWorkTool(name)
-          ? { ...tool, needsApproval: false }
-          : tool
-      ])
-      .filter(([, tool]) => !voice || desktop || !tool.needsApproval)
-  )
-  const { tools, left } = limitTools(usable, SITE.ai.maxTools)
-
-  // Que no intente usar un conector que no cupo (y sepa qué decir).
-  const note =
-    left.length > 0 &&
-    `Estos conectores están activos pero no caben en esta respuesta (demasiadas herramientas): ${left.join(", ")}. No intentes usarlos; si la persona los necesita, dile que apague en el "+" los conectores que no use ahora.`
+  // En Auto, lo de esta cara no pregunta (las del motor deciden solas: lo peligroso pregunta igual).
+  const extraTools = autoApprove
+    ? Object.fromEntries(
+        Object.entries(faceTools).map(([name, tool]) => [
+          name,
+          { ...tool, needsApproval: false }
+        ])
+      )
+    : faceTools
 
   return {
-    system: note
-      ? `${system}
-
-${note}`
-      : system,
-    tools
+    stable: [
+      !voice && artifactPrompt(true),
+      voice && VOICE_PROMPT,
+      desktop && DESKTOP_PROMPT
+    ].filter((item): item is string => Boolean(item)),
+    volatile: [
+      skillsIndexPrompt([
+        ...accountSkills,
+        ...listLocalSkills(dataDir, workspace)
+      ]),
+      personPrompt(profile),
+      forced
+    ].filter(Boolean),
+    extraTools,
+    accountSkills,
+    allowed,
+    hidden: voice && desktop ? VOICE_HIDDEN : []
   }
 }

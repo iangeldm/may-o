@@ -69,6 +69,7 @@ export function buildTools(runtime: AgentRuntime): ToolSet {
   return Object.fromEntries(
     Object.entries(raw)
       .filter(([name]) => !isHidden(name, host.rules))
+      .filter(([name]) => !host.hiddenTools.includes(name))
       .filter(([name]) => main || !SUBAGENT_BLOCKED.has(name))
       .map(([name, item]) => [name, wrap(name, item, runtime, deniedCalls)])
   )
@@ -186,7 +187,10 @@ function bridgeConnectors(extra: ToolSet): ToolSet {
           .sort((a, b) => b.score - a.score)
           .slice(0, 12)
         return {
-          herramientas: scored.map(({ score: _score, ...rest }) => rest)
+          herramientas: scored.map(({ name, description }) => ({
+            name,
+            description
+          }))
         }
       }
     }),

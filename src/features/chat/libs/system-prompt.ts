@@ -13,6 +13,16 @@ const MARKDOWN =
   "Usa Markdown cuando ayude: listas, tablas o bloques de código."
 
 /**
+ * Solo lo de la persona (Personalización y memoria de la cuenta), para el
+ * agente de Work y la voz: su identidad y reglas vienen del motor (src/agent).
+ */
+export function personPrompt(profile: Profile): string {
+  return buildSystemPrompt(profile, { voice: true })
+    .replace(SYSTEM_PROMPT, "")
+    .trim()
+}
+
+/**
  * Instrucciones del modelo: las de May-O + lo que la persona llenó en
  * Personalización + lo que la IA recuerda de ella (si la memoria está prendida).
  */

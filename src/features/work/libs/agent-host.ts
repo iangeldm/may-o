@@ -1,0 +1,145 @@
+import type { LanguageModelV4 } from "@ai-sdk/provider"
+import { existsSync, readFileSync } from "node:fs"
+import path from "node:path"
+import "server-only"
+import {
+  type AgentEvent,
+  type AgentHost,
+  type PermissionRule,
+  type Skill,
+  rulesFromConfig
+} from "@/agent"
+import { buildAgentFace } from "@/features/chat/server"
+import { checkModel, remoteLanguageModel } from "@/libs/ai/server/remote-model"
+import type { Profile } from "@/types/profile"
+import { readDesktopSettings, userDataDir, workStore } from "./local-store"
+
+/*
+ * El AgentHost del escritorio: lo que Work, la voz y los trabajos programados
+ * le dan al motor (src/agent). El modelo pasa por May-O Server (la clave no
+ * sale de allí); las herramientas corren en este equipo.
+ */
+
+interface WorkHostInput {
+  userId: string
+  profile: Profile
+  /** "proveedor:modelo" y lo que respondió `checkModel`. */
+  model: string
+  check: { source: string; modelId: string }
+  folder: string | null
+  surface: AgentHost["surface"]
+  /** Viene del asistente de voz del escritorio. */
+  desktop: boolean
+  skillId: string | null
+  autoApprove: boolean
+  emit?: (event: AgentEvent) => void
+}
+
+export interface WorkHost {
+  host: AgentHost
+  accountSkills: Skill[]
+  allowed: Set<string>
+}
+
+export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
+  const store = workStore(input.userId)
+  const dataDir = store.dataDir
+  const voice = input.surface === "voice"
+  const headless = input.surface === "headless"
+  const [settings, face] = await Promise.all([
+    readDesktopSettings(),
+    buildAgentFace({
+      profile: input.profile,
+      skillId: input.skillId,
+      voice,
+      desktop: input.desktop,
+      // pc_* y browser_* los corre la ventana: un trabajo programado no tiene.
+      clientTools: !headless,
+      workspace: input.folder,
+      dataDir,
+      autoApprove: input.autoApprove
+    })
+  ])
+
+  const model = remoteLanguageModel(input.model, input.check)
+  const auxModel = await resolveAuxModel(settings.auxModel, model)
+  const globalFile = path.join(userDataDir(), "MAYO.md")
+
+  return {
+    host: {
+      surface: input.surface,
+      platform:
+        process.platform === "win32"
+          ? "windows"
+          : process.platform === "darwin"
+            ? "macos"
+            : "linux",
+      workspace: input.folder,
+      dataDir,
+      globalInstructions: existsSync(globalFile) ? globalFile : null,
+      interactive: !headless,
+      model,
+      modelId: input.model,
+      auxModel: () => auxModel,
+      extraTools: face.extraTools,
+      hiddenTools: face.hidden,
+      extraPrompt: { stable: face.stable, volatile: face.volatile },
+      rules: [...localRules(input.userId), ...projectRules(input.folder)],
+      smartReview: settings.smartReview === true,
+      emit: input.emit ?? (() => {})
+    },
+    accountSkills: face.accountSkills,
+    allowed: face.allowed
+  }
+}
+
+/** Las reglas que guardó la persona ("Sí, siempre" de Work y Configuración). */
+export function localRules(userId: string): PermissionRule[] {
+  try {
+    return JSON.parse(
+      workStore(userId).meta("permissionRules") ?? "[]"
+    ) as PermissionRule[]
+  } catch {
+    return []
+  }
+}
+
+/** Agrega una regla local al final (gana sobre las anteriores). */
+export function addLocalRule(userId: string, rule: PermissionRule) {
+  const rules = localRules(userId).filter(
+    (item) =>
+      !(item.permission === rule.permission && item.pattern === rule.pattern)
+  )
+  workStore(userId).setMeta(
+    "permissionRules",
+    JSON.stringify([...rules, rule].slice(-200))
+  )
+}
+
+/** `permission` de <carpeta>/mayo.config.json (o .mayo/config.json). */
+function projectRules(folder: string | null): PermissionRule[] {
+  if (!folder) return []
+  for (const name of ["mayo.config.json", path.join(".mayo", "config.json")]) {
+    const file = path.join(folder, name)
+    if (!existsSync(file)) continue
+    try {
+      const config = JSON.parse(readFileSync(file, "utf8")) as {
+        permission?: unknown
+      }
+      return rulesFromConfig(config.permission)
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+async function resolveAuxModel(
+  id: string | undefined,
+  fallback: LanguageModelV4
+): Promise<LanguageModelV4> {
+  if (!id) return fallback
+  const check = await checkModel(id)
+  if ("error" in check) return fallback
+  return remoteLanguageModel(id, check)
+}

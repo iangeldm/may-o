@@ -55,6 +55,8 @@ export interface RunAgentInput {
   mode: "manual" | "auto"
   allowed: Set<string>
   messages: ModelMessage[]
+  /** El modelo no usa herramientas: solo responde con texto. */
+  noTools?: boolean
   /** Permisos rechazados ya en este turno (denial breaker). */
   denials?: number
   checkpoint?: Checkpoint
@@ -87,7 +89,7 @@ export function runAgent(input: RunAgentInput) {
     abortSignal: input.abortSignal
   }
 
-  const tools = buildTools(runtime)
+  const tools = input.noTools ? {} : buildTools(runtime)
   const firstActive = activeToolNames(tools, runtime)
   const system = systemPrompt({
     host,
@@ -112,8 +114,7 @@ export function runAgent(input: RunAgentInput) {
     ),
     instructions: system,
     messages: input.messages,
-    tools,
-    activeTools: firstActive,
+    ...(!input.noTools && { tools, activeTools: firstActive }),
     maxRetries: 0,
     stopWhen: [
       isStepCount(maxSteps),
@@ -123,7 +124,7 @@ export function runAgent(input: RunAgentInput) {
       }
     ],
     prepareStep: ({ stepNumber, steps, messages }) =>
-      prepareStep(runtime, tools, {
+      prepareStep(runtime, tools, input.noTools ?? false, {
         stepNumber,
         steps,
         messages,
@@ -144,6 +145,7 @@ const REMINDER_KEY = "mayo"
 function prepareStep(
   runtime: AgentRuntime,
   tools: ToolSet,
+  noTools: boolean,
   {
     stepNumber,
     steps,
@@ -196,7 +198,7 @@ function prepareStep(
   // 4 y 5. Las herramientas de este paso (ninguna en el último).
   const activeTools = toolsOff ? [] : activeToolNames(tools, runtime)
   return {
-    activeTools,
+    ...(!noTools && { activeTools }),
     ...(changed && { messages: next })
   }
 }

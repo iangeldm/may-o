@@ -125,6 +125,7 @@ export async function prepareHistory<T extends StoredMessage>({
   contextWindow,
   auxModel,
   force = false,
+  keepMessages,
   abortSignal
 }: {
   store: AgentStore
@@ -134,6 +135,8 @@ export async function prepareHistory<T extends StoredMessage>({
   contextWindow?: number
   auxModel: () => LanguageModelV4
   force?: boolean
+  /** Como mucho estos mensajes recientes sin resumir (la voz: solo la sesión). */
+  keepMessages?: number
   abortSignal?: AbortSignal
 }): Promise<PreparedHistory<T>> {
   const last = store.compactions(threadId).at(-1)
@@ -145,12 +148,14 @@ export async function prepareHistory<T extends StoredMessage>({
   const size = estimateTokens(visible) + estimateTokens(summary)
   let compacted = false
 
-  if ((force || size > compactAt(usable)) && visible.length > 2) {
+  const tooMany = keepMessages !== undefined && visible.length > keepMessages
+  if ((force || tooMany || size > compactAt(usable)) && visible.length > 2) {
     // Se quedan los mensajes más recientes hasta ~30% de lo usable (y la última pregunta).
     const budget = Math.floor(usable * 0.3)
+    const floor = tooMany ? visible.length - (keepMessages ?? 0) : 0
     let keepFrom = visible.length
     let kept = 0
-    while (keepFrom > 0) {
+    while (keepFrom > floor) {
       const next = estimateTokens(visible[keepFrom - 1])
       if (kept + next > budget && keepFrom < visible.length - 1) break
       kept += next

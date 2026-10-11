@@ -33,7 +33,10 @@ const DEFAULTS: DesktopSettings = {
   listenSeconds: 6,
   followUpSeconds: 8,
   workPermission: "manual",
-  vocabulary: ""
+  vocabulary: "",
+  auxModel: "",
+  smartReview: false,
+  jobs: true
 }
 
 // Sube cuando un ajuste guardado se cambia al leerlo (ver `read`).
@@ -59,7 +62,10 @@ const PAGE_KEYS = [
   "listenSeconds",
   "followUpSeconds",
   "workPermission",
-  "vocabulary"
+  "vocabulary",
+  "auxModel",
+  "smartReview",
+  "jobs"
 ] as const
 
 export interface SettingsStore {
@@ -111,6 +117,7 @@ function isValid(key: (typeof PAGE_KEYS)[number], value: unknown) {
     case "vocabulary":
       return typeof value === "string" && value.length <= 2000
     case "assistantModel":
+    case "auxModel":
       return typeof value === "string" && value.length <= 300
     case "hudPosition":
       return value === "bottom" || value === "top"
