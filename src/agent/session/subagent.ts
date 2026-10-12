@@ -7,6 +7,7 @@ import type { AgentRuntime } from "../runtime"
 import { ReadTracker } from "../tools/fs/read-tracker"
 import { activeToolNames, buildTools } from "../tools/registry"
 import { createTurnBudget } from "../tools/truncate"
+import { cachedInstructions, usesPromptCache, withCacheMarks } from "./cache"
 import { TurnGuards } from "./guards"
 import { repairToolCall } from "./repair"
 import { withRetry } from "./retry"
@@ -16,6 +17,9 @@ import { withRetry } from "./retry"
  * organizar), permisos que nunca superan los del padre, sin todo, task ni
  * preguntas (profundidad 1), y que devuelve solo un informe. Mantiene limpio
  * el contexto del agente principal. Hasta 3 a la vez por conversación.
+ *
+ * Puede usar otro modelo (Configuración → Agente → «Modelo de subagentes»):
+ * explorar con uno rápido y barato mientras el principal razona con el mejor.
  */
 
 const running = new Map<string, number>()
@@ -44,13 +48,24 @@ export async function runSubagent(
     }
     const tools = buildTools(child)
     const names = activeToolNames(tools, child)
+    const model = host.subagentModel ?? { model: host.model, id: host.modelId }
+    const cache = usesPromptCache(model.id)
     const result = await generateText({
-      model: withRetry(host.model),
-      system: buildSystemPrompt({ host, profile, toolNames: names }),
+      model: withRetry(model.model),
+      instructions: cachedInstructions(
+        buildSystemPrompt({ host, profile, toolNames: names }),
+        model.id
+      ),
       prompt,
       tools,
       activeTools: names,
       stopWhen: isStepCount(maxSteps),
+      // Claude: cada paso lee del caché lo que ya leyó el anterior.
+      prepareStep: cache
+        ? ({ messages }) => ({
+            messages: withCacheMarks(messages, () => false)
+          })
+        : undefined,
       repairToolCall,
       maxRetries: 0,
       abortSignal: parent.abortSignal

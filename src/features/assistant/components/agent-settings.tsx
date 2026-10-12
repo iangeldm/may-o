@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { ArchiveIcon, XIcon } from "lucide-react"
+import { SITE } from "@/config/site"
 import type { DesktopSettings } from "@/features/desktop"
 import { getAgentKnowledge } from "@/features/work/actions/get-agent-knowledge"
 import { saveAgentKnowledge } from "@/features/work/actions/save-agent-knowledge"
@@ -11,7 +12,8 @@ import { findProvider } from "@/libs/ai/providers"
 import { Section, Toggle } from "./settings-parts"
 
 /*
- * Configuración → Asistente, lo del agente: el modelo barato, el revisor de
+ * Configuración → Asistente, lo del agente: el modelo barato, el de los
+ * subagentes, los pasos por turno, el revisor de
  * comandos, los trabajos programados, las instrucciones para todo (AGENTS.md),
  * lo que aprendió (memoria) y sus skills. Todo de este equipo.
  */
@@ -50,28 +52,46 @@ export function AgentSettings({
         title="Agente"
         description="Cómo trabaja May-O en Work y por voz."
       >
+        <ModelSelect
+          label="Modelo auxiliar"
+          hint="Uno barato y rápido para resumir conversaciones largas, aprender de lo que hablan, elegir el modo y revisar comandos."
+          value={settings.auxModel}
+          models={models}
+          onChange={(auxModel) => update({ auxModel })}
+        />
+        <ModelSelect
+          label="Modelo de subagentes"
+          hint="Explora el código e investiga mientras el principal decide. Uno rápido (p. ej. Haiku o Sonnet con Opus de principal) gasta mucho menos."
+          value={settings.subagentModel}
+          models={models}
+          onChange={(subagentModel) => update({ subagentModel })}
+        />
         <label className="flex flex-col gap-2 text-sm">
-          <span>Modelo auxiliar</span>
-          <select
-            aria-label="Modelo auxiliar"
-            value={settings.auxModel}
-            onChange={(event) => update({ auxModel: event.target.value })}
-            className="h-10 w-full cursor-pointer rounded-lg bg-sidebar px-3 text-sm outline-none focus:bg-muted"
-          >
-            <option value="">El de cada conversación</option>
-            {models.map((model) => (
-              <option
-                key={model.id}
-                value={model.id}
-              >
-                {model.name} ·{" "}
-                {findProvider(model.source)?.name ?? model.source}
-              </option>
-            ))}
-          </select>
+          <span>Pasos por turno</span>
+          <input
+            type="number"
+            aria-label="Pasos por turno"
+            min={SITE.ai.agent.maxStepsRange.min}
+            max={SITE.ai.agent.maxStepsRange.max}
+            step={10}
+            /* Se guarda al salir del campo: mientras se escribe «1» de «150» no vale. */
+            key={settings.maxSteps}
+            defaultValue={settings.maxSteps}
+            onBlur={(event) => {
+              const { min, max } = SITE.ai.agent.maxStepsRange
+              const value = Math.round(Number(event.target.value))
+              const maxSteps = Number.isFinite(value)
+                ? Math.min(Math.max(value, min), max)
+                : settings.maxSteps
+              if (maxSteps !== settings.maxSteps) update({ maxSteps })
+              else event.target.value = String(maxSteps)
+            }}
+            className="h-10 w-32 rounded-lg bg-sidebar px-3 text-sm outline-none focus:bg-muted"
+          />
           <span className="text-xs text-muted-foreground">
-            Uno barato y rápido para resumir conversaciones largas, aprender de
-            lo que hablan, elegir el modo y revisar comandos.
+            Cuántas acciones (leer, editar, correr pruebas…) puede encadenar en
+            una respuesta de Work antes de parar y resumir. Si se repite o da
+            vueltas, se detiene antes.
           </span>
         </label>
         <Toggle
@@ -218,5 +238,44 @@ export function AgentSettings({
         </p>
       )}
     </>
+  )
+}
+
+interface ModelSelectProps {
+  label: string
+  hint: string
+  value: string
+  models: ModelInfo[]
+  onChange: (value: string) => void
+}
+
+function ModelSelect({
+  label,
+  hint,
+  value,
+  models,
+  onChange
+}: ModelSelectProps) {
+  return (
+    <label className="flex flex-col gap-2 text-sm">
+      <span>{label}</span>
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 w-full cursor-pointer rounded-lg bg-sidebar px-3 text-sm outline-none focus:bg-muted"
+      >
+        <option value="">El de cada conversación</option>
+        {models.map((model) => (
+          <option
+            key={model.id}
+            value={model.id}
+          >
+            {model.name} · {findProvider(model.source)?.name ?? model.source}
+          </option>
+        ))}
+      </select>
+      <span className="text-xs text-muted-foreground">{hint}</span>
+    </label>
   )
 }

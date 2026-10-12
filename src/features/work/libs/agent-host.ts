@@ -66,7 +66,10 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
   ])
 
   const model = remoteLanguageModel(input.model, input.check)
-  const auxModel = await resolveAuxModel(settings.auxModel, model)
+  const [auxModel, subagentModel] = await Promise.all([
+    resolveAuxModel(settings.auxModel, model),
+    resolveModel(settings.subagentModel)
+  ])
   const globalFile = globalInstructionsFile()
 
   return {
@@ -85,6 +88,9 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
       model,
       modelId: input.model,
       auxModel: () => auxModel,
+      subagentModel: subagentModel ?? undefined,
+      maxSteps:
+        typeof settings.maxSteps === "number" ? settings.maxSteps : undefined,
       extraTools: face.extraTools,
       hiddenTools: face.hidden,
       extraPrompt: { stable: face.stable, volatile: face.volatile },
@@ -142,8 +148,15 @@ async function resolveAuxModel(
   id: string | undefined,
   fallback: LanguageModelV4
 ): Promise<LanguageModelV4> {
-  if (!id) return fallback
+  return (await resolveModel(id))?.model ?? fallback
+}
+
+/** Un modelo elegido en Configuración, si su clave sigue sirviendo. */
+async function resolveModel(
+  id: string | undefined
+): Promise<{ model: LanguageModelV4; id: string } | null> {
+  if (!id) return null
   const check = await checkModel(id)
-  if ("error" in check) return fallback
-  return remoteLanguageModel(id, check)
+  if ("error" in check) return null
+  return { model: remoteLanguageModel(id, check), id }
 }

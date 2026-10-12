@@ -1,5 +1,7 @@
 import os from "node:os"
-import { runScript } from "./shell"
+import { runProgram, runScript } from "./shell"
+
+const WINDOWS = process.platform === "win32"
 
 /*
  * La información del equipo: lo que Node sabe (memoria, procesador, red) más
@@ -34,10 +36,9 @@ export async function systemInfo() {
   const cpus = os.cpus()
   let windows: Record<string, unknown> = {}
   try {
-    windows = JSON.parse(await runScript(INFO_SCRIPT)) as Record<
-      string,
-      unknown
-    >
+    windows = WINDOWS
+      ? (JSON.parse(await runScript(INFO_SCRIPT)) as Record<string, unknown>)
+      : { system: `${os.type()} ${os.release()} (${os.arch()})` }
   } catch {}
   return {
     now: new Date().toLocaleString("es-CO", {
@@ -76,8 +77,10 @@ export async function listProcesses(
   limit: number,
   filter?: string
 ) {
+  const count = Math.min(Math.max(limit, 1), 50)
+  if (!WINDOWS) return listPosixProcesses(sort, count, filter)
   const out = await runScript(
-    PROCESS_SCRIPT(sort, Math.min(Math.max(limit, 1), 50), filter ?? ""),
+    PROCESS_SCRIPT(sort, count, filter ?? ""),
     filter ? { MAYO_FILTER: `*${filter}*` } : {}
   )
   const parsed = out.trim() ? (JSON.parse(out) as unknown) : []
@@ -117,6 +120,7 @@ export async function killProcess({
   if (name && CRITICAL.has(name.toLowerCase().replace(/\.exe$/, ""))) {
     throw new Error(`«${name}» es parte de Windows: no lo cierro.`)
   }
+  if (!WINDOWS) return killPosixProcess({ pid, name })
   const script = pid
     ? `$p = Get-Process -Id ${Math.floor(pid)} -ErrorAction Stop; if (@(${[...CRITICAL].map((item) => `'${item}'`).join(",")}) -contains $p.ProcessName.ToLower()) { throw 'Proceso de Windows' }; Stop-Process -Id $p.Id -Force; $p.ProcessName`
     : `$ps = Get-Process -Name $env:MAYO_NAME -ErrorAction Stop; $ps | Stop-Process -Force; ($ps | Measure-Object).Count`
@@ -129,8 +133,89 @@ export async function killProcess({
     : { closed: name, count: Number(out.trim()) || 0 }
 }
 
-/** A la Papelera (nunca permanente), con el diálogo de errores de Windows. */
+// Lo que macOS y Linux necesitan para seguir vivos.
+const CRITICAL_POSIX = new Set([
+  "launchd",
+  "kernel_task",
+  "windowserver",
+  "loginwindow",
+  "systemd",
+  "init",
+  "kthreadd",
+  "xorg",
+  "gnome-shell",
+  "finder",
+  "dock"
+])
+
+async function listPosixProcesses(
+  sort: "cpu" | "memory",
+  limit: number,
+  filter?: string
+) {
+  const out = await runProgram("ps", ["-axo", "pid=,pcpu=,rss=,comm="])
+  const needle = filter?.toLowerCase()
+  return out
+    .split("\n")
+    .map((line) => /^\s*(\d+)\s+([\d.]+)\s+(\d+)\s+(.+)$/.exec(line))
+    .filter((match): match is RegExpExecArray => match !== null)
+    .map((match) => ({
+      pid: Number(match[1]),
+      name: match[4].split("/").pop() ?? match[4],
+      cpuPercent: Number(match[2]),
+      memoryMb: Math.round(Number(match[3]) / 1024)
+    }))
+    .filter((item) => !needle || item.name.toLowerCase().includes(needle))
+    .sort((a, b) =>
+      sort === "memory" ? b.memoryMb - a.memoryMb : b.cpuPercent - a.cpuPercent
+    )
+    .slice(0, limit)
+}
+
+async function killPosixProcess({
+  pid,
+  name
+}: {
+  pid?: number
+  name?: string
+}) {
+  const all = await listPosixProcesses("cpu", 10_000)
+  const targets = pid
+    ? all.filter((item) => item.pid === Math.floor(pid))
+    : all.filter((item) => item.name.toLowerCase() === name?.toLowerCase())
+  if (targets.length === 0) throw new Error("No encontré ese proceso.")
+  for (const item of targets) {
+    if (CRITICAL_POSIX.has(item.name.toLowerCase()) || item.pid <= 1) {
+      throw new Error(`«${item.name}» es parte del sistema: no lo cierro.`)
+    }
+    if (item.pid === process.pid || item.pid === process.ppid) {
+      throw new Error("Ese proceso es May-O.")
+    }
+  }
+  for (const item of targets) process.kill(item.pid, "SIGTERM")
+  return pid
+    ? { closed: targets[0].name, pid }
+    : { closed: name, count: targets.length }
+}
+
+/** A la Papelera (nunca permanente): Windows, el Finder de macOS o `gio trash` en Linux. */
 export async function sendToRecycleBin(target: string, isDirectory: boolean) {
+  if (process.platform === "darwin") {
+    // La ruta entra por una variable de entorno: nunca se arma AppleScript con ella.
+    await runProgram(
+      "osascript",
+      [
+        "-e",
+        'tell application "Finder" to delete (POSIX file (system attribute "MAYO_TARGET"))'
+      ],
+      { MAYO_TARGET: target }
+    )
+    return
+  }
+  if (!WINDOWS) {
+    await runProgram("gio", ["trash", "--", target])
+    return
+  }
   const method = isDirectory ? "DeleteDirectory" : "DeleteFile"
   await runScript(
     `Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::${method}($env:MAYO_TARGET, 'OnlyErrorDialogs', 'SendToRecycleBin')`,

@@ -7,7 +7,6 @@ import {
   isStepCount,
   streamText
 } from "ai"
-import { SITE } from "@/config/site"
 import type { AgentHost } from "../host"
 import { PROFILES, type ProfileId, maxStepsFor } from "../profiles/profiles"
 import { systemPrompt } from "../prompt/build"
@@ -19,6 +18,7 @@ import type { Checkpoint } from "../snapshot/checkpoints"
 import { ReadTracker } from "../tools/fs/read-tracker"
 import { activeToolNames, buildTools } from "../tools/registry"
 import { createTurnBudget } from "../tools/truncate"
+import { cachedInstructions, usesPromptCache, withCacheMarks } from "./cache"
 import {
   compactAt,
   estimateTokens,
@@ -37,8 +37,9 @@ import { openStore } from "./store"
  *   1. entrega lo que la persona escribió o dijo mientras trabajaba (encaminar)
  *   2. poda salidas viejas si el contexto se llena
  *   3. agrega recordatorios (modo plan, presupuesto, ciclos, rechazos)
- *   4. en el último paso apaga las herramientas y pide cerrar
- *   5. cambia las herramientas si cambió el perfil (plan → código)
+ *   4. mueve las marcas del caché del prompt (Claude)
+ *   5. en el último paso apaga las herramientas y pide cerrar
+ *   6. cambia las herramientas si cambió el perfil (plan → código)
  *
  * y `stopWhen` detiene el turno si una guarda lo pide. Las aprobaciones
  * siguen siendo las del AI SDK: la respuesta se pausa y vuelve con el sí/no.
@@ -46,6 +47,7 @@ import { openStore } from "./store"
 
 /** Las tareas de los trackers de lectura sobreviven entre turnos (en memoria). */
 const trackers = new Map<string, ReadTracker>()
+const MAX_TRACKERS = 200
 
 export interface RunAgentInput {
   host: AgentHost
@@ -75,7 +77,7 @@ export interface RunAgentInput {
 export async function runAgent(input: RunAgentInput) {
   const { host } = input
   const store = openStore(host.dataDir)
-  const maxSteps = maxStepsFor(host.surface)
+  const maxSteps = maxStepsFor(host.surface, false, host.maxSteps)
   const runtime: AgentRuntime = {
     host,
     store,
@@ -121,7 +123,7 @@ export async function runAgent(input: RunAgentInput) {
         detail: info.message
       })
     ),
-    instructions: system,
+    instructions: cachedInstructions(system, host.modelId),
     messages,
     ...(!input.noTools && { tools, activeTools: firstActive }),
     maxRetries: 0,
@@ -138,7 +140,8 @@ export async function runAgent(input: RunAgentInput) {
         steps,
         messages,
         maxSteps,
-        usable
+        usable,
+        cache: usesPromptCache(host.modelId)
       }),
     repairToolCall,
     providerOptions: input.providerOptions,
@@ -160,13 +163,15 @@ function prepareStep(
     steps,
     messages,
     maxSteps,
-    usable
+    usable,
+    cache
   }: {
     stepNumber: number
     steps: StepResult<ToolSet>[]
     messages: ModelMessage[]
     maxSteps: number
     usable: number
+    cache: boolean
   }
 ) {
   // Los recordatorios del paso anterior no se acumulan.
@@ -204,7 +209,13 @@ function prepareStep(
     changed = true
   }
 
-  // 4 y 5. Las herramientas de este paso (ninguna en el último).
+  // 4. Caché de Claude: la marca avanza con la historia (ver cache.ts).
+  if (cache) {
+    next = withCacheMarks(next, isReminder)
+    changed = true
+  }
+
+  // 5 y 6. Las herramientas de este paso (ninguna en el último).
   const activeTools = toolsOff ? [] : activeToolNames(tools, runtime)
   return {
     ...(!noTools && { activeTools }),
@@ -252,7 +263,7 @@ function trackerFor(threadId: string) {
     tracker = new ReadTracker()
     trackers.set(threadId, tracker)
     // Sin crecer para siempre: se queda con las últimas conversaciones.
-    if (trackers.size > SITE.ai.agent.maxSteps.work * 5) {
+    if (trackers.size > MAX_TRACKERS) {
       const oldest = trackers.keys().next().value
       if (oldest) trackers.delete(oldest)
     }

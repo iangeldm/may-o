@@ -1,11 +1,19 @@
 // Lista inspirada en hermes-agent (MIT, © 2025 Nous Research): tools/approval_detection.py
-
 /*
  * Lo que el agente nunca hace, ni en modo Auto ni con "Sí, siempre": no se
  * pregunta, se niega. Formatear discos, borrar la raíz o Windows, apagar
  * Defender, mandar variables de entorno a internet, tocar ~/.ssh o los datos
  * de May-O.
  */
+import { encodedPayloads } from "./command-split"
+
+/** <userData> en un comando: %APPDATA%\May-O, ~/Library/Application Support/May-O, ~/.config/May-O. */
+const MAYO_DATA_IN_COMMAND =
+  /(appdata[\\/]+roaming|\$env:appdata|\$\{env:appdata\}|%appdata%|application\\?\s+support|\.config)[\\/]+["']?may-o(-desktop)?(["'\\/\s]|$)/i
+
+/** Lo mismo en una ruta ya resuelta (con `\`, en minúsculas). */
+const MAYO_DATA_PATH =
+  /\\(appdata\\roaming|library\\application support|\.config)\\may-o(-desktop)?(\\|$)/
 
 const HARDLINE: [RegExp, string][] = [
   [
@@ -40,18 +48,43 @@ const HARDLINE: [RegExp, string][] = [
   ],
   [/authorized_keys/i, "tocar las llaves SSH autorizadas"],
   [
-    /may-o-desktop[\\/](\.env|desktop\.json|work[\\/][^\\/]+[\\/]mayo\.db)/i,
-    "cambiar los datos de May-O"
+    /may-o(-desktop)?[\\/](\.env|desktop\.json|work[\\/][^\\/]+[\\/]mayo\.db)/i,
+    "tocar los datos de May-O"
   ],
+  /*
+   * La carpeta de datos de May-O (Electron `userData`): instalada se llama
+   * «May-O» (productName) y en desarrollo «may-o-desktop». Ahí están la
+   * sesión (Cookies), los ajustes y las conversaciones: ni leer ni escribir.
+   */
+  [MAYO_DATA_IN_COMMAND, "tocar los datos de May-O"],
   [/:\(\)\s*\{\s*:\|:&\s*\};:/, "bomba de procesos"]
 ]
 
 /** `null` si se puede; si no, el motivo en palabras de persona. */
 export function hardlineReason(command: string): string | null {
-  for (const [pattern, reason] of HARDLINE) {
-    if (pattern.test(command)) return reason
+  // Lo que va en base64 (`-EncodedCommand`) también se revisa.
+  for (const text of [command, ...encodedPayloads(command)]) {
+    for (const [pattern, reason] of HARDLINE) {
+      if (pattern.test(text)) return reason
+    }
   }
   return null
+}
+
+/*
+ * Rutas que nunca se leen: los datos de May-O (sesión, ajustes, la base de
+ * datos), salvo las salidas largas que el propio agente guardó para releer.
+ */
+export function isHardlineReadPath(target: string): boolean {
+  const normalized = target.replaceAll("/", "\\").toLowerCase()
+  return MAYO_DATA_PATH.test(normalized) && !isAgentSpill(normalized)
+}
+
+/** <userData>\work\<persona>\spill\…: lo escribe truncate.ts para que el modelo lo relea. */
+export function isAgentSpill(target: string): boolean {
+  return /\\may-o(-desktop)?\\work\\[^\\]+\\spill\\[^\\]+$/.test(
+    target.replaceAll("/", "\\").toLowerCase()
+  )
 }
 
 /** Rutas donde nunca se escribe (aunque estén dentro de la carpeta). */
@@ -59,7 +92,8 @@ export function isHardlinePath(target: string): boolean {
   const normalized = target.replaceAll("/", "\\").toLowerCase()
   return (
     /\\\.ssh(\\|$)/.test(normalized) ||
-    /\\may-o-desktop\\(desktop\.json|\.env)$/.test(normalized) ||
-    /\\may-o-desktop\\work\\[^\\]+\\mayo\.db/.test(normalized)
+    MAYO_DATA_PATH.test(normalized) ||
+    /\\may-o(-desktop)?\\(desktop\.json|\.env)$/.test(normalized) ||
+    /\\may-o(-desktop)?\\work\\[^\\]+\\mayo\.db/.test(normalized)
   )
 }

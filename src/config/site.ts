@@ -201,8 +201,6 @@ export const SITE = {
     mcpToolTimeoutMs: 30_000,
     /** Texto máximo que devuelve la herramienta "leer página". */
     readUrlChars: 20_000,
-    /** Pasos máximos en modo Work (el agente encadena muchas acciones). */
-    maxWorkSteps: 40,
     /** El agente del PC (src/features/work). */
     work: {
       /** Lo que puede tardar un comando (la IA puede pedir hasta `shellMaxMs`). */
@@ -234,8 +232,10 @@ export const SITE = {
     },
     /** El motor del agente (src/agent): topes y tiempos en un solo lugar. */
     agent: {
-      /** Pasos por turno según quién lo usa. */
-      maxSteps: { work: 40, voice: 15, task: 20, job: 30 },
+      /** Pasos por turno según quién lo usa (las guardas cortan antes un bucle o un ciclo). */
+      maxSteps: { work: 200, voice: 15, task: 60, job: 80 },
+      /** Lo que la persona puede elegir en Configuración → Agente (pasos por turno de Work). */
+      maxStepsRange: { min: 10, max: 1000 },
       /** Una salida más grande se guarda en disco y el modelo ve una vista. */
       truncate: { maxLines: 2000, maxBytes: 50_000, turnChars: 200_000 },
       compaction: {

@@ -1,5 +1,7 @@
 import { type WorkAction, needsApproval } from "./approval"
-import { hardlineReason, isHardlinePath } from "./hardline"
+import { isCompoundCommand } from "./command-policy"
+import { splitCommand } from "./command-split"
+import { hardlineReason, isHardlinePath, isHardlineReadPath } from "./hardline"
 import { type PermissionRule, type RuleAction, evaluate } from "./rules"
 
 /*
@@ -9,9 +11,12 @@ import { type PermissionRule, type RuleAction, evaluate } from "./rules"
  *   2. Tabla base (approval.ts) → pregunta o no.
  *   3. Reglas por patrón (persona, proyecto, sesión, "Sí, siempre"): la última
  *      que coincide manda, pero nunca quitan la pregunta a lo peligroso ni a
- *      borrar (eso solo lo puede volver "deny").
+ *      borrar (eso solo lo puede volver "deny"). En un comando encadenado,
+ *      cada parte tiene que estar permitida: `git commit *` no aprueba
+ *      `git commit -m x; node otro.js`.
  *   4. Turno contaminado (entró contenido de afuera): escribir o ejecutar que
- *      iba solo ahora pregunta.
+ *      iba solo ahora pregunta, y también un comando "de solo lectura" con
+ *      bloques o subcomandos (por si el clasificador se equivoca).
  *   5. Sin nadie presente (trabajos programados): lo que preguntaría se niega.
  */
 
@@ -45,7 +50,10 @@ export function decide(
   })
     ? "ask"
     : "allow"
-  const ruled = evaluate(tool, subject, context.rules)
+  const ruled =
+    action.kind === "command"
+      ? evaluateCommand(tool, subject, context.rules)
+      : evaluate(tool, subject, context.rules)
   let result: RuleAction = base
   if (ruled === "deny") {
     return {
@@ -55,7 +63,11 @@ export function decide(
   }
   if (ruled && !isProtected(action)) result = ruled
 
-  if (result === "allow" && context.tainted() && changesThings(action)) {
+  if (
+    result === "allow" &&
+    context.tainted() &&
+    changesThings(action, subject)
+  ) {
     result = "ask"
   }
   if (result === "ask" && !context.interactive) {
@@ -68,6 +80,26 @@ export function decide(
   return { action: result }
 }
 
+/**
+ * Las reglas de un comando, parte por parte: una que niega niega todo; para
+ * permitir, todas las partes tienen que estar permitidas.
+ */
+function evaluateCommand(
+  tool: string,
+  command: string,
+  rules: PermissionRule[]
+): RuleAction | null {
+  const whole = evaluate(tool, command, rules)
+  const parts = splitCommand(command)
+  if (parts.length <= 1) return whole
+  const each = parts.map((part) => evaluate(tool, part, rules))
+  if (whole === "deny" || each.includes("deny")) return "deny"
+  if (each.every((item) => item === "allow")) return "allow"
+  if (whole === "ask" || each.includes("ask")) return "ask"
+  // `*` coincide con todo el comando: vale si ninguna parte dice otra cosa.
+  return whole === "allow" ? null : whole
+}
+
 /** Lo que las reglas no pueden dejar pasar sin preguntar. */
 function isProtected(action: WorkAction) {
   return (
@@ -77,17 +109,23 @@ function isProtected(action: WorkAction) {
   )
 }
 
-function changesThings(action: WorkAction) {
-  return (
-    action.kind === "write" ||
-    action.kind === "create" ||
-    (action.kind === "command" && action.risk !== "readOnly")
-  )
+function changesThings(action: WorkAction, subject: string) {
+  if (action.kind === "command") {
+    return action.risk !== "readOnly" || isCompoundCommand(subject)
+  }
+  return action.kind === "write" || action.kind === "create"
 }
 
 function hardlineFor(action: WorkAction, subject: string) {
   if (action.kind === "command") return hardlineReason(subject)
-  if (action.kind === "write" || action.kind === "create") {
+  if (action.kind === "read" && isHardlineReadPath(action.target.path)) {
+    return "leer los datos de May-O (tu sesión y tus ajustes)"
+  }
+  if (
+    action.kind === "write" ||
+    action.kind === "create" ||
+    action.kind === "delete"
+  ) {
     const targets = action.kind === "write" ? action.targets : [action.target]
     if (targets.some((target) => isHardlinePath(target.path))) {
       return "cambiar llaves SSH o los datos de May-O"

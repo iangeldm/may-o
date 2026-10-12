@@ -7,6 +7,7 @@ const context: PathContext = {
   workspace: "C:\\Users\\ana\\Proyectos\\web",
   home: "C:\\Users\\ana",
   systemRoot: "C:\\Windows",
+  platform: "windows",
   known: {
     escritorio: "C:\\Users\\ana\\Desktop",
     descargas: "C:\\Users\\ana\\Downloads"
@@ -78,7 +79,7 @@ describe("classifyCommand", () => {
       "npm ls",
       "Get-Content package.json"
     ]) {
-      expect(classifyCommand(command), command).toBe("readOnly")
+      expect(classifyCommand(command, "powershell"), command).toBe("readOnly")
     }
   })
 
@@ -92,7 +93,7 @@ describe("classifyCommand", () => {
       "mkdir nueva",
       "git branch -D vieja"
     ]) {
-      expect(classifyCommand(command), command).toBe("normal")
+      expect(classifyCommand(command, "powershell"), command).toBe("normal")
     }
   })
 
@@ -112,7 +113,7 @@ describe("classifyCommand", () => {
       "Set-ExecutionPolicy Unrestricted",
       "Start-Process powershell -Verb RunAs"
     ]) {
-      expect(classifyCommand(command), command).toBe("dangerous")
+      expect(classifyCommand(command, "powershell"), command).toBe("dangerous")
     }
   })
 })
@@ -192,5 +193,57 @@ describe("crear en las carpetas de la persona", () => {
     expect(needsApproval({ kind: "create", target: home }, manual)).toBe(true)
     const secret = resolvePath("Escritorio/.env", context)
     expect(needsApproval({ kind: "create", target: secret }, manual)).toBe(true)
+  })
+})
+
+describe("enlaces y junctions", () => {
+  // `mklink /J salida C:\Users\ana`: dentro de la carpeta, pero apunta afuera.
+  const links: Record<string, string> = {
+    "c:\\users\\ana\\proyectos\\web\\salida": "C:\\Users\\ana",
+    "c:\\users\\ana\\proyectos\\web\\sistema": "C:\\Windows\\System32"
+  }
+  const linked: PathContext = {
+    ...context,
+    realpath: (target) => {
+      const lower = target.toLowerCase()
+      if (links[lower]) return links[lower]
+      // Lo que está debajo de un enlace aún no existe: se sube hasta él.
+      if (/\\(salida|sistema)\\/.test(lower)) throw new Error("ENOENT")
+      return target
+    }
+  }
+
+  it("se clasifica la ruta real", () => {
+    expect(resolvePath("salida\\.bashrc", linked).inside).toBe(false)
+    expect(resolvePath("sistema\\drivers", linked).blocked).toBe(true)
+    expect(resolvePath("src\\app.ts", linked).inside).toBe(true)
+  })
+})
+
+describe("macOS y Linux", () => {
+  const posix: PathContext = {
+    workspace: "/Users/ana/web",
+    home: "/Users/ana",
+    platform: "posix",
+    realpath: (target) => target,
+    known: { escritorio: "/Users/ana/Desktop" }
+  }
+
+  it("resuelve, bloquea el sistema y marca secretos", () => {
+    expect(resolvePath("src/app.ts", posix).path).toBe(
+      "/Users/ana/web/src/app.ts"
+    )
+    expect(resolvePath("src/app.ts", posix).inside).toBe(true)
+    expect(resolvePath("~/notas.md", posix).inside).toBe(false)
+    for (const blocked of ["/", "/etc/hosts", "/usr/bin", "/System/Library"]) {
+      expect(resolvePath(blocked, posix).blocked, blocked).toBe(true)
+    }
+    expect(resolvePath("/Users/ana/Library/Mail", posix).blocked).toBe(false)
+    expect(resolvePath("~/.ssh/id_ed25519", posix).sensitive).toBe(true)
+    expect(
+      resolvePath("~/Library/Application Support/May-O/Cookies", posix)
+        .sensitive
+    ).toBe(true)
+    expect(resolvePath("Escritorio/x.txt", posix).userFolder).toBe(true)
   })
 })

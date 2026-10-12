@@ -6,6 +6,7 @@ export { isWorkTool } from "./libs/work-names"
 export { createCheckpoint } from "@/agent/snapshot/checkpoints"
 export { voiceHistory } from "./libs/voice-history"
 export { workUser } from "./libs/work-user"
+export { readWorkRequest, type WorkRequest } from "./libs/work-request"
 export { readActivity } from "./libs/activity"
 export {
   appendVoiceTurn,

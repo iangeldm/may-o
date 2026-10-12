@@ -35,6 +35,8 @@ const DEFAULTS: DesktopSettings = {
   workPermission: "manual",
   vocabulary: "",
   auxModel: "",
+  subagentModel: "",
+  maxSteps: 200,
   smartReview: false,
   jobs: true
 }
@@ -64,6 +66,8 @@ const PAGE_KEYS = [
   "workPermission",
   "vocabulary",
   "auxModel",
+  "subagentModel",
+  "maxSteps",
   "smartReview",
   "jobs"
 ] as const
@@ -118,11 +122,16 @@ function isValid(key: (typeof PAGE_KEYS)[number], value: unknown) {
       return typeof value === "string" && value.length <= 2000
     case "assistantModel":
     case "auxModel":
+    case "subagentModel":
       return typeof value === "string" && value.length <= 300
     case "hudPosition":
       return value === "bottom" || value === "top"
     case "workPermission":
       return value === "manual" || value === "auto"
+    case "maxSteps":
+      return (
+        Number.isInteger(value) && Number(value) >= 10 && Number(value) <= 1000
+      )
     case "listenSeconds":
       return (
         Number.isInteger(value) && Number(value) >= 3 && Number(value) <= 20

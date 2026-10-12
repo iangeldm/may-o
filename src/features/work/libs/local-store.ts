@@ -79,6 +79,8 @@ export async function defaultWorkPermission(): Promise<PermissionMode> {
 export function readDesktopSettings(): Promise<{
   workPermission?: unknown
   auxModel?: string
+  subagentModel?: string
+  maxSteps?: number
   smartReview?: boolean
   jobs?: boolean
   assistantWorkspace?: string

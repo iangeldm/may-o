@@ -7,6 +7,26 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Security
+
+- **Clasificador de comandos del agente reescrito:** ya no pasan como «solo lectura» los borrados escondidos en bloques (`gci | % { Remove-Item $_ }`, `% Delete`, `$_.Delete()`, `(Remove-Item x)`), `find -exec / -delete`, `xargs`, `env`, `git diff --output`, `git branch nueva` o `git remote add`. `powershell -EncodedCommand`, `& $cmd`, `[ScriptBlock]::Create` y alias hacia comandos peligrosos son peligrosos (preguntan también en Auto), y la lista de lo que nunca se hace lee el base64. Una comilla tras `"C:\temp\"` ya no esconde el comando siguiente. `ping` y `nslookup` dejaron de ser de solo lectura (podían sacar datos por DNS).
+- **Los datos de May-O protegidos donde de verdad están:** `%APPDATA%\May-O` (instalada) además de `may-o-desktop` (desarrollo), y en macOS/Linux; ni leer (la sesión vive ahí) ni escribir, también desde la terminal.
+- **Rutas reales:** un enlace o junction dentro de la carpeta que apunta afuera cuenta como afuera.
+- **«Sí, siempre» por partes:** `git commit *` ya no aprueba `git commit -m x; node otro.js`. Tras contenido de afuera, un comando con bloques o subcomandos pregunta.
+- La terminal del agente apaga `core.fsmonitor` de repos ajenos y nunca se queda esperando una contraseña o un editor.
+
+### Changed
+
+- **Turnos largos:** hasta 200 pasos por respuesta en Work (antes 40), configurable en Configuración → Asistente → «Pasos por turno»; subagentes 60 y trabajos programados 80. Al llegar al límite, May-O resume y basta con escribir «sigue».
+- **Menos gasto con Claude:** caché del prompt (system prompt, herramientas e historia) en cada paso del agente y de los subagentes, por Anthropic directo o por OpenRouter: lo repetido se cobra a 0,1×. El costo mostrado ya cuenta el caché.
+- **«Modelo de subagentes»** (Configuración → Asistente): explorar e investigar con uno rápido y barato mientras el principal razona con el mejor.
+- **Work en macOS y Linux:** la terminal usa tu zsh o bash (con tu PATH), la Papelera es la del Finder o `gio trash`, procesos y sistema sin PowerShell, y las rutas del sistema (`/etc`, `/System`…) bloqueadas.
+
+### Fixed
+
+- Razonamiento con Claude 4.6 en adelante (Opus 5.5, Sonnet 5.5, Opus 4.8…): pensamiento adaptativo con `effort` en vez de un presupuesto que esos modelos rechazan con 400.
+- `/api/work` valida el cuerpo: un JSON roto responde 400 en vez de 500.
+
 ### Added
 
 - **Un solo motor de agente para Work y «Mayo» (`src/agent`):** el bucle propio sobre el AI SDK (`prepareStep`) con guardas (repetir la misma llamada pregunta, ciclos, resultados repetidos, presupuesto de pasos con aviso y un último paso sin herramientas, tres rechazos detienen el turno), reintentos con `retry-after` y aviso «reintentando en N s…», y reparación de llamadas mal hechas.

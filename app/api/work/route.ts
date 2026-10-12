@@ -21,7 +21,7 @@ import {
   toDataPart
 } from "@/agent"
 import { SITE } from "@/config/site"
-import type { ChatMessage, PermissionMode, TurnTrigger } from "@/features/chat"
+import type { ChatMessage } from "@/features/chat"
 import { answerFacts, buildTitle, hasContent } from "@/features/chat/server"
 import { VOICE_THREAD_ID } from "@/features/work"
 import {
@@ -32,6 +32,7 @@ import {
   isValidId,
   localWorkAvailable,
   readMessages,
+  readWorkRequest,
   removeLastAnswer,
   rewindMessages,
   saveMessage,
@@ -39,7 +40,6 @@ import {
   userDir,
   workStore
 } from "@/features/work/server"
-import { type Effort } from "@/libs/ai/efforts"
 import { withoutPendingTools } from "@/libs/ai/messages"
 import { toFriendlyError } from "@/libs/ai/server/friendly-error"
 import {
@@ -54,29 +54,10 @@ import { getProfile } from "@/libs/profile"
  * Las conversaciones de Work y la de la voz («Mayo · voz»), con el motor del
  * agente (src/agent): bucle con guardas, compactación, perfiles, memoria y
  * permisos. Todo se guarda en este equipo (SQLite), nunca en la base de datos.
- * Solo existe en el escritorio. Hasta 10 min por respuesta.
+ * Solo existe en el escritorio. Un turno largo (cientos de pasos) puede tardar:
+ * hasta una hora por respuesta.
  */
-export const maxDuration = 600
-
-interface WorkRequest {
-  id: string
-  message: ChatMessage
-  trigger: TurnTrigger
-  model: string
-  effort?: Effort
-  /** Viene del asistente de voz: respuesta corta y en texto plano. */
-  voice?: boolean
-  /** Viene del escritorio (asistente o «Mayo · voz»): instrucciones de voz del PC. */
-  desktop?: boolean
-  /** Solo al crear la conversación: su proyecto (obligatorio fuera de la voz). */
-  projectId?: string
-  /** La carpeta del asistente de voz (en Work manda la del proyecto). */
-  workspace?: string | null
-  skillId?: string
-  tools?: boolean
-  permissionMode?: PermissionMode
-  edit?: boolean
-}
+export const maxDuration = 3600
 
 export async function POST(request: Request) {
   // 1. Quién pide y qué pide.
@@ -88,7 +69,9 @@ export async function POST(request: Request) {
     return new Response("Work solo existe en May-O Desktop.", { status: 404 })
   }
 
-  const body: WorkRequest = await request.json()
+  const parsed = await readWorkRequest(request)
+  if ("error" in parsed) return new Response(parsed.error, { status: 400 })
+  const { body } = parsed
   const { id, message, trigger, model, effort, voice, desktop, edit } = body
   if (!isValidId(id) || !message) {
     return new Response("Conversación no válida.", { status: 400 })
@@ -281,7 +264,9 @@ export async function POST(request: Request) {
           turnId
         ),
         accountSkills,
-        providerOptions: effort ? reasoningOptions(source, effort) : undefined,
+        providerOptions: effort
+          ? reasoningOptions(source, effort, key.modelId)
+          : undefined,
         abortSignal: request.signal,
         onChunk: ({ chunk }) => {
           const writes =

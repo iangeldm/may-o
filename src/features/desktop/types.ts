@@ -60,6 +60,10 @@ export interface DesktopSettings {
    * perfil y el revisor de comandos ("" = el de la conversación).
    */
   auxModel: string
+  /** El de los subagentes (explorar, investigar, organizar; "" = el de la conversación). */
+  subagentModel: string
+  /** Pasos por turno de Work (las guardas cortan antes un bucle). */
+  maxSteps: number
   /** En modo Auto, un modelo barato revisa cada comando antes de correrlo. */
   smartReview: boolean
   /** Los trabajos programados corren (con May-O abierta o en la bandeja). */

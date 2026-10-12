@@ -7,27 +7,40 @@ import {
 import { SITE } from "@/config/site"
 
 /*
- * La terminal del agente: PowerShell (pwsh 7 si está instalado, si no
- * Windows PowerShell). Salida en UTF-8, recortada para el modelo, y el árbol
- * de procesos se mata al pasar el tiempo. Los procesos largos (un servidor de
- * desarrollo) van aparte: se arrancan, se leen y se paran por id.
+ * La terminal del agente. En Windows, PowerShell (pwsh 7 si está instalado,
+ * si no Windows PowerShell); en macOS y Linux, la consola de la persona (zsh
+ * o bash) como login, para que vea el mismo PATH (Homebrew, nvm…). Salida en
+ * UTF-8, recortada para el modelo, y el árbol de procesos se mata al pasar el
+ * tiempo. Los procesos largos (un servidor de desarrollo) van aparte: se
+ * arrancan, se leen y se paran por id.
  */
 
 const LIMITS = SITE.ai.work
+const WINDOWS = process.platform === "win32"
 const UTF8 =
   "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;$OutputEncoding=[System.Text.Encoding]::UTF8;$ProgressPreference='SilentlyContinue';"
 
 let shell: string | null = null
 
-/** pwsh si está; si no, powershell.exe (viene con Windows). */
-function powershell() {
+/** pwsh si está; si no, powershell.exe (viene con Windows). En POSIX, $SHELL si es zsh o bash. */
+function program() {
   if (shell) return shell
-  const found = spawnSync("where.exe", ["pwsh"], { windowsHide: true })
-  shell = found.status === 0 ? "pwsh" : "powershell.exe"
+  if (WINDOWS) {
+    const found = spawnSync("where.exe", ["pwsh"], { windowsHide: true })
+    shell = found.status === 0 ? "pwsh" : "powershell.exe"
+  } else {
+    const own = process.env.SHELL ?? ""
+    shell = /\/(zsh|bash)$/.test(own)
+      ? own
+      : process.platform === "darwin"
+        ? "/bin/zsh"
+        : "/bin/bash"
+  }
   return shell
 }
 
 function args(command: string) {
+  if (!WINDOWS) return ["-lc", command]
   return [
     "-NoProfile",
     "-NonInteractive",
@@ -36,6 +49,12 @@ function args(command: string) {
     "-Command",
     UTF8 + command
   ]
+}
+
+/** El nombre de la consola para el prompt del modelo. */
+export function shellName(): string {
+  const name = program().split(/[\\/]/).pop() ?? ""
+  return WINDOWS ? `PowerShell (${name.replace(/\.exe$/, "")})` : name
 }
 
 interface CommandResult {
@@ -58,9 +77,10 @@ export function runCommand(
   return new Promise((resolve) => {
     let output = ""
     let timedOut = false
-    const child = spawn(/*turbopackIgnore: true*/ powershell(), args(command), {
+    const child = spawn(/*turbopackIgnore: true*/ program(), args(command), {
       cwd,
       windowsHide: true,
+      detached: !WINDOWS,
       env: { ...cleanEnv(), FORCE_COLOR: "0", NO_COLOR: "1" }
     })
     const add = (chunk: Buffer) => {
@@ -105,9 +125,13 @@ export function runCommand(
 /** Corre un script y devuelve su salida (para sys_info y la Papelera). */
 export function runScript(script: string, env: Record<string, string> = {}) {
   return new Promise<string>((resolve, reject) => {
+    if (!WINDOWS) {
+      reject(new Error("Los scripts de PowerShell solo corren en Windows."))
+      return
+    }
     execFile(
       /*turbopackIgnore: true*/
-      powershell(),
+      program(),
       args(script),
       {
         windowsHide: true,
@@ -147,9 +171,10 @@ export function startBackground(command: string, cwd: string) {
     )
   }
   const id = `bg${nextId++}`
-  const child = spawn(/*turbopackIgnore: true*/ powershell(), args(command), {
+  const child = spawn(/*turbopackIgnore: true*/ program(), args(command), {
     cwd,
     windowsHide: true,
+    detached: !WINDOWS,
     env: { ...cleanEnv(), FORCE_COLOR: "0", NO_COLOR: "1" }
   })
   const entry: Background = {
@@ -223,8 +248,40 @@ process.once("exit", () => {
 
 function killTree(child: ChildProcess) {
   if (!child.pid) return
+  if (!WINDOWS) {
+    // `detached` le dio su propio grupo: se mata el grupo entero (npm → node → …).
+    try {
+      process.kill(-child.pid, "SIGKILL")
+    } catch {
+      child.kill("SIGKILL")
+    }
+    return
+  }
   spawn("taskkill", ["/T", "/F", "/PID", String(child.pid)], {
     windowsHide: true
+  })
+}
+
+/** Corre un programa sin consola (macOS/Linux: ps, osascript, gio) y devuelve su salida. */
+export function runProgram(
+  file: string,
+  argv: string[],
+  env: Record<string, string> = {}
+) {
+  return new Promise<string>((resolve, reject) => {
+    execFile(
+      /*turbopackIgnore: true*/ file,
+      argv,
+      {
+        timeout: 30_000,
+        maxBuffer: 10_000_000,
+        env: { ...process.env, ...env }
+      },
+      (error, stdout, stderr) =>
+        error
+          ? reject(new Error(stderr.trim() || error.message))
+          : resolve(stdout)
+    )
   })
 }
 
@@ -250,11 +307,24 @@ const KEEP_ENV = new Set(["PATH", "PATHEXT", "SSH_AUTH_SOCK"])
 
 /** Las variables de entorno del proceso, sin claves ni tokens. */
 export function cleanEnv(): NodeJS.ProcessEnv {
-  return Object.fromEntries(
+  const env = Object.fromEntries(
     Object.entries(process.env).filter(
       (entry): entry is [string, string] =>
         typeof entry[1] === "string" &&
-        (KEEP_ENV.has(entry[0].toUpperCase()) || !SECRET_ENV.test(entry[0]))
+        (KEEP_ENV.has(entry[0].toUpperCase()) || !SECRET_ENV.test(entry[0])) &&
+        !/^GIT_CONFIG_/i.test(entry[0])
     )
   ) as NodeJS.ProcessEnv
+  /*
+   * `core.fsmonitor` de un .git/config ajeno corre un programa con cada
+   * `git status` (que pasa como solo lectura). Lo apagamos para el agente;
+   * el resto de la configuración de la persona sigue igual.
+   */
+  env.GIT_CONFIG_COUNT = "1"
+  env.GIT_CONFIG_KEY_0 = "core.fsmonitor"
+  env.GIT_CONFIG_VALUE_0 = "false"
+  // Ningún comando se queda esperando una contraseña o un editor.
+  env.GIT_TERMINAL_PROMPT = "0"
+  env.GIT_EDITOR = env.GIT_EDITOR ?? "true"
+  return env
 }

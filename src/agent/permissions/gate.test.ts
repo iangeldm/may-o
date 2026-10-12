@@ -11,7 +11,8 @@ import { evaluate, isHidden, rulesFromConfig, wildcard } from "./rules"
 const paths: PathContext = {
   workspace: "C:\\Users\\ana\\web",
   home: "C:\\Users\\ana",
-  systemRoot: "C:\\Windows"
+  systemRoot: "C:\\Windows",
+  platform: "windows"
 }
 const at = (raw: string) => resolvePath(raw, paths)
 const gate = (overrides: Partial<GateContext> = {}): GateContext => ({
@@ -24,26 +25,30 @@ const gate = (overrides: Partial<GateContext> = {}): GateContext => ({
 const command = (text: string) =>
   ({
     kind: "command",
-    risk: classifyCommand(text),
+    risk: classifyCommand(text, "powershell"),
     cwd: at(".")
   }) as const
 
 describe("splitCommand", () => {
   it("parte por ; && || | sin partir dentro de comillas", () => {
-    expect(splitCommand('git status && echo "a; b" | sort')).toEqual([
-      "git status",
-      'echo "a; b"',
-      "sort"
-    ])
-    expect(splitCommand("echo $(rm -rf x; ls)")).toEqual([
+    expect(
+      splitCommand('git status && echo "a; b" | sort', "powershell")
+    ).toEqual(["git status", 'echo "a; b"', "sort"])
+    expect(splitCommand("echo $(rm -rf x; ls)", "powershell")).toEqual([
       "echo $(rm -rf x; ls)"
     ])
   })
 
   it("un comando peligroso escondido en $( ) o tras && cuenta", () => {
-    expect(classifyCommand("git status && Remove-Item x")).toBe("dangerous")
-    expect(classifyCommand('echo "Remove-Item x"')).toBe("readOnly")
-    expect(classifyCommand("echo $(Remove-Item x)")).toBe("dangerous")
+    expect(classifyCommand("git status && Remove-Item x", "powershell")).toBe(
+      "dangerous"
+    )
+    expect(classifyCommand('echo "Remove-Item x"', "powershell")).toBe(
+      "readOnly"
+    )
+    expect(classifyCommand("echo $(Remove-Item x)", "powershell")).toBe(
+      "dangerous"
+    )
   })
 
   it("guarda el prefijo del comando para «Sí, siempre»", () => {

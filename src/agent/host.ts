@@ -29,6 +29,10 @@ export interface AgentHost {
   contextWindow?: number
   /** El modelo barato (compactar, repasar, elegir perfil, revisor). */
   auxModel: () => LanguageModelV4
+  /** El de los subagentes (explorar, investigar…); sin él, el de la conversación. */
+  subagentModel?: { model: LanguageModelV4; id: string }
+  /** Pasos máximos por turno (Configuración → Agente); sin él, `SITE.ai.agent.maxSteps`. */
+  maxSteps?: number
   /** Herramientas de esta cara (pc_*, browser_*, web, MCP, artifact). */
   extraTools: ToolSet
   /** Herramientas del motor que esta cara esconde (en voz, las de programar). */

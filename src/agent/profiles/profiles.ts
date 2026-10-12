@@ -139,14 +139,18 @@ export function isMainProfile(value: unknown): value is MainProfileId {
   )
 }
 
-/** Pasos máximos según quién usa el motor. */
+/** Pasos máximos según quién usa el motor (`chosen`: lo elegido en Configuración, solo Work). */
 export function maxStepsFor(
   surface: "work" | "voice" | "tui" | "headless" | "server",
-  subagent = false
+  subagent = false,
+  chosen?: number
 ) {
   const steps = SITE.ai.agent.maxSteps
   if (subagent) return steps.task
   if (surface === "voice") return steps.voice
   if (surface === "headless") return steps.job
-  return steps.work
+  const { min, max } = SITE.ai.agent.maxStepsRange
+  return chosen && Number.isFinite(chosen)
+    ? Math.min(Math.max(Math.round(chosen), min), max)
+    : steps.work
 }
