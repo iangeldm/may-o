@@ -155,7 +155,7 @@ Los formularios llegan como el formulario de la web (texto; checkbox marcado =
 | `GET/PATCH/DELETE /api/projects/:id` · `PATCH /api/projects/:id/memory`                                                         | getProject · updateProject · deleteProject · updateProjectMemory |
 | `GET /api/projects/:id/chats` · `/files` · `DELETE /api/projects/files/:fileId`                                                 | getProjectChats · getProjectFiles · deleteProjectFile            |
 | `GET/PUT /api/projects/:id/skills`                                                                                              | getProjectSkills · setProjectSkills (`{ skillIds }`)             |
-| `GET /api/skills` · `/api/skills/commands`                                                                                      | getSkills · getSkillCommands                                     |
+| `GET /api/skills` (con `fileCount`) · `/api/skills/commands`                                                                    | getSkills · getSkillCommands                                     |
 | `GET/POST /api/plugins` · `GET /api/plugins/review` · `GET /api/plugins/:slug`                                                  | getPlugins · savePlugin · getReviewQueue · getPlugin             |
 | `DELETE /api/plugins/:id` · `POST /api/plugins/:id/submit` · `/review`                                                          | deletePlugin · submitPlugin · reviewPlugin                       |
 | `POST/DELETE /api/plugins/:id/install`                                                                                          | installPlugin (`{ secrets }`) · uninstallPlugin                  |
@@ -212,7 +212,7 @@ callback), así que la ida y la vuelta deben pasar por el mismo navegador.
 | `POST /api/models/check`         | `{ model }` → `{ source, modelId, spendWarning }` o `{ error }`                                                  |
 | `POST /api/models/stream`        | `{ model, options }` (opciones de una llamada del AI SDK) → NDJSON con cada parte del stream (`libs/ai/wire.ts`) |
 | `POST /api/usage`                | `{ model, usage, cost }` de una respuesta                                                                        |
-| `GET /api/skills/chat?skillId=`  | `{ available, forced }` con instrucciones                                                                        |
+| `GET /api/skills/chat?skillId=`  | `{ available, forced }` con instrucciones y archivos de apoyo (`files: [{ path, content }]`)                     |
 | `GET /api/connections/tools`     | Las conexiones activas con sus herramientas, sin claves                                                          |
 | `POST /api/connections/:id/call` | `{ tool, input }` → el resultado (502 con el motivo si falla)                                                    |
 

@@ -278,7 +278,8 @@ async function installManifest(
       description: skill.description,
       instructions: skill.instructions,
       command: clash ? null : (skill.command ?? null),
-      plugin_id: pluginId
+      plugin_id: pluginId,
+      files: skill.files
     }
   })
 

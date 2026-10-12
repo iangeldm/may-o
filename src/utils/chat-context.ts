@@ -82,7 +82,7 @@ export async function buildChatContext(
   const all: ToolSet = {
     ...(voice ? {} : artifactTool()),
     ...webTools(),
-    ...skillTools(skills.available),
+    ...skillTools(skills.available, skills.forced),
     ...(projectId ? projectTools(auth, projectId, credentials, allowed) : {}),
     ...connectors
   }

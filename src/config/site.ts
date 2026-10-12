@@ -108,14 +108,17 @@ export const SITE = {
     skills: {
       nameLength: 40,
       descriptionLength: 200,
-      instructionsLength: 8000
+      instructionsLength: 8000,
+      /** Archivos de apoyo por skill (references/, templates/, examples/). */
+      maxFiles: 8,
+      fileLength: 12_000
     },
     connections: {
       perUser: 10,
       nameLength: 40
     },
     plugins: {
-      manifestChars: 40_000,
+      manifestChars: 200_000,
       nameLength: 40,
       slugLength: 40,
       descriptionLength: 300,

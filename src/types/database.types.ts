@@ -566,6 +566,7 @@ export type Database = {
           created_at: string
           description: string
           enabled: boolean
+          files: Json
           id: string
           instructions: string
           name: string
@@ -578,6 +579,7 @@ export type Database = {
           created_at?: string
           description?: string
           enabled?: boolean
+          files?: Json
           id?: string
           instructions: string
           name: string
@@ -590,6 +592,7 @@ export type Database = {
           created_at?: string
           description?: string
           enabled?: boolean
+          files?: Json
           id?: string
           instructions?: string
           name?: string

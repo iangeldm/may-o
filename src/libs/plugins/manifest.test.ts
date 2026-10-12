@@ -93,6 +93,42 @@ skills:
     )
   })
 
+  it("acepta archivos de apoyo y rechaza rutas malas o repetidas", () => {
+    const base = {
+      name: "Plugin",
+      slug: "plugin",
+      version: "1.0.0",
+      description: "Un plugin de prueba.",
+      category: "datos"
+    }
+    const skill = (files: { path: string; content: string }[]) =>
+      JSON.stringify({
+        ...base,
+        skills: [{ name: "Uno", instructions: "Instrucciones.", files }]
+      })
+    const ok = parseManifest(
+      skill([{ path: "references/guia.md", content: "Criterios." }])
+    )
+    expect("manifest" in ok && ok.manifest.skills[0].files).toEqual([
+      { path: "references/guia.md", content: "Criterios." }
+    ])
+    const outside = parseManifest(skill([{ path: "../x.md", content: "x" }]))
+    expect("errors" in outside && outside.errors.join()).toContain(
+      "skills[0].files[0].path"
+    )
+    const script = parseManifest(
+      skill([{ path: "scripts/run.sh", content: "x" }])
+    )
+    expect("errors" in script).toBe(true)
+    const twice = parseManifest(
+      skill([
+        { path: "templates/a.md", content: "a" },
+        { path: "templates/a.md", content: "b" }
+      ])
+    )
+    expect("errors" in twice && twice.errors.join()).toContain("misma ruta")
+  })
+
   it("avisa si el formato no se puede leer", () => {
     const result = parseManifest("{ roto")
     expect("errors" in result && result.errors[0]).toContain("formato")

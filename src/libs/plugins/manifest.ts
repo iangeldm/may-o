@@ -2,6 +2,7 @@ import { parse as parseYaml } from "yaml"
 import { z } from "zod"
 import { SITE } from "@/config/site"
 import { HEADER_NAME } from "@/libs/mcp/types"
+import { SKILL_FILE_PATTERN } from "@/libs/skills/skill-lint"
 import { CATEGORIES, ICON_NAMES } from "./catalog"
 
 /*
@@ -21,6 +22,18 @@ const SKILL = SITE.limits.skills
 const PLUGIN = SITE.limits.plugins
 const SLUG = new RegExp(`^[a-z0-9-]{3,${PLUGIN.slugLength}}$`)
 
+// Un archivo de apoyo: guía, plantilla o ejemplo que la IA lee cuando lo necesita.
+const skillFileSchema = z.object({
+  path: z
+    .string()
+    .trim()
+    .regex(
+      SKILL_FILE_PATTERN,
+      "usa references/, templates/ o examples/, minúsculas y .md, .txt, .csv, .json o .yaml"
+    ),
+  content: z.string().trim().min(1).max(SKILL.fileLength)
+})
+
 const skillSchema = z.object({
   name: z.string().trim().min(2).max(SKILL.nameLength),
   description: z.string().trim().max(SKILL.descriptionLength).default(""),
@@ -29,7 +42,15 @@ const skillSchema = z.object({
     .trim()
     .regex(COMMAND_PATTERN, "de 2 a 24 minúsculas, números o guiones")
     .optional(),
-  instructions: z.string().trim().min(10).max(SKILL.instructionsLength)
+  instructions: z.string().trim().min(10).max(SKILL.instructionsLength),
+  files: z
+    .array(skillFileSchema)
+    .max(SKILL.maxFiles)
+    .default([])
+    .refine(
+      (files) => new Set(files.map((file) => file.path)).size === files.length,
+      "dos archivos tienen la misma ruta"
+    )
 })
 
 const mcpSchema = z
@@ -144,9 +165,25 @@ icon: sparkles
 skills:
   - name: Mi skill
     command: mi-skill
-    description: Cuándo debe usarla la IA.
+    description: Qué hace y qué entrega. Úsala cuando la persona pida…
     instructions: |
-      Qué debe hacer la IA, paso a paso, y cómo responder.
+      ## Objetivo
+      El resultado bueno, en una frase.
+
+      ## Proceso
+      1. Primer paso, concreto.
+      2. Segundo paso. Para los criterios, lee references/criterios.md.
+
+      ## Formato de salida
+      Cómo se entrega la respuesta.
+
+      ## Reglas
+      - Lo que nunca debe hacer.
+    files:
+      - path: references/criterios.md
+        content: |
+          Conocimiento de consulta: criterios, tablas o ejemplos que la IA
+          lee solo cuando el proceso lo pide.
 
 # mcp:
 #   - name: Mi servidor

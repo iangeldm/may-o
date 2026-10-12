@@ -5,6 +5,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ## [Unreleased]
 
+### Added
+
+- **Skills con archivos de apoyo** (formato v2): cada skill del manifiesto puede traer `files` (hasta 8 guías, plantillas o ejemplos en `references/`, `templates/` o `examples/`, de hasta 12 000 caracteres). Migración `20261012000000_skill_files.sql` (columna `skills.files`). `load_skill` devuelve la lista de archivos y la nueva herramienta `read_skill_file` lee uno; la skill pedida con `/` también puede leer los suyos. `GET /api/skills` trae `fileCount` y `/api/skills/chat` los archivos.
+- Las 13 extensiones oficiales pasan a la versión 2 (3 en Escritura y Tutor de idiomas): skills reescritas con objetivo, proceso verificable, formato de salida, reglas, errores comunes y archivos de apoyo. Migración `20261012000100_extensions_v2.sql`, generada con `may-o-desktop/scripts/extensions-sql.mjs`.
+
+### Changed
+
+- El manifiesto de una extensión puede tener hasta 200 000 caracteres (antes 40 000).
+
 ### Fixed
 
 - Razonamiento de Claude 4.6 en adelante (Opus 5.5, Sonnet 5.5, Opus 4.8…): pensamiento adaptativo con `effort`; antes se mandaba un presupuesto fijo de tokens, que esos modelos rechazan con 400. Los modelos anteriores siguen con presupuesto.

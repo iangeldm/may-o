@@ -1,10 +1,13 @@
-import type { PromptSkill } from "@/libs/skills/skill-prompt"
+import type { PromptSkill, SkillFile } from "@/libs/skills/skill-prompt"
 import type { RequestAuth } from "@/types/auth"
+import type { Json } from "@/types/database.types"
 
 /** Una skill con su id (para no repetirla entre activas y del proyecto). */
 export type SkillRow = PromptSkill & { id: string }
 
-const COLUMNS = "id, name, description, instructions, command"
+const COLUMNS = "id, name, description, instructions, command, files"
+
+type StoredSkill = Omit<SkillRow, "files"> & { files: Json }
 
 /** Las skills (`skills`, `project_skills`) de quien llama. */
 export class SkillModel {
@@ -14,7 +17,7 @@ export class SkillModel {
       .select(COLUMNS)
       .eq("user_id", auth.user.id)
       .eq("enabled", true)
-    return data ?? []
+    return (data ?? []).map(toRow)
   }
 
   /** Las del proyecto, aunque estén apagadas. */
@@ -27,7 +30,9 @@ export class SkillModel {
       .select(`skills(${COLUMNS})`)
       .eq("project_id", projectId)
       .eq("user_id", auth.user.id)
-    return (data ?? []).flatMap((link) => (link.skills ? [link.skills] : []))
+    return (data ?? []).flatMap((link) =>
+      link.skills ? [toRow(link.skills)] : []
+    )
   }
 
   static async find(auth: RequestAuth, id: string): Promise<SkillRow | null> {
@@ -37,14 +42,14 @@ export class SkillModel {
       .eq("id", id)
       .eq("user_id", auth.user.id)
       .maybeSingle()
-    return data
+    return data ? toRow(data) : null
   }
 
   /** Todas, sin sus instrucciones (las lee el servidor al responder). */
   static async list(auth: RequestAuth) {
     const { data } = await auth.supabase
       .from("skills")
-      .select("id, name, description, command, plugin_id")
+      .select("id, name, description, command, plugin_id, files")
       .eq("user_id", auth.user.id)
       .order("name")
 
@@ -53,7 +58,8 @@ export class SkillModel {
       name: row.name,
       description: row.description,
       command: row.command,
-      pluginId: row.plugin_id
+      pluginId: row.plugin_id,
+      fileCount: toFiles(row.files).length
     }))
   }
 
@@ -130,10 +136,15 @@ export class SkillModel {
       instructions: string
       command: string | null
       plugin_id: string
+      files: SkillFile[]
     }[]
   ): Promise<void> {
     if (rows.length === 0) return
-    const { error } = await auth.supabase.from("skills").insert(rows)
+    const { error } = await auth.supabase
+      .from("skills")
+      .insert(
+        rows.map((row) => ({ ...row, files: row.files as unknown as Json }))
+      )
     if (error) throw error
   }
 
@@ -148,4 +159,22 @@ export class SkillModel {
       .eq("plugin_id", pluginId)
     return !error
   }
+}
+
+function toRow(skill: StoredSkill): SkillRow {
+  return { ...skill, files: toFiles(skill.files) }
+}
+
+/** La columna jsonb `files` como lista (lo que no tenga forma se ignora). */
+function toFiles(value: Json): SkillFile[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item) =>
+    item &&
+    typeof item === "object" &&
+    !Array.isArray(item) &&
+    typeof item.path === "string" &&
+    typeof item.content === "string"
+      ? [{ path: item.path, content: item.content }]
+      : []
+  )
 }
