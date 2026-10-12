@@ -26,6 +26,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 - Razonamiento con Claude 4.6 en adelante (Opus 5.5, Sonnet 5.5, Opus 4.8…): pensamiento adaptativo con `effort` en vez de un presupuesto que esos modelos rechazan con 400.
 - `/api/work` valida el cuerpo: un JSON roto responde 400 en vez de 500.
+- **El instalador ya no lleva el repositorio:** el rastreo de archivos de Next copiaba el proyecto entero (`.git`, `.env`, `src/`, `release/`) a `.next/standalone`, que va dentro de la app; en macOS la firma fallaba sobre `.git`. `next.config.ts` lo excluye (`outputFileTracingExcludes`) y `after-pack` nunca copia `.git` ni `.env`. El instalador de Windows baja de 146 a 137 MB. El `.env` solo tenía valores `NEXT_PUBLIC_*`, que ya van en la app.
 
 ### Added
 

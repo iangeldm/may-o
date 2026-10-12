@@ -45,7 +45,7 @@ Abre un issue con la plantilla **Solicitud de función** describiendo el problem
 
 ## Configurar el entorno
 
-Requisitos: **Windows 10/11**, Node.js **20.9+** y pnpm **11+**. La voz local (whisper.cpp) solo se descarga en Windows.
+Requisitos: **Windows 10/11**, **macOS 12+ (Apple Silicon)** o **Linux x64**, Node.js **20.9+** y pnpm **11+**. La voz local (whisper.cpp) se descarga en Windows y Linux; en macOS se compila y necesita `cmake` (`brew install cmake`).
 
 ```bash
 # 1. Haz fork del repositorio y clónalo

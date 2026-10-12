@@ -28,5 +28,10 @@ exports.default = async function afterPack(context) {
   const target = path.join(resources, "standalone")
 
   rmSync(target, { recursive: true, force: true })
-  cpSync(source, target, { recursive: true, dereference: true })
+  // Por si el rastreo de Next vuelve a traer el repo: nunca .git ni .env.
+  cpSync(source, target, {
+    recursive: true,
+    dereference: true,
+    filter: (file) => !/^\.(git|env)/.test(path.basename(file))
+  })
 }

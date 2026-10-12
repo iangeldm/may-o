@@ -16,6 +16,25 @@ const nextConfig: NextConfig = {
       }
     }
   },
+  // Algún `process.cwd()` del agente hace que Next rastree el proyecto entero
+  // (.git, .env, src/, release/…) y lo copie a .next/standalone, que va dentro
+  // del instalador. El servidor solo necesita su código compilado y node_modules.
+  outputFileTracingExcludes: {
+    "*": [
+      ".git/**",
+      ".env*",
+      "app/**",
+      "src/**",
+      "docs/**",
+      "plugins/**",
+      "release/**",
+      "vendor/**",
+      "dist-electron/**",
+      "*.md",
+      "*.tsbuildinfo",
+      "pnpm-workspace.yaml"
+    ]
+  },
   images: {
     formats: ["image/avif", "image/webp"]
   }
