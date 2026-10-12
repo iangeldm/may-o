@@ -4,10 +4,12 @@ import { useState } from "react"
 import {
   BookOpenIcon,
   ChevronDownIcon,
+  FileTextIcon,
   KeyRoundIcon,
   PlugIcon,
   ShieldQuestionIcon
 } from "lucide-react"
+import { plural } from "@/libs/format"
 import type { Manifest } from "../libs/manifest"
 
 const AUTH_LABELS = {
@@ -101,15 +103,37 @@ function SkillItem({ skill }: { skill: Manifest["skills"][number] }) {
               {skill.description}
             </span>
           )}
+          {(skill.files?.length ?? 0) > 0 && (
+            <span className="mt-1 block text-xs text-muted-foreground">
+              + {plural(skill.files.length, "guía", "guías")}
+            </span>
+          )}
         </span>
         <ChevronDownIcon
           className={`mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`}
         />
       </button>
       {open && (
-        <pre className="mx-4 mb-4 max-h-72 overflow-auto rounded-lg bg-sidebar px-3 py-2.5 font-sans text-sm leading-relaxed whitespace-pre-wrap">
-          {skill.instructions}
-        </pre>
+        <div className="mx-4 mb-4 flex flex-col gap-2">
+          <pre className="max-h-72 overflow-auto rounded-lg bg-sidebar px-3 py-2.5 font-sans text-sm leading-relaxed whitespace-pre-wrap">
+            {skill.instructions}
+          </pre>
+          {/* Las extensiones guardadas antes de los archivos no traen `files`. */}
+          {(skill.files ?? []).map((file) => (
+            <details
+              key={file.path}
+              className="rounded-lg bg-sidebar"
+            >
+              <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 font-mono text-xs text-muted-foreground">
+                <FileTextIcon className="size-3.5 shrink-0" />
+                {file.path}
+              </summary>
+              <pre className="max-h-60 overflow-auto px-3 pb-2.5 font-sans text-sm leading-relaxed whitespace-pre-wrap">
+                {file.content}
+              </pre>
+            </details>
+          ))}
+        </div>
       )}
     </li>
   )
