@@ -7,6 +7,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ### Fixed
 
+- Razonamiento de Claude 4.6 en adelante (Opus 5.5, Sonnet 5.5, Opus 4.8…): pensamiento adaptativo con `effort`; antes se mandaba un presupuesto fijo de tokens, que esos modelos rechazan con 400. Los modelos anteriores siguen con presupuesto.
+- El costo estimado cobra aparte lo leído y escrito en el caché del prompt (antes se contaba como entrada completa).
 - `POST /api/models/stream`: cuando el proveedor rechaza la llamada (límite diario de OpenRouter, clave inválida, sin saldo…) responde con su código y su motivo en vez de "Algo falló en el servidor", así Work del escritorio muestra el error real.
 
 ## [0.2.2] - 2026-10-08

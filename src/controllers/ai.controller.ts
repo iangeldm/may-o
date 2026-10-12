@@ -127,7 +127,7 @@ export class AiController {
       // Una llamada rota a `artifact` se repara en vez de cortar la respuesta.
       experimental_repairToolCall: repairArtifactCall,
       providerOptions: body.effort
-        ? reasoningOptions(source, body.effort)
+        ? reasoningOptions(source, body.effort, modelId)
         : undefined,
       onChunk: ({ chunk }) => {
         const writes =
