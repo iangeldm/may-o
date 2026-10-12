@@ -1,4 +1,4 @@
--- May-O: extensiones oficiales v2: skills con formato v2 (secciones, reglas y archivos de apoyo). Requiere 20261012000000_skill_files.sql.
+-- May-O: extensiones oficiales v2: skills con formato v2 (secciones, reglas y archivos de apoyo). Requiere 20261012222650_skill_files.sql.
 -- Generado con may-o-desktop/scripts/extensions-sql.mjs desde
 -- plugins/examples/*.yaml. Si ya existían, se actualizan a la versión nueva
 -- (quien las instaló ve "Actualizar" y conserva su copia hasta entonces).

@@ -7,8 +7,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ### Added
 
-- **Skills con archivos de apoyo** (formato v2): cada skill del manifiesto puede traer `files` (hasta 8 guías, plantillas o ejemplos en `references/`, `templates/` o `examples/`, de hasta 12 000 caracteres). Migración `20261012000000_skill_files.sql` (columna `skills.files`). `load_skill` devuelve la lista de archivos y la nueva herramienta `read_skill_file` lee uno; la skill pedida con `/` también puede leer los suyos. `GET /api/skills` trae `fileCount` y `/api/skills/chat` los archivos.
-- Las 13 extensiones oficiales pasan a la versión 2 (3 en Escritura y Tutor de idiomas): skills reescritas con objetivo, proceso verificable, formato de salida, reglas, errores comunes y archivos de apoyo. Migración `20261012000100_extensions_v2.sql`, generada con `may-o-desktop/scripts/extensions-sql.mjs`.
+- **Skills con archivos de apoyo** (formato v2): cada skill del manifiesto puede traer `files` (hasta 8 guías, plantillas o ejemplos en `references/`, `templates/` o `examples/`, de hasta 12 000 caracteres). Migración `20261012222650_skill_files.sql` (columna `skills.files`). `load_skill` devuelve la lista de archivos y la nueva herramienta `read_skill_file` lee uno; la skill pedida con `/` también puede leer los suyos. `GET /api/skills` trae `fileCount` y `/api/skills/chat` los archivos.
+- Las 13 extensiones oficiales pasan a la versión 2 (3 en Escritura y Tutor de idiomas): skills reescritas con objetivo, proceso verificable, formato de salida, reglas, errores comunes y archivos de apoyo. Migración `20261012230000_extensions_v2.sql`, generada con `may-o-desktop/scripts/extensions-sql.mjs`.
+- Las migraciones locales tienen ahora las mismas versiones que el historial de la base (se habían aplicado con otras), y se agregó `20260921194139_revoke_handle_new_user.sql`, que la base tenía aparte: `supabase db push` ya no falla con «Remote migration versions not found in local migrations directory».
 
 ### Changed
 
