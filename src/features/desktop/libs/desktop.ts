@@ -12,3 +12,20 @@ export function getDesktop(): MayoDesktop | null {
  * desajuste al hidratar (`desktop:`, `win:`, `mac:`, `mica:` en globals.css).
  */
 export const DESKTOP_SCRIPT = `(function(){var d=window.mayoDesktop;if(!d)return;var r=document.documentElement;r.dataset.desktop=d.platform;r.dataset.material=d.material})()`
+
+/**
+ * Abre el navegador de Mayo para iniciar sesión a mano. Si la ventana corre
+ * con un preload viejo (Electron sin reiniciar), lo dice en vez de romperse.
+ */
+export async function openMayoBrowser(
+  url?: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const desktop = getDesktop()
+  if (typeof desktop?.openBrowser !== "function") {
+    return {
+      ok: false,
+      error: "Reinicia May-O para usar el navegador de Mayo."
+    }
+  }
+  return desktop.openBrowser(url)
+}

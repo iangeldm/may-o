@@ -33,7 +33,12 @@ const DEFAULTS: DesktopSettings = {
   listenSeconds: 6,
   followUpSeconds: 8,
   workPermission: "manual",
-  vocabulary: ""
+  vocabulary: "",
+  auxModel: "",
+  subagentModel: "",
+  maxSteps: 200,
+  smartReview: false,
+  jobs: true
 }
 
 // Sube cuando un ajuste guardado se cambia al leerlo (ver `read`).
@@ -59,7 +64,12 @@ const PAGE_KEYS = [
   "listenSeconds",
   "followUpSeconds",
   "workPermission",
-  "vocabulary"
+  "vocabulary",
+  "auxModel",
+  "subagentModel",
+  "maxSteps",
+  "smartReview",
+  "jobs"
 ] as const
 
 export interface SettingsStore {
@@ -111,11 +121,17 @@ function isValid(key: (typeof PAGE_KEYS)[number], value: unknown) {
     case "vocabulary":
       return typeof value === "string" && value.length <= 2000
     case "assistantModel":
+    case "auxModel":
+    case "subagentModel":
       return typeof value === "string" && value.length <= 300
     case "hudPosition":
       return value === "bottom" || value === "top"
     case "workPermission":
       return value === "manual" || value === "auto"
+    case "maxSteps":
+      return (
+        Number.isInteger(value) && Number(value) >= 10 && Number(value) <= 1000
+      )
     case "listenSeconds":
       return (
         Number.isInteger(value) && Number(value) >= 3 && Number(value) <= 20

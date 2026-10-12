@@ -17,7 +17,7 @@
   },
   "main": "dist-electron/main.js",
   "engines": {
-    "node": ">=20.9.0",
+    "node": ">=22.13.0",
     "pnpm": ">=10.0.0"
   },
   "scripts": {
@@ -30,6 +30,7 @@
     "check": "tsc --noEmit",
     "lint": "eslint",
     "test": "vitest run",
+    "eval": "vitest run -c vitest.evals.config.mts",
     "prettier": "prettier --write .",
     "prettier:check": "prettier . --check"
   },
@@ -44,6 +45,7 @@
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.4.0",
+    "diff": "^9.0.0",
     "docx": "^9.7.2",
     "electron-updater": "^6.8.9",
     "jszip": "^3.10.2",
@@ -69,7 +71,7 @@
     "@next/env": "16.3.8",
     "@tailwindcss/postcss": "^4",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
-    "@types/node": "^20",
+    "@types/node": "^24.19.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.186.0",

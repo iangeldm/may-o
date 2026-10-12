@@ -11,7 +11,13 @@ type Input = Record<string, unknown>
 
 /** Las que se ven mejor como terminal o diff que como campos. */
 export function hasWorkDetail(name: string): boolean {
-  return ["sh_run", "sh_start", "fs_edit", "fs_write"].includes(name)
+  return [
+    "sh_run",
+    "sh_start",
+    "fs_edit",
+    "fs_multi_edit",
+    "fs_write"
+  ].includes(name)
 }
 
 interface WorkDetailProps {
@@ -41,6 +47,10 @@ export function WorkDetail({ name, input, output }: WorkDetailProps) {
         exitCode={typeof result.exitCode === "number" ? result.exitCode : null}
       />
     )
+  }
+  // El diff real del archivo (lo devuelve el motor al editar o reemplazar).
+  if (typeof result.diff === "string" && result.diff.includes("@@")) {
+    return <UnifiedDiff patch={result.diff} />
   }
   if (name === "fs_edit") {
     return (
@@ -153,6 +163,44 @@ function FileDiff({
           … {lines.length - shown.length} líneas más
         </p>
       )}
+    </div>
+  )
+}
+
+/** Un diff unificado: contexto, líneas que salen (−) y que entran (+). */
+function UnifiedDiff({ patch }: { patch: string }) {
+  const lines = patch
+    .split(/\r?\n/)
+    .filter(
+      (line) =>
+        !line.startsWith("===") &&
+        !line.startsWith("---") &&
+        !line.startsWith("+++") &&
+        !line.startsWith("Index:") &&
+        !line.startsWith("\\")
+    )
+  return (
+    <div className="max-h-80 overflow-auto rounded-lg bg-sidebar py-2 font-mono text-xs">
+      {lines.map((line, index) => {
+        const hunk = line.startsWith("@@")
+        const tone = hunk
+          ? "text-muted-foreground"
+          : line.startsWith("+")
+            ? "bg-success/8 text-success"
+            : line.startsWith("-")
+              ? "bg-destructive/8 text-destructive"
+              : "text-muted-foreground"
+        return (
+          <div
+            key={index}
+            className={cn("flex gap-2 px-3", tone)}
+          >
+            <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">
+              {hunk ? "⋯" : line || " "}
+            </span>
+          </div>
+        )
+      })}
     </div>
   )
 }

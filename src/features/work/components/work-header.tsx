@@ -2,9 +2,11 @@
 
 import type { ReactNode } from "react"
 import { FolderOpenIcon, MenuIcon, MicIcon } from "lucide-react"
+import { ContextMeter, type ConversationInfo } from "@/features/chat"
 import { getDesktop } from "@/features/desktop"
 import type { WorkProject } from "../types"
 import { ClearVoiceButton } from "./clear-voice-button"
+import { OpenInMenu } from "./open-in-menu"
 import { UndoButton } from "./undo-button"
 
 interface WorkHeaderProps {
@@ -14,6 +16,8 @@ interface WorkHeaderProps {
   title: string
   /** Ya hay algo que deshacer posible (la conversación existe). */
   started: boolean
+  /** Los mensajes y el contexto del modelo (para el medidor de contexto y costo). */
+  info: ConversationInfo
   /** En una conversación nueva: otro proyecto (antes del primer mensaje). */
   projectPicker?: ReactNode
   onOpenSidebar: () => void
@@ -21,12 +25,16 @@ interface WorkHeaderProps {
   onCleared?: () => void
 }
 
-/** Arriba de una conversación de Work: proyecto (abre su carpeta), título y Deshacer. */
+/**
+ * Arriba de una conversación de Work: proyecto (abre su carpeta), título,
+ * Deshacer, contexto/costo y «Abrir en…».
+ */
 export function WorkHeader({
   threadId,
   project,
   title,
   started,
+  info,
   projectPicker,
   onOpenSidebar,
   onCleared
@@ -77,12 +85,17 @@ export function WorkHeader({
         )}
       </div>
 
-      {started && (
-        <div className="flex shrink-0 items-center gap-1">
-          <UndoButton threadId={threadId} />
-          {onCleared && <ClearVoiceButton onCleared={onCleared} />}
-        </div>
-      )}
+      <div className="flex shrink-0 items-center gap-1.5">
+        {started && <UndoButton threadId={threadId} />}
+        {started && onCleared && <ClearVoiceButton onCleared={onCleared} />}
+        {info.messages.length > 0 && (
+          <ContextMeter
+            messages={info.messages}
+            maxTokens={info.maxTokens}
+          />
+        )}
+        {project && <OpenInMenu folder={project.folder} />}
+      </div>
     </header>
   )
 }

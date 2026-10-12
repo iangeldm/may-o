@@ -6,8 +6,10 @@ import { ArrowDownIcon, CircleAlertIcon, TriangleAlertIcon } from "lucide-react"
 import { useStickToBottom } from "use-stick-to-bottom"
 import type { ReadAloud } from "@/features/voice"
 import { type ModelInfo, findModel } from "@/libs/ai/models"
+import type { PlanChoice, RetryNotice } from "../../hooks/use-conversation"
 import { hasContent, showVersion } from "../../libs/messages"
 import type { ChatMessage } from "../../types"
+import { RetryNote } from "./agent-parts"
 import { AssistantMessage, Relay, Thinking } from "./assistant-message"
 import { UserMessage } from "./user-message"
 
@@ -23,7 +25,17 @@ interface MessageListProps {
   error?: Error
   onRegenerate: (model?: ModelInfo) => void
   onEdit: (messageId: string, text: string) => void
-  onToolApproval: (approvalId: string, approved: boolean) => void
+  onToolApproval: (
+    approvalId: string,
+    approved: boolean,
+    reason?: string
+  ) => void
+  /** El agente de Work: responder sus preguntas y ver sus reintentos. */
+  agent?: {
+    onClarify: (toolCallId: string, answers: Record<string, string>) => void
+    onPlan: (toolCallId: string, choice: PlanChoice) => void
+    retry: RetryNotice | null
+  }
   readAloud: ReadAloud
   openArtifactId: string | null
   onOpenArtifact: (id: string) => void
@@ -40,6 +52,7 @@ export function MessageList({
   onRegenerate,
   onEdit,
   onToolApproval,
+  agent,
   readAloud,
   openArtifactId,
   onOpenArtifact
@@ -121,6 +134,12 @@ export function MessageList({
                       : undefined
                   }
                   onToolApproval={view === message ? onToolApproval : undefined}
+                  onClarify={
+                    view === message && isLast ? agent?.onClarify : undefined
+                  }
+                  onPlan={
+                    view === message && isLast ? agent?.onPlan : undefined
+                  }
                   readAloud={readAloud}
                   artifacts={{ openId: openArtifactId, onOpen: onOpenArtifact }}
                   versions={
@@ -149,6 +168,8 @@ export function MessageList({
               </div>
             )
           })}
+
+          {isBusy && agent?.retry && <RetryNote retry={agent.retry} />}
 
           {waitingForContent && (
             <Thinking

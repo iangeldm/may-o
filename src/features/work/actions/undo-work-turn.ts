@@ -2,10 +2,10 @@
 
 import { stat } from "node:fs/promises"
 import path from "node:path"
+import { undoLast } from "@/agent/snapshot/checkpoints"
+import { sendToRecycleBin } from "@/agent/tools/shell/system"
 import { NO_SESSION } from "@/libs/session"
-import { undoLast } from "../libs/checkpoints"
 import { isValidId, userDir } from "../libs/local-store"
-import { sendToRecycleBin } from "../libs/system"
 import { workUser } from "../libs/work-user"
 import type { UndoPreview } from "../types"
 

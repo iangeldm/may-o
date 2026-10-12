@@ -9,4 +9,5 @@ export {
 } from "./libs/messages"
 export { buildTitlePrompt } from "./libs/chat-title"
 export { repairArtifactCall } from "./libs/artifact-tool"
-export { buildAssistantContext } from "./libs/assistant-context"
+export { buildAgentFace } from "./libs/assistant-context"
+export { artifactPrompt } from "./libs/artifact-tool"

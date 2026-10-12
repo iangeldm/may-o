@@ -21,6 +21,7 @@ import { ToolCall } from "@/features/tools"
 import type { ReadAloud } from "@/features/voice"
 import { messageText } from "@/libs/ai/messages"
 import type { ModelInfo } from "@/libs/ai/models"
+import type { PlanChoice } from "../../hooks/use-conversation"
 import {
   isArtifactCall,
   messageArtifacts,
@@ -28,10 +29,18 @@ import {
   toolArtifact,
   withoutArtifacts
 } from "../../libs/artifacts"
-import { messageBlocks } from "../../libs/message-blocks"
+import { isClarify, isPlanExit, messageBlocks } from "../../libs/message-blocks"
 import type { ChatMessage } from "../../types"
 import { ArtifactCard } from "../artifacts/artifact-card"
 import { DownloadAll } from "../artifacts/download-menu"
+import {
+  ClarifyCard,
+  CompactionNote,
+  PlanCard,
+  ProfileNote,
+  SteerNote,
+  TodoList
+} from "./agent-parts"
 import {
   ActionButton,
   AnswerStats,
@@ -51,7 +60,15 @@ interface AssistantMessageProps {
     models: ModelInfo[]
     onRegenerate: (model?: ModelInfo) => void
   }
-  onToolApproval?: (approvalId: string, approved: boolean) => void
+  onToolApproval?: (
+    approvalId: string,
+    approved: boolean,
+    reason?: string
+  ) => void
+  /** Responder una pregunta del agente (clarify). */
+  onClarify?: (toolCallId: string, answers: Record<string, string>) => void
+  /** Elegir cómo seguir después del plan (modo Plan). */
+  onPlan?: (toolCallId: string, choice: PlanChoice) => void
   /** Sin ella (p. ej. en un chat compartido) no hay "Leer en voz alta". */
   readAloud?: ReadAloud
   /** Qué artefacto está abierto en el panel y cómo abrir otro. */
@@ -68,6 +85,8 @@ export function AssistantMessage({
   isWriting,
   regenerate,
   onToolApproval,
+  onClarify,
+  onPlan,
   readAloud,
   artifacts,
   versions
@@ -123,6 +142,47 @@ export function AssistantMessage({
               />
             )
           }
+          // El plan del modo Plan: se lee y se elige cómo ejecutarlo.
+          if (isPlanExit(part)) {
+            const plan = String((part.input as { plan?: string })?.plan ?? "")
+            if (!plan) return null
+            return (
+              <PlanCard
+                key={part.toolCallId}
+                toolCallId={part.toolCallId}
+                plan={plan}
+                chosen={
+                  part.state === "output-available"
+                    ? (part.output as PlanChoice)
+                    : undefined
+                }
+                onChoose={onPlan}
+              />
+            )
+          }
+          // Una pregunta del agente: formulario (o lo que se respondió).
+          if (isClarify(part)) {
+            const input = (part.input ?? {}) as {
+              questions?: Parameters<typeof ClarifyCard>[0]["questions"]
+            }
+            if (!input.questions) return null
+            const output =
+              part.state === "output-available"
+                ? (part.output as { answers?: Record<string, string> })
+                : undefined
+            return (
+              <ClarifyCard
+                key={part.toolCallId}
+                toolCallId={part.toolCallId}
+                questions={input.questions}
+                answers={
+                  output?.answers ??
+                  (part.state === "output-error" ? {} : undefined)
+                }
+                onAnswer={onClarify}
+              />
+            )
+          }
           // La tarjeta para permitir (o no) una herramienta.
           if (isToolUIPart(part)) {
             return (
@@ -157,6 +217,42 @@ export function AssistantMessage({
                   )
                 )}
               </Fragment>
+            )
+          }
+          if (part.type === "data-todo") {
+            const data = part.data as {
+              items: Parameters<typeof TodoList>[0]["items"]
+            }
+            return (
+              <TodoList
+                key={index}
+                items={data.items}
+              />
+            )
+          }
+          if (part.type === "data-profile") {
+            const data = part.data as { profile: string; reason: string }
+            return (
+              <ProfileNote
+                key={index}
+                {...data}
+              />
+            )
+          }
+          if (part.type === "data-steer") {
+            return (
+              <SteerNote
+                key={index}
+                text={(part.data as { text: string }).text}
+              />
+            )
+          }
+          if (part.type === "data-compaction") {
+            return (
+              <CompactionNote
+                key={index}
+                summary={(part.data as { summary: string }).summary}
+              />
             )
           }
           return null

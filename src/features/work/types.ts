@@ -18,6 +18,22 @@ export interface WorkProject {
   createdAt: string
 }
 
+/** La rama y los cambios sin commit de la carpeta de un proyecto. */
+export interface WorkGitStatus {
+  /** `null`: HEAD suelta (se muestra `commit`). */
+  branch: string | null
+  /** Hash corto de HEAD (`null` sin commits). */
+  commit: string | null
+  /** Commits por subir y por bajar respecto a la rama remota. */
+  ahead: number
+  behind: number
+  /** Archivos cambiados, incluidos los nuevos. */
+  files: number
+  /** Líneas agregadas y quitadas respecto a HEAD (los nuevos suman). */
+  added: number
+  removed: number
+}
+
 /** Una conversación de Work (o la de la voz, sin proyecto). */
 export interface WorkThread {
   id: string
@@ -26,6 +42,8 @@ export interface WorkThread {
   title: string
   permissionMode: PermissionMode
   pinned: boolean
+  /** Perfil del agente elegido (codigo, asistente, estudio, plan); `null` = automático. */
+  profile: string | null
   createdAt: string
   updatedAt: string
 }
@@ -36,10 +54,46 @@ export interface WorkIndex {
   threads: WorkThread[]
 }
 
-/** Un cambio que se puede deshacer, tal como se le muestra a la persona. */
-export interface UndoPreview {
-  /** Lo que vuelve a como estaba ("Restaura app.ts", "Quita Facturas"). */
-  changes: string[]
-  /** Lo que no se puede deshacer (comandos, archivos muy pesados). */
-  notes: string[]
+export type { UndoPreview } from "@/agent/types"
+
+/** Algo que hizo el agente, tal como lo muestra la página Actividad. */
+export interface WorkActivityEvent {
+  id: number
+  threadId: string
+  threadTitle: string
+  turnId: string
+  /** file.edit, file.create, command, snapshot, revert… */
+  kind: string
+  detail: string
+  undoable: boolean
+  createdAt: string
+  /** Una foto del repo a la que ya se volvió. */
+  reverted: boolean
+}
+
+/** Un trabajo programado, para la página Actividad. */
+export interface WorkJobSummary {
+  id: string
+  title: string
+  when: string
+  enabled: boolean
+  nextRun: string | null
+  lastRun: string | null
+  lastStatus: string | null
+  deliver: "notify" | "voice" | "none"
+  threadId: string | null
+}
+
+export interface WorkActivity {
+  events: WorkActivityEvent[]
+  jobs: WorkJobSummary[]
+}
+
+/** Lo que el agente sabe en este equipo (Configuración → Asistente). */
+export interface AgentKnowledge {
+  /** <userData>/AGENTS.md: instrucciones para todas las conversaciones. */
+  instructions: string
+  memory: { MEMORY: string[]; USER: string[] }
+  usage: { file: "MEMORY" | "USER"; percent: number }[]
+  skills: { name: string; description: string; byAgent: boolean }[]
 }

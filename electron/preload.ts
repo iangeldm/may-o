@@ -77,7 +77,10 @@ const desktop: MayoDesktop = {
   openInMain: (route) => ipcRenderer.send("main:open", route),
 
   runAction: (name, input) => ipcRenderer.invoke("action:run", name, input),
-  pickFolder: (start) => ipcRenderer.invoke("dialog:pickFolder", start)
+  pickFolder: (start) => ipcRenderer.invoke("dialog:pickFolder", start),
+  openInApps: () => ipcRenderer.invoke("openin:list"),
+  openIn: (appId, folder) => ipcRenderer.invoke("openin:open", appId, folder),
+  openBrowser: (url) => ipcRenderer.invoke("browser:open", url)
 }
 
 contextBridge.exposeInMainWorld("mayoDesktop", desktop)

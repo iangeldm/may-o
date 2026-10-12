@@ -9,9 +9,14 @@ import {
 import os from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { closeStores } from "@/agent/session/store"
+import {
+  createCheckpoint,
+  previewUndo,
+  undoLast
+} from "@/agent/snapshot/checkpoints"
 import type { ChatMessage } from "@/features/chat"
 import { VOICE_THREAD_ID } from "../types"
-import { createCheckpoint, previewUndo, undoLast } from "./checkpoints"
 import * as store from "./local-store"
 import { voiceHistory } from "./voice-history"
 
@@ -25,7 +30,10 @@ beforeAll(() => {
   process.env.MAYO_USER_DATA = path.join(root, "userData")
   mkdirSync(at(), { recursive: true })
 })
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+afterAll(() => {
+  closeStores()
+  rmSync(root, { recursive: true, force: true })
+})
 
 function message(
   id: string,

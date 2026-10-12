@@ -15,6 +15,7 @@ import { setWorkPermission } from "../actions/set-work-permission"
 import { ProjectPicker } from "../components/project-picker"
 import { WorkHeader } from "../components/work-header"
 import { newThreadHref } from "../components/work-sidebar"
+import { WorkStatusBar } from "../components/work-status-bar"
 import { useWorkListContext } from "../hooks/use-work-list"
 import { VOICE_THREAD_ID } from "../types"
 
@@ -35,6 +36,27 @@ const WORK_SUGGESTIONS = [
   "Crea un proyecto Node con un hola mundo y córrelo",
   "Busca los archivos más pesados",
   "¿Cuánta RAM y disco libre tengo?"
+]
+
+// Los comandos "/" del agente (los entiende /api/work por el texto).
+const WORK_COMMANDS = [
+  { command: "code", description: "Perfil código: programar en esta carpeta" },
+  {
+    command: "assistant",
+    description: "Perfil asistente: tareas del día a día"
+  },
+  {
+    command: "study",
+    description: "Perfil estudio: resúmenes, tarjetas y quizzes"
+  },
+  {
+    command: "init",
+    description: "Explorar el proyecto y escribir su AGENTS.md"
+  },
+  {
+    command: "compact",
+    description: "Resumir la conversación para liberar espacio"
+  }
 ]
 
 const VOICE_SUGGESTIONS = [
@@ -81,12 +103,13 @@ export function WorkConversation({
     path: SITE.routes.work,
     // La de la voz lleva las instrucciones del escritorio; una nueva, su proyecto.
     body: voice ? { desktop: true } : { projectId },
-    header: (
+    header: (info) => (
       <WorkHeader
         threadId={threadId}
         project={project}
         title={title}
         started={started}
+        info={info}
         onOpenSidebar={frame.openSidebar}
         onCleared={
           voice
@@ -110,7 +133,18 @@ export function WorkConversation({
         }
       />
     ),
+    composerTop: project
+      ? ({ busy }) => (
+          <WorkStatusBar
+            project={project}
+            busy={busy}
+          />
+        )
+      : undefined,
     savePermissionMode: (mode) => setWorkPermission(threadId, mode),
+    steer: SITE.routes.api.workSteer,
+    commands: WORK_COMMANDS,
+    planMode: !voice,
     onFinished: (id, fallback) => {
       setStarted(true)
       list.moveToTop(id, fallback, projectId)

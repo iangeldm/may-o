@@ -8,15 +8,21 @@ import {
 } from "ai"
 import {
   BookOpenIcon,
+  BotIcon,
   BrainIcon,
+  CalendarClockIcon,
   ClockIcon,
   GlobeIcon,
+  ListChecksIcon,
   LoaderCircleIcon,
   type LucideIcon,
+  MapIcon,
+  MessageCircleQuestionIcon,
   PlugIcon,
   SearchIcon,
   ShieldQuestionIcon,
-  TerminalIcon
+  TerminalIcon,
+  WrenchIcon
 } from "lucide-react"
 import {
   WorkDetail,
@@ -26,6 +32,7 @@ import {
   isWorkTool,
   workApprovalHint
 } from "@/features/work"
+import { allowWorkRule } from "@/features/work/actions/allow-work-rule"
 import { allowTool } from "../actions/allow-tool"
 import { isConnectorTool, toolLabel } from "../libs/tool-names"
 
@@ -99,6 +106,83 @@ export function describeToolCall(part: ToolPart): ToolCallInfo {
         Icon: ClockIcon,
         label: "Consultó la fecha y la hora",
         runningLabel: "Consultando la fecha y la hora…",
+        status
+      }
+    case "memory":
+      return {
+        Icon: BrainIcon,
+        label: "Actualizó su memoria",
+        runningLabel: "Guardando en la memoria…",
+        status
+      }
+    case "session_search": {
+      const query = text("query") ? ` «${text("query")}»` : ""
+      return {
+        Icon: SearchIcon,
+        label: `Buscó${query} en conversaciones pasadas`,
+        runningLabel: `Buscando${query} en conversaciones pasadas…`,
+        status
+      }
+    }
+    case "todo":
+      return {
+        Icon: ListChecksIcon,
+        label: "Actualizó la lista de tareas",
+        runningLabel: "Actualizando la lista de tareas…",
+        status
+      }
+    case "task": {
+      const what = text("description") || "un encargo"
+      return {
+        Icon: BotIcon,
+        label: `Un subagente terminó: ${what}`,
+        runningLabel: `Un subagente trabaja: ${what}…`,
+        status
+      }
+    }
+    case "plan_exit":
+      return {
+        Icon: MapIcon,
+        label: "Presentó el plan",
+        runningLabel: "Presentando el plan…",
+        status
+      }
+    case "clarify":
+      return {
+        Icon: MessageCircleQuestionIcon,
+        label: "Te hizo una pregunta",
+        runningLabel: "Esperando tu respuesta…",
+        status
+      }
+    case "skill_manage": {
+      const skill = text("name") ? `la skill «${text("name")}»` : "una skill"
+      return {
+        Icon: WrenchIcon,
+        label: `Guardó ${skill}`,
+        runningLabel: `Guardando ${skill}…`,
+        status
+      }
+    }
+    case "job_manage":
+      return {
+        Icon: CalendarClockIcon,
+        label: "Manejó los trabajos programados",
+        runningLabel: "Programando…",
+        status
+      }
+    case "tool_search":
+    case "tool_describe":
+      return {
+        Icon: PlugIcon,
+        label: "Buscó entre los conectores",
+        runningLabel: "Buscando entre los conectores…",
+        status
+      }
+    case "invalid":
+      return {
+        Icon: WrenchIcon,
+        label: "Corrigió una llamada mal hecha",
+        runningLabel: "Corrigiendo una llamada…",
         status
       }
     default: {
@@ -194,10 +278,13 @@ export function ToolCall({
   onApproval
 }: {
   part: ToolPart
-  onApproval?: (approvalId: string, approved: boolean) => void
+  onApproval?: (approvalId: string, approved: boolean, reason?: string) => void
 }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  // "No" puede llevar una corrección que le llega al modelo ("no, usa pnpm").
+  const [correcting, setCorrecting] = useState(false)
+  const [reason, setReason] = useState("")
   if (part.state !== "approval-requested") return null
 
   const name = getToolOrDynamicToolName(part)
@@ -208,7 +295,10 @@ export function ToolCall({
 
   async function allowAlways() {
     setSaving(true)
-    const result = await allowTool(name)
+    // En Work: una regla local por tipo de comando ("git commit *"), no la herramienta entera.
+    const result = isWorkTool(name)
+      ? await allowWorkRule(name, input)
+      : await allowTool(name)
     setSaving(false)
     if (result.error) return setError(result.error)
     onApproval?.(approvalId, true)
@@ -240,7 +330,41 @@ export function ToolCall({
         <Fields value={part.input} />
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
+      {correcting && (
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            onApproval?.(approvalId, false, reason.trim() || undefined)
+          }}
+        >
+          <input
+            autoFocus
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder="¿Qué prefieres que haga? (p. ej. «usa pnpm»)"
+            maxLength={500}
+            className="h-8 min-w-0 flex-1 rounded-lg bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          <button
+            type="submit"
+            className="h-8 rounded-lg px-3 text-sm font-medium transition-colors hover:bg-muted"
+          >
+            Enviar
+          </button>
+        </form>
+      )}
       <div className="flex flex-wrap justify-end gap-2">
+        {!correcting && (
+          <button
+            type="button"
+            onClick={() => setCorrecting(true)}
+            disabled={saving}
+            className="mr-auto h-8 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
+          >
+            No, mejor…
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onApproval?.(approvalId, false)}
@@ -254,7 +378,11 @@ export function ToolCall({
             type="button"
             onClick={allowAlways}
             disabled={saving}
-            title="No volverá a preguntar por esta herramienta"
+            title={
+              isWorkTool(name)
+                ? "No volverá a preguntar por este tipo de comando"
+                : "No volverá a preguntar por esta herramienta"
+            }
             className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-60"
           >
             {saving && <LoaderCircleIcon className="size-3.5 animate-spin" />}

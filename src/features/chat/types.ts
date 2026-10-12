@@ -40,7 +40,7 @@ export type TurnTrigger = "submit-message" | "regenerate-message"
  * Cuándo pide permiso la IA en esta conversación: "manual" sigue lo que dice
  * cada conexión; "auto" usa las herramientas sin preguntar.
  */
-export type PermissionMode = "manual" | "auto"
+export type PermissionMode = "manual" | "auto" | "plan"
 
 /** Una conversación abierta: lo del sidebar y su modo de permisos. */
 export interface ChatDetail extends ChatSummary {
@@ -52,6 +52,15 @@ export interface ChatDetail extends ChatSummary {
  * equipo): adónde se pide la respuesta, su URL, su encabezado y cómo se
  * guarda lo que cambia. Sin esto, es una conversación del chat.
  */
+/** Lo que el espacio necesita de la conversación para su encabezado y su barra. */
+export interface ConversationInfo {
+  messages: ChatMessage[]
+  /** El contexto del modelo elegido, en tokens. */
+  maxTokens: number
+  /** Responde o trabaja ahora mismo. */
+  busy: boolean
+}
+
 export interface ConversationSpace {
   /** La ruta que responde (en vez de /api/chat). */
   api: string
@@ -59,7 +68,9 @@ export interface ConversationSpace {
   path: string
   /** Lo que va en cada envío (p. ej. el proyecto de una conversación nueva). */
   body: Record<string, unknown>
-  header: ReactNode
+  header: (info: ConversationInfo) => ReactNode
+  /** Encima del cuadro de texto (p. ej. la carpeta, la rama y los cambios). */
+  composerTop?: (info: ConversationInfo) => ReactNode
   savePermissionMode: (mode: PermissionMode) => Promise<{ error?: string }>
   /** Terminó una respuesta (para subirla en su sidebar). */
   onFinished: (chatId: string, title: string) => void
@@ -67,6 +78,12 @@ export interface ConversationSpace {
   showTitle: (chatId: string, title: string) => void
   /** La pantalla de una conversación nueva. */
   empty: { title: string; detail: ReactNode; suggestions: string[] }
+  /** Adónde va lo que se escribe mientras responde (el agente lo recibe al vuelo). */
+  steer?: string
+  /** Ofrece el modo Plan en el selector de modo (Work, no la voz). */
+  planMode?: boolean
+  /** Comandos "/" propios de este espacio (además de las skills). */
+  commands?: { command: string; description: string }[]
 }
 
 /** El modelo elegido y cómo cambiarlo: lo comparten el cuadro de texto y su selector. */

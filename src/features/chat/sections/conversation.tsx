@@ -81,7 +81,10 @@ export function Conversation({
     stop,
     edit,
     regenerate,
-    answerApproval
+    answerApproval,
+    answerClarify,
+    answerPlan,
+    retry
   } = useConversation({
     chatId,
     initialMessages,
@@ -89,7 +92,12 @@ export function Conversation({
     effort,
     projectId: project?.id,
     permissionMode,
-    route: space && { api: space.api, path: space.path, body: space.body },
+    route: space && {
+      api: space.api,
+      path: space.path,
+      body: space.body,
+      steer: space.steer
+    },
     hasProvider: ready,
     onNeedKey,
     onFinished: (id, title) =>
@@ -111,6 +119,7 @@ export function Conversation({
   const artifacts = useArtifactPanel(messages, status === "streaming")
 
   const lastAnswer = messages.findLast((item) => item.role === "assistant")
+  const info = { messages, maxTokens: model.contextLength, busy: isBusy }
 
   // Se ve al instante; si la conversación ya existe, queda guardado en ella.
   async function changePermissionMode(mode: PermissionMode) {
@@ -137,39 +146,47 @@ export function Conversation({
       onEnd={() => setInCall(false)}
     />
   ) : (
-    <ChatForm
-      status={status}
-      choice={{
-        models: chatModels,
-        failedProviders,
-        model,
-        onModelChange,
-        effort,
-        onEffortChange
-      }}
-      queue={queue}
-      needsKey={!ready}
-      onNeedKey={onNeedKey}
-      onSend={send}
-      onStop={stop}
-      onListeningChange={(isListening) => {
-        setListening(isListening)
-        if (isListening) readAloud.stop()
-      }}
-      onStartCall={() => {
-        readAloud.stop()
-        setInCall(true)
-      }}
-      onOpenSettings={frame.openSettings}
-      permission={{ mode: permissionMode, onChange: changePermissionMode }}
-    />
+    <>
+      {space?.composerTop?.(info)}
+      <ChatForm
+        status={status}
+        choice={{
+          models: chatModels,
+          failedProviders,
+          model,
+          onModelChange,
+          effort,
+          onEffortChange
+        }}
+        queue={queue}
+        needsKey={!ready}
+        onNeedKey={onNeedKey}
+        onSend={send}
+        onStop={stop}
+        onListeningChange={(isListening) => {
+          setListening(isListening)
+          if (isListening) readAloud.stop()
+        }}
+        onStartCall={() => {
+          readAloud.stop()
+          setInCall(true)
+        }}
+        onOpenSettings={frame.openSettings}
+        permission={{
+          mode: permissionMode,
+          onChange: changePermissionMode,
+          withPlan: Boolean(space?.planMode)
+        }}
+        extraCommands={space?.commands}
+      />
+    </>
   )
 
   return (
     <main className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <ExperimentalPhaseMessage />
-        {space?.header ?? (
+        {space?.header(info) ?? (
           <ConversationHeader
             chatId={chatId}
             frame={frame}
@@ -204,6 +221,21 @@ export function Conversation({
               onRegenerate={regenerate}
               onEdit={edit}
               onToolApproval={answerApproval}
+              agent={
+                space
+                  ? {
+                      onClarify: answerClarify,
+                      // Ejecutar el plan cambia el modo antes de seguir.
+                      onPlan: async (toolCallId, choice) => {
+                        if (choice.choice !== "revise") {
+                          await changePermissionMode(choice.choice)
+                        }
+                        answerPlan(toolCallId, choice)
+                      },
+                      retry
+                    }
+                  : undefined
+              }
               readAloud={readAloud}
               openArtifactId={artifacts.openId}
               onOpenArtifact={artifacts.show}

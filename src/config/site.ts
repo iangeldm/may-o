@@ -154,6 +154,8 @@ export const SITE = {
     hud: "/hud",
     /** Pulso: las métricas del asistente de voz (escritorio). */
     pulse: "/pulse",
+    /** Lo que hizo el agente (línea de tiempo, deshacer) y sus trabajos programados. */
+    activity: "/actividad",
     /** Work: el agente del PC, con sus proyectos (carpetas) guardados solo en el equipo. */
     work: "/work",
     /** Las páginas legales (públicas). */
@@ -171,6 +173,10 @@ export const SITE = {
       chat: "/api/chat",
       /** Las conversaciones de Work y de la voz (se guardan en el equipo). */
       work: "/api/work",
+      /** Mensajes para el agente mientras trabaja (Work y voz). */
+      workSteer: "/api/work/steer",
+      /** Trabajos programados: los corre el proceso de Electron cada minuto. */
+      workJobs: "/api/work/jobs",
       battle: "/api/battle",
       speech: "/api/speech",
       /** El nombre de una conversación nueva, en streaming. */
@@ -195,8 +201,6 @@ export const SITE = {
     mcpToolTimeoutMs: 30_000,
     /** Texto máximo que devuelve la herramienta "leer página". */
     readUrlChars: 20_000,
-    /** Pasos máximos en modo Work (el agente encadena muchas acciones). */
-    maxWorkSteps: 40,
     /** El agente del PC (src/features/work). */
     work: {
       /** Lo que puede tardar un comando (la IA puede pedir hasta `shellMaxMs`). */
@@ -225,6 +229,54 @@ export const SITE = {
       maxProjects: 200,
       maxThreads: 2000,
       projectNameLength: 80
+    },
+    /** El motor del agente (src/agent): topes y tiempos en un solo lugar. */
+    agent: {
+      /** Pasos por turno según quién lo usa (las guardas cortan antes un bucle o un ciclo). */
+      maxSteps: { work: 200, voice: 15, task: 60, job: 80 },
+      /** Lo que la persona puede elegir en Configuración → Agente (pasos por turno de Work). */
+      maxStepsRange: { min: 10, max: 1000 },
+      /** Una salida más grande se guarda en disco y el modelo ve una vista. */
+      truncate: { maxLines: 2000, maxBytes: 50_000, turnChars: 200_000 },
+      compaction: {
+        /** Ventanas hasta este tamaño compactan al `smallRatio`; las más grandes al `largeRatio`. */
+        smallWindow: 64_000,
+        smallRatio: 0.75,
+        largeRatio: 0.5,
+        /** Lo reservado para la respuesta al calcular el contexto usable. */
+        outputReserve: 20_000,
+        /** Las salidas de herramientas de los últimos N tokens no se podan. */
+        keepToolTokens: 40_000,
+        /** Ventana supuesta si no conocemos la del modelo. */
+        defaultWindow: 128_000
+      },
+      /** MEMORY.md y USER.md (caracteres). */
+      memory: { memoryChars: 2200, userChars: 1400 },
+      /** Cada cuántos turnos se repasa la conversación para aprender. */
+      reviewEvery: 10,
+      guards: {
+        /** Llamadas idénticas seguidas antes de preguntar. */
+        doomRepeats: 3,
+        /** Ciclos A-B-A-B de hasta este período. */
+        cyclePeriod: 4,
+        /** Un resultado igual al anterior desde este tamaño se resume. */
+        repeatedResultChars: 512,
+        /** Rechazos de permisos en un turno antes de detenerse. */
+        denialLimit: 3,
+        /** Al llegar a esta fracción de los pasos se avisa al modelo. */
+        budgetWarnRatio: 0.8
+      },
+      retry: { attempts: 5, initialMs: 2000, maxMs: 30_000 },
+      /** AGENTS.md / CLAUDE.md: tope de lo que entra al prompt. */
+      instructionsChars: 20_000,
+      /** Subagentes a la vez. */
+      parallelTasks: 3,
+      /** Más herramientas de conectores que esto: se buscan con tool_search. */
+      bridgeConnectorsAbove: 40,
+      /** Trabajos programados: tope de inactividad y de duración. */
+      jobs: { idleMs: 600_000, tickMs: 60_000 },
+      /** Skills creadas por el agente sin usar en estos días se archivan. */
+      curatorDays: 30
     }
   },
 

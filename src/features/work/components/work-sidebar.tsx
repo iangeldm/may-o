@@ -9,11 +9,13 @@ import {
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  HistoryIcon,
   MicIcon,
   PlusIcon,
   SquarePenIcon
 } from "lucide-react"
 import { SITE } from "@/config/site"
+import { BrowserNavButton } from "@/features/desktop"
 import { SidebarSection } from "@/features/shell"
 import type { WorkList } from "../hooks/use-work-list"
 import { VOICE_THREAD_ID, type WorkProject, type WorkThread } from "../types"
@@ -26,7 +28,7 @@ const ACTION =
 
 interface WorkSidebarProps {
   list: WorkList
-  /** La conversación abierta (o la página: "pulse"). */
+  /** La conversación abierta (o la página: "pulse", "activity"). */
   activeId?: string
   /** El proyecto de la conversación nueva que se está escribiendo. */
   activeProjectId?: string
@@ -98,6 +100,16 @@ export function WorkSidebar({
           icon={ActivityIcon}
           label="Pulso"
         />
+        <NavLink
+          href={SITE.routes.activity}
+          active={activeId === "activity"}
+          onNavigate={onNavigate}
+          icon={HistoryIcon}
+          label="Actividad"
+        />
+        <BrowserNavButton
+          className={`${ROW} text-foreground/85 hover:bg-muted hover:text-foreground`}
+        />
       </nav>
 
       <div className="mt-5 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] px-3 pb-6">
@@ -163,6 +175,7 @@ export function WorkSidebar({
                   expanded={!collapsed.has(project.id)}
                   onToggle={() => toggle(project.id)}
                   onNavigate={onNavigate}
+                  onError={setError}
                 />
               ))}
             </ul>
@@ -212,7 +225,8 @@ function ProjectRow({
   active,
   expanded,
   onToggle,
-  onNavigate
+  onNavigate,
+  onError
 }: {
   project: WorkProject
   threads: WorkThread[]
@@ -222,8 +236,14 @@ function ProjectRow({
   expanded: boolean
   onToggle: () => void
   onNavigate: () => void
+  onError: (error: string) => void
 }) {
   const Folder = expanded ? FolderOpenIcon : FolderIcon
+
+  async function changeFolder() {
+    onError("")
+    onError((await list.changeProjectFolder(project.id)) ?? "")
+  }
 
   return (
     <li>
@@ -262,6 +282,7 @@ function ProjectRow({
           <WorkProjectMenu
             name={project.name}
             onRename={(name) => list.renameProject(project.id, name)}
+            onChangeFolder={() => void changeFolder()}
             onDelete={() => list.removeProject(project.id)}
           />
         </div>

@@ -55,6 +55,19 @@ export interface DesktopSettings {
   followUpSeconds: number
   /** El modo de permisos de una conversación nueva de Work. */
   workPermission: "manual" | "auto"
+  /**
+   * El modelo barato del agente: compactar, repasar la memoria, elegir el
+   * perfil y el revisor de comandos ("" = el de la conversación).
+   */
+  auxModel: string
+  /** El de los subagentes (explorar, investigar, organizar; "" = el de la conversación). */
+  subagentModel: string
+  /** Pasos por turno de Work (las guardas cortan antes un bucle). */
+  maxSteps: number
+  /** En modo Auto, un modelo barato revisa cada comando antes de correrlo. */
+  smartReview: boolean
+  /** Los trabajos programados corren (con May-O abierta o en la bandeja). */
+  jobs: boolean
   /** Nombres que el asistente debe entender bien (uno por línea o con comas). */
   vocabulary: string
 }
@@ -131,6 +144,15 @@ export type AssistantCommand =
   | { type: "say"; text: string }
   /** Olvidar la conversación en curso («Borrar conversación» de «Mayo · voz»). */
   | { type: "reset" }
+
+/** Una app de este equipo que puede abrir una carpeta (Work → «Abrir en…»). */
+export interface OpenInApp {
+  id: string
+  label: string
+  kind: "editor" | "terminal" | "git" | "explorer"
+  /** El ícono de la app como data URL (`null`: uno genérico). */
+  icon: string | null
+}
 
 export type DesktopActionResult =
   { ok: true; output: unknown } | { ok: false; error: string }
@@ -213,6 +235,20 @@ export interface MayoDesktop {
   runAction: (name: string, input: unknown) => Promise<DesktopActionResult>
   /** El diálogo del sistema para elegir una carpeta (`null` si se cancela). */
   pickFolder: (start?: string) => Promise<string | null>
+  /** Los editores, terminales y el Explorador instalados que abren una carpeta. */
+  openInApps: () => Promise<OpenInApp[]>
+  /** Abre la carpeta en esa app (`openInApps`). */
+  openIn: (
+    appId: string,
+    folder: string
+  ) => Promise<{ ok: true } | { ok: false; error: string }>
+  /**
+   * Abre el navegador de Mayo al frente para que la persona inicie sesión a
+   * mano (mismo perfil que usa Mayo). Sin dirección: un buscador.
+   */
+  openBrowser: (
+    url?: string
+  ) => Promise<{ ok: true; url: string } | { ok: false; error: string }>
 }
 
 declare global {

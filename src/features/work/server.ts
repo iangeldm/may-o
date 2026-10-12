@@ -1,11 +1,13 @@
 // Lo que el servidor (/api/work, /api/title, el asistente de voz y las páginas) usa de Work.
 import "server-only"
 
-export { workTools } from "./libs/work-tools"
-export { workPrompt } from "./libs/work-prompt"
+export { createWorkHost, addLocalRule } from "./libs/agent-host"
 export { isWorkTool } from "./libs/work-names"
-export { createCheckpoint } from "./libs/checkpoints"
+export { createCheckpoint } from "@/agent/snapshot/checkpoints"
 export { voiceHistory } from "./libs/voice-history"
+export { workUser } from "./libs/work-user"
+export { readWorkRequest, type WorkRequest } from "./libs/work-request"
+export { readActivity } from "./libs/activity"
 export {
   appendVoiceTurn,
   defaultWorkPermission,
@@ -21,5 +23,6 @@ export {
   rewindMessages,
   saveMessage,
   updateThread,
-  userDir
+  userDir,
+  workStore
 } from "./libs/local-store"

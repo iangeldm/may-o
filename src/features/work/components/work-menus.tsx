@@ -3,6 +3,7 @@
 import { useState } from "react"
 import {
   EllipsisIcon,
+  FolderInputIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
@@ -100,14 +101,16 @@ export function ThreadMenu({
   )
 }
 
-/** "⋯" de un proyecto de Work: renombrar y eliminar (la carpeta no se toca). */
+/** "⋯" de un proyecto de Work: renombrar, cambiar de carpeta y eliminar (la carpeta no se toca). */
 export function WorkProjectMenu({
   name,
   onRename,
+  onChangeFolder,
   onDelete
 }: {
   name: string
   onRename: (name: string) => Promise<string | undefined>
+  onChangeFolder: () => void
   onDelete: () => Promise<string | undefined>
 }) {
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null)
@@ -129,6 +132,10 @@ export function WorkProjectMenu({
           <DropdownMenuItem onSelect={() => setDialog("rename")}>
             <PencilIcon />
             Renombrar
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onChangeFolder}>
+            <FolderInputIcon />
+            Cambiar carpeta…
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"

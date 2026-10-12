@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import {
   FolderOpenIcon,
+  GlobeIcon,
   KeyboardIcon,
   RefreshCwIcon,
   RotateCcwIcon
@@ -11,6 +12,7 @@ import {
   type DesktopInfo,
   type HotkeyName,
   getDesktop,
+  openMayoBrowser,
   useDesktopSettings
 } from "@/features/desktop"
 import { CallOptions, MicLevel, useVoiceSetting } from "@/features/voice"
@@ -23,8 +25,8 @@ const BUTTON =
 
 /**
  * Configuración → Escritorio (solo en la app de escritorio): el micrófono y
- * la voz, los atajos de teclado, cómo se comporta la ventana, Work y los
- * datos que May-O guarda en este equipo.
+ * la voz, los atajos de teclado, cómo se comporta la ventana, Work, el
+ * navegador de Mayo y los datos que May-O guarda en este equipo.
  */
 export function DesktopSettings() {
   const [settings, update] = useDesktopSettings()
@@ -150,6 +152,8 @@ export function DesktopSettings() {
         />
       </Section>
 
+      <BrowserSection />
+
       <DataSection info={info} />
     </>
   )
@@ -238,6 +242,86 @@ function HotkeyField({
         </p>
       )}
     </div>
+  )
+}
+
+// Los sitios donde más se inicia sesión; cualquier otro va por la dirección.
+const LOGIN_SITES = [
+  { label: "Google", url: "https://accounts.google.com" },
+  { label: "Microsoft", url: "https://login.live.com" },
+  { label: "GitHub", url: "https://github.com/login" },
+  { label: "WhatsApp", url: "https://web.whatsapp.com" }
+]
+
+/**
+ * Abre el navegador de Mayo (el mismo que usa el asistente) para que la
+ * persona escriba sus contraseñas ella misma: Mayo nunca las escribe.
+ */
+function BrowserSection() {
+  const [url, setUrl] = useState("")
+  const [error, setError] = useState("")
+  const [opening, setOpening] = useState(false)
+
+  async function openBrowser(target?: string) {
+    setOpening(true)
+    setError("")
+    const result = await openMayoBrowser(target)
+    setOpening(false)
+    if (!result.ok) setError(result.error)
+  }
+
+  return (
+    <Section
+      title="Navegador de Mayo"
+      description="Inicia sesión tú en las páginas que quieras que Mayo use. Las sesiones quedan solo en este equipo, en el navegador de Mayo (no en tu Chrome), y Mayo nunca escribe contraseñas."
+    >
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void openBrowser(url)
+        }}
+      >
+        <input
+          type="text"
+          inputMode="url"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          placeholder="Dirección (vacío: un buscador)"
+          aria-label="Dirección de la página"
+          className="h-8 min-w-0 flex-1 rounded-lg bg-muted/60 px-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+        />
+        <button
+          type="submit"
+          disabled={opening}
+          className={BUTTON}
+        >
+          <GlobeIcon className="size-3.5" />
+          Abrir navegador
+        </button>
+      </form>
+      <div className="flex flex-wrap gap-2">
+        {LOGIN_SITES.map((site) => (
+          <button
+            key={site.label}
+            type="button"
+            disabled={opening}
+            onClick={() => void openBrowser(site.url)}
+            className={BUTTON}
+          >
+            {site.label}
+          </button>
+        ))}
+      </div>
+      {error && (
+        <p
+          role="alert"
+          className="text-xs font-medium text-destructive"
+        >
+          {error}
+        </p>
+      )}
+    </Section>
   )
 }
 

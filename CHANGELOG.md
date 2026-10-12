@@ -7,6 +7,57 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Security
+
+- **Clasificador de comandos del agente reescrito:** ya no pasan como «solo lectura» los borrados escondidos en bloques (`gci | % { Remove-Item $_ }`, `% Delete`, `$_.Delete()`, `(Remove-Item x)`), `find -exec / -delete`, `xargs`, `env`, `git diff --output`, `git branch nueva` o `git remote add`. `powershell -EncodedCommand`, `& $cmd`, `[ScriptBlock]::Create` y alias hacia comandos peligrosos son peligrosos (preguntan también en Auto), y la lista de lo que nunca se hace lee el base64. Una comilla tras `"C:\temp\"` ya no esconde el comando siguiente. `ping` y `nslookup` dejaron de ser de solo lectura (podían sacar datos por DNS).
+- **Los datos de May-O protegidos donde de verdad están:** `%APPDATA%\May-O` (instalada) además de `may-o-desktop` (desarrollo), y en macOS/Linux; ni leer (la sesión vive ahí) ni escribir, también desde la terminal.
+- **Rutas reales:** un enlace o junction dentro de la carpeta que apunta afuera cuenta como afuera.
+- **«Sí, siempre» por partes:** `git commit *` ya no aprueba `git commit -m x; node otro.js`. Tras contenido de afuera, un comando con bloques o subcomandos pregunta.
+- La terminal del agente apaga `core.fsmonitor` de repos ajenos y nunca se queda esperando una contraseña o un editor.
+
+### Changed
+
+- **Turnos largos:** hasta 200 pasos por respuesta en Work (antes 40), configurable en Configuración → Asistente → «Pasos por turno»; subagentes 60 y trabajos programados 80. Al llegar al límite, May-O resume y basta con escribir «sigue».
+- **Menos gasto con Claude:** caché del prompt (system prompt, herramientas e historia) en cada paso del agente y de los subagentes, por Anthropic directo o por OpenRouter: lo repetido se cobra a 0,1×. El costo mostrado ya cuenta el caché.
+- **«Modelo de subagentes»** (Configuración → Asistente): explorar e investigar con uno rápido y barato mientras el principal razona con el mejor.
+- **Work en macOS y Linux:** la terminal usa tu zsh o bash (con tu PATH), la Papelera es la del Finder o `gio trash`, procesos y sistema sin PowerShell, y las rutas del sistema (`/etc`, `/System`…) bloqueadas.
+
+### Fixed
+
+- Razonamiento con Claude 4.6 en adelante (Opus 5.5, Sonnet 5.5, Opus 4.8…): pensamiento adaptativo con `effort` en vez de un presupuesto que esos modelos rechazan con 400.
+- `/api/work` valida el cuerpo: un JSON roto responde 400 en vez de 500.
+
+### Added
+
+- **Configuración → Escritorio → Navegador de Mayo:** abre el mismo navegador que usa Mayo, al frente, para que inicies sesión tú (dirección libre o atajos a Google, Microsoft, GitHub y WhatsApp). Las sesiones quedan en su perfil y Mayo las usa después; Mayo sigue sin escribir contraseñas. También está en el sidebar de Chat y de Work («Navegador de Mayo»).
+- **Work: barra del proyecto encima del cuadro de texto:** la carpeta donde trabaja el agente (abrirla, copiar la ruta, cambiarla), la rama de git con commits por subir/bajar y los cambios sin commit (+ en verde, − en rojo, archivos), al día mientras el agente trabaja.
+- **Work: contexto y costo arriba** (como en el chat): tokens usados del contexto, entrada, salida, razonamiento y lo gastado en la conversación.
+- **Work: «Abrir en…»** (como opencode): abre la carpeta del proyecto en VS Code, Cursor, Windsurf, Zed, Sublime Text, Windows Terminal, PowerShell, Git Bash, GitHub Desktop o el Explorador, según lo que tengas instalado; recuerda la última que usaste.
+- **Work: cambiar la carpeta de un proyecto** desde su menú "⋯" (Cambiar carpeta…): el agente trabaja en la nueva desde el siguiente mensaje y las conversaciones se quedan. Si el proyecto tenía el nombre de la carpeta, toma el de la nueva.
+- **Un solo motor de agente para Work y «Mayo» (`src/agent`):** el bucle propio sobre el AI SDK (`prepareStep`) con guardas (repetir la misma llamada pregunta, ciclos, resultados repetidos, presupuesto de pasos con aviso y un último paso sin herramientas, tres rechazos detienen el turno), reintentos con `retry-after` y aviso «reintentando en N s…», y reparación de llamadas mal hechas.
+- **Perfiles:** Código, Asistente y Estudio, elegidos solos (o con `/code`, `/assistant`, `/study` y «Mayo, modo estudio»).
+- **Modo Plan:** el selector de permisos pasa a llamarse **Modo** (Manual, Automático y, en Work, Plan). En Plan el agente solo investiga y presenta un plan; tú eliges ejecutarlo en Automático (trabaja solo) o en Manual (con aprobación), o pides cambios.
+- **Prompt en tres niveles** (estable, contexto, volátil) armado una vez por conversación, con reglas por familia de modelo y las **instrucciones del proyecto**: `AGENTS.md` o `CLAUDE.md` (y los de subcarpetas al leer un archivo), revisadas contra inyecciones. `/init` escribe el `AGENTS.md` del proyecto.
+- **Herramientas nuevas:** lista de tareas visible, preguntas con opciones (formulario en Work, en voz de a una), subagentes (explorar, investigar, organizar; hasta 3 a la vez, también en segundo plano), `fs_multi_edit`, `fs_read` que ve imágenes, buscar en conversaciones pasadas, memoria local, skills locales y del proyecto, y trabajos programados.
+- **Editar tolerante:** `fs_edit` encuentra el texto aunque cambien espacios o sangría, conserva CRLF/BOM, exige leer antes y muestra el diff real.
+- **Salidas grandes** se guardan en disco y el agente lee solo lo que necesita.
+- **Memoria y aprendizaje:** `MEMORY.md` y `USER.md` locales con presupuesto, un repaso en segundo plano cada 10 turnos que guarda preferencias o crea skills, y un curador que archiva las skills que nadie usa.
+- **Contexto largo:** se podan salidas viejas y se resume con plantilla fija (`/compact` a mano); la voz recuerda lo de antes resumido en vez de olvidarlo.
+- **Encaminar:** lo que escribes o dices mientras trabaja le llega en su siguiente paso.
+- **Permisos:** reglas por patrón (`mayo.config.json` del proyecto), "Sí, siempre" por tipo de comando (`git commit *`), lista de cosas que nunca hace (también en Auto), revisor opcional de comandos en Auto, contenido de afuera marcado como datos (y lo que escribe o envía después pide permiso), comandos sin credenciales en su entorno, y "No, mejor…" para corregirlo.
+- **Actividad** (`/actividad`): lo que hizo May-O (archivos y comandos) con fotos del proyecto por turno para volver atrás y rehacer (shadow git, sin tocar tu repo), y los trabajos programados con correr ya, pausar y borrar.
+- **Trabajos programados:** «cada lunes a las 8 resúmeme mis correos»; corren con May-O abierta o en la bandeja y avisan con una notificación o en voz (nada si no hay novedades).
+- **Configuración → Asistente:** modelo auxiliar, revisor de comandos, trabajos programados, instrucciones para todo (`AGENTS.md` global), lo que aprendió y tus skills.
+- **Evals:** `pnpm eval` (15 tareas con resultado comprobable, grabar y reproducir).
+
+### Changed
+
+- **Work guarda en SQLite** (`<userData>/work/<usuario>/mayo.db`, `node:sqlite`) en vez de archivos JSON; los JSON se migran una vez y quedan como respaldo (`index.json.bak`, `threads.bak/`). Pide Node 22.13 o más (Electron trae Node 24).
+
+### Fixed
+
+- **Zoom con teclado en español:** Ctrl + (tecla «+» o la del teclado numérico) vuelve a agrandar después de Ctrl −; Ctrl 0 lo deja como estaba. Funciona en todas las ventanas, también en el navegador de Mayo.
+
 ## [0.3.3] - 2026-10-08
 
 ### Fixed
