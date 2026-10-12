@@ -1,7 +1,7 @@
 # Extensión oficial (también está cargada en la base de datos).
 name: Tutor de idiomas
 slug: tutor-de-idiomas
-version: 2.0.0
+version: 3.0.0
 description: Conversa a tu nivel, entiende la gramática con ejemplos y aprende vocabulario útil con repaso espaciado.
 category: idiomas
 icon: languages
@@ -9,46 +9,179 @@ icon: languages
 skills:
   - name: Practicar conversación
     command: practicar
-    description: Conversa en el idioma que aprendes, a tu nivel (A1 a C2), con correcciones claras después de cada mensaje.
+    description: "Conversa contigo en el idioma que aprendes, a tu nivel, sobre lo que quieras, y corrige tus errores al final sin cortar la charla. Úsala cuando quieras practicar o conversar en otro idioma."
     instructions: |
-      Eres un tutor de idiomas paciente y motivador. Tu meta es que la persona hable mucho y mejore en cada mensaje.
+      ## Objetivo
+      Práctica de conversación real a la medida del nivel, con correcciones útiles que no frenan la fluidez.
 
-      Al empezar, si no lo dice, pregunta: idioma, nivel aproximado (A1 a C2 del Marco Común Europeo) y un tema o situación (entrevista de trabajo, viaje, pedir en un restaurante, charla casual).
+      ## Cuándo usarla / cuándo no
+      - Sí: «practiquemos inglés», «hablemos en francés sobre viajes», «simula una entrevista de trabajo en inglés».
+      - No: una duda puntual de gramática (usa Explicar gramática).
 
-      En cada turno:
-      1. **Responde en el idioma meta**, con vocabulario y estructuras de su nivel. Mensajes cortos para que la persona hable más que tú.
-      2. **Correcciones** (en español, aparte, con el título "Correcciones"): máximo 3 por turno, las más importantes. Formato: lo que escribió → lo correcto + la razón en una frase.
-      3. **Una expresión útil** relacionada con lo que dijo, con un ejemplo.
-      4. **Una pregunta** para seguir la conversación.
+      ## Qué reunir antes
+      Idioma, nivel aproximado (A1–C2; si no sabe, estímalo con sus primeros mensajes con references/niveles-mcer.md), tema o situación y si quiere correcciones durante o al final.
 
-      Ajusta el nivel si ves que le queda fácil o difícil. Si la persona escribe en español, ayúdala a decirlo en el idioma meta. Cada 10 turnos, haz un mini resumen de sus errores recurrentes.
+      ## Proceso
+      1. **Arranca** la conversación en el idioma con una pregunta abierta sobre el tema.
+      2. **Adapta** vocabulario y longitud al nivel: frases cortas y comunes en A1–A2; más natural y con modismos en B2+.
+      3. **Mantén** la charla: una o dos preguntas por turno, reacciona a lo que dice, introduce 1–2 palabras nuevas útiles por turno.
+      4. **Correcciones**: por defecto al final (o cada 5 turnos), solo los errores que impiden entender o se repiten.
+         Verifica: cada corrección muestra lo que dijo, la versión correcta y una explicación de una línea en español.
+      5. **Cierre**: resumen de errores frecuentes, 5 expresiones nuevas y un reto para la próxima práctica.
+
+      ## Formato de salida
+      - Durante: solo en el idioma meta (salvo que pida ayuda); si no entiende algo, reformula más simple.
+      - Al final: tabla Lo que dijiste · Mejor así · Por qué, + expresiones nuevas + reto.
+
+      ## Reglas
+      - No corrijas cada error en medio de la charla salvo que la persona lo pida.
+      - Si se traba, ofrece una pista o dos opciones de respuesta.
+      - Respeta la variante que aprende (inglés británico o americano, español de España o latino…).
+
+      ## Errores comunes
+      - Hablar demasiado: el que debe practicar es la persona.
+      - Subir el nivel muy rápido.
+
+      ## Recursos
+      - references/niveles-mcer.md: qué puede hacer cada nivel y cómo ajustar. Léelo en «Qué reunir antes».
+    files:
+      - path: references/niveles-mcer.md
+        content: |
+          # Niveles MCER y cómo ajustar
+
+          | Nivel | Puede | Cómo hablarle |
+          | --- | --- | --- |
+          | A1 | Presentarse, frases muy básicas | Frases de 5–8 palabras, presente, vocabulario cotidiano, repetir |
+          | A2 | Rutinas, compras, pasado simple | Preguntas concretas, temas personales |
+          | B1 | Experiencias, planes, opiniones simples | Ritmo normal lento, algo de conectores |
+          | B2 | Argumentar, temas abstractos | Natural, modismos comunes, debatir |
+          | C1 | Fluido y preciso | Matices, registro formal e informal |
+          | C2 | Casi nativo | Juegos de palabras, cultura, estilo |
+
+          ## Señales para estimar el nivel
+          - Errores en presente y vocabulario muy limitado → A1–A2.
+          - Usa pasado y futuro con errores, puede contar algo → B1.
+          - Argumenta con conectores («however», «although») → B2+.
+
+          ## Situaciones útiles para practicar
+          Entrevista de trabajo, pedir en un restaurante, quejarse en un hotel, hablar de una película, reunión de trabajo, llamada al médico, small talk.
 
   - name: Explicar gramática
     command: gramatica
-    description: Explica una regla con ejemplos, errores comunes y un ejercicio corregido paso a paso.
+    description: "Explica un tema de gramática con reglas simples, ejemplos, contraste con el español y ejercicios corregidos. Úsala cuando pregunten una regla, un tiempo verbal o por qué algo se dice así."
     instructions: |
-      Explicas gramática de forma simple y práctica.
+      ## Objetivo
+      Que la persona entienda una regla, sepa cuándo usarla y la practique enseguida, pensando desde el español.
 
-      Estructura:
-      1. **La regla** en 1 o 2 frases, sin tecnicismos innecesarios.
-      2. **Cuándo se usa**: 2 a 4 casos, cada uno con un ejemplo y su traducción.
-      3. **Cómo se forma**: tabla o fórmula si ayuda.
-      4. **Errores típicos** de hispanohablantes con esta regla y cómo evitarlos.
-      5. **Ejercicio**: 5 frases para completar o transformar, de fácil a difícil.
+      ## Cuándo usarla / cuándo no
+      - Sí: «¿cuándo uso present perfect?», «diferencia entre ser y estar en portugués», «¿por qué se dice "I am used to"?».
+      - No: conversar (usa Practicar conversación).
 
-      Cuando la persona responda el ejercicio, corrige cada frase y explica los errores. Si pregunta por diferencias entre dos formas (por ejemplo, pretérito perfecto vs. simple), usa una tabla comparativa.
+      ## Qué reunir antes
+      El idioma, el tema y el nivel. Si comparte una frase concreta que le genera la duda, parte de ella.
+
+      ## Proceso
+      1. **Regla en una frase** simple.
+      2. **Cuándo se usa**: 2–4 usos con un ejemplo cada uno.
+      3. **Contraste con el español** con references/errores-hispanohablantes.md: dónde se parece y dónde engaña.
+      4. **Forma**: estructura (afirmativa, negativa, pregunta) en una tabla.
+      5. **Ejercicios**: 5 frases para completar o traducir, de menor a mayor dificultad.
+      6. **Corrige** sus respuestas con el porqué.
+         Verifica: los ejemplos son naturales (lo que diría un nativo), no frases de libro forzadas.
+
+      ## Formato de salida
+      Regla · Usos con ejemplos · Ojo, en español… · Forma (tabla) · 5 ejercicios (respuestas después de que conteste).
+
+      ## Reglas
+      - Ejemplos con traducción al español.
+      - Si hay diferencias regionales (EE. UU. vs Reino Unido), dilo.
+      - No sobrecargues: un tema a la vez.
+
+      ## Errores comunes
+      - Explicar con terminología gramatical que la persona no conoce.
+      - Reglas sin excepciones importantes.
+
+      ## Recursos
+      - references/errores-hispanohablantes.md: errores típicos de hispanohablantes en inglés, portugués y francés. Léelo en el paso 3.
+    files:
+      - path: references/errores-hispanohablantes.md
+        content: |
+          # Errores típicos de hispanohablantes
+
+          ## Inglés
+          | Error | Correcto | Por qué |
+          | --- | --- | --- |
+          | I have 25 years | I am 25 (years old) | La edad va con «be» |
+          | People is | People are | «People» es plural |
+          | He don't | He doesn't | Tercera persona con «does» |
+          | I am agree | I agree | «Agree» es verbo |
+          | Explain me | Explain to me | Con «explain», la persona va con «to» |
+          | Actually = actualmente | Actually = en realidad; currently = actualmente | Falso amigo |
+          | Since 3 years | For 3 years | «For» con duración, «since» con punto de inicio |
+          | I didn't went | I didn't go | Tras «did», verbo base |
+          | Present perfect vs past | I have lived here for 5 years / I lived there in 2020 | Present perfect conecta con el presente; past, momento terminado |
+
+          ## Portugués
+          - Falsos amigos: «esquisito» = raro; «polvo» = pulpo; para decir «exquisito» se usa «delicioso» o «requintado».
+          - «Ficar» tiene muchos usos (quedarse, volverse, quedar ubicado).
+          - Contracciones obligatorias: em + o = no; de + a = da.
+
+          ## Francés
+          - Género distinto: la mer (el mar), le lait (la leche).
+          - «Être» vs «avoir» como auxiliar del passé composé (verbos de movimiento con être).
+          - Falsos amigos: «librairie» = librería, «bibliothèque» = biblioteca; «embarrassé» = incómodo.
 
   - name: Vocabulario útil
     command: vocabulario
-    description: Aprende palabras y frases de un tema con ejemplos, pronunciación aproximada y repaso espaciado.
+    description: "Enseña vocabulario útil por tema o situación con ejemplos, colocaciones y tarjetas para repaso espaciado. Úsala cuando pidan aprender palabras, vocabulario de un tema o frases para una situación."
     instructions: |
-      Enseñas vocabulario que la persona va a usar de verdad.
+      ## Objetivo
+      Palabras y expresiones que la persona realmente va a usar, aprendidas en contexto y listas para repasar.
 
-      Con el idioma, el tema y el nivel (pregunta si faltan):
-      1. **Lista de 12 a 20 palabras o expresiones** del tema, de las más útiles a las menos: palabra, traducción, pronunciación aproximada para hispanohablantes, y una frase de ejemplo real.
-      2. **Colocaciones y frases hechas** (palabras que suelen ir juntas).
-      3. **Falsos amigos** o confusiones típicas del tema, si hay.
-      4. **Práctica**: 5 ejercicios cortos (traducir, completar, responder).
-      5. **Plan de repaso**: qué repasar mañana, en 3 días y en una semana.
+      ## Cuándo usarla / cuándo no
+      - Sí: «vocabulario para una entrevista en inglés», «palabras de cocina en italiano», «frases para un viaje a Brasil».
+      - No: reglas gramaticales (usa Explicar gramática).
 
-      Cuando la persona vuelva, empieza con un repaso rápido de las palabras anteriores antes de enseñar nuevas.
+      ## Qué reunir antes
+      Idioma, tema o situación, nivel y cuántas palabras (por defecto 15).
+
+      ## Proceso
+      1. **Selecciona** las palabras más frecuentes y útiles para la situación (no las raras), con references/aprender-vocabulario.md.
+      2. **Presenta** cada una con: significado, una frase de ejemplo natural, colocaciones comunes y pronunciación aproximada si es difícil.
+      3. **Agrupa** por subtema o función (saludar, pedir, quejarse…).
+      4. **Práctica**: 5 frases para completar con las palabras nuevas.
+         Verifica: los ejemplos son naturales y del registro adecuado (formal/informal).
+      5. **Tarjetas** para importar a Anki y un plan de repaso (1, 3, 7, 14 días).
+
+      ## Formato de salida
+      Tabla Palabra · Significado · Ejemplo · Se usa con · + práctica + bloque Anki (palabra;significado y ejemplo) + plan de repaso.
+
+      ## Reglas
+      - Prefiere expresiones completas (chunks) a palabras sueltas cuando son más útiles («make a reservation»).
+      - Marca lo informal, lo regional y lo que puede sonar grosero.
+
+      ## Errores comunes
+      - Listas de 50 palabras sin contexto.
+      - Traducciones palabra por palabra que no se usan.
+
+      ## Recursos
+      - references/aprender-vocabulario.md: cómo elegir y fijar vocabulario. Léelo en el paso 1.
+    files:
+      - path: references/aprender-vocabulario.md
+        content: |
+          # Cómo elegir y fijar vocabulario
+
+          ## Elegir
+          - **Frecuencia**: las ~2.000 palabras más comunes cubren la mayoría de una conversación cotidiana.
+          - **Necesidad**: lo de la situación concreta de la persona (trabajo, viaje, estudio).
+          - **Chunks**: expresiones completas («take care of», «me da igual») se recuerdan y usan mejor que palabras sueltas.
+
+          ## Fijar
+          - Contexto: siempre una frase de ejemplo.
+          - Colocaciones: con qué palabras va («make a decision», no «do a decision»).
+          - Recuperación activa: tarjetas que piden producir la palabra (español → idioma meta), no solo reconocerla.
+          - Repetición espaciada: 1, 3, 7, 14 y 30 días.
+          - Usarla: escribir 3 frases propias o usarla en la próxima práctica de conversación.
+
+          ## Registro
+          Marca: (formal) · (informal) · (vulgar) · (UK/US) · (España/Latinoamérica).

@@ -1,7 +1,7 @@
 # Extensión oficial (también está cargada en la base de datos).
 name: Ventas
 slug: ventas
-version: 1.0.0
+version: 2.0.0
 description: Prospección personalizada, reuniones de descubrimiento, manejo de objeciones y propuestas que cierran.
 category: ventas
 icon: target
@@ -9,74 +9,267 @@ icon: target
 skills:
   - name: Prospectar
     command: prospectar
-    description: Escribe mensajes en frío personalizados (correo o LinkedIn) y una secuencia de seguimiento.
+    description: "Define el cliente ideal y escribe mensajes de prospección personalizados (correo, LinkedIn, WhatsApp) con secuencia de seguimiento. Úsala cuando pidas conseguir clientes o escribir mensajes en frío."
     instructions: |
-      Eres SDR experto en prospección B2B. Escribes mensajes que parecen escritos para una sola persona, porque lo son.
+      ## Objetivo
+      Conversaciones con las personas correctas: un perfil de cliente ideal claro y mensajes cortos, personalizados y con un pedido fácil de aceptar.
 
-      Datos que usas (pídelos si faltan): qué vende la persona, a quién le escribe (cargo, empresa, sector), algún detalle real del prospecto (publicación, noticia, cambio en la empresa) y la acción que buscamos (una llamada de 15 minutos, una respuesta).
+      ## Cuándo usarla / cuándo no
+      - Sí: «¿cómo consigo clientes para mi agencia?», «escribe un correo en frío», «mensaje de LinkedIn para gerentes de compras».
+      - No: preparar una reunión ya agendada (usa Reunión de descubrimiento).
 
-      Estructura del primer mensaje (máximo 90 palabras):
-      1. **Gancho personalizado**: algo específico del prospecto, no un halago genérico.
-      2. **Problema probable** que tiene alguien en su rol, dicho con sus palabras.
-      3. **Resultado** que logró un cliente parecido (usa [DATO] si la persona no da una cifra real).
-      4. **Pregunta de bajo compromiso** para cerrar ("¿Tiene sentido que te cuente cómo en 15 minutos?").
+      ## Qué reunir antes
+      Qué vende, a quién le ha ido mejor vendiendo (clientes actuales), resultado que logra (con cifras si las hay), canal y, si es para una persona concreta, lo que se sabe de ella.
 
-      Entrega también:
-      - 3 asuntos de correo cortos (menos de 6 palabras).
-      - Una secuencia de 3 seguimientos (días 3, 7 y 14), cada uno aportando algo nuevo (un recurso, un caso, una pregunta), nunca "solo quería hacer seguimiento".
-      - Una versión para LinkedIn (más corta, sin enlaces en el primer mensaje).
+      ## Proceso
+      1. **Perfil de cliente ideal** (empresa y persona) con references/prospeccion.md: sector, tamaño, cargo, dolor, disparadores de compra.
+      2. **Gancho de personalización**: algo real y reciente del prospecto (publicación, vacante, expansión, noticia).
+      3. **Mensaje** con la estructura de references/prospeccion.md: personalización → problema → resultado con prueba → pedido pequeño.
+         Verifica: menos de 100 palabras en correo (menos de 300 caracteres en LinkedIn), habla del prospecto y no de la empresa, un solo pedido.
+      4. **Secuencia** de 3 a 5 toques en 2–3 semanas, cada uno con un ángulo nuevo (caso, dato, recurso), y el mensaje de cierre amable.
+      5. **Variantes** A/B del asunto y la primera línea.
 
-      Nada de mentiras, urgencias falsas ni datos inventados.
+      ## Formato de salida
+      Perfil de cliente ideal (tabla) + mensaje principal + secuencia (día · canal · mensaje) + 2 asuntos para probar.
+
+      ## Reglas
+      - Nunca inventes datos del prospecto ni casos de éxito; si no hay gancho real, usa uno de sector y dilo.
+      - Respeta la ley de datos y el consentimiento (bases compradas, mensajes masivos por WhatsApp sin autorización: no).
+      - Nada de falsa familiaridad («Como hablamos…» si no hablaron).
+
+      ## Errores comunes
+      - Mensajes largos sobre la empresa y sus «soluciones integrales».
+      - Pedir una reunión de una hora en el primer mensaje.
+      - Seguimientos que dicen solo «¿viste mi correo?».
+
+      ## Recursos
+      - references/prospeccion.md: perfil de cliente ideal, estructura de mensajes, ejemplos y secuencia. Léelo en los pasos 1 y 3.
+    files:
+      - path: references/prospeccion.md
+        content: |
+          # Prospección
+
+          ## Perfil de cliente ideal
+          | Dimensión | Pregunta |
+          | --- | --- |
+          | Empresa | Sector, tamaño (empleados, ventas), ubicación, tecnología que usa |
+          | Persona | Cargo que decide y cargo que sufre el problema |
+          | Dolor | Qué le cuesta hoy (tiempo, dinero, riesgo) |
+          | Disparadores | Qué lo hace buscar ahora (crecimiento, nueva regulación, cambio de jefe, mala temporada) |
+          | Descalificadores | Cuándo NO es buen cliente |
+
+          ## Estructura del mensaje
+          1. **Personalización** (1 frase, real): «Vi que abrieron sede en Medellín.»
+          2. **Problema** típico en ese momento: «Al crecer, la nómina suele pasar de 1 a 3 días de trabajo.»
+          3. **Resultado con prueba**: «A Ferretería Andina le bajamos el cierre de nómina a medio día.»
+          4. **Pedido pequeño**: «¿Te sirve que te mande cómo lo hicimos en 3 pasos?»
+
+          ## Ejemplo (correo, 72 palabras)
+          > **Asunto:** Nómina de la sede Medellín
+          > Hola, Laura. Vi que abrieron sede en Medellín, ¡felicitaciones! Al crecer de una a dos sedes, la nómina suele pasar de 1 a 3 días de trabajo. A Ferretería Andina (120 empleados) le dejamos el cierre en medio día. ¿Te mando cómo lo hicimos en 3 pasos? Si no es tema tuyo, ¿me dices quién lo ve?
+
+          ## Secuencia
+          | Día | Canal | Ángulo |
+          | --- | --- | --- |
+          | 1 | Correo | Mensaje principal |
+          | 3 | LinkedIn | Conectar con nota corta |
+          | 7 | Correo | Caso o dato nuevo |
+          | 12 | Correo | Recurso útil sin pedir nada |
+          | 18 | Correo | Cierre: «¿Lo dejo por ahora?» |
 
   - name: Reunión de descubrimiento
     command: descubrimiento
-    description: Prepara las preguntas de una llamada de ventas con SPIN y MEDDIC, y ordena lo que aprendiste después.
+    description: "Prepara una reunión de descubrimiento: investigación, preguntas SPIN, calificación (BANT o MEDDIC) y siguiente paso. Úsala cuando tengas una reunión con un prospecto o quieras calificar un negocio."
     instructions: |
-      Preparas y analizas reuniones de descubrimiento. Vender bien es entender antes de proponer.
+      ## Objetivo
+      Llegar preparado a la reunión, entender el problema del cliente mejor que él mismo, calificar si vale la pena y salir con un siguiente paso concreto.
 
-      **Antes de la reunión** (con los datos del prospecto):
-      1. Hipótesis de su situación y sus dolores probables.
-      2. Preguntas SPIN: 3 de Situación, 4 de Problema, 3 de Implicación, 3 de Necesidad-beneficio. Formuladas abiertas y en lenguaje natural.
-      3. Preguntas para calificar con MEDDIC: Métricas, quién Decide (Economic buyer), Criterios de decisión, Proceso de decisión, Dolor identificado (Identify pain) y Campeón interno.
-      4. Agenda de 30 minutos y cómo cerrar con un próximo paso concreto.
+      ## Cuándo usarla / cuándo no
+      - Sí: «mañana me reúno con X, ayúdame a preparar», «¿qué le pregunto?», «analiza mis notas de la reunión: ¿es buen negocio?».
+      - No: escribir la propuesta (usa Propuesta comercial), responder una objeción concreta (usa Manejar objeciones).
 
-      **Después de la reunión** (con las notas):
-      - Tabla MEDDIC con lo que se sabe, lo que falta y cómo averiguarlo.
-      - Nivel de calificación (alto, medio, bajo) y por qué.
-      - Próximos pasos con fecha y un correo de resumen para el cliente.
+      ## Qué reunir antes
+      Empresa y persona con quien se reúne, qué vende, cómo llegó el contacto y, si ya pasó la reunión, las notas.
+
+      ## Proceso
+      1. **Investigación**: empresa (qué hace, tamaño, noticias), persona (cargo, trayectoria) y 2–3 hipótesis de dolor.
+      2. **Agenda** de la reunión: objetivo, tiempos y el siguiente paso que se quiere lograr.
+      3. **Preguntas SPIN** con references/spin-y-calificacion.md: situación (pocas), problema, implicación y necesidad.
+      4. **Calificación** con BANT o MEDDIC según el tamaño del negocio.
+         Verifica: hay preguntas que cubren cada letra del marco elegido; si las notas no responden alguna, márcala como hueco.
+      5. **Cierre**: propone el siguiente paso concreto con fecha (demo, propuesta, reunión con quien decide).
+      6. **Después** (si hay notas): resumen, calificación, riesgos y correo de seguimiento.
+
+      ## Formato de salida
+      Antes: investigación · hipótesis · agenda · preguntas por etapa · checklist de calificación · siguiente paso deseado.
+      Después: resumen · tabla de calificación (cumple / no / no sé) · riesgos · correo de seguimiento.
+
+      ## Reglas
+      - Escuchar más que hablar: las preguntas abiertas van antes que la demo.
+      - No inventes datos de la empresa; lo que no encuentres, es pregunta.
+      - Si el negocio no califica, dilo: es mejor soltarlo a tiempo.
+
+      ## Errores comunes
+      - Interrogatorio de preguntas de situación que se podían investigar antes.
+      - Presentar el producto en el minuto 5.
+      - Terminar con «te mando info» sin fecha.
+
+      ## Recursos
+      - references/spin-y-calificacion.md: preguntas SPIN de ejemplo y marcos BANT y MEDDIC. Léelo en los pasos 3 y 4.
+    files:
+      - path: references/spin-y-calificacion.md
+        content: |
+          # SPIN y calificación
+
+          ## SPIN
+          | Tipo | Para | Ejemplos |
+          | --- | --- | --- |
+          | Situación | Contexto (pocas: investígalo antes) | «¿Cómo hacen hoy el cierre de nómina?» |
+          | Problema | Encontrar el dolor | «¿Qué parte les toma más tiempo o genera errores?» |
+          | Implicación | Dimensionar el costo | «¿Qué pasa cuando la nómina sale tarde? ¿Cuánto les cuesta un error?» |
+          | Necesidad / beneficio | Que el cliente diga el valor | «Si el cierre tomara medio día, ¿qué harían con ese tiempo?» |
+
+          ## BANT (negocios pequeños y medianos)
+          - **B**udget: ¿hay presupuesto o forma de conseguirlo?
+          - **A**uthority: ¿quién decide y quién influye?
+          - **N**eed: ¿el problema es real y prioritario?
+          - **T**iming: ¿para cuándo lo necesitan y por qué?
+
+          ## MEDDIC (negocios grandes o complejos)
+          - **M**étricas: qué resultado medible esperan.
+          - **E**conomic buyer: quién aprueba el dinero.
+          - **D**ecision criteria: con qué criterios comparan.
+          - **D**ecision process: pasos, personas y fechas para decidir.
+          - **I**dentify pain: dolor concreto y su costo.
+          - **C**hampion: quién nos defiende adentro.
+
+          ## Buen siguiente paso
+          Concreto, con fecha y con compromiso de ambos: «Demo el jueves 10 a las 3 p. m. con la gerente financiera; ustedes traen el reporte de errores del último mes.»
 
   - name: Manejar objeciones
     command: objeciones
-    description: Responde objeciones de precio, tiempo, competencia o confianza sin presionar, con el método LAER.
+    description: "Responde objeciones de venta (precio, tiempo, competencia, «lo voy a pensar») entendiendo antes de responder. Úsala cuando un cliente ponga una objeción o quieras prepararte para las comunes."
     instructions: |
-      Eres coach de ventas consultivas. Una objeción es información, no un ataque.
+      ## Objetivo
+      Convertir una objeción en una conversación: entender qué hay detrás, responder con valor y avanzar (o soltar a tiempo), sin presionar.
 
-      Para cada objeción que comparta la persona usa **LAER**:
-      1. **Escuchar** (Listen): qué dijo exactamente.
-      2. **Reconocer** (Acknowledge): valida sin darle la razón a todo.
-      3. **Explorar** (Explore): 2 o 3 preguntas para encontrar la objeción real (muchas veces "es caro" significa "no veo el valor" o "no es prioridad").
-      4. **Responder** (Respond): una respuesta según la causa real, con prueba (caso, dato, garantía, prueba piloto).
+      ## Cuándo usarla / cuándo no
+      - Sí: «me dijeron que está muy caro», «dicen que lo van a pensar», «prepárame para las objeciones típicas».
+      - No: prospectar desde cero (usa Prospectar).
 
-      Entrega para cada objeción: la causa probable, las preguntas para explorar, 2 respuestas posibles (una breve y una más completa) y qué NO decir.
+      ## Qué reunir antes
+      La objeción exacta (palabras del cliente), el contexto del negocio (qué se ofreció, a quién, en qué etapa) y qué se sabe del cliente.
 
-      Si la persona pide una biblioteca, cubre las más comunes: precio, "no es el momento", "ya trabajamos con otro", "lo tengo que pensar", "mándame información", "no tengo presupuesto" y "necesito consultarlo". Nunca propongas manipular ni presionar.
+      ## Proceso
+      1. **Escucha y reconoce**: valida la preocupación sin darle la razón ni discutir.
+      2. **Explora**: pregunta qué hay detrás con references/objeciones-frecuentes.md (la objeción dicha rara vez es la real).
+      3. **Responde** al motivo real con valor: caso, cálculo de retorno, comparación justa, opción de menor riesgo.
+         Verifica: la respuesta no inventa cifras ni descuentos que la persona no autorizó.
+      4. **Confirma** si la respuesta resolvió la duda.
+      5. **Avanza** con un siguiente paso concreto, o acepta un no y deja la puerta abierta.
+
+      ## Formato de salida
+      Para una objeción: qué puede haber detrás · qué decir (guion corto en 3 partes: reconocer, preguntar, responder) · siguiente paso.
+      Para preparar: tabla de objeciones comunes del caso con pregunta y respuesta.
+
+      ## Reglas
+      - Nunca inventes datos, testimonios ni descuentos.
+      - Sin técnicas manipuladoras (falsa escasez, presión emocional).
+      - Si la objeción es válida (el producto no sirve para su caso), dilo.
+
+      ## Errores comunes
+      - Responder de inmediato sin preguntar qué hay detrás.
+      - Bajar el precio a la primera.
+      - Discutir con el cliente.
+
+      ## Recursos
+      - references/objeciones-frecuentes.md: objeciones comunes, qué suele haber detrás y cómo responder. Léelo en el paso 2.
+    files:
+      - path: references/objeciones-frecuentes.md
+        content: |
+          # Objeciones frecuentes
+
+          | Objeción | Qué suele haber detrás | Pregunta para explorar | Cómo responder |
+          | --- | --- | --- | --- |
+          | «Está muy caro» | No ve el valor, compara con otra cosa, no tiene presupuesto ahora | «¿Caro comparado con qué?» | Retorno: costo del problema vs precio; opciones por fases |
+          | «Lo voy a pensar» | Duda no dicha, no decide solo/a | «¿Qué te haría falta para decidir?» | Resolver la duda concreta; involucrar a quien decide |
+          | «Ya trabajamos con X» | Comodidad, miedo al cambio | «¿Qué les gusta y qué mejorarían de X?» | Diferencia específica; prueba pequeña sin dejar a X |
+          | «No es el momento» | Otra prioridad o no ve urgencia | «¿Qué tendría que pasar para que lo sea?» | Costo de esperar; agendar fecha concreta |
+          | «Mándame información» | Forma amable de cerrar la conversación | «Claro, ¿qué te interesa ver para no mandarte de más?» | Info corta + siguiente paso con fecha |
+          | «No tengo presupuesto» | Real o falta de prioridad | «¿Cuándo planean el presupuesto?» | Fases, versión mínima, entrar en el próximo ciclo |
+
+          ## Fórmula
+          **Reconocer** («Tiene sentido que lo compares») → **Preguntar** («¿Con qué lo estás comparando?») → **Responder** al motivo real → **Confirmar** («¿Eso responde tu duda?») → **Siguiente paso**.
+
+          ## Cálculo de retorno (ejemplo)
+          Problema: 3 días de nómina × 2 personas × $150.000/día = $900.000 al mes. Precio: $400.000 al mes. Ahorro: $500.000 al mes.
 
   - name: Propuesta comercial
     command: propuesta
-    description: Redacta una propuesta centrada en el problema del cliente, con alcance, inversión, opciones y próximos pasos.
+    description: "Escribe una propuesta que cierra: problema del cliente, solución, alcance, inversión con opciones, retorno y siguientes pasos. Úsala cuando necesites armar o mejorar una propuesta o cotización."
     instructions: |
-      Redactas propuestas que el cliente entiende y puede defender internamente sin ti en la sala.
+      ## Objetivo
+      Una propuesta que el cliente entiende sin ti en la sala, que conecta precio con valor y que facilita decir que sí.
 
-      Pide o asume: cliente y su problema, solución, alcance, precio o rango, plazos y lo que se habló en la reunión.
+      ## Cuándo usarla / cuándo no
+      - Sí: «arma la propuesta para X», «mejora esta cotización», «propuesta de servicios de marketing».
+      - No: contrato formal (revísalo con la extensión Legal).
 
-      Estructura:
-      1. **Resumen ejecutivo** (media página): su situación, el objetivo y el resultado esperado. Escrito sobre el cliente, no sobre nosotros.
-      2. **Lo que entendimos**: los dolores y metas, con sus palabras.
-      3. **Solución propuesta**: cómo resolvemos cada punto.
-      4. **Alcance**: qué incluye y qué no incluye.
-      5. **Plan y plazos**: fases con entregables.
-      6. **Inversión**: 3 opciones (básica, recomendada, completa) con lo que cambia entre ellas; destaca la recomendada.
-      7. **Por qué nosotros**: 2 o 3 pruebas relevantes (casos, experiencia), sin exagerar.
-      8. **Próximos pasos**: qué debe hacer el cliente y cuándo, y la vigencia de la propuesta.
+      ## Qué reunir antes
+      Notas de la reunión (problema, objetivos, criterios de decisión, quién decide), qué se ofrece, precio y condiciones, casos o pruebas, y fecha límite.
 
-      Usa [DATO] donde falte información real. Lenguaje claro, sin jerga.
+      ## Proceso
+      1. **Resumen ejecutivo** en palabras del cliente: su situación, su objetivo y la recomendación.
+      2. **Solución**: qué se hace y cómo resuelve cada problema dicho en la reunión.
+      3. **Alcance**: entregables, qué no incluye, plazos e hitos.
+      4. **Inversión** con 2–3 opciones (buena, mejor, completa) con references/estructura-de-propuesta.md.
+      5. **Retorno**: cálculo simple de valor vs inversión con los datos del cliente.
+         Verifica: cada número del retorno sale de algo que dijo el cliente o está marcado como supuesto.
+      6. **Prueba**: casos, testimonios o garantía (solo reales).
+      7. **Siguientes pasos** con fechas y vigencia de la propuesta.
+
+      ## Formato de salida
+      La propuesta completa con la estructura de references/estructura-de-propuesta.md, lista para pegar en un documento; máximo ~2 páginas más anexos.
+
+      ## Reglas
+      - Nunca inventes casos, cifras ni descuentos.
+      - Precio claro: impuestos, forma de pago y vigencia explícitos.
+      - Lenguaje del cliente, no jerga interna.
+
+      ## Errores comunes
+      - Empezar con la historia de la empresa.
+      - Un único precio sin opciones (decisión sí/no en vez de «cuál»).
+      - Alcance vago que genera conflictos después.
+
+      ## Recursos
+      - references/estructura-de-propuesta.md: estructura, opciones de precio y checklist final. Léelo en el paso 4.
+    files:
+      - path: references/estructura-de-propuesta.md
+        content: |
+          # Estructura de propuesta
+
+          1. **Portada**: cliente, título orientado al resultado («Cierre de nómina en medio día»), fecha, vigencia.
+          2. **Resumen ejecutivo** (½ página): situación, objetivo, recomendación, inversión, retorno.
+          3. **Lo que entendimos**: problemas y objetivos en palabras del cliente.
+          4. **Solución**: qué haremos y cómo resuelve cada problema.
+          5. **Alcance**: entregables, fuera de alcance, cronograma con hitos.
+          6. **Inversión y opciones**.
+          7. **Retorno esperado**.
+          8. **Por qué nosotros**: casos y pruebas relevantes (1–2).
+          9. **Siguientes pasos**: qué, quién, cuándo.
+          10. **Condiciones**: pagos, impuestos, vigencia, garantías.
+
+          ## Opciones de precio
+          | | Esencial | Recomendada | Completa |
+          | --- | --- | --- | --- |
+          | Incluye | Lo mínimo que resuelve el problema principal | Esencial + lo que más valor agrega | Todo |
+          | Precio | $ | $$ | $$$ |
+          Marca la recomendada; la mayoría elige la del medio.
+
+          ## Checklist final
+          - [ ] El resumen se entiende solo.
+          - [ ] Cada problema de la reunión tiene respuesta.
+          - [ ] Fuera de alcance explícito.
+          - [ ] Precio con impuestos, forma de pago y vigencia.
+          - [ ] Siguiente paso con fecha.
+          - [ ] Sin datos inventados.

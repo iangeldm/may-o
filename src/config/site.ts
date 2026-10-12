@@ -208,14 +208,17 @@ export const SITE = {
     skills: {
       nameLength: 40,
       descriptionLength: 200,
-      instructionsLength: 8000
+      instructionsLength: 8000,
+      /** Archivos de apoyo por skill (references/, templates/, examples/). */
+      maxFiles: 8,
+      fileLength: 12_000
     },
     connections: {
       nameLength: 40
     },
     plugins: {
       /** Largo máximo del manifiesto (YAML o JSON). */
-      manifestChars: 40_000,
+      manifestChars: 200_000,
       nameLength: 40,
       /** El slug de la dirección (/extensions/<slug>). */
       slugLength: 40,
