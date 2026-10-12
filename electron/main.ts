@@ -228,7 +228,9 @@ async function start() {
     toggleCompact: () => setCompact(!normalBounds),
     quit: () => app.quit()
   })
-  if (app.isPackaged) {
+  // En macOS la app aún no está firmada: Squirrel.Mac no instala la versión
+  // nueva, así que allá solo se busca a mano (y se baja de la página).
+  if (app.isPackaged && process.platform !== "darwin") {
     autoUpdater.checkForUpdatesAndNotify().catch(() => {})
   }
 }
@@ -550,6 +552,14 @@ function listenToPage() {
     if (!app.isPackaged)
       return "Las actualizaciones se buscan en la app instalada."
     try {
+      if (process.platform === "darwin") {
+        autoUpdater.autoDownload = false
+        const next = (await autoUpdater.checkForUpdates())?.updateInfo.version
+        if (!next || next === app.getVersion())
+          return "Tienes la última versión."
+        void shell.openExternal(RELEASES_URL)
+        return `Hay una versión nueva (${next}): bájala de la página que se abrió.`
+      }
       const result = await autoUpdater.checkForUpdatesAndNotify()
       const next = result?.updateInfo.version
       return next && next !== app.getVersion()
@@ -564,6 +574,9 @@ function listenToPage() {
     return settings?.setFromPage(patch)
   })
 }
+
+const RELEASES_URL =
+  "https://github.com/iangelmanuel/may-o-desktop-releases/releases/latest"
 
 // "Ctrl+Alt+K", "Alt+Space", "F9"…: lo que entiende globalShortcut.
 const ACCELERATOR =
@@ -706,6 +719,8 @@ function focus() {
 
 /** El nombre de la tarjeta NVIDIA (vendor 0x10de), o `null`. */
 async function nvidiaGpu(): Promise<string | null> {
+  // La versión de whisper con CUDA solo existe para Windows.
+  if (process.platform !== "win32") return null
   try {
     const info = (await app.getGPUInfo("basic")) as {
       gpuDevice?: { vendorId: number; deviceString?: string }[]

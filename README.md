@@ -4,7 +4,7 @@
 
 # May-O Desktop
 
-### May-O para Windows: chat, un asistente de voz que actúa en tu PC y un agente que trabaja en tus carpetas
+### May-O para Windows, macOS y Linux: chat, un asistente de voz que actúa en tu PC y un agente que trabaja en tus carpetas
 
 [![CI](https://github.com/iangelmanuel/may-o-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o-desktop/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/iangelmanuel/may-o-desktop-releases?include_prereleases)](https://github.com/iangelmanuel/may-o-desktop-releases/releases)
@@ -25,7 +25,9 @@
 La app de escritorio de [May-O](https://github.com/iangelmanuel/may-o), el
 asistente al estilo de Jarvis. Trae todo lo de la web (chat con el modelo que
 elijas, proyectos, extensiones, batalla de modelos) y le suma lo que solo se
-puede hacer en tu equipo. Está en `v0.x` y por ahora es solo para Windows.
+puede hacer en tu equipo. Está en `v0.x`: Windows es la versión
+completa; macOS (Apple Silicon) y Linux (x64) son nuevas y aún no hacen las
+acciones del sistema (ver abajo).
 
 - **«Hey Mayo», desde cualquier app.** Di «Mayo» (o «Mayo, abre Spotify» de
   una vez) o pulsa Ctrl+Alt+Espacio. Entiende con whisper local, sin internet
@@ -38,8 +40,8 @@ puede hacer en tu equipo. Está en `v0.x` y por ahora es solo para Windows.
   busca, hace clic, escribe y cambia de pestaña. No escribe contraseñas ni
   tarjetas, y pagar, enviar o borrar se confirma antes.
 - **Work, el agente del PC.** Como Codex: cada conversación vive en una
-  carpeta de tu equipo. Lee, crea, edita y mueve archivos, ejecuta comandos de
-  PowerShell y verifica lo que hizo. Lo peligroso siempre pide permiso y un
+  carpeta de tu equipo. Lee, crea, edita y mueve archivos, ejecuta comandos
+  (PowerShell en Windows, zsh o bash en macOS y Linux) y verifica lo que hizo. Lo peligroso siempre pide permiso y un
   botón deshace el último pedido.
 - **Privado por diseño.** Work, «Mayo · voz» y lo que oye el micrófono se quedan
   en tu equipo; nunca van a la base de datos.
@@ -49,17 +51,32 @@ puede hacer en tu equipo. Está en `v0.x` y por ahora es solo para Windows.
 
 ## Descargar
 
-Baja `May-O Setup x.y.z.exe` de la
-[última versión](https://github.com/iangelmanuel/may-o-desktop-releases/releases/latest)
-e instálalo. La app se actualiza sola.
+De la [última versión](https://github.com/iangelmanuel/may-o-desktop-releases/releases/latest):
+
+| Sistema                      | Archivo                 |
+| ---------------------------- | ----------------------- |
+| Windows 10/11                | `May-O-Setup-x.y.z.exe` |
+| macOS 12+ (Apple Silicon)    | `May-O-x.y.z-arm64.dmg` |
+| Linux x64 (cualquier distro) | `May-O-x.y.z.AppImage`  |
+| Ubuntu / Debian x64          | `may-o_x.y.z_amd64.deb` |
+
+En Windows y con el AppImage la app se actualiza sola. En macOS, hasta que la app
+esté firmada, **Buscar actualizaciones** abre esta página para bajar el `.dmg`
+nuevo.
 
 La primera vez que le hablas, May-O descarga el modelo de voz (de 57 a 547 MB,
 según el que elijas en **Configuración → Asistente**). Con una tarjeta NVIDIA
 puedes activar **Usar la tarjeta gráfica**: descarga unos 285 MB más y entiende
 unas 6 veces más rápido.
 
-> El instalador aún no está firmado: Windows SmartScreen puede pedirte
-> confirmar con **Más información → Ejecutar de todas formas**.
+> Los instaladores aún no están firmados:
+>
+> - **Windows:** SmartScreen puede pedirte confirmar con **Más información →
+>   Ejecutar de todas formas**.
+> - **macOS:** la primera vez dice que no puede verificar la app. Ábrela desde
+>   **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
+> - **Linux:** el AppImage necesita permiso de ejecución
+>   (`chmod +x May-O-*.AppImage`) y, en Ubuntu 22.04+, `libfuse2`.
 
 ## Cómo funciona
 
@@ -91,7 +108,8 @@ estructura del código, en [`docs/arquitectura.md`](./docs/arquitectura.md).
 
 ## Empezar (desarrollo)
 
-Requisitos: Windows 10/11, [Node.js](https://nodejs.org) 20.9+,
+Requisitos: Windows 10/11, macOS 12+ (con `cmake` para la voz local:
+`brew install cmake`) o Linux x64; [Node.js](https://nodejs.org) 20.9+,
 [pnpm](https://pnpm.io) 11 y [May-O Server](https://github.com/iangelmanuel/may-o-server):
 el de producción (`https://may-o-server.vercel.app`, el valor de
 `.env.example`) o uno local (`http://127.0.0.1:4000`).
@@ -122,17 +140,17 @@ primera vez.
 > públicos. Las claves de IA se conectan en la app, en **Configuración →
 > Proveedores**, y las guarda y usa May-O Server; nunca vuelven a la app.
 
-| Comando               | Qué hace                                           |
-| --------------------- | -------------------------------------------------- |
-| `pnpm dev`            | Next (127.0.0.1:47831) y la ventana de Electron    |
-| `pnpm build`          | Compila Next (standalone) y el código de Electron  |
-| `pnpm dist`           | El instalador de Windows en `release/`             |
-| `pnpm release`        | Compila y publica el instalador en GitHub Releases |
-| `pnpm check`          | Tipos con TypeScript                               |
-| `pnpm lint`           | ESLint, incluida la regla de imports               |
-| `pnpm test`           | Tests con Vitest                                   |
-| `pnpm prettier`       | Formatea todo el proyecto                          |
-| `pnpm prettier:check` | Verifica el formato sin cambiar archivos (CI)      |
+| Comando               | Qué hace                                             |
+| --------------------- | ---------------------------------------------------- |
+| `pnpm dev`            | Next (127.0.0.1:47831) y la ventana de Electron      |
+| `pnpm build`          | Compila Next (standalone) y el código de Electron    |
+| `pnpm dist`           | El instalador del sistema actual en `release/`       |
+| `pnpm release`        | Compila y sube el instalador al borrador del release |
+| `pnpm check`          | Tipos con TypeScript                                 |
+| `pnpm lint`           | ESLint, incluida la regla de imports                 |
+| `pnpm test`           | Tests con Vitest                                     |
+| `pnpm prettier`       | Formatea todo el proyecto                            |
+| `pnpm prettier:check` | Verifica el formato sin cambiar archivos (CI)        |
 
 ## Publicar una versión
 
@@ -162,8 +180,13 @@ puede ser distinto. Un arreglo o una función nueva de la web se trae a mano
 
 ## Pendiente
 
-- macOS (whisper.cpp y el instalador por ahora son solo de Windows).
-- Firma de código del instalador.
+- Acciones del sistema en macOS y Linux (volumen, brillo, teclas multimedia,
+  bloquear, apagar, papelera): hoy usan PowerShell y responden «Por ahora solo
+  en Windows». La voz, el chat, Work y el navegador de Mayo sí funcionan.
+- macOS con Intel y Linux ARM (whisper.cpp se prepara solo para Apple Silicon
+  y Linux x64).
+- Firma de código: Windows (SmartScreen) y macOS (Developer ID + notarización,
+  que además activa la actualización automática en Mac).
 - Conectores de Google y Slack: van por May-O Server (sus secretos
   `GOOGLE_MCP_*` / `SLACK_MCP_*` viven solo allá, nunca en el instalador) y
   aparecen cuando el servidor los tiene configurados.

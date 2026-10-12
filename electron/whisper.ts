@@ -25,6 +25,8 @@ import type { SttStatus, WhisperModel } from "../src/features/desktop/types"
  */
 
 const HOST = "127.0.0.1"
+const SERVER =
+  process.platform === "win32" ? "whisper-server.exe" : "whisper-server"
 const MODELS_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main"
 /*
  * La versión con CUDA (tarjetas NVIDIA) de la misma compilación que
@@ -91,7 +93,11 @@ export function createWhisper(options: WhisperOptions): Whisper {
     )
     let gpu = false
     let dir = binaryDir()
-    if (options.gpu?.()) {
+    if (!existsSync(path.join(dir, SERVER))) {
+      throw new Error("Esta versión no trae el motor de voz local.")
+    }
+    // La versión con CUDA es solo de Windows (en Mac whisper ya usa Metal).
+    if (process.platform === "win32" && options.gpu?.()) {
       try {
         dir = await ensureGpuBuild((progress) =>
           setStatus({ state: "downloading", model, progress })
@@ -117,7 +123,7 @@ export function createWhisper(options: WhisperOptions): Whisper {
   async function launch(file: string, dir: string) {
     port = await freePort()
     child = spawn(
-      path.join(dir, "whisper-server.exe"),
+      path.join(dir, SERVER),
       [
         "-m",
         file,

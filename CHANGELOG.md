@@ -29,6 +29,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- **Instaladores para macOS y Linux:** `.dmg` para Apple Silicon (whisper.cpp compilado con Metal), AppImage y `.deb` para Linux x64 (whisper.cpp oficial con libgomp incluido). Release.yml arma los tres sistemas en paralelo sobre un mismo borrador y lo publica cuando están todos; el CI también los compila. Sin firma: en macOS la actualización se baja de la página (Buscar actualizaciones la abre).
 - **Configuración → Escritorio → Navegador de Mayo:** abre el mismo navegador que usa Mayo, al frente, para que inicies sesión tú (dirección libre o atajos a Google, Microsoft, GitHub y WhatsApp). Las sesiones quedan en su perfil y Mayo las usa después; Mayo sigue sin escribir contraseñas. También está en el sidebar de Chat y de Work («Navegador de Mayo»).
 - **Work: barra del proyecto encima del cuadro de texto:** la carpeta donde trabaja el agente (abrirla, copiar la ruta, cambiarla), la rama de git con commits por subir/bajar y los cambios sin commit (+ en verde, − en rojo, archivos), al día mientras el agente trabaja.
 - **Work: contexto y costo arriba** (como en el chat): tokens usados del contexto, entrada, salida, razonamiento y lo gastado en la conversación.
