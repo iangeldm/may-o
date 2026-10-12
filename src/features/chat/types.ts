@@ -52,6 +52,15 @@ export interface ChatDetail extends ChatSummary {
  * equipo): adónde se pide la respuesta, su URL, su encabezado y cómo se
  * guarda lo que cambia. Sin esto, es una conversación del chat.
  */
+/** Lo que el espacio necesita de la conversación para su encabezado y su barra. */
+export interface ConversationInfo {
+  messages: ChatMessage[]
+  /** El contexto del modelo elegido, en tokens. */
+  maxTokens: number
+  /** Responde o trabaja ahora mismo. */
+  busy: boolean
+}
+
 export interface ConversationSpace {
   /** La ruta que responde (en vez de /api/chat). */
   api: string
@@ -59,7 +68,9 @@ export interface ConversationSpace {
   path: string
   /** Lo que va en cada envío (p. ej. el proyecto de una conversación nueva). */
   body: Record<string, unknown>
-  header: ReactNode
+  header: (info: ConversationInfo) => ReactNode
+  /** Encima del cuadro de texto (p. ej. la carpeta, la rama y los cambios). */
+  composerTop?: (info: ConversationInfo) => ReactNode
   savePermissionMode: (mode: PermissionMode) => Promise<{ error?: string }>
   /** Terminó una respuesta (para subirla en su sidebar). */
   onFinished: (chatId: string, title: string) => void

@@ -18,6 +18,22 @@ export interface WorkProject {
   createdAt: string
 }
 
+/** La rama y los cambios sin commit de la carpeta de un proyecto. */
+export interface WorkGitStatus {
+  /** `null`: HEAD suelta (se muestra `commit`). */
+  branch: string | null
+  /** Hash corto de HEAD (`null` sin commits). */
+  commit: string | null
+  /** Commits por subir y por bajar respecto a la rama remota. */
+  ahead: number
+  behind: number
+  /** Archivos cambiados, incluidos los nuevos. */
+  files: number
+  /** Líneas agregadas y quitadas respecto a HEAD (los nuevos suman). */
+  added: number
+  removed: number
+}
+
 /** Una conversación de Work (o la de la voz, sin proyecto). */
 export interface WorkThread {
   id: string

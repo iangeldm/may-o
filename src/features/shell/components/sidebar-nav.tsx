@@ -11,6 +11,7 @@ import {
 } from "lucide-react"
 import { ShortcutKeys } from "@/components/shortcut-keys"
 import { SITE } from "@/config/site"
+import { BrowserNavButton } from "@/features/desktop"
 import { SHORTCUTS } from "@/libs/shortcuts"
 
 // Las secciones de la app. Lo que venga se suma aquí.
@@ -79,6 +80,10 @@ export function SidebarNav({
           </Link>
         )
       })}
+
+      <BrowserNavButton
+        className={`${ROW} text-foreground/85 hover:bg-muted hover:text-foreground`}
+      />
     </nav>
   )
 }

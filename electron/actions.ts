@@ -89,6 +89,10 @@ export interface DesktopActions {
   run: (name: unknown, input: unknown) => Promise<DesktopActionResult>
   /** Los nombres de las apps del menú Inicio (vocabulario de whisper). */
   appNames: () => Promise<string[]>
+  /** El navegador de Mayo para que la persona inicie sesión a mano. */
+  openBrowser: (
+    url: unknown
+  ) => Promise<{ ok: true; url: string } | { ok: false; error: string }>
 }
 
 interface ActionsOptions {
@@ -434,6 +438,20 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
   return {
     async appNames() {
       return (await apps()).map((item) => item.name)
+    },
+    async openBrowser(url) {
+      try {
+        const opened = await browser.openForUser(
+          typeof url === "string" ? url.slice(0, 2000) : undefined
+        )
+        return { ok: true, ...opened }
+      } catch (error) {
+        return {
+          ok: false,
+          error:
+            error instanceof Error ? error.message : "No pude abrir la página."
+        }
+      }
     },
     async run(name, input) {
       if (typeof name !== "string" || !isDesktopToolName(name)) {

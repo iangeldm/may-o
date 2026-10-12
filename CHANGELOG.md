@@ -29,6 +29,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- **Configuración → Escritorio → Navegador de Mayo:** abre el mismo navegador que usa Mayo, al frente, para que inicies sesión tú (dirección libre o atajos a Google, Microsoft, GitHub y WhatsApp). Las sesiones quedan en su perfil y Mayo las usa después; Mayo sigue sin escribir contraseñas. También está en el sidebar de Chat y de Work («Navegador de Mayo»).
+- **Work: barra del proyecto encima del cuadro de texto:** la carpeta donde trabaja el agente (abrirla, copiar la ruta, cambiarla), la rama de git con commits por subir/bajar y los cambios sin commit (+ en verde, − en rojo, archivos), al día mientras el agente trabaja.
+- **Work: contexto y costo arriba** (como en el chat): tokens usados del contexto, entrada, salida, razonamiento y lo gastado en la conversación.
+- **Work: «Abrir en…»** (como opencode): abre la carpeta del proyecto en VS Code, Cursor, Windsurf, Zed, Sublime Text, Windows Terminal, PowerShell, Git Bash, GitHub Desktop o el Explorador, según lo que tengas instalado; recuerda la última que usaste.
+- **Work: cambiar la carpeta de un proyecto** desde su menú "⋯" (Cambiar carpeta…): el agente trabaja en la nueva desde el siguiente mensaje y las conversaciones se quedan. Si el proyecto tenía el nombre de la carpeta, toma el de la nueva.
 - **Un solo motor de agente para Work y «Mayo» (`src/agent`):** el bucle propio sobre el AI SDK (`prepareStep`) con guardas (repetir la misma llamada pregunta, ciclos, resultados repetidos, presupuesto de pasos con aviso y un último paso sin herramientas, tres rechazos detienen el turno), reintentos con `retry-after` y aviso «reintentando en N s…», y reparación de llamadas mal hechas.
 - **Perfiles:** Código, Asistente y Estudio, elegidos solos (o con `/code`, `/assistant`, `/study` y «Mayo, modo estudio»).
 - **Modo Plan:** el selector de permisos pasa a llamarse **Modo** (Manual, Automático y, en Work, Plan). En Plan el agente solo investiga y presenta un plan; tú eliges ejecutarlo en Automático (trabaja solo) o en Manual (con aprobación), o pides cambios.
@@ -48,6 +53,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Changed
 
 - **Work guarda en SQLite** (`<userData>/work/<usuario>/mayo.db`, `node:sqlite`) en vez de archivos JSON; los JSON se migran una vez y quedan como respaldo (`index.json.bak`, `threads.bak/`). Pide Node 22.13 o más (Electron trae Node 24).
+
+### Fixed
+
+- **Zoom con teclado en español:** Ctrl + (tecla «+» o la del teclado numérico) vuelve a agrandar después de Ctrl −; Ctrl 0 lo deja como estaba. Funciona en todas las ventanas, también en el navegador de Mayo.
 
 ## [0.3.3] - 2026-10-08
 

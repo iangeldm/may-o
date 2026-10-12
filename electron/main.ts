@@ -20,11 +20,13 @@ import path from "node:path"
 import { type DesktopActions, createActions, readBattery } from "./actions"
 import { type Assistant, createAssistant } from "./assistant"
 import { startBriefings } from "./briefing"
+import { createOpenIn } from "./open-in"
 import { type QuickLauncher, createQuickLauncher } from "./quick"
 import { startScheduler } from "./scheduler"
 import { type SettingsStore, createSettings } from "./settings"
 import { type AppTray, createTray } from "./tray"
 import { type Whisper, createWhisper } from "./whisper"
+import { handleZoomKeys } from "./zoom"
 
 /*
  * El proceso principal de May-O Desktop.
@@ -79,6 +81,8 @@ let whisper: Whisper | null = null
 let spotter: Whisper | null = null
 let assistant: Assistant | null = null
 let actions: DesktopActions | null = null
+// «Abrir en…» de Work: busca las apps instaladas la primera vez que se piden.
+const openIn = createOpenIn()
 // Abierta al iniciar sesión: arranca escondida en la bandeja.
 const startHidden = process.argv.includes("--hidden")
 // Un mayo:// que llegó antes de que la ventana existiera.
@@ -103,6 +107,8 @@ if (!app.requestSingleInstanceLock()) {
     event.preventDefault()
     openLink(link)
   })
+  // Ctrl + / Ctrl - / Ctrl 0 con cualquier teclado, en todas las ventanas.
+  app.on("web-contents-created", (_event, contents) => handleZoomKeys(contents))
   app.whenReady().then(start)
   app.on("activate", focus)
   app.on("before-quit", () => {
@@ -453,6 +459,15 @@ function listenToPage() {
     if (!allowed) return { ok: false, error: "No permitido" }
     return actions?.run(name, input) ?? { ok: false, error: "No disponible" }
   })
+  // Configuración → «Abrir el navegador de Mayo»: la persona inicia sesión a mano.
+  ipcMain.handle("browser:open", (event, url: unknown) => {
+    if (
+      event.sender !== window?.webContents ||
+      !isAppPage(event.sender.getURL())
+    )
+      return { ok: false, error: "No permitido" }
+    return actions?.openBrowser(url) ?? { ok: false, error: "No disponible" }
+  })
   ipcMain.handle("dialog:pickFolder", async (event, start: unknown) => {
     if (!isAppPage(event.senderFrame?.url)) return null
     const owner = BrowserWindow.fromWebContents(event.sender)
@@ -467,6 +482,16 @@ function listenToPage() {
       ? await dialog.showOpenDialog(owner, options)
       : await dialog.showOpenDialog(options)
     return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
+  ipcMain.handle("openin:list", (event) => {
+    if (!isAppPage(event.senderFrame?.url)) return []
+    return openIn.list()
+  })
+  ipcMain.handle("openin:open", (event, appId: unknown, folder: unknown) => {
+    if (!isAppPage(event.senderFrame?.url)) {
+      return { ok: false, error: "No permitido" }
+    }
+    return openIn.open(appId, folder)
   })
   ipcMain.handle("hotkey:set", (event, name: unknown, accelerator: unknown) => {
     if (!isAppPage(event.senderFrame?.url)) throw new Error("No permitido")

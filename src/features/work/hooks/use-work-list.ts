@@ -3,6 +3,7 @@
 import { createContext, use } from "react"
 import { getDesktop } from "@/features/desktop"
 import { useSyncedState } from "@/hooks/use-synced-state"
+import { changeWorkProjectFolder } from "../actions/change-work-project-folder"
 import { createWorkProject } from "../actions/create-work-project"
 import { deleteWorkProject } from "../actions/delete-work-project"
 import { deleteWorkThread } from "../actions/delete-work-thread"
@@ -43,6 +44,20 @@ export function useWorkList(initial: WorkIndex) {
         item.id === id ? { ...item, name: name.trim() } : item
       )
     )
+  }
+
+  /** Elige otra carpeta para el proyecto (el diálogo abre en la actual). */
+  async function changeProjectFolder(id: string) {
+    const current = projects.find((item) => item.id === id)
+    const folder = await getDesktop()?.pickFolder(current?.folder)
+    if (!folder || folder === current?.folder) return undefined
+    const { project, error } = await changeWorkProjectFolder(id, folder)
+    if (error) return error
+    if (project) {
+      setProjects((list) =>
+        list.map((item) => (item.id === id ? project : item))
+      )
+    }
   }
 
   async function removeProject(id: string) {
@@ -109,6 +124,7 @@ export function useWorkList(initial: WorkIndex) {
     threads,
     addProject,
     renameProject,
+    changeProjectFolder,
     removeProject,
     moveToTop,
     showTitle,

@@ -1,12 +1,11 @@
 "use server"
 
-import { stat } from "node:fs/promises"
 import path from "node:path"
 import { z } from "zod"
-import { isBlocked } from "@/agent/permissions/path-policy"
 import { SITE } from "@/config/site"
 import { NO_SESSION } from "@/libs/session"
 import { createProject } from "../libs/local-store"
+import { checkProjectFolder } from "../libs/project-folder"
 import { workUser } from "../libs/work-user"
 import type { WorkProject } from "../types"
 
@@ -24,16 +23,9 @@ export async function createWorkProject(
   const userId = await workUser()
   if (!userId) return { error: NO_SESSION }
 
-  const folder = path.win32.normalize(parsed.data.folder)
-  if (!path.win32.isAbsolute(folder)) return { error: "Elige una carpeta." }
-  const systemRoot = process.env.SystemRoot ?? "C:\\Windows"
-  if (isBlocked(folder, { systemRoot })) {
-    return { error: "Esa carpeta es del sistema: elige una tuya." }
-  }
-  const isFolder = await stat(folder)
-    .then((info) => info.isDirectory())
-    .catch(() => false)
-  if (!isFolder) return { error: "Esa carpeta no existe." }
+  const checked = await checkProjectFolder(parsed.data.folder)
+  if (checked.error !== undefined) return { error: checked.error }
+  const { folder } = checked
 
   const name = parsed.data.name || path.win32.basename(folder) || folder
   const project = await createProject(userId, { name, folder })

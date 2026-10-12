@@ -48,7 +48,16 @@ interface MayoBrowser {
   /** Guarda una captura como las de pc_look (<userData>/screens). */
   screenshot: () => Promise<{ screenshot: string; size: string }>
   wait: (seconds: number) => Promise<PageSnapshot>
+  /**
+   * Para la persona, no para el modelo: una pestaña nueva al frente y con el
+   * foco, para que inicie sesión a mano. Las sesiones quedan en el mismo
+   * perfil que usa Mayo.
+   */
+  openForUser: (url?: string) => Promise<{ url: string }>
 }
+
+// Lo que abre «Abrir el navegador de Mayo» sin dirección: para buscar el sitio.
+const HOME_URL = "https://duckduckgo.com/?kl=es-es"
 
 export function createBrowser(): MayoBrowser {
   const windows: BrowserWindow[] = []
@@ -280,6 +289,14 @@ export function createBrowser(): MayoBrowser {
     async wait(seconds) {
       await delay(seconds * 1000)
       return read()
+    },
+    async openForUser(url) {
+      const target = url?.trim() ? normalizeUrl(url) : HOME_URL
+      const window = open()
+      window.show()
+      window.focus()
+      await load(window, target)
+      return { url: window.webContents.getURL() }
     }
   }
 }

@@ -15,6 +15,7 @@ import { setWorkPermission } from "../actions/set-work-permission"
 import { ProjectPicker } from "../components/project-picker"
 import { WorkHeader } from "../components/work-header"
 import { newThreadHref } from "../components/work-sidebar"
+import { WorkStatusBar } from "../components/work-status-bar"
 import { useWorkListContext } from "../hooks/use-work-list"
 import { VOICE_THREAD_ID } from "../types"
 
@@ -102,12 +103,13 @@ export function WorkConversation({
     path: SITE.routes.work,
     // La de la voz lleva las instrucciones del escritorio; una nueva, su proyecto.
     body: voice ? { desktop: true } : { projectId },
-    header: (
+    header: (info) => (
       <WorkHeader
         threadId={threadId}
         project={project}
         title={title}
         started={started}
+        info={info}
         onOpenSidebar={frame.openSidebar}
         onCleared={
           voice
@@ -131,6 +133,14 @@ export function WorkConversation({
         }
       />
     ),
+    composerTop: project
+      ? ({ busy }) => (
+          <WorkStatusBar
+            project={project}
+            busy={busy}
+          />
+        )
+      : undefined,
     savePermissionMode: (mode) => setWorkPermission(threadId, mode),
     steer: SITE.routes.api.workSteer,
     commands: WORK_COMMANDS,
