@@ -2,7 +2,7 @@ import type {
   LanguageModelV4,
   LanguageModelV4CallOptions
 } from "@ai-sdk/provider"
-import { wrapLanguageModel } from "ai"
+import { APICallError, wrapLanguageModel } from "ai"
 import type { Request, Response } from "express"
 import { createLanguageModel } from "@/libs/ai/language-model"
 import { listModels } from "@/libs/ai/provider-models"
@@ -56,10 +56,26 @@ export class ModelsController {
       ) as LanguageModelV4,
       middleware: []
     })
-    const { stream } = await model.doStream({
-      ...(fromWire(req.body.options) as LanguageModelV4CallOptions),
-      abortSignal: abortOnClose(res)
-    })
+    const { stream } = await Promise.resolve(
+      model.doStream({
+        ...(fromWire(req.body.options) as LanguageModelV4CallOptions),
+        abortSignal: abortOnClose(res)
+      })
+    ).catch(toProviderError)
     await sendLines(res, stream)
   }
+}
+
+/*
+ * Si el proveedor rechaza la llamada (límite diario, clave, saldo…), su motivo
+ * va al escritorio tal cual, con su código: allá `toFriendlyError` lo traduce.
+ * Sin esto salía "Algo falló en el servidor" y no se sabía por qué.
+ */
+function toProviderError(error: unknown): never {
+  if (!APICallError.isInstance(error)) throw error
+  const status = error.statusCode ?? 502
+  throw new HttpError(
+    status >= 400 && status < 600 ? status : 502,
+    error.message
+  )
 }

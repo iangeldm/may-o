@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ## [Unreleased]
 
+### Fixed
+
+- `POST /api/models/stream`: cuando el proveedor rechaza la llamada (límite diario de OpenRouter, clave inválida, sin saldo…) responde con su código y su motivo en vez de "Algo falló en el servidor", así Work del escritorio muestra el error real.
+
 ## [0.2.2] - 2026-10-08
 
 ### Changed
