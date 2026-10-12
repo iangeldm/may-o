@@ -74,9 +74,10 @@ describe("fs-ops", () => {
   it("se niega a leer binarios y a tocar el sistema", async () => {
     writeFileSync(at("img.bin"), Buffer.from([0, 1, 2, 0, 3]))
     await expect(files.readText(at("img.bin"))).rejects.toThrow(/binario/)
-    expect(() => files.target("C:\\Windows\\System32", context)).toThrow(
-      /sistema/
-    )
+    // La ruta del sistema de donde corre la prueba (CI corre en Linux).
+    const system =
+      process.platform === "win32" ? "C:\\Windows\\System32" : "/etc/hosts"
+    expect(() => files.target(system, context)).toThrow(/sistema/)
   })
 })
 
