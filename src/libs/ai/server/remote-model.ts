@@ -2,9 +2,9 @@ import type {
   LanguageModelV4,
   LanguageModelV4StreamPart
 } from "@ai-sdk/provider"
+import { fromWire, toWire } from "@may-o/agent/protocol/wire"
 import type { LanguageModelUsage } from "ai"
 import "server-only"
-import { fromWire, toWire } from "@/libs/ai/wire"
 import { readApiUrl } from "@/libs/api/create-api"
 import { api } from "@/libs/api/server"
 import { getAccessToken } from "@/libs/session"

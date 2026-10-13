@@ -1,9 +1,13 @@
 "use server"
 
+import {
+  type MemoryOp,
+  applyMemoryOps,
+  archiveSkill,
+  scanText
+} from "@may-o/agent"
 import { mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { type MemoryOp, applyMemoryOps, archiveSkill } from "@/agent"
-import { scanText } from "@/agent/prompt/scan"
 import { NO_SESSION } from "@/libs/session"
 import { globalInstructionsFile, workStore } from "../libs/local-store"
 import { workUser } from "../libs/work-user"

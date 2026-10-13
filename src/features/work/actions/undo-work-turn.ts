@@ -1,9 +1,8 @@
 "use server"
 
+import { sendToRecycleBin, undoLast } from "@may-o/agent"
 import { stat } from "node:fs/promises"
 import path from "node:path"
-import { undoLast } from "@/agent/snapshot/checkpoints"
-import { sendToRecycleBin } from "@/agent/tools/shell/system"
 import { NO_SESSION } from "@/libs/session"
 import { isValidId, userDir } from "../libs/local-store"
 import { workUser } from "../libs/work-user"

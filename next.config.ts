@@ -7,7 +7,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   typedRoutes: true,
-  // Los prompts y las descripciones de herramientas del agente son .md (src/agent).
+  // El motor (../may-o-agent) se publica como TypeScript: Next lo compila.
+  transpilePackages: ["@may-o/agent"],
+  // Los prompts y las descripciones de herramientas del motor son .md, y el
+  // CHANGELOG que se muestra tras actualizar también.
   turbopack: {
     rules: {
       "*.md": {

@@ -1,8 +1,8 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { MAX_STEPS_RANGE } from "@may-o/agent/protocol"
 import { ArchiveIcon, XIcon } from "lucide-react"
-import { SITE } from "@/config/site"
 import type { DesktopSettings } from "@/features/desktop"
 import { getAgentKnowledge } from "@/features/work/actions/get-agent-knowledge"
 import { saveAgentKnowledge } from "@/features/work/actions/save-agent-knowledge"
@@ -79,14 +79,14 @@ export function AgentSettings({
           <input
             type="number"
             aria-label="Pasos por turno"
-            min={SITE.ai.agent.maxStepsRange.min}
-            max={SITE.ai.agent.maxStepsRange.max}
+            min={MAX_STEPS_RANGE.min}
+            max={MAX_STEPS_RANGE.max}
             step={10}
             /* Se guarda al salir del campo: mientras se escribe «1» de «150» no vale. */
             key={settings.maxSteps}
             defaultValue={settings.maxSteps}
             onBlur={(event) => {
-              const { min, max } = SITE.ai.agent.maxStepsRange
+              const { min, max } = MAX_STEPS_RANGE
               const value = Math.round(Number(event.target.value))
               const maxSteps = Number.isFinite(value)
                 ? Math.min(Math.max(value, min), max)

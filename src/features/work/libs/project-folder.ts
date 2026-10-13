@@ -1,7 +1,7 @@
+import { isBlocked } from "@may-o/agent"
 import { stat } from "node:fs/promises"
 import path from "node:path"
 import "server-only"
-import { isBlocked } from "@/agent/permissions/path-policy"
 
 /** La carpeta de un proyecto: absoluta, existente y que no sea del sistema. */
 export async function checkProjectFolder(

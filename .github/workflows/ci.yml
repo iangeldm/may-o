@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
 
+# El escritorio y el motor se clonan lado a lado: may-o-desktop/ y may-o-agent/.
+defaults:
+  run:
+    working-directory: may-o-desktop
+
 jobs:
   quality:
     runs-on: ubuntu-latest
@@ -17,36 +22,29 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: may-o-desktop
+
+      # El motor (@may-o/agent) se instala con file:../may-o-agent.
+      - uses: actions/checkout@v7
+        with:
+          repository: iangelmanuel/may-o-agent
+          ref: ${{ vars.MAYO_AGENT_REF || 'main' }}
+          path: may-o-agent
 
       - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: may-o-desktop/package.json
 
       - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: may-o-desktop/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm ${{ matrix.task }}
-
-  # Las evals del agente repitiendo las grabaciones (src/agent/evals/recordings):
-  # sin red ni costo. En Windows, como se grabaron (PowerShell, rutas).
-  evals:
-    runs-on: windows-latest
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm eval
 
   # e2e sobre Electron con el modelo guionado y sin May-O Server (e2e/).
   e2e:
@@ -55,13 +53,25 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: may-o-desktop
+
+      # El motor (@may-o/agent) se instala con file:../may-o-agent.
+      - uses: actions/checkout@v7
+        with:
+          repository: iangelmanuel/may-o-agent
+          ref: ${{ vars.MAYO_AGENT_REF || 'main' }}
+          path: may-o-agent
 
       - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: may-o-desktop/package.json
 
       - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: may-o-desktop/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
 
@@ -73,7 +83,7 @@ jobs:
         if: failure()
         with:
           name: e2e-results
-          path: test-results/e2e
+          path: may-o-desktop/test-results/e2e
           retention-days: 7
 
   # Los instaladores de Windows, macOS y Linux (sin publicar).
@@ -95,13 +105,25 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: may-o-desktop
+
+      # El motor (@may-o/agent) se instala con file:../may-o-agent.
+      - uses: actions/checkout@v7
+        with:
+          repository: iangelmanuel/may-o-agent
+          ref: ${{ vars.MAYO_AGENT_REF || 'main' }}
+          path: may-o-agent
 
       - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: may-o-desktop/package.json
 
       - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: may-o-desktop/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
 
@@ -111,8 +133,8 @@ jobs:
         with:
           name: may-o-desktop-${{ runner.os }}
           path: |
-            release/*.exe
-            release/*.dmg
-            release/*.AppImage
-            release/*.deb
+            may-o-desktop/release/*.exe
+            may-o-desktop/release/*.dmg
+            may-o-desktop/release/*.AppImage
+            may-o-desktop/release/*.deb
           retention-days: 7

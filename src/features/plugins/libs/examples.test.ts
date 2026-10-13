@@ -1,7 +1,7 @@
+import { lintSkill } from "@may-o/agent/protocol"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { lintSkill } from "@/libs/skill-lint"
 import { parseManifest } from "./manifest"
 
 const EXAMPLES = join(process.cwd(), "plugins", "examples")

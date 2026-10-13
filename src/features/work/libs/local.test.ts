@@ -1,4 +1,10 @@
 import {
+  closeStores,
+  createCheckpoint,
+  previewUndo,
+  undoLast
+} from "@may-o/agent"
+import {
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -9,12 +15,6 @@ import {
 import os from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { closeStores } from "@/agent/session/store"
-import {
-  createCheckpoint,
-  previewUndo,
-  undoLast
-} from "@/agent/snapshot/checkpoints"
 import type { ChatMessage } from "@/features/chat"
 import { VOICE_THREAD_ID } from "../types"
 import * as store from "./local-store"

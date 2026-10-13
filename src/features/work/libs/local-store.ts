@@ -1,7 +1,7 @@
+import { type AgentStore, openStore } from "@may-o/agent"
 import { existsSync, promises as fs, renameSync } from "node:fs"
 import path from "node:path"
 import "server-only"
-import { type AgentStore, openStore } from "@/agent/session/store"
 import { SITE } from "@/config/site"
 import type { ChatMessage, PermissionMode } from "@/features/chat"
 import { userDataDir } from "@/libs/user-data"
@@ -16,7 +16,7 @@ import {
  * Donde viven Work y la voz: en este equipo, nunca en la base de datos. El
  * servidor de Next corre en el PC de la persona (escritorio), así que lee y
  * escribe aquí directamente. Esta es la cara de Work sobre el store del motor
- * (src/agent/session/store.ts).
+ * (@may-o/agent, session/store.ts).
  *
  *   <userData>/work/<usuario>/mayo.db             SQLite: proyectos, conversaciones, mensajes…
  *   <userData>/work/<usuario>/voice-turns.jsonl   los turnos de voz (Pulso)

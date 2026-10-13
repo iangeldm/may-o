@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { type AgentJob, listJobs, updateJob } from "@/agent"
+import { type AgentJob, listJobs, updateJob } from "@may-o/agent"
 import { SITE } from "@/config/site"
 import { NO_SESSION } from "@/libs/session"
 import { workStore } from "../libs/local-store"

@@ -1,11 +1,4 @@
 import {
-  type ToolSet,
-  convertToModelMessages,
-  createUIMessageStream,
-  createUIMessageStreamResponse
-} from "ai"
-import path from "node:path"
-import {
   INIT_PROMPT,
   type MainProfileId,
   ShadowGit,
@@ -18,9 +11,16 @@ import {
   reviewConversation,
   runAgent,
   selectProfile,
-  shouldReview,
-  toDataPart
-} from "@/agent"
+  shouldReview
+} from "@may-o/agent"
+import { toDataPart } from "@may-o/agent/protocol"
+import {
+  type ToolSet,
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse
+} from "ai"
+import path from "node:path"
 import { SITE } from "@/config/site"
 import type { ChatMessage } from "@/features/chat"
 import { answerFacts, buildTitle, hasContent } from "@/features/chat/server"
@@ -54,7 +54,7 @@ import { createSpeedMeter } from "@/libs/ai/speed"
 
 /*
  * Las conversaciones de Work y la de la voz («Mayo · voz»), con el motor del
- * agente (src/agent): bucle con guardas, compactación, perfiles, memoria y
+ * agente (@may-o/agent): bucle con guardas, compactación, perfiles, memoria y
  * permisos. Todo se guarda en este equipo (SQLite), nunca en la base de datos.
  * Solo existe en el escritorio. Un turno largo (cientos de pasos) puede tardar:
  * hasta una hora por respuesta.

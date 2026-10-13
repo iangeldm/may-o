@@ -1,11 +1,11 @@
-import type { ToolSet } from "ai"
-import "server-only"
 import {
   type Skill,
   listLocalSkills,
   mergeSkills,
   skillsIndexPrompt
-} from "@/agent"
+} from "@may-o/agent"
+import type { ToolSet } from "ai"
+import "server-only"
 import { DESKTOP_PROMPT, desktopTools } from "@/features/assistant/server"
 import { buildSkillsPrompt, loadChatSkills } from "@/features/skills/server"
 import {
@@ -68,7 +68,7 @@ export interface AgentFace {
 }
 
 /**
- * Lo que Work y la voz suman al motor (src/agent): las instrucciones y
+ * Lo que Work y la voz suman al motor (@may-o/agent): las instrucciones y
  * herramientas que dependen del escritorio. Skills, permisos y conectores
  * remotos llegan de May-O Server.
  */

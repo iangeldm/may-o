@@ -18,9 +18,13 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - **Diagnóstico** (Configuración → Escritorio): servidor local y su puerto, May-O Server, sesión, motor de voz, bases de Work (SQLite), micrófono y disco, más el final del registro; «Copiar diagnóstico» oculta tu carpeta personal, tokens y claves.
 - **Novedades tras actualizar:** al abrir una versión nueva se muestran sus notas (y las de las versiones que te saltaste). También en Configuración → Escritorio → Novedades.
 - **Pruebas e2e sobre Electron** (`pnpm e2e:build && pnpm e2e`, Playwright) con un modelo local falso y sin May-O Server: responder, aprobar y rechazar, deshacer, Plan, modo compacto, lanzador rápido, diagnóstico y claves cifradas. Corren en CI (Windows), junto con las evals en modo replay.
-- **Skills v2.** Las skills (de la cuenta y locales) pueden traer archivos de apoyo (`references/`, `templates/`, `examples/`) que la IA lee con `read_skill_file` solo cuando el proceso lo pide; `skill_search` busca entre todas cuando el índice no alcanza (el índice tiene tope y prioriza las fijadas). Editor de extensiones con «Archivos de apoyo» y sugerencias de calidad (`src/libs/skill-lint.ts`). Guía de autoría en `docs/skills.md`.
+- **Skills v2.** Las skills (de la cuenta y locales) pueden traer archivos de apoyo (`references/`, `templates/`, `examples/`) que la IA lee con `read_skill_file` solo cuando el proceso lo pide; `skill_search` busca entre todas cuando el índice no alcanza (el índice tiene tope y prioriza las fijadas). Editor de extensiones con «Archivos de apoyo» y sugerencias de calidad (`lintSkill` de `@may-o/agent/protocol`). Guía de autoría en `docs/skills.md`.
 - Las 8 skills oficiales de Work reescritas como carpetas con guías (multiplataforma, con verificaciones y reglas) y una nueva, **crear-skill**, que enseña al agente a guardar procedimientos con el formato v2. `skill_manage` escribe y quita archivos de apoyo y avisa de problemas de calidad.
 - Extensiones oficiales v2 (`plugins/examples`) y `scripts/extensions-sql.mjs`, que genera su migración para May-O Server.
+
+### Changed
+
+- **El motor del agente sale a su propio repo** ([`may-o-agent`](https://github.com/iangelmanuel/may-o-agent)): `src/agent` ahora es `@may-o/agent` y el contrato con la interfaz (eventos, esquemas, `skill-lint`) es su subruta `@may-o/agent/protocol`. Se instala desde `../may-o-agent` (clona los dos repos en la misma carpeta) y `scripts/sync-agent.mjs` lo copia antes de `dev`, `build`, `check` y `test`. Sin cambios para quien usa la app. Las evals y sus grabaciones se mudaron allá.
 
 ### Security
 

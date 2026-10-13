@@ -54,7 +54,7 @@ export interface WorkIndex {
   threads: WorkThread[]
 }
 
-export type { UndoPreview } from "@/agent/types"
+export type { UndoPreview } from "@may-o/agent/protocol"
 
 /** Algo que hizo el agente, tal como lo muestra la página Actividad. */
 export interface WorkActivityEvent {

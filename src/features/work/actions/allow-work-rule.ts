@@ -1,7 +1,6 @@
 "use server"
 
-import { commandPrefix } from "@/agent"
-import { classifyCommand } from "@/agent/permissions/command-policy"
+import { classifyCommand, commandPrefix } from "@may-o/agent"
 import { NO_SESSION } from "@/libs/session"
 import type { ActionResult } from "@/types/action-result"
 import { addLocalRule } from "../libs/agent-host"

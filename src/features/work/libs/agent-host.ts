@@ -1,14 +1,15 @@
 import type { LanguageModelV4 } from "@ai-sdk/provider"
-import { existsSync, readFileSync } from "node:fs"
-import path from "node:path"
-import "server-only"
 import {
-  type AgentEvent,
   type AgentHost,
   type PermissionRule,
   type Skill,
+  detectPlatform,
   rulesFromConfig
-} from "@/agent"
+} from "@may-o/agent"
+import type { AgentEvent } from "@may-o/agent/protocol"
+import { existsSync, readFileSync } from "node:fs"
+import path from "node:path"
+import "server-only"
 import { buildAgentFace } from "@/features/chat/server"
 import { modelsDevInfo } from "@/libs/ai/server/local-catalog"
 import {
@@ -24,7 +25,7 @@ import {
 
 /*
  * El AgentHost del escritorio: lo que Work, la voz y los trabajos programados
- * le dan al motor (src/agent). El modelo va directo si es local o hay clave
+ * le dan al motor (@may-o/agent). El modelo va directo si es local o hay clave
  * propia en el equipo; si no, por May-O Server (la clave no sale de allí).
  * Las herramientas corren en este equipo.
  */
@@ -85,12 +86,7 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
   return {
     host: {
       surface: input.surface,
-      platform:
-        process.platform === "win32"
-          ? "windows"
-          : process.platform === "darwin"
-            ? "macos"
-            : "linux",
+      platform: detectPlatform(),
       workspace: input.folder,
       dataDir,
       globalInstructions: existsSync(globalFile) ? globalFile : null,

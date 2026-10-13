@@ -1,9 +1,9 @@
+import { SKILL_FILE_PATTERN } from "@may-o/agent/protocol"
 import { parse as parseYaml } from "yaml"
 import { z } from "zod"
 import { SITE } from "@/config/site"
 import { COMMAND_PATTERN } from "@/libs/commands"
 import { HEADER_NAME } from "@/libs/mcp/types"
-import { SKILL_FILE_PATTERN } from "@/libs/skill-lint"
 import { CATEGORIES, ICON_NAMES } from "./catalog"
 
 /*

@@ -7,6 +7,8 @@ name: Release
 # Read and write» solo en may-o-desktop-releases). Sin él, el workflow avisa y
 # no publica (se puede publicar desde cada equipo con `pnpm release`).
 # La versión sale de package.json: súbela antes de crear la etiqueta.
+# El motor se clona de iangelmanuel/may-o-agent (rama de la variable
+# MAYO_AGENT_REF, o main): súbelo antes de etiquetar.
 #
 # 1. `draft` crea el borrador del release (uno solo: si cada sistema lo creara
 #    a la vez saldrían borradores repetidos).
@@ -58,20 +60,35 @@ jobs:
     steps:
       - if: env.GH_TOKEN != ''
         uses: actions/checkout@v7
+        with:
+          path: may-o-desktop
+
+      # El motor (@may-o/agent) se instala con file:../may-o-agent.
+      - if: env.GH_TOKEN != ''
+        uses: actions/checkout@v7
+        with:
+          repository: iangelmanuel/may-o-agent
+          ref: ${{ vars.MAYO_AGENT_REF || 'main' }}
+          path: may-o-agent
 
       - if: env.GH_TOKEN != ''
         uses: pnpm/action-setup@v6
+        with:
+          package_json_file: may-o-desktop/package.json
 
       - if: env.GH_TOKEN != ''
         uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: may-o-desktop/pnpm-lock.yaml
 
       - if: env.GH_TOKEN != ''
+        working-directory: may-o-desktop
         run: pnpm install --frozen-lockfile
 
       - if: env.GH_TOKEN != ''
+        working-directory: may-o-desktop
         run: pnpm release
 
   publish:

@@ -29,6 +29,9 @@ importers:
       '@ai-sdk/react':
         specifier: ^4.0.111
         version: 4.0.131(react@19.3.0)(zod@4.6.5)
+      '@may-o/agent':
+        specifier: file:../may-o-agent
+        version: file:../may-o-agent
       '@mlc-ai/web-llm':
         specifier: ^0.2.85
         version: 0.2.85
@@ -894,6 +897,10 @@ packages:
   '@malept/flatpak-bundler@0.4.0':
     resolution: {integrity: sha512-9QOtNffcOF/c1seMCDnjckb3R9WHcG34tky+FHpNKKCW0wc/scYLwMtO+ptyGUfMW0/b/n4qRiALlaFHc9Oj7Q==}
     engines: {node: '>= 10.0.0'}
+
+  '@may-o/agent@file:../may-o-agent':
+    resolution: {directory: ../may-o-agent, type: directory}
+    engines: {node: '>=22.13.0', pnpm: '>=10.0.0'}
 
   '@mlc-ai/web-llm@0.2.85':
     resolution: {integrity: sha512-CwUiSAvDCYnmAZlpPMkurPHDfBLq6fvdRB3vRgoA894hRG/V/BSeY9bmMm6iIIU5VpjJxfb/dLPpJX2at0L9rw==}
@@ -6605,6 +6612,15 @@ snapshots:
       tmp-promise: 3.0.3
     transitivePeerDependencies:
       - supports-color
+
+  '@may-o/agent@file:../may-o-agent':
+    dependencies:
+      '@ai-sdk/provider': 4.0.22
+      ai: 7.0.128(zod@4.6.5)
+      diff: 9.0.0
+      tokenlens: 1.3.1
+      yaml: 2.9.1
+      zod: 4.6.5
 
   '@mlc-ai/web-llm@0.2.85':
     dependencies:

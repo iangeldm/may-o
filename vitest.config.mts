@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config"
 
 // Tests de la lógica pura (`libs/`), en Node.
 export default defineConfig({
-  // Los .md del agente se importan como texto (igual que en next.config.ts).
+  // Los .md se importan como texto (igual que en next.config.ts).
   plugins: [
     {
       name: "markdown-as-text",
@@ -26,6 +26,8 @@ export default defineConfig({
   test: {
     // La dirección de May-O Server (las pruebas nunca lo llaman).
     env: { NEXT_PUBLIC_API_URL: "http://127.0.0.1:4000" },
+    // El motor llega como TypeScript con .md: que Vite lo transforme.
+    server: { deps: { inline: [/@may-o\//] } },
     include: ["src/**/*.test.ts"]
   }
 })

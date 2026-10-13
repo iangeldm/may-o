@@ -3,7 +3,7 @@ import "server-only"
 
 export { createWorkHost, addLocalRule } from "./libs/agent-host"
 export { isWorkTool } from "./libs/work-names"
-export { createCheckpoint } from "@/agent/snapshot/checkpoints"
+export { createCheckpoint } from "@may-o/agent"
 export { voiceHistory } from "./libs/voice-history"
 export { workUser } from "./libs/work-user"
 export { getWorkProfile } from "./libs/work-profile"

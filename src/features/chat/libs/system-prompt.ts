@@ -14,7 +14,7 @@ const MARKDOWN =
 
 /**
  * Solo lo de la persona (Personalización y memoria de la cuenta), para el
- * agente de Work y la voz: su identidad y reglas vienen del motor (src/agent).
+ * agente de Work y la voz: su identidad y reglas vienen del motor (@may-o/agent).
  */
 export function personPrompt(profile: Profile): string {
   return buildSystemPrompt(profile, { voice: true })

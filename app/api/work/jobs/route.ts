@@ -1,4 +1,4 @@
-import { type AgentJob, curateSkillsDaily, runDueJobs } from "@/agent"
+import { type AgentJob, curateSkillsDaily, runDueJobs } from "@may-o/agent"
 import { SITE } from "@/config/site"
 import type { ChatMessage } from "@/features/chat"
 import {

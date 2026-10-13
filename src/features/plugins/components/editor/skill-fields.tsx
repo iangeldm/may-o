@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { lintSkill } from "@may-o/agent/protocol"
 import {
   BookOpenIcon,
   FileTextIcon,
@@ -10,7 +11,6 @@ import {
 } from "lucide-react"
 import { Markdown } from "@/components/markdown"
 import { SITE } from "@/config/site"
-import { lintSkill } from "@/libs/skill-lint"
 import {
   type DraftSkill,
   type DraftSkillFile,

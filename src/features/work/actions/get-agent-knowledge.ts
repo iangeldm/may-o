@@ -1,7 +1,7 @@
 "use server"
 
+import { listLocalSkills, memoryUsage, readEntries } from "@may-o/agent"
 import { existsSync, readFileSync } from "node:fs"
-import { listLocalSkills, memoryUsage, readEntries } from "@/agent"
 import { globalInstructionsFile, workStore } from "../libs/local-store"
 import { workUser } from "../libs/work-user"
 import type { AgentKnowledge } from "../types"

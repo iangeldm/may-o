@@ -70,28 +70,6 @@ const eslintConfig = defineConfig([
       ]
     }
   },
-  // El motor del agente (src/agent) no sabe qué cara lo usa: ni Next, ni
-  // React, ni Electron, ni features. Ver mayo-agent-plan.md §14.
-  {
-    files: ["src/agent/**"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              regex: "^(next|react|react-dom|electron|server-only)(/|$)",
-              message: "El motor no importa caras (Next, React, Electron)."
-            },
-            {
-              regex: "^@/(features|components|hooks)(/|$)",
-              message: "El motor no importa features ni componentes."
-            }
-          ]
-        }
-      ]
-    }
-  },
   {
     files: ["app/**"],
     rules: {

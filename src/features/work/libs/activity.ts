@@ -1,5 +1,5 @@
+import { ShadowGit, listJobs } from "@may-o/agent"
 import "server-only"
-import { ShadowGit, listJobs } from "@/agent"
 import type { WorkActivity } from "../types"
 import { getProject, getThread, workStore } from "./local-store"
 
