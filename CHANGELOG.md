@@ -25,5 +25,9 @@ versiones con [SemVer](https://semver.org/lang/es/).
 - Linux sin `gio` (servidor, Docker): la Papelera de freedesktop.org se escribe
   a mano. Las carpetas con nombre salen de `xdg-user-dirs` («Escritorio»,
   «Descargas» en un Linux en español). `sys_info` dice la distribución.
+- **`AgentHost.jail`** (servidor con varias personas): fuera de esa carpeta
+  toda ruta queda bloqueada, también por enlaces, salvo el spill del agente;
+  sin Escritorio ni Documentos y con `~` = la carpeta. Prompt de superficie
+  `server`.
 - macOS: `/usr/bin/trash` (macOS 15+) antes que el Finder, «videos» es
   `~/Movies` y `sys_info` dice la versión.

@@ -30,6 +30,7 @@ Ships **TypeScript source** (`exports` → `src/*.ts`); each face compiles it. E
 6. Platform-specific code behind `PlatformAdapter` (`src/platform/`, `currentPlatform()`); `process.platform` appears nowhere else (except `permissions/command-split.ts`, which imports nothing). `architecture.test.ts` checks it. Faces fill `AgentHost.platform` with `detectPlatform()`.
 7. Secrets never reach a client; on a self-hosted server they are encrypted on disk.
 8. `src/protocol` imports only `zod` and never the rest of the engine (it runs in the browser); `src/commands.ts` and the `command-*.ts` it uses import nothing.
+9. On a shared server (`mayo serve`) a guest's host sets `jail`: `path-policy.ts` blocks every path outside it (written and real path), except the spill in `dataDir`.
 
 ## Engine
 

@@ -54,6 +54,8 @@ const pathArg = z
 
 export interface WorkToolsInput {
   workspace: string | null
+  /** Ver `AgentHost.jail`. */
+  jail?: { root: string; also?: string[] }
   mode: "manual" | "auto"
   /** Herramientas con "Sí, siempre" (se vuelven reglas `allow`). */
   allowed: Set<string>

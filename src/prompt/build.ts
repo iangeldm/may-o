@@ -16,6 +16,7 @@ import familySmall from "./text/family-small.md"
 import identity from "./text/identity.md"
 import rules from "./text/rules.md"
 import surfaceHeadless from "./text/surface-headless.md"
+import surfaceServer from "./text/surface-server.md"
 import surfaceTui from "./text/surface-tui.md"
 import surfaceWork from "./text/surface-work.md"
 
@@ -144,6 +145,7 @@ function surfacePrompt(surface: AgentHost["surface"]) {
   if (surface === "work") return surfaceWork
   if (surface === "tui") return surfaceTui
   if (surface === "headless") return surfaceHeadless
+  if (surface === "server") return surfaceServer
   // La voz trae sus propias reglas (VOICE_PROMPT + DESKTOP_PROMPT) desde la cara.
   return ""
 }

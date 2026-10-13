@@ -220,6 +220,50 @@ describe("enlaces y junctions", () => {
   })
 })
 
+describe("jaula (servidor con varias personas)", () => {
+  const jailed: PathContext = {
+    workspace: "/srv/mayo/users/ana/files/web",
+    home: "/srv/mayo/users/ana/files",
+    platform: "posix",
+    known: {},
+    jail: {
+      root: "/srv/mayo/users/ana/files",
+      also: ["/srv/mayo/users/ana/data/spill"]
+    },
+    realpath: (target) =>
+      // `ln -s /srv/mayo/users/beto files/web/beto`: dentro, pero apunta a otro.
+      target.startsWith("/srv/mayo/users/ana/files/web/beto")
+        ? target.replace(
+            "/srv/mayo/users/ana/files/web/beto",
+            "/srv/mayo/users/beto"
+          )
+        : target
+  }
+
+  it("dentro de su carpeta, como siempre; fuera, bloqueado", () => {
+    expect(resolvePath("src/app.ts", jailed).blocked).toBe(false)
+    expect(resolvePath("~/otra/nota.md", jailed).blocked).toBe(false)
+    for (const outside of [
+      "/srv/mayo/users/beto/files/secreto.txt",
+      "../../../beto/files/x",
+      "/tmp/x",
+      "/home/operador/.bashrc",
+      "beto/files/x"
+    ]) {
+      expect(resolvePath(outside, jailed).blocked, outside).toBe(true)
+    }
+  })
+
+  it("puede releer su spill", () => {
+    expect(
+      resolvePath("/srv/mayo/users/ana/data/spill/abc.txt", jailed).blocked
+    ).toBe(false)
+    expect(
+      resolvePath("/srv/mayo/users/ana/data/mayo.db", jailed).blocked
+    ).toBe(true)
+  })
+})
+
 describe("macOS y Linux", () => {
   const posix: PathContext = {
     workspace: "/Users/ana/web",

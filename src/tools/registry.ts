@@ -20,7 +20,7 @@ import { jobTools } from "./job-tools"
 import { memoryTools } from "./memory-tools"
 import { planTools } from "./plan-tools"
 import { taskTool } from "./task-tool"
-import { fitOutput } from "./truncate"
+import { fitOutput, spillDir } from "./truncate"
 import { workTools } from "./work-tools"
 
 /*
@@ -45,6 +45,9 @@ export function buildTools(runtime: AgentRuntime): ToolSet {
   const raw: ToolSet = {
     ...workTools({
       workspace: host.workspace,
+      jail: host.jail
+        ? { root: host.jail, also: [spillDir(host.dataDir)] }
+        : undefined,
       mode: runtime.mode,
       allowed: runtime.allowed,
       checkpoint: runtime.checkpoint,

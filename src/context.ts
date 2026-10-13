@@ -20,22 +20,27 @@ export interface WorkContext {
 interface WorkContextInput {
   /** `null`: la carpeta de la persona. */
   workspace: string | null
+  /** Servidor con varias personas: su carpeta y lo que además puede leer. */
+  jail?: { root: string; also?: string[] }
   mode: PermissionMode
   allowed: Set<string>
 }
 
 export function createWorkContext({
   workspace,
+  jail,
   mode,
   allowed
 }: WorkContextInput): WorkContext {
-  const home = os.homedir()
+  // En una jaula, «~» y la carpeta de trabajo por defecto son su raíz; sin Escritorio ni Documentos.
+  const home = jail?.root ?? os.homedir()
   const { paths } = currentPlatform()
   const base: PathContext = {
     workspace: home,
     home,
-    known: paths.knownFolders(home),
-    systemRoot: paths.systemRoot()
+    known: jail ? {} : paths.knownFolders(home),
+    systemRoot: paths.systemRoot(),
+    jail
   }
   // La carpeta elegida, si existe y no es del sistema; si no, la de la persona.
   const chosen = workspace ? resolvePath(workspace, base) : null

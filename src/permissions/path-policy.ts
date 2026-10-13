@@ -36,6 +36,11 @@ export interface PathContext {
    * mismo sistema; en las pruebas se cambia).
    */
   realpath?: (target: string) => string
+  /**
+   * Varias personas en un servidor: fuera de `root` todo queda bloqueado
+   * (también por enlaces), salvo dentro de `also` (el spill del agente).
+   */
+  jail?: { root: string; also?: string[] }
 }
 
 export interface ResolvedPath {
@@ -147,7 +152,9 @@ export function resolvePath(raw: string, context: PathContext): ResolvedPath {
   const workspace = followLinks(context.workspace, context, platform)
   return {
     path: clean,
-    blocked: isBlocked(real, { ...context, platform }),
+    blocked:
+      isBlocked(real, { ...context, platform }) ||
+      outsideJail(clean, real, context, platform),
     sensitive: isSensitive(clean, view) || isSensitive(real, view),
     // Dentro solo si la ruta escrita Y la real lo están.
     inside:
@@ -159,6 +166,22 @@ export function resolvePath(raw: string, context: PathContext): ResolvedPath {
         isInside(real, followLinks(folder, context, platform), platform)
     )
   }
+}
+
+/** ¿Fuera de la jaula? La ruta escrita y la real tienen que estar dentro. */
+function outsideJail(
+  clean: string,
+  real: string,
+  context: PathContext,
+  platform: "windows" | "posix"
+): boolean {
+  if (!context.jail) return false
+  const roots = [context.jail.root, ...(context.jail.also ?? [])]
+  return !roots.some(
+    (root) =>
+      isInside(clean, root, platform) &&
+      isInside(real, followLinks(root, context, platform), platform)
+  )
 }
 
 /**

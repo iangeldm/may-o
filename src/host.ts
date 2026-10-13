@@ -19,6 +19,12 @@ export interface AgentHost {
   platform: Platform
   /** Carpeta de trabajo (`null` = la carpeta personal). */
   workspace: string | null
+  /**
+   * Servidor con varias personas (`mayo serve`): ninguna ruta fuera de esta
+   * carpeta, ni con permiso (salvo el spill de `dataDir`). Sin ella, el equipo
+   * entero con la política de siempre.
+   */
+  jail?: string
   /** Datos locales de esta persona: SQLite, memoria, spill, snapshots. */
   dataDir: string
   /** <userData>/AGENTS.md (instrucciones para todo), si existe. */

@@ -5,6 +5,7 @@ import { AGENT_CONFIG } from "../../config"
 import {
   type PathContext,
   type ResolvedPath,
+  isBlocked,
   resolvePath
 } from "../../permissions/path-policy"
 import { matchesGlob } from "./glob"
@@ -39,6 +40,11 @@ export class WorkError extends Error {}
 /** Resuelve y se niega si la ruta es del sistema o de red. */
 export function target(raw: string, context: PathContext): ResolvedPath {
   const resolved = resolvePath(raw, context)
+  if (resolved.blocked && context.jail && !isBlocked(resolved.path, context)) {
+    throw new WorkError(
+      `«${resolved.path}» está fuera de tu carpeta en este servidor: no la puedo tocar.`
+    )
+  }
   if (resolved.blocked) {
     throw new WorkError(
       `«${resolved.path}» es del sistema o de red: no la toco por seguridad.`
