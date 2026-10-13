@@ -269,7 +269,7 @@ function preface(
     open.length > 0 &&
       `Tu lista de tareas sigue así:\n${open.map((item) => `- [${item.status === "in_progress" ? "en curso" : "pendiente"}] ${item.text}`).join("\n")}`,
     skills.size > 0 &&
-      `[SKILL_PODADA: ${[...skills].join(", ")}] Si la sigues necesitando, vuelve a cargarla con load_skill.`
+      `[SKILL_PODADA: ${[...skills].join(", ")}] Si la sigues necesitando, vuelve a cargarla con load_skill (y sus guías con read_skill_file).`
   ]
     .filter(Boolean)
     .join("\n\n")

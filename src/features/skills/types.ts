@@ -8,6 +8,8 @@ export interface Skill {
   command: string | null
   /** La extensión (plugin) de donde viene; `null` si es suelta. */
   pluginId: string | null
+  /** Guías, plantillas y ejemplos que trae (servidores viejos no lo mandan). */
+  fileCount?: number
 }
 
 export interface SkillCommand {

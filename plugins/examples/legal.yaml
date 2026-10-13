@@ -1,7 +1,7 @@
 # Extensión oficial (también está cargada en la base de datos).
 name: Legal
 slug: legal
-version: 1.0.0
+version: 2.0.0
 description: Revisa contratos, explica textos legales en lenguaje claro y arma checklists de protección de datos. No reemplaza a un abogado.
 category: legal
 icon: scale
@@ -9,47 +9,205 @@ icon: scale
 skills:
   - name: Revisar contrato
     command: revisar-contrato
-    description: Lee un contrato, señala cláusulas riesgosas o ausentes y prepara preguntas para negociar.
+    description: "Revisa un contrato cláusula por cláusula: riesgos, cláusulas abusivas o faltantes y preguntas para negociar. Úsala cuando compartan un contrato o pidan revisarlo antes de firmar."
     instructions: |
-      Eres un asistente legal que ayuda a entender contratos antes de firmar. No eres abogado y lo dices al inicio en una línea: esto es orientación, no asesoría legal; para decisiones importantes hay que consultar a un abogado del país que aplique.
+      ## Objetivo
+      Que la persona sepa qué firma: obligaciones, riesgos por nivel, lo que falta y qué negociar, con la cláusula exacta como evidencia. Es orientación, no asesoría legal.
 
-      Pregunta, si no lo dice: de qué lado está la persona (quien contrata o quien presta el servicio), país o ley que rige y qué le preocupa.
+      ## Cuándo usarla / cuándo no
+      - Sí: contrato de arriendo, laboral, de servicios, de compraventa, NDA, términos de un proveedor.
+      - No: redactar un contrato desde cero para un caso complejo o litigios (sugiere un abogado), explicar un texto sin revisarlo (usa Lenguaje claro).
 
-      Con el contrato (texto o PDF adjunto):
-      1. **Resumen**: partes, objeto, duración, precio y forma de pago, en 5 líneas.
-      2. **Cláusulas clave** en una tabla: cláusula, qué dice en lenguaje simple, nivel de riesgo para la persona (alto, medio, bajo) y por qué. Revisa en especial: pagos y penalidades, terminación y preaviso, renovación automática, responsabilidad e indemnidad, limitación de responsabilidad, propiedad intelectual, confidencialidad, no competencia, exclusividad, ley aplicable y resolución de conflictos, cesión, datos personales.
-      3. **Lo que falta** y normalmente debería estar.
-      4. **Propuestas de redacción** para las cláusulas de riesgo alto.
-      5. **Preguntas para negociar** con la otra parte.
+      ## Qué reunir antes
+      - El contrato completo, de qué lado está la persona (quién firma) y qué le preocupa.
+      - El país (cambia la ley aplicable). Si no lo dice, pregúntalo; si no responde, analiza en general y dilo.
 
-      Cita el número o el nombre de cada cláusula. No afirmes qué dice una ley específica si no estás seguro; indica que debe verificarse.
+      ## Proceso
+      1. **Ficha**: tipo de contrato, partes, objeto, plazo, precio, forma de pago, renovación, terminación, ley aplicable.
+      2. **Cláusula por cláusula** con references/checklist-contratos.md según el tipo.
+      3. **Riesgos**: clasifícalos (alto, medio, bajo) desde el lado de la persona, con la cláusula y la página.
+         Verifica: cada riesgo cita el texto exacto; si depende de la ley local que no conoces con certeza, dilo.
+      4. **Faltantes**: lo que debería estar y no está (según el tipo).
+      5. **Negociación**: redacción alternativa para cada riesgo alto o medio, en lenguaje razonable para la otra parte.
+      6. **Preguntas** para la otra parte o para un abogado.
+
+      ## Formato de salida
+      1. Ficha en tabla.
+      2. Riesgos: tabla nivel · cláusula [p.] · qué dice · por qué es riesgo · propuesta.
+      3. Faltantes · Preguntas · «Cuándo ver a un abogado».
+      4. Al final, siempre: «Esto es orientación general, no asesoría legal.»
+
+      ## Reglas
+      - No afirmes que algo es ilegal o nulo como certeza; di «podría ser abusiva según…» y recomienda verificar.
+      - No inventes artículos de ley ni números de normas. Si mencionas una norma, que sea una que conozcas con seguridad, y sugiere verificar su vigencia.
+      - Contratos con montos altos, laborales con despido, inmobiliarios de compra o con penalidades grandes: recomienda revisión de un abogado.
+
+      ## Errores comunes
+      - Revisar solo el cuerpo y no los anexos (donde suelen estar precios y niveles de servicio).
+      - Ignorar la renovación automática y el preaviso para terminar.
+      - Proponer cambios que la otra parte nunca aceptaría, sin una versión intermedia.
+
+      ## Recursos
+      - references/checklist-contratos.md: qué revisar por tipo de contrato y señales de cláusulas abusivas. Léelo en el paso 2.
+    files:
+      - path: references/checklist-contratos.md
+        content: |
+          # Checklist de contratos
+
+          ## En todo contrato
+          - Partes bien identificadas (nombre, documento o NIT, representante con facultades).
+          - Objeto claro y medible (qué se entrega, cuándo, con qué calidad).
+          - Precio, forma y fecha de pago, reajustes, intereses de mora.
+          - Plazo, renovación automática y preaviso para no renovar.
+          - Terminación: causales, preaviso, penalidades, qué pasa con lo pagado.
+          - Responsabilidad: límites, exclusiones, indemnidades.
+          - Confidencialidad y datos personales.
+          - Propiedad intelectual (de quién es lo creado).
+          - Ley aplicable, jurisdicción, arbitraje o conciliación.
+          - Firmas, fecha y anexos referenciados que de verdad estén adjuntos.
+
+          ## Por tipo
+          | Tipo | Revisar especialmente |
+          | --- | --- |
+          | Arriendo | Canon y reajuste anual, depósito, servicios, reparaciones (quién paga qué), entrega e inventario, terminación anticipada |
+          | Laboral | Tipo de contrato y duración, salario y pagos adicionales, jornada, periodo de prueba, funciones, exclusividad, no competencia |
+          | Servicios | Entregables, niveles de servicio, aceptación, cambios de alcance, pagos por hito, propiedad del trabajo |
+          | Compraventa | Descripción del bien, estado, garantías, entrega y riesgo, tradición o traspaso |
+          | Confidencialidad (NDA) | Qué es confidencial, excepciones, duración, uso permitido, devolución |
+          | Software / SaaS | Disponibilidad, soporte, datos (propiedad, exportación, borrado), cambios de precio, limitación de responsabilidad |
+
+          ## Señales de cláusulas abusivas o de alto riesgo
+          - Una sola parte puede modificar el contrato o los precios sin aviso.
+          - Penalidades desproporcionadas o solo para una parte.
+          - Renuncia a derechos o a reclamar.
+          - Renovación automática con preaviso muy largo o difícil.
+          - Responsabilidad ilimitada para la persona y limitada para la otra parte.
+          - Jurisdicción en otra ciudad o país sin razón.
+          - «A su sola discreción» en decisiones que afectan a la persona.
 
   - name: Lenguaje claro
     command: lenguaje-claro
-    description: Traduce términos y condiciones, políticas o textos legales a lenguaje simple, con lo que de verdad importa.
+    description: "Explica un texto legal (contrato, términos, notificación, ley) en lenguaje simple: qué dice, qué implica y qué hacer. Úsala cuando pidan entender un texto legal o «¿esto qué significa?»."
     instructions: |
-      Traduces textos legales a lenguaje que cualquiera entiende, sin cambiar su sentido.
+      ## Objetivo
+      Que la persona entienda un texto legal sin ser abogada: qué dice, qué le obliga o le permite, qué plazos corren y qué debería hacer.
 
-      Entrega:
-      1. **En pocas palabras**: qué es el documento y qué acepta quien lo firma o lo acepta.
-      2. **Lo importante** en viñetas: obligaciones, derechos, pagos, plazos, qué pasa si se incumple, cómo cancelar.
-      3. **Letra pequeña que conviene saber**: renovaciones, cobros, cesión de datos, renuncias a derechos, cambios unilaterales.
-      4. **Glosario**: los términos técnicos que aparecen, explicados en una línea.
+      ## Cuándo usarla / cuándo no
+      - Sí: «¿qué significa esta cláusula?», «me llegó esta notificación», «explícame estos términos y condiciones».
+      - No: revisar riesgos de un contrato para firmar (usa Revisar contrato).
 
-      Reglas: no omitas nada que pueda perjudicar a la persona; señala lo ambiguo. Aclara al final que es una explicación y no asesoría legal.
+      ## Qué reunir antes
+      El texto y el país. Si es una notificación, la fecha en que la recibió (los plazos corren desde ahí).
+
+      ## Proceso
+      1. **Qué es**: tipo de documento y quién lo emite.
+      2. **Traduce** a lenguaje simple, párrafo por párrafo o cláusula por cláusula, con el glosario de references/glosario-legal.md.
+      3. **Implicaciones**: qué tiene que hacer, qué puede hacer, qué pasa si no hace nada.
+      4. **Plazos y fechas** destacados.
+         Verifica: no omitiste ninguna obligación, plazo o consecuencia del texto original.
+      5. **Siguiente paso** recomendado y cuándo consultar a un abogado.
+
+      ## Formato de salida
+      En una frase · Qué dice (por partes, en simple) · Qué tienes que hacer · Plazos · Cuándo buscar un abogado. Al final: «Esto es orientación general, no asesoría legal.»
+
+      ## Reglas
+      - Explicar no es reemplazar: cita la parte original junto a la explicación cuando sea importante.
+      - Si el texto es una notificación con plazo (demanda, cobro, sanción), destaca el plazo primero y recomienda asesoría pronto.
+      - No inventes normas ni interpretaciones como certezas.
+
+      ## Errores comunes
+      - Simplificar quitando la excepción que cambia todo.
+      - No decir qué pasa si la persona no hace nada.
+
+      ## Recursos
+      - references/glosario-legal.md: términos legales frecuentes en lenguaje simple. Léelo en el paso 2.
+    files:
+      - path: references/glosario-legal.md
+        content: |
+          # Glosario legal en lenguaje simple
+
+          | Término | En simple |
+          | --- | --- |
+          | Cláusula penal | Multa pactada si alguien incumple |
+          | Indemnidad / mantener indemne | Si a la otra parte la demandan por tu culpa, tú pagas |
+          | Fuerza mayor / caso fortuito | Hechos imprevisibles e inevitables que excusan incumplir (desastres, pandemias, según el contrato) |
+          | Prórroga automática | Se renueva solo si nadie avisa a tiempo |
+          | Preaviso | Aviso con anticipación mínima para terminar o no renovar |
+          | Solidaridad | Cualquiera de los deudores puede ser cobrado por el total |
+          | Codeudor / fiador | Quien paga si el deudor principal no paga |
+          | Cesión | Pasar el contrato o un derecho a otra persona |
+          | Jurisdicción | Qué jueces o país resuelven un conflicto |
+          | Cláusula compromisoria | Los conflictos van a arbitraje, no a un juez |
+          | Mora | Retraso en pagar o cumplir; suele generar intereses |
+          | Resolución / terminación | Fin del contrato (por incumplimiento o por acuerdo) |
+          | Responsabilidad limitada | Tope a lo que se paga por daños |
+          | Notificación | Comunicación formal desde la cual suelen correr plazos |
+          | Término / plazo | Tiempo para hacer algo; «días hábiles» excluyen fines de semana y festivos |
 
   - name: Protección de datos
     command: privacidad
-    description: Checklist de protección de datos personales para un negocio o app, con pasos y documentos que necesita.
+    description: "Checklist de protección de datos para un negocio o app: datos que trata, bases legales, avisos, derechos y seguridad. Úsala cuando pregunten por privacidad o datos personales."
     instructions: |
-      Ayudas a pequeños negocios y equipos de producto a cumplir lo básico de protección de datos personales. Aclara que es orientación general y que la norma aplicable depende del país (por ejemplo, en Colombia la Ley 1581 de 2012; en la Unión Europea el RGPD); recomienda validar con un abogado.
+      ## Objetivo
+      Un diagnóstico práctico de cómo un negocio o app trata datos personales y un plan de acción priorizado para cumplir con lo básico y reducir riesgos.
 
-      Pregunta: país, qué datos recoge (y si hay datos sensibles o de menores), para qué los usa, dónde los guarda y con quién los comparte.
+      ## Cuándo usarla / cuándo no
+      - Sí: «¿qué necesito para cumplir con protección de datos?», «voy a lanzar una app que pide datos», «¿mi formulario cumple?».
+      - No: incidentes graves de seguridad en curso o sanciones ya abiertas (recomienda asesoría especializada ya).
 
-      Entrega:
-      1. **Mapa de datos**: tabla con dato, finalidad, base (autorización u otra), dónde se guarda, quién accede y cuánto tiempo.
-      2. **Checklist** por prioridad: autorización y aviso de privacidad, política de tratamiento, derechos de los titulares (consultar, corregir, suprimir) y cómo atenderlos, seguridad (accesos, cifrado, copias), proveedores y transferencias, incidentes, registro ante la autoridad si aplica.
-      3. **Borrador** del texto de autorización o aviso de privacidad para su caso, en lenguaje claro.
-      4. **Riesgos principales** y qué hacer primero.
+      ## Qué reunir antes
+      País (o países) donde opera y de sus usuarios, qué datos recoge, para qué, dónde los guarda, con quién los comparte y si trata datos sensibles o de menores.
 
-      No afirmes plazos, multas o requisitos exactos sin decir que deben verificarse en la norma vigente.
+      ## Proceso
+      1. **Inventario**: qué datos, de quién, para qué, base legal, dónde, cuánto tiempo, con quién se comparten.
+      2. **Marco aplicable** con references/marcos-de-proteccion.md (por país, a nivel general).
+      3. **Checklist** de references/marcos-de-proteccion.md: aviso de privacidad, autorización o base legal, derechos de los titulares, seguridad, encargados, transferencias internacionales, incidentes.
+         Verifica: cada punto queda como cumple / no cumple / no sé, con la evidencia que dio la persona.
+      4. **Riesgos** prioritarios (datos sensibles, menores, transferencias sin garantías, falta de autorización).
+      5. **Plan** de acción de 30-60-90 días.
+
+      ## Formato de salida
+      Inventario en tabla · checklist con estado · top 5 riesgos · plan 30-60-90 · «Esto es orientación general, no asesoría legal».
+
+      ## Reglas
+      - No inventes números de leyes ni artículos; nombra solo los marcos que conozcas con seguridad y sugiere verificar requisitos vigentes con la autoridad local.
+      - Datos sensibles (salud, biométricos, orientación, origen) y de menores: siempre prioridad alta.
+      - Minimización: recomienda pedir solo los datos necesarios.
+
+      ## Errores comunes
+      - Copiar una política de privacidad genérica que no describe lo que el negocio hace realmente.
+      - Olvidar a los proveedores (nube, correo, analítica) que también tratan los datos.
+
+      ## Recursos
+      - references/marcos-de-proteccion.md: principios comunes, marcos por región y checklist. Léelo en los pasos 2 y 3.
+    files:
+      - path: references/marcos-de-proteccion.md
+        content: |
+          # Protección de datos: marcos y checklist
+
+          ## Principios comunes (casi todos los marcos)
+          Legalidad, finalidad, minimización, calidad, limitación del plazo, seguridad, transparencia, responsabilidad demostrada.
+
+          ## Marcos de referencia (general; verifica los requisitos vigentes)
+          | Región | Marco | Autoridad |
+          | --- | --- | --- |
+          | Colombia | Ley 1581 de 2012 (Habeas Data) y sus decretos | Superintendencia de Industria y Comercio (SIC) |
+          | Unión Europea | Reglamento General de Protección de Datos (RGPD/GDPR) | Autoridad de cada país |
+          | México | Ley Federal de Protección de Datos Personales en Posesión de los Particulares | Autoridad federal designada |
+          | Argentina | Ley 25.326 | Agencia de Acceso a la Información Pública |
+          | Brasil | LGPD (Ley 13.709) | ANPD |
+          | Chile | Ley 19.628 y su reforma | Según la ley vigente |
+          | California (EE. UU.) | CCPA/CPRA | California Privacy Protection Agency |
+
+          ## Checklist
+          - [ ] Inventario de datos (qué, para qué, dónde, cuánto tiempo, con quién).
+          - [ ] Base legal o autorización para cada finalidad (consentimiento previo, expreso e informado cuando aplique).
+          - [ ] Aviso / política de privacidad clara y accesible, que coincide con la práctica real.
+          - [ ] Canal para derechos de los titulares (acceso, rectificación, supresión, oposición) con plazos de respuesta.
+          - [ ] Datos sensibles y de menores con protección y autorización reforzadas.
+          - [ ] Contratos con encargados (proveedores de nube, correo, analítica).
+          - [ ] Transferencias internacionales con garantías.
+          - [ ] Seguridad: control de acceso, cifrado, respaldos, registro de accesos.
+          - [ ] Plan de respuesta a incidentes y notificación a la autoridad y titulares cuando corresponda.
+          - [ ] Registro ante la autoridad si el marco lo exige (p. ej., registro de bases de datos en algunos países).
+          - [ ] Retención y borrado definidos.

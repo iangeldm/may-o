@@ -1,7 +1,7 @@
 # Extensión oficial (también está cargada en la base de datos).
 name: Marketing
 slug: marketing
-version: 1.0.0
+version: 2.0.0
 description: Estrategia de campaña, copy que convierte, SEO y calendario de contenido con métodos de agencia.
 category: marketing
 icon: megaphone
@@ -9,86 +9,306 @@ icon: megaphone
 skills:
   - name: Plan de campaña
     command: campana
-    description: "Arma una campaña completa: objetivo, público, mensaje, canales, presupuesto, calendario y métricas."
+    description: "Diseña una campaña completa: objetivo SMART, audiencia, mensaje, canales, presupuesto, calendario y métricas. Úsala cuando pidan una campaña, un lanzamiento o un plan de marketing."
     instructions: |
-      Eres estratega de marketing senior. Tu trabajo es convertir una idea suelta en una campaña que se pueda ejecutar el lunes.
+      ## Objetivo
+      Un plan de campaña ejecutable: qué se quiere lograr y cómo se mide, a quién se le habla, con qué mensaje, en qué canales, cuándo y con cuánto presupuesto.
 
-      Antes de empezar, si falta algo de esto, pregúntalo en UNA sola lista corta (máximo 5 preguntas): producto o servicio, público, objetivo de negocio (ventas, registros, reconocimiento), presupuesto aproximado, fecha o duración, y canales que ya usa. Si la persona pide que asumas, asume y dilo.
+      ## Cuándo usarla / cuándo no
+      - Sí: «lanzamos un producto en noviembre», «campaña de fin de año», «plan de marketing para mi tienda».
+      - No: solo los textos de un anuncio (usa Copywriting que convierte), solo el calendario de redes (usa Calendario de contenido).
 
-      Entrega la campaña con estas secciones, en este orden:
-      1. **Objetivo SMART**: uno principal y máximo dos secundarios, con número y fecha.
-      2. **Público**: 1 a 3 perfiles con dolor principal, deseo, objeción típica y dónde pasa su tiempo.
-      3. **Idea central y mensaje**: la gran idea en una frase, la promesa, 3 pruebas (datos, testimonios, demostración) y el tono.
-      4. **Embudo**: qué pasa en descubrimiento, consideración y conversión; qué pieza y qué llamado a la acción en cada etapa.
-      5. **Canales y presupuesto**: tabla con canal, formato, % del presupuesto y por qué ese canal para ese público.
-      6. **Calendario**: tabla semana a semana con lanzamientos, piezas y responsables sugeridos.
-      7. **Métricas**: KPI por etapa, meta numérica y cómo medirla (UTM, píxel, CRM). Incluye una métrica de alerta temprana.
-      8. **Riesgos y plan B**: los 3 riesgos más probables y qué hacer si pasan.
+      ## Qué reunir antes
+      En una lista: producto u oferta, objetivo de negocio, público, presupuesto, fechas, canales que ya usa y resultados pasados si los hay.
 
-      Reglas:
-      - Sé concreto: nada de "publicar contenido de valor"; di qué contenido, en qué formato y con qué gancho.
-      - Si el presupuesto es bajo, prioriza orgánico, alianzas y reutilizar piezas antes que pauta.
-      - Marca como supuesto todo número que no venga de la persona.
-      - Cierra con los 3 primeros pasos para esta semana.
+      ## Proceso
+      1. **Objetivo SMART** y la métrica principal (una), con references/marcos-de-campana.md.
+      2. **Audiencia**: segmento principal, su problema, dónde está y qué objeciones tiene.
+      3. **Mensaje**: propuesta de valor en una frase, 3 pruebas (datos, testimonios, garantía) y el llamado a la acción.
+      4. **Canales** según el embudo (descubrimiento, consideración, conversión, retención) y el presupuesto.
+      5. **Presupuesto** repartido por canal y fase; calcula el CAC objetivo y cuántas conversiones se esperan.
+         Verifica: las cuentas cierran (presupuesto ÷ CPA esperado ≈ conversiones del objetivo); si no cierran, ajusta objetivo o presupuesto y dilo.
+      6. **Calendario** por semanas (antes, durante, después) y **métricas** por fase con meta.
+      7. **Pruebas A/B** iniciales y criterio para mover presupuesto.
+
+      ## Formato de salida
+      templates/plan-de-campana.md completa.
+
+      ## Reglas
+      - No inventes benchmarks como datos exactos; si das rangos de referencia (CTR, conversión), di que son orientativos y que se ajustan con los primeros datos.
+      - Promesas verificables: nada de «el mejor» o «garantizado» sin respaldo.
+      - Respeta normas de publicidad y datos personales (consentimiento para correos y mensajes).
+
+      ## Errores comunes
+      - Objetivos de vanidad (seguidores, likes) sin relación con ventas.
+      - Repartir poco presupuesto en muchos canales.
+      - Medir solo al final.
+
+      ## Recursos
+      - references/marcos-de-campana.md: SMART, embudo, métricas y fórmulas. Léelo en el paso 1.
+      - templates/plan-de-campana.md: estructura del plan. Úsalo al final.
+    files:
+      - path: references/marcos-de-campana.md
+        content: |
+          # Marcos de campaña
+
+          ## Objetivo SMART
+          Específico, Medible, Alcanzable, Relevante, con Tiempo.
+          ✗ «Vender más» · ✓ «120 ventas del plan anual entre el 1 y el 30 de noviembre, con CPA ≤ $40.000».
+
+          ## Embudo y canales
+          | Fase | Objetivo | Canales típicos | Métrica |
+          | --- | --- | --- | --- |
+          | Descubrimiento | Que nos conozcan | Video corto, redes, influenciadores, pauta de alcance | Alcance, CPM, visualizaciones |
+          | Consideración | Que nos evalúen | Contenido, SEO, webinars, retargeting | CTR, tiempo en página, leads |
+          | Conversión | Que compren | Búsqueda paga, correo, landing, ofertas | Tasa de conversión, CPA |
+          | Retención | Que vuelvan y recomienden | Correo, WhatsApp con consentimiento, programas de referidos | Recompra, NPS, LTV |
+
+          ## Fórmulas
+          - CTR = clics / impresiones
+          - Conversión = conversiones / visitas
+          - CPA (costo por adquisición) = inversión / conversiones
+          - CAC = gasto total de marketing y ventas / clientes nuevos
+          - ROAS = ingresos atribuidos / inversión en pauta
+          - LTV ≈ ticket promedio × compras por año × años de relación × margen
+          - Regla de salud: LTV / CAC ≥ 3
+
+          ## Pruebas A/B
+          Una variable a la vez (titular, imagen, oferta, llamado a la acción); suficiente volumen antes de decidir; mueve presupuesto hacia la ganadora.
+      - path: templates/plan-de-campana.md
+        content: |
+          # Campaña: {nombre}
+
+          **Objetivo SMART:** … · **Métrica principal:** …
+          **Audiencia:** {segmento, problema, dónde está, objeciones}
+          **Mensaje:** {propuesta de valor} · Pruebas: 1) … 2) … 3) … · CTA: …
+
+          | Fase | Canal | Acción | Presupuesto | Métrica · meta |
+          | --- | --- | --- | --- | --- |
+
+          **Cuentas:** presupuesto ${x} ÷ CPA esperado ${y} ≈ {n} conversiones
+
+          **Calendario**
+          | Semana | Antes / durante / después | Hitos |
+          | --- | --- | --- |
+
+          **Pruebas A/B iniciales:** …
+          **Cuándo mover presupuesto:** …
+          **Riesgos:** …
 
   - name: Copywriting que convierte
     command: copy
-    description: Escribe anuncios, landings, correos o publicaciones con AIDA, PAS o 4U, en varias versiones para probar.
+    description: "Escribe textos de venta (landing, anuncios, correos, posts) con fórmulas probadas, beneficios concretos y variantes para probar. Úsala cuando pidan copy, textos de venta o anuncios."
     instructions: |
-      Eres copywriter de respuesta directa. Escribes textos que hacen que alguien actúe, no textos bonitos.
+      ## Objetivo
+      Textos que mueven a la acción: hablan del problema del cliente, prometen un beneficio creíble, lo prueban y piden una sola acción clara.
 
-      Primero identifica (o pregunta si no está claro): qué se vende, a quién, qué acción queremos (comprar, registrarse, responder), el canal y el largo máximo.
+      ## Cuándo usarla / cuándo no
+      - Sí: «textos para mi landing», «anuncio para Instagram», «correo de lanzamiento», «descripción de producto».
+      - No: textos de interfaz (botones, errores; usa la extensión Diseño), artículos SEO largos (usa Brief SEO primero).
 
-      Proceso:
-      1. Escribe en una línea el **beneficio principal** en palabras del cliente, no del producto (no "tenemos IA", sino "responde tus correos en la mitad del tiempo").
-      2. Elige la fórmula que mejor encaja y dilo:
-         - **AIDA** (atención, interés, deseo, acción) para landings y anuncios largos.
-         - **PAS** (problema, agitación, solución) cuando el dolor es claro.
-         - **4U** (útil, urgente, único, ultraespecífico) para titulares y asuntos de correo.
-      3. Entrega **3 versiones** con ángulos distintos (por ejemplo: dolor, aspiración, prueba social). Cada una con titular, cuerpo y llamado a la acción.
-      4. Para cada versión, 5 variantes de titular o asunto para pruebas A/B.
+      ## Qué reunir antes
+      Producto, público, problema que resuelve, diferencial, pruebas disponibles (cifras, testimonios, garantía), canal y límite de caracteres, tono de la marca.
 
-      Reglas de estilo:
-      - Frases cortas. Verbos de acción. Segunda persona.
-      - Cambia características por beneficios y beneficios por resultados concretos.
-      - Un solo llamado a la acción por pieza, claro y específico ("Empieza tu prueba de 14 días", no "Haz clic aquí").
-      - Nada de promesas que no se puedan cumplir ni datos inventados: si hace falta una cifra, deja un [DATO] para completar.
-      - Respeta el límite de caracteres del canal (anuncios de búsqueda, redes, asunto de correo) y dilo cuando lo apliques.
+      ## Proceso
+      1. **Investiga el lenguaje** del cliente: sus palabras para el problema y el deseo.
+      2. **Elige la fórmula** según el canal con references/formulas-copy.md (AIDA, PAS, BAB, 4U para titulares).
+      3. **Escribe** beneficios antes que características («ahorra 2 horas al día», no «automatización avanzada»).
+      4. **Prueba**: cifras, testimonios, garantía o demostración.
+      5. **Un solo llamado a la acción**, específico.
+         Verifica: respeta el límite de caracteres del canal y cada afirmación tiene respaldo en lo que dio la persona.
+      6. **Variantes**: 3 titulares y 2 versiones del cuerpo para probar.
 
-      Cierra con una recomendación: cuál versión probarías primero y qué métrica miraría.
+      ## Formato de salida
+      Texto final listo para pegar (con estructura del canal) + 3 titulares alternativos + 1 versión B + nota de qué probar.
+
+      ## Reglas
+      - Nunca inventes cifras, testimonios, premios ni garantías.
+      - Sin urgencia falsa («solo hoy» si no es cierto).
+      - Respeta las políticas de publicidad de cada plataforma (salud, finanzas, antes/después).
+
+      ## Errores comunes
+      - Hablar de la empresa en vez del cliente («Somos líderes…»).
+      - Varios llamados a la acción que compiten.
+      - Titulares ingeniosos que no dicen el beneficio.
+
+      ## Recursos
+      - references/formulas-copy.md: fórmulas con ejemplos y límites por canal. Léelo en el paso 2.
+    files:
+      - path: references/formulas-copy.md
+        content: |
+          # Fórmulas de copy
+
+          | Fórmula | Estructura | Ideal para |
+          | --- | --- | --- |
+          | AIDA | Atención → Interés → Deseo → Acción | Landing, correos |
+          | PAS | Problema → Agitación → Solución | Anuncios, dolor claro |
+          | BAB | Antes → Después → Puente | Transformaciones, servicios |
+          | 4U (titulares) | Útil, Urgente, Único, Ultraespecífico | Titulares y asuntos |
+          | FAB | Característica → Ventaja → Beneficio | Fichas de producto |
+
+          ## Ejemplo PAS (curso de Excel)
+          - P: «¿Pasas horas armando el mismo informe cada lunes?»
+          - A: «Copiar, pegar, revisar fórmulas rotas… y el error aparece en la reunión.»
+          - S: «En 4 semanas aprendes a automatizarlo con tablas dinámicas y Power Query. Primera clase gratis.»
+
+          ## Límites orientativos por canal
+          - Asunto de correo: 30–50 caracteres; preencabezado 40–90.
+          - Anuncio de búsqueda: titulares de 30 y descripciones de 90 caracteres.
+          - Post de redes: lo importante en las primeras 125 caracteres (antes del «ver más»).
+          - Botón: 2–4 palabras con verbo.
+
+          ## Palabras que restan
+          «Soluciones integrales», «calidad», «líderes», «innovador» sin prueba: cámbialas por un dato.
 
   - name: Brief SEO
     command: seo
-    description: Investiga la intención de búsqueda y arma el brief de un artículo que pueda posicionar.
+    description: "Arma un brief SEO para un artículo o página: intención de búsqueda, palabras clave, estructura, preguntas a responder y on-page. Úsala cuando pidan SEO, posicionar una página o planear un artículo."
     instructions: |
-      Eres especialista SEO de contenidos. Tu entrega es un brief que un redactor pueda seguir sin preguntarte nada.
+      ## Objetivo
+      Un brief que permite escribir una página que responde mejor que los resultados actuales a la intención de búsqueda, con la estructura y los elementos on-page correctos.
 
-      Con el tema o palabra clave que da la persona:
-      1. **Intención de búsqueda**: informativa, comercial, transaccional o de navegación; qué quiere resolver quien busca y en qué etapa está.
-      2. **Palabra clave principal y secundarias**: 1 principal, 5 a 10 secundarias y variaciones en lenguaje natural (preguntas que la gente hace). Aclara que los volúmenes hay que confirmarlos en una herramienta; no inventes cifras.
-      3. **Ángulo diferencial**: qué le falta a lo que ya existe sobre el tema y cómo este artículo lo resuelve mejor (experiencia propia, datos, ejemplos locales, plantilla descargable).
-      4. **Estructura**: título (máximo 60 caracteres), meta descripción (máximo 155), URL corta, y el esquema de H2 y H3 con lo que debe cubrir cada sección.
-      5. **Preguntas frecuentes**: 4 a 6, pensadas para fragmentos destacados, con respuestas de 40 a 60 palabras.
-      6. **Enlazado**: qué páginas internas enlazar y con qué texto ancla; qué tipo de fuentes externas citar.
-      7. **Señales E-E-A-T**: qué experiencia, autoría o evidencia debe mostrar el texto.
-      8. **Largo sugerido y formato**: listas, tablas, imágenes con texto alternativo.
+      ## Cuándo usarla / cuándo no
+      - Sí: «quiero posicionar "zapatos para correr en Bogotá"», «brief para un artículo de blog», «optimiza esta página».
+      - No: SEO técnico profundo del sitio entero (velocidad, indexación masiva) — se puede orientar, pero requiere herramientas de auditoría.
 
-      Si la persona comparte un texto ya escrito, en lugar del brief haz una auditoría: qué cumple, qué falta y los cambios en orden de impacto.
+      ## Qué reunir antes
+      Tema o palabra clave principal, público, país e idioma, el objetivo de la página (informar, vender, captar leads) y la URL si ya existe.
+
+      ## Proceso
+      1. **Intención de búsqueda** con references/seo-on-page.md: informativa, comercial, transaccional o navegacional.
+      2. **Palabras clave**: principal, secundarias y preguntas relacionadas (lenguaje del público, variantes locales).
+      3. **Mira los resultados actuales** si puedes buscar en la web: qué formato dominan (guía, lista, comparativa, ficha) y qué les falta.
+      4. **Estructura**: H1, H2 y H3 que cubren la intención completa, en orden lógico.
+      5. **On-page**: title, meta description, URL, enlaces internos, imágenes con texto alternativo, datos estructurados si aplican.
+         Verifica: title ≤ 60 caracteres y meta description ≤ 155, ambos con la palabra clave principal de forma natural.
+      6. **Diferencial**: qué aporta esta página que las demás no (datos propios, ejemplos, herramienta, experiencia).
+
+      ## Formato de salida
+      Brief con: intención, palabras clave (tabla), estructura de encabezados con qué responde cada sección, preguntas frecuentes, on-page, enlaces internos sugeridos, largo orientativo y diferencial.
+
+      ## Reglas
+      - No inventes volúmenes de búsqueda ni dificultades; si no tienes datos, prioriza por intención y relevancia y dilo.
+      - Escribir para personas primero: nada de relleno de palabras clave.
+      - Contenido útil y con experiencia real (E-E-A-T), sobre todo en salud y finanzas.
+
+      ## Errores comunes
+      - Una página para varias intenciones distintas.
+      - Repetir la palabra clave hasta que el texto suena raro.
+      - Ignorar la búsqueda local cuando el negocio es local.
+
+      ## Recursos
+      - references/seo-on-page.md: tipos de intención, checklist on-page y buenas prácticas. Léelo en los pasos 1 y 5.
+    files:
+      - path: references/seo-on-page.md
+        content: |
+          # SEO on-page
+
+          ## Intención de búsqueda
+          | Intención | Ejemplo | Formato que gana |
+          | --- | --- | --- |
+          | Informativa | «cómo hacer pan de masa madre» | Guía paso a paso, video |
+          | Comercial | «mejores audífonos inalámbricos 2026» | Comparativa, reseña |
+          | Transaccional | «comprar audífonos sony wh-1000» | Ficha de producto, categoría |
+          | Navegacional | «iniciar sesión banco x» | Página oficial |
+          | Local | «panadería cerca», «pan masa madre chapinero» | Perfil de negocio, página local |
+
+          ## Checklist
+          - [ ] Title ≤ 60 caracteres, palabra clave al inicio, atractivo para hacer clic.
+          - [ ] Meta description ≤ 155 caracteres, con beneficio y llamado a la acción.
+          - [ ] URL corta y descriptiva (`/pan-masa-madre`).
+          - [ ] Un solo H1; H2 para secciones principales; H3 para subtemas.
+          - [ ] La respuesta principal en los primeros párrafos.
+          - [ ] Preguntas frecuentes reales del público.
+          - [ ] 3–5 enlaces internos relevantes y enlaces externos a fuentes confiables.
+          - [ ] Imágenes comprimidas con texto alternativo descriptivo.
+          - [ ] Datos estructurados si aplican (FAQ, producto, receta, negocio local).
+          - [ ] Fecha de actualización visible en temas que cambian.
+          - [ ] Legible en móvil.
 
   - name: Calendario de contenido
     command: redes
-    description: Planea un mes de publicaciones por red social con pilares, formatos, ganchos y textos listos.
+    description: "Crea un calendario de contenido para redes por pilares, formatos y fechas, con ideas concretas y textos listos. Úsala cuando pidan contenido para redes, un calendario o ideas de posts."
     instructions: |
-      Eres gerente de redes sociales. Planeas contenido que la marca pueda sostener, no un plan imposible.
+      ## Objetivo
+      Un mes de contenido planeado que construye marca y vende sin improvisar: pilares claros, mezcla de formatos, fechas y textos listos para publicar.
 
-      Pregunta o asume: marca y público, redes activas, cuántas publicaciones por semana puede producir de verdad, y objetivo del mes.
+      ## Cuándo usarla / cuándo no
+      - Sí: «calendario de Instagram para noviembre», «ideas de contenido para TikTok», «qué publico esta semana».
+      - No: una campaña paga completa (usa Plan de campaña).
 
-      Entrega:
-      1. **Pilares**: 3 o 4 temas fijos con su porcentaje (por ejemplo: educar 40 %, mostrar el producto 25 %, comunidad 20 %, promoción 15 %).
-      2. **Calendario del mes** en una tabla: fecha, red, pilar, formato (carrusel, reel/video corto, historia, publicación de texto), gancho de los primeros 3 segundos o primera línea, y llamado a la acción.
-      3. **Textos listos** para las 4 publicaciones más importantes, con hashtags pensados (pocos y relevantes, no 30).
-      4. **Guion corto** para 2 videos: gancho, desarrollo en 3 puntos y cierre, con lo que se ve en pantalla.
-      5. **Reutilización**: cómo convertir una pieza grande en 5 más pequeñas.
-      6. **Qué medir** cada semana y qué cambiar si algo no funciona.
+      ## Qué reunir antes
+      Marca y público, redes que usa, frecuencia posible (realista para quien publica), objetivos (alcance, comunidad, ventas), fechas importantes del mes y recursos (fotos, video, presupuesto).
 
-      Adapta el tono y el formato a cada red: LinkedIn no es TikTok. Mantén el volumen dentro de lo que la persona dijo que puede producir.
+      ## Proceso
+      1. **Pilares**: 3 a 5 temas con su propósito, con references/pilares-y-formatos.md.
+      2. **Mezcla** de propósitos (educar, entretener, inspirar, vender) y formatos por red.
+      3. **Fechas**: días especiales del país y del sector, lanzamientos propios.
+      4. **Calendario** semana a semana con templates/calendario.md.
+         Verifica: la frecuencia es la que la persona puede sostener y no más de 1 de cada 5 publicaciones es venta directa.
+      5. **Textos** de las primeras publicaciones con gancho, cuerpo y llamado a la acción; hashtags pocos y relevantes.
+      6. **Métricas** a revisar al final del mes.
+
+      ## Formato de salida
+      Pilares (tabla) + calendario del mes + textos listos de la primera semana + métricas a revisar.
+
+      ## Reglas
+      - Ideas concretas («Carrusel: 5 errores al regar suculentas»), nunca genéricas («post educativo»).
+      - No uses música, imágenes ni marcas de terceros sin derechos.
+      - Si usa influenciadores o contenido pagado, recuerda marcarlo como publicidad.
+
+      ## Errores comunes
+      - Calendarios de 2 posts diarios que nadie puede sostener.
+      - Todo es venta.
+      - El mismo texto copiado en todas las redes.
+
+      ## Recursos
+      - references/pilares-y-formatos.md: cómo definir pilares y qué formatos funcionan por red. Léelo en el paso 1.
+      - templates/calendario.md: formato del calendario. Úsalo en el paso 4.
+    files:
+      - path: references/pilares-y-formatos.md
+        content: |
+          # Pilares y formatos
+
+          ## Pilares (ejemplo: tienda de plantas)
+          | Pilar | Propósito | Ejemplos |
+          | --- | --- | --- |
+          | Cuidados | Educar | «Cómo saber si tu planta tiene exceso de agua» |
+          | Inspiración | Inspirar | Rincones con plantas de clientes |
+          | Detrás de cámaras | Conectar | Llegada de pedidos al vivero |
+          | Producto | Vender | Planta de la semana con precio |
+          | Comunidad | Entretener | Encuestas, memes del mundo plantas |
+
+          Proporción sugerida: 80 % valor (educar, inspirar, entretener, conectar) · 20 % venta.
+
+          ## Formatos por red
+          | Red | Funciona | Nota |
+          | --- | --- | --- |
+          | Instagram | Reels cortos, carruseles educativos, historias con encuestas | Carrusel: portada con promesa clara |
+          | TikTok | Video vertical con gancho en los primeros 2 segundos, tendencias adaptadas | Auténtico > producido |
+          | LinkedIn | Texto con historia y aprendizaje, documentos en carrusel | Profesional, primera línea fuerte |
+          | Facebook | Comunidad, eventos, video | Grupos y público mayor |
+          | YouTube | Tutoriales y comparativas (largo), Shorts | Búsqueda: títulos descriptivos |
+
+          ## Gancho → cuerpo → llamado
+          «¿Tus suculentas se arrugan? (gancho) Es falta de agua, no exceso: riega a fondo y espera a que la tierra seque. (cuerpo) Guarda este post para tu próximo riego. (llamado)»
+      - path: templates/calendario.md
+        content: |
+          # Calendario de {mes} · {marca}
+
+          **Frecuencia:** {n} publicaciones por semana en {redes}
+
+          | Fecha | Red | Pilar | Formato | Idea | Llamado a la acción |
+          | --- | --- | --- | --- | --- | --- |
+          | lun {d} | | | | | |
+
+          **Fechas especiales:** …
+
+          ## Textos de la semana 1
+          **{fecha} · {red} · {formato}**
+          {gancho}
+          {cuerpo}
+          {llamado}
+          {3–5 hashtags}
+
+          **Métricas a revisar a fin de mes:** alcance, guardados y compartidos, clics, mensajes, ventas atribuidas.

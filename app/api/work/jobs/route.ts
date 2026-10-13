@@ -1,4 +1,4 @@
-import { type AgentJob, runDueJobs } from "@/agent"
+import { type AgentJob, curateSkillsDaily, runDueJobs } from "@/agent"
 import { SITE } from "@/config/site"
 import type { ChatMessage } from "@/features/chat"
 import {
@@ -26,6 +26,8 @@ export async function POST() {
     return new Response("Inicia sesión.", { status: 401 })
   }
   const store = workStore(userId)
+  // Una vez al día: archiva las skills del agente que nadie usó (nunca borra).
+  curateSkillsDaily(store.dataDir)
 
   const outcomes = await runDueJobs(
     store.dataDir,

@@ -76,6 +76,15 @@ export function describeToolCall(part: ToolPart): ToolCallInfo {
         status
       }
     }
+    case "read_skill_file": {
+      const file = text("path") || "una guía"
+      return {
+        Icon: BookOpenIcon,
+        label: `Leyó ${file}`,
+        runningLabel: `Leyendo ${file}…`,
+        status
+      }
+    }
     case "read_url": {
       const page = hostOf(text("url")) || "una página"
       return {

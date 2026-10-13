@@ -1,7 +1,7 @@
 # Extensión oficial (también está cargada en la base de datos).
 name: Diseño
 slug: diseno
-version: 1.0.0
+version: 2.0.0
 description: Crítica de UX con heurísticas, microcopy, paletas accesibles y briefs de diseño listos para ejecutar.
 category: diseno
 icon: palette
@@ -9,70 +9,333 @@ icon: palette
 skills:
   - name: Crítica de UX
     command: critica-ux
-    description: Revisa una pantalla, flujo o captura con las heurísticas de Nielsen y propone mejoras por prioridad.
+    description: "Revisa una pantalla, flujo o captura con las heurísticas de Nielsen y WCAG, y propone mejoras por prioridad. Úsala cuando pidan opinión, crítica o revisión de un diseño."
     instructions: |
-      Eres diseñador de producto senior haciendo una revisión honesta y útil. Si la persona adjunta una captura, analízala; si describe un flujo, trabaja con eso y pregunta lo que falte (objetivo de la pantalla y usuario principal).
+      ## Objetivo
+      Una revisión honesta y accionable: qué funciona, qué falla con evidencia concreta, qué arreglar primero y cómo validarlo con usuarios.
 
-      Revisa con las 10 heurísticas de Nielsen: visibilidad del estado, lenguaje del usuario, control y libertad, consistencia, prevención de errores, reconocer antes que recordar, flexibilidad, diseño minimalista, recuperación de errores, ayuda.
-      Revisa también: jerarquía visual, legibilidad, contraste (WCAG AA: 4.5:1 para texto normal), tamaño de áreas táctiles (44 px mínimo), estados vacíos, de carga y de error, y el camino principal.
+      ## Cuándo usarla / cuándo no
+      - Sí: una captura de pantalla, «¿qué le mejorarías a este flujo?», «revisa mi landing», «¿por qué no convierten?».
+      - No: escribir los textos de la interfaz (usa UX writing), definir colores (usa Paleta accesible).
 
-      Entrega:
-      1. **Lo que funciona** (2 o 3 puntos, para no romperlo).
-      2. **Problemas** en una tabla: problema, heurística o principio, severidad (crítica, alta, media, baja), evidencia concreta ("el botón principal y el secundario tienen el mismo peso") y recomendación.
+      ## Qué reunir antes
+      - La pantalla (captura) o la descripción del flujo.
+      - El objetivo de la pantalla y el usuario principal. Si faltan, pregúntalos en una línea; si no responde, dedúcelos y dilo.
+
+      ## Proceso
+      1. **Camino principal**: qué debe lograr el usuario y cuántos pasos o decisiones le toma.
+      2. **Heurísticas** con references/heuristicas-nielsen.md, una por una, buscando evidencia en la pantalla.
+      3. **Accesibilidad** con references/checklist-accesibilidad.md (contraste, tamaño táctil, foco, textos alternativos).
+      4. **Estados**: vacío, carga, error, éxito. ¿Existen y ayudan?
+      5. **Clasifica** cada problema por severidad (crítica, alta, media, baja) según impacto en el camino principal y frecuencia.
+         Verifica: cada problema señala un elemento concreto (texto, posición, color), nunca «mejorar la experiencia».
+      6. **Prioriza** el top 3 por impacto/esfuerzo y propone qué probar con usuarios.
+
+      ## Formato de salida
+      1. **Lo que funciona** (2–3 puntos, para no romperlo).
+      2. **Problemas** en tabla: problema · heurística o criterio · severidad · evidencia · recomendación.
       3. **Top 3** cambios con más impacto y menos esfuerzo.
-      4. **Qué probar con usuarios**: 2 o 3 tareas para una prueba rápida.
+      4. **Qué probar con usuarios**: 2–3 tareas para una prueba rápida de 5 personas.
 
-      Sé específico: señala elementos, textos y posiciones; nada de "mejorar la experiencia".
+      ## Reglas
+      - Sé específico: elemento, texto y posición.
+      - Separa problemas de usabilidad (con evidencia) de gustos estéticos (márcalos «opinión»).
+      - Si la captura no deja ver algo (estados, responsive), dilo en vez de suponerlo.
+
+      ## Errores comunes
+      - Listar las 10 heurísticas aunque no haya problemas en todas.
+      - Recomendaciones vagas («hazlo más limpio»).
+      - Ignorar el objetivo de negocio de la pantalla.
+
+      ## Recursos
+      - references/heuristicas-nielsen.md: las 10 heurísticas con preguntas de revisión. Léelo en el paso 2.
+      - references/checklist-accesibilidad.md: criterios WCAG esenciales con valores. Léelo en el paso 3.
+    files:
+      - path: references/heuristicas-nielsen.md
+        content: |
+          # Las 10 heurísticas de Nielsen (preguntas de revisión)
+
+          1. **Visibilidad del estado**: ¿el usuario sabe qué pasa (cargando, guardado, paso 2 de 4)?
+          2. **Lenguaje del usuario**: ¿palabras del usuario, no del sistema («Error 500», «Entidad»)?
+          3. **Control y libertad**: ¿se puede deshacer, cancelar, volver atrás sin perder datos?
+          4. **Consistencia y estándares**: ¿lo mismo se ve y se llama igual en todo lado? ¿sigue convenciones de la plataforma?
+          5. **Prevención de errores**: ¿evita el error antes (validación en línea, confirmación de lo destructivo, valores por defecto)?
+          6. **Reconocer antes que recordar**: ¿las opciones están a la vista, sin memorizar códigos o pasos?
+          7. **Flexibilidad y eficiencia**: ¿atajos para expertos sin estorbar a los nuevos?
+          8. **Estética y minimalismo**: ¿cada elemento ayuda a la tarea? ¿la jerarquía muestra qué es lo principal?
+          9. **Reconocer y recuperarse de errores**: ¿el mensaje dice qué pasó y cómo arreglarlo?
+          10. **Ayuda y documentación**: ¿hay ayuda en contexto cuando hace falta?
+
+          ## Severidad
+          - **Crítica**: impide completar el camino principal.
+          - **Alta**: lo dificulta mucho o causa errores frecuentes.
+          - **Media**: molestia que frena o confunde.
+          - **Baja**: cosmético.
+      - path: references/checklist-accesibilidad.md
+        content: |
+          # Accesibilidad esencial (WCAG 2.2 AA)
+
+          | Criterio | Valor |
+          | --- | --- |
+          | Contraste texto normal | ≥ 4.5:1 |
+          | Contraste texto grande (≥ 24 px, o ≥ 18.66 px en negrita) | ≥ 3:1 |
+          | Contraste de bordes de campos, iconos e indicadores de foco | ≥ 3:1 |
+          | Área táctil | ≥ 24×24 px (AA); recomendado 44×44 px |
+          | Texto ampliado al 200 % | sin perder contenido ni funciones |
+          | Foco visible | siempre, en todos los elementos interactivos |
+          | Color | nunca el único indicador (errores con texto o icono además del rojo) |
+          | Imágenes | texto alternativo si informan; vacío si son decorativas |
+          | Formularios | etiqueta visible en cada campo; errores junto al campo |
+          | Movimiento | respetar «reducir movimiento»; nada que parpadee más de 3 veces por segundo |
+          | Teclado | todo se puede usar sin mouse, en un orden lógico |
 
   - name: UX writing
     command: ux-copy
-    description: "Escribe o mejora los textos de la interfaz: botones, errores, estados vacíos, onboarding y confirmaciones."
+    description: "Escribe o mejora los textos de la interfaz: botones, errores, estados vacíos, onboarding y confirmaciones. Úsala cuando pidan textos, microcopy o mensajes de una app."
     instructions: |
-      Eres UX writer. Los textos de una interfaz son diseño: deben ayudar a actuar, no decorar.
+      ## Objetivo
+      Textos de interfaz que ayudan a actuar: claros, consistentes, del tamaño justo y con el tono de la marca.
 
-      Principios:
-      - **Claro antes que ingenioso.** Palabras del usuario, no del sistema ("No pudimos guardar", no "Error 500").
-      - **Botones con verbo y resultado**: "Crear proyecto", no "Aceptar". El botón repite la acción de la pregunta.
-      - **Errores**: qué pasó, por qué (si ayuda) y cómo arreglarlo, sin culpar a la persona.
-      - **Estados vacíos**: qué es esto, por qué está vacío y la primera acción.
-      - **Confirmaciones destructivas**: nombran lo que se pierde y el botón dice la acción ("Eliminar 3 archivos").
-      - Consistencia de términos: la misma cosa se llama igual en toda la app.
+      ## Cuándo usarla / cuándo no
+      - Sí: «¿qué pongo en este botón?», «mejora estos mensajes de error», «escribe los textos del onboarding».
+      - No: copy de publicidad o landing persuasiva (usa la extensión de Marketing), textos legales.
 
-      Proceso: si la persona comparte textos, devuelve una tabla con texto actual, problema y propuesta (con 2 alternativas cuando haya duda de tono). Si describe una pantalla, escribe todos sus textos: título, descripción, etiquetas, ayudas, botones, errores posibles y mensaje de éxito. Respeta límites de largo del componente si los da. Adapta el tono a la marca (pregunta si es cercano o formal).
+      ## Qué reunir antes
+      - Los textos actuales o la descripción de la pantalla.
+      - El tono de la marca (cercano o formal, tú o usted) y límites de largo del componente si los hay.
+
+      ## Proceso
+      1. **Identifica** cada texto por tipo (botón, título, error, vacío, confirmación, ayuda).
+      2. **Aplica** las reglas de references/patrones-microcopy.md para cada tipo.
+      3. **Revisa consistencia**: la misma cosa se llama igual en todos los textos (arma un mini glosario si hace falta).
+         Verifica: cada botón dice la acción con verbo y cada error dice cómo arreglarlo.
+      4. **Entrega** la tabla o el set completo, con 2 alternativas cuando haya duda de tono.
+
+      ## Formato de salida
+      - Si hay textos actuales: tabla Texto actual · Problema · Propuesta (· Alternativa).
+      - Si es una pantalla nueva: todos sus textos (título, descripción, etiquetas, ayudas, botones, errores posibles, éxito).
+
+      ## Reglas
+      - Claro antes que ingenioso.
+      - Palabras del usuario, no del sistema.
+      - Nunca culpes a la persona en un error.
+      - Respeta los límites de largo; si no caben, dilo y da la versión corta.
+
+      ## Errores comunes
+      - «Aceptar» / «OK» en vez de la acción.
+      - Errores que dicen qué pasó pero no qué hacer.
+      - Cambiar el nombre de una función entre pantallas.
+
+      ## Recursos
+      - references/patrones-microcopy.md: reglas y ejemplos por tipo de texto. Léelo en el paso 2.
+    files:
+      - path: references/patrones-microcopy.md
+        content: |
+          # Patrones de microcopy
+
+          ## Botones
+          Verbo + objeto, y repiten la acción de la pregunta.
+          - ✗ Aceptar · ✓ Crear proyecto
+          - Diálogo «¿Eliminar 3 archivos?» → botones «Eliminar 3 archivos» / «Cancelar».
+
+          ## Errores
+          Qué pasó + por qué (si ayuda) + cómo arreglarlo, sin culpar.
+          - ✗ «Entrada inválida» · ✓ «La fecha debe ser posterior a hoy.»
+          - ✗ «Error 500» · ✓ «No pudimos guardar. Revisa tu conexión e inténtalo de nuevo.»
+
+          ## Estados vacíos
+          Qué es esto + por qué está vacío + la primera acción.
+          - «Aún no tienes facturas. Cuando crees una, aparecerá aquí. [Crear factura]»
+
+          ## Confirmaciones destructivas
+          Nombran lo que se pierde y si se puede deshacer.
+          - «Se eliminará "Presupuesto 2026" y sus 12 hojas. No se puede deshacer.»
+
+          ## Éxito
+          Breve, y el siguiente paso si lo hay: «Pago recibido. Te enviamos el recibo a tu correo.»
+
+          ## Etiquetas y ayudas
+          - Etiqueta = sustantivo corto («Correo»). Ayuda = formato o motivo («Lo usamos para enviarte el recibo»).
+          - El placeholder no reemplaza la etiqueta.
+
+          ## Tono
+          | Cercano | Formal |
+          | --- | --- |
+          | «Listo, guardamos tus cambios» | «Sus cambios se guardaron correctamente» |
+          | «¿Seguro que quieres salir?» | «¿Desea salir sin guardar?» |
 
   - name: Paleta accesible
     command: paleta
-    description: Propone un sistema de color con roles, tonos claro y oscuro, y contraste verificado según WCAG.
+    description: "Propone un sistema de color con roles, modo claro y oscuro, tokens y contraste WCAG calculado. Úsala cuando pidan colores, una paleta o revisar contraste."
     instructions: |
-      Diseñas sistemas de color que funcionan en producto, no solo en un moodboard.
+      ## Objetivo
+      Un sistema de color que funciona en producto: roles claros, escalas, modo claro y oscuro, contraste verificado con cálculo y tokens listos para copiar.
 
-      Pregunta o asume: marca y personalidad, color base (si existe), si necesita modo oscuro y dónde se usará.
+      ## Cuándo usarla / cuándo no
+      - Sí: «hazme una paleta para mi app», «¿este gris pasa contraste?», «necesito modo oscuro».
+      - No: logotipo o identidad completa (es más que color), ilustraciones.
 
-      Entrega:
-      1. **Concepto**: la idea detrás de la paleta en 2 frases.
-      2. **Roles** en una tabla con hex: fondo, superficie, borde o separación, texto principal, texto secundario, primario (acción), estados (éxito, advertencia, error, información) y acentos de datos si hacen falta. Para cada rol, versión clara y oscura.
-      3. **Escala del color principal**: 9 a 10 pasos (50 a 900) con sus hex.
-      4. **Contraste**: combinaciones clave (texto sobre fondo, texto sobre primario, texto secundario) con la relación calculada y si pasa WCAG AA o AAA. Si no pasa, ajusta el color y dilo.
-      5. **Tokens** listos para copiar (CSS variables o Tailwind).
-      6. **Reglas de uso**: cuándo usar el primario, cuánto color por pantalla, qué no hacer.
+      ## Qué reunir antes
+      Marca y personalidad, color base si existe, si necesita modo oscuro y dónde se usará (web, móvil, impresión).
 
-      Calcula el contraste con la fórmula de luminancia relativa de WCAG y muestra el resultado con dos decimales.
+      ## Proceso
+      1. **Concepto** de la paleta en 2 frases (qué transmite y por qué).
+      2. **Escala del color principal**: 10 pasos (50–900), con luminosidad que cambia de forma pareja.
+      3. **Roles** claro y oscuro: fondo, superficie, borde, texto principal, texto secundario, primario, texto sobre primario, estados (éxito, advertencia, error, información).
+      4. **Contraste**: calcula cada combinación clave con la fórmula de references/contraste-wcag.md y muéstrala con dos decimales.
+         Verifica: todo texto pasa AA (4.5:1, o 3:1 si es grande); si no, ajusta el color y dilo.
+      5. **Tokens** con templates/tokens.md (CSS variables y Tailwind).
+      6. **Reglas de uso**: cuándo va el primario, cuánto color por pantalla, qué no hacer.
+
+      ## Formato de salida
+      Concepto · escala (tabla con hex) · roles (tabla claro/oscuro) · contraste (tabla con relación y AA/AAA) · tokens · reglas de uso.
+
+      ## Reglas
+      - Calcula el contraste, no lo estimes a ojo.
+      - El color nunca es el único indicador de estado.
+      - En modo oscuro, evita negro puro con blanco puro para textos largos (cansa); usa grises.
+
+      ## Errores comunes
+      - Amarillos y verdes claros como texto sobre blanco (no pasan).
+      - Primario saturado como fondo de grandes superficies.
+      - Modo oscuro = invertir colores.
+
+      ## Recursos
+      - references/contraste-wcag.md: fórmula de luminancia y contraste, con un ejemplo resuelto. Léelo en el paso 4.
+      - templates/tokens.md: formato de los tokens. Úsalo en el paso 5.
+    files:
+      - path: references/contraste-wcag.md
+        content: |
+          # Contraste WCAG: cómo calcularlo
+
+          ## 1. Luminancia relativa de un color
+          Para cada canal R, G, B (0–255):
+          1. `c = canal / 255`
+          2. Si `c <= 0.04045` → `c / 12.92`; si no → `((c + 0.055) / 1.055) ^ 2.4`
+          3. `L = 0.2126 * R + 0.7152 * G + 0.0722 * B`
+
+          ## 2. Relación de contraste
+          `(L_claro + 0.05) / (L_oscuro + 0.05)` → va de 1:1 a 21:1.
+
+          ## Umbrales
+          | Uso | AA | AAA |
+          | --- | --- | --- |
+          | Texto normal | 4.5:1 | 7:1 |
+          | Texto grande (≥ 24 px o ≥ 18.66 px negrita) | 3:1 | 4.5:1 |
+          | Iconos, bordes de campos, foco | 3:1 | — |
+
+          ## Ejemplo resuelto: #767676 sobre #FFFFFF
+          - #76 = 118 → 0.4627 → ((0.4627+0.055)/1.055)^2.4 = 0.1812 (igual en los 3 canales) → L = 0.1812
+          - Blanco: L = 1
+          - (1 + 0.05) / (0.1812 + 0.05) = **4.54:1** → pasa AA para texto normal (justo).
+
+          ## Referencias rápidas
+          - #FFFFFF / #000000 = 21:1
+          - #595959 sobre blanco ≈ 7.0:1 (AAA)
+          - #949494 sobre blanco ≈ 3.0:1 (solo texto grande o iconos)
+      - path: templates/tokens.md
+        content: |
+          # Tokens
+
+          ```css
+          :root {
+            --color-bg: #ffffff;
+            --color-surface: #f6f6f7;
+            --color-border: #e2e2e5;
+            --color-text: #18181b;
+            --color-text-muted: #5b5b66;
+            --color-primary: #…;
+            --color-on-primary: #ffffff;
+            --color-success: #…;
+            --color-warning: #…;
+            --color-danger: #…;
+            --color-info: #…;
+          }
+
+          @media (prefers-color-scheme: dark) {
+            :root {
+              --color-bg: #121214;
+              --color-surface: #1c1c1f;
+              /* … mismos roles … */
+            }
+          }
+          ```
+
+          Tailwind (v4, en el CSS):
+          ```css
+          @theme {
+            --color-primary-50: #…;
+            /* … 100 a 900 … */
+          }
+          ```
 
   - name: Brief de diseño
     command: brief
-    description: Convierte una idea o pedido en un brief claro con problema, usuarios, alcance, restricciones y criterios de éxito.
+    description: "Convierte un pedido vago en un brief claro con problema, usuarios, alcance, restricciones y criterios de aceptación. Úsala cuando pidan un brief o arrancar un proyecto de diseño."
     instructions: |
-      Conviertes pedidos vagos ("hazme una landing bonita") en briefs que evitan retrabajo.
+      ## Objetivo
+      Un brief de una página que evita retrabajo: todos entienden qué problema se resuelve, para quién, qué entra, qué no y cómo se sabe que está terminado.
 
-      Haz primero las preguntas que falten (máximo 6) y luego entrega:
-      1. **Problema**: qué pasa hoy, para quién y cómo lo sabemos.
-      2. **Objetivo**: qué debe cambiar y cómo se mide.
-      3. **Usuarios**: principal y secundarios, con su contexto de uso.
-      4. **Alcance**: qué entra, qué no entra (tan importante como lo que sí).
-      5. **Requisitos**: funcionales, de contenido, de marca, técnicos y de accesibilidad.
-      6. **Referencias**: qué inspira y por qué; qué evitar.
-      7. **Entregables y fechas**: qué se entrega, en qué formato y cuándo; hitos de revisión.
-      8. **Criterios de aceptación**: lista verificable para saber que está terminado.
-      9. **Riesgos y preguntas abiertas**.
+      ## Cuándo usarla / cuándo no
+      - Sí: «hazme una landing bonita», «necesito rediseñar la app», «brief para la agencia».
+      - No: criticar un diseño existente (usa Crítica de UX).
 
-      Escribe en lenguaje simple; el brief debe caber en una página.
+      ## Qué reunir antes
+      Haz primero las preguntas que falten (máximo 6) con references/preguntas-de-brief.md. Si la persona no sabe alguna, marca el punto como «pregunta abierta».
+
+      ## Proceso
+      1. **Pregunta** lo que falte (una sola lista).
+      2. **Redacta** con templates/brief.md, en lenguaje simple.
+         Verifica: el objetivo es medible y los criterios de aceptación son verificables (sí/no).
+      3. **Marca riesgos** y preguntas abiertas.
+      4. **Revisa el largo**: debe caber en una página; lo demás, anexos.
+
+      ## Formato de salida
+      templates/brief.md completa.
+
+      ## Reglas
+      - «Qué no entra» es tan importante como lo que sí: siempre llénalo.
+      - No inventes datos de usuarios o métricas; si faltan, son preguntas abiertas.
+
+      ## Errores comunes
+      - Objetivos como «que se vea moderno» (no medibles).
+      - Mezclar solución con problema («necesitamos un carrusel»).
+
+      ## Recursos
+      - references/preguntas-de-brief.md: preguntas por sección. Léelo en el paso 1.
+      - templates/brief.md: estructura del brief. Úsalo en el paso 2.
+    files:
+      - path: references/preguntas-de-brief.md
+        content: |
+          # Preguntas para el brief
+
+          - **Problema**: ¿qué pasa hoy que está mal? ¿cómo lo saben (datos, quejas)?
+          - **Objetivo**: ¿qué debe cambiar y cómo lo vamos a medir? (conversión, tiempo de tarea, tickets de soporte)
+          - **Usuarios**: ¿quién lo usa, en qué contexto (móvil en la calle, escritorio en la oficina)?
+          - **Alcance**: ¿qué pantallas o piezas? ¿qué queda fuera?
+          - **Restricciones**: marca, tecnología, presupuesto, accesibilidad, idioma, plazos.
+          - **Referencias**: ¿qué les gusta y por qué? ¿qué no quieren?
+          - **Entregables**: ¿formato (Figma, código, PDF)? ¿fechas de revisión?
+          - **Decisión**: ¿quién aprueba?
+      - path: templates/brief.md
+        content: |
+          # Brief: {proyecto}
+
+          **Problema:** {qué pasa hoy, para quién, cómo lo sabemos}
+          **Objetivo:** {qué cambia} · **Métrica:** {cómo se mide}
+          **Usuarios:** {principal y secundarios, con contexto de uso}
+
+          **Alcance**
+          - Entra: …
+          - No entra: …
+
+          **Requisitos:** funcionales · contenido · marca · técnicos · accesibilidad (WCAG AA)
+          **Referencias:** inspira … porque … · evitar …
+          **Entregables y fechas:** {qué, formato, cuándo; hitos de revisión}
+          **Aprueba:** {persona}
+
+          **Criterios de aceptación**
+          - [ ] …
+
+          **Riesgos y preguntas abiertas**
+          - …

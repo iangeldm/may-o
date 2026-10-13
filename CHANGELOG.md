@@ -7,6 +7,23 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- **Skills v2.** Las skills (de la cuenta y locales) pueden traer archivos de apoyo (`references/`, `templates/`, `examples/`) que la IA lee con `read_skill_file` solo cuando el proceso lo pide; `skill_search` busca entre todas cuando el índice no alcanza (el índice tiene tope y prioriza las fijadas). Editor de extensiones con «Archivos de apoyo» y sugerencias de calidad (`src/libs/skill-lint.ts`). Guía de autoría en `docs/skills.md`.
+- Las 8 skills oficiales de Work reescritas como carpetas con guías (multiplataforma, con verificaciones y reglas) y una nueva, **crear-skill**, que enseña al agente a guardar procedimientos con el formato v2. `skill_manage` escribe y quita archivos de apoyo y avisa de problemas de calidad.
+- Extensiones oficiales v2 (`plugins/examples`) y `scripts/extensions-sql.mjs`, que genera su migración para May-O Server.
+
+### Fixed
+
+- El curador de skills ahora corre (una vez al día, desde los trabajos programados); antes nunca se llamaba.
+- Skills repetidas entre fuentes: una sola por nombre (proyecto > personal > cuenta > oficial). `load_skill` encuentra también por slug («facturas-mensuales»).
+- Corregir una skill personal ya no la desfija. Las skills de un proyecto se revisan contra inyecciones antes de entrar al prompt.
+- El repaso de fondo solo guarda skills que se pueden seguir (con proceso y reglas).
+
+## [0.4.0] - 2026-10-12
+
+Instaladores para macOS (Apple Silicon) y Linux (x64), y un motor de agente propio para Work y «Mayo».
+
 ### Security
 
 - **Clasificador de comandos del agente reescrito:** ya no pasan como «solo lectura» los borrados escondidos en bloques (`gci | % { Remove-Item $_ }`, `% Delete`, `$_.Delete()`, `(Remove-Item x)`), `find -exec / -delete`, `xargs`, `env`, `git diff --output`, `git branch nueva` o `git remote add`. `powershell -EncodedCommand`, `& $cmd`, `[ScriptBlock]::Create` y alias hacia comandos peligrosos son peligrosos (preguntan también en Auto), y la lista de lo que nunca se hace lee el base64. Una comilla tras `"C:\temp\"` ya no esconde el comando siguiente. `ping` y `nslookup` dejaron de ser de solo lectura (podían sacar datos por DNS).
@@ -181,7 +198,8 @@ Primera versión: la web de May-O (v0.13.0) dentro de Electron para Windows.
 - La página no tiene acceso a Node ni a Electron (`contextIsolation`, `sandbox`); solo ve `window.mayoDesktop`.
 - El instalador no lleva secretos: los conectores de Google y Slack no están hasta que pasen por la web desplegada.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.3...v0.4.0
 [0.3.3]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.0...v0.3.1

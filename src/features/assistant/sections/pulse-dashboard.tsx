@@ -441,7 +441,9 @@ const TOOL_NAMES: Record<string, string> = {
   pc_lock: "Bloquear equipo",
   read_url: "Leer páginas",
   current_datetime: "Fecha y hora",
-  load_skill: "Skills"
+  load_skill: "Skills",
+  read_skill_file: "Guías de skills",
+  skill_search: "Buscar skills"
 }
 
 function toolName(name: string) {

@@ -1,28 +1,39 @@
 import { type ToolSet, tool } from "ai"
 import { z } from "zod"
+import { SITE } from "@/config/site"
+import { lintSkill } from "@/libs/skill-lint"
 import { ToolError } from "../errors"
 import { applyMemoryOps } from "../memory/memory-store"
 import type { AgentRuntime } from "../runtime"
 import { messageText } from "../session/store"
 import {
   archiveSkill,
+  findSkill,
   listLocalSkills,
   markUsed,
-  saveSkill
+  mergeSkills,
+  readSkillFile,
+  removeSkillFile,
+  saveSkill,
+  saveSkillFile,
+  searchSkills
 } from "../skills/local-skills"
 
 /*
  * Lo que el agente aprende y recuerda: la memoria local (MEMORY.md /
- * USER.md), buscar en conversaciones pasadas, cargar skills y corregirlas o
- * crearlas.
+ * USER.md), buscar en conversaciones pasadas, cargar skills (cuerpo y
+ * archivos de apoyo) y corregirlas o crearlas.
  */
+
+const LIMITS = SITE.ai.agent.skills
 
 export function memoryTools(runtime: AgentRuntime): ToolSet {
   const { host, store } = runtime
-  const skills = () => [
-    ...runtime.accountSkills,
-    ...listLocalSkills(host.dataDir, host.workspace)
-  ]
+  const skills = () =>
+    mergeSkills([
+      ...runtime.accountSkills,
+      ...listLocalSkills(host.dataDir, host.workspace)
+    ])
 
   return {
     memory: tool({
@@ -91,57 +102,122 @@ export function memoryTools(runtime: AgentRuntime): ToolSet {
     ...(skills().length > 0 && {
       load_skill: tool({
         description:
-          "Carga las instrucciones completas de una de tus skills por su nombre. Úsala antes de responder si una skill sirve, aunque sea en parte.",
+          "Carga una de tus skills: sus instrucciones completas y la lista de sus archivos de apoyo (guías, plantillas, ejemplos). Úsala antes de responder si una skill sirve, aunque sea en parte, y síguela paso a paso.",
         inputSchema: z.object({
-          name: z.string().describe("Nombre exacto de la skill")
+          name: z
+            .string()
+            .describe("Nombre de la skill, como sale en el índice")
         }),
         execute: async ({ name }) => {
-          const wanted = name.trim().toLowerCase()
-          const skill = skills().find(
-            (item) => item.name.toLowerCase() === wanted
-          )
+          const all = skills()
+          const skill = findSkill(all, name)
           if (!skill) {
+            const similar = searchSkills(all, name, 5)
             return {
-              error: `No hay una skill llamada "${name}". Las disponibles: ${skills()
-                .map((item) => item.name)
-                .join(", ")}`
+              error: `No hay una skill llamada "${name}".${similar.length ? ` Parecidas: ${similar.map((item) => item.name).join(", ")}` : " Búscala con skill_search."}`
             }
           }
-          if (skill.source === "personal") markUsed(host.dataDir, skill.name)
+          markUsed(host.dataDir, skill)
           return {
             name: skill.name,
             fuente: skill.source,
-            instructions: skill.body
+            instructions: skill.body,
+            ...(skill.files.length > 0 && {
+              archivos: skill.files,
+              nota: "Lee con read_skill_file solo los archivos que el procedimiento pida, en el momento en que los pida."
+            })
           }
         }
+      }),
+      read_skill_file: tool({
+        description:
+          "Lee un archivo de apoyo de una skill (references/, templates/ o examples/) que load_skill listó. Léelo cuando las instrucciones de la skill lo indiquen, no todos de una vez.",
+        inputSchema: z.object({
+          skill: z.string().describe("Nombre de la skill"),
+          path: z
+            .string()
+            .describe('Ruta del archivo, p. ej. "references/checklist.md"')
+        }),
+        execute: async ({ skill: name, path }) => {
+          const skill = findSkill(skills(), name)
+          if (!skill) throw new ToolError(`No hay una skill llamada "${name}".`)
+          return readSkillFile(skill, path)
+        }
+      }),
+      skill_search: tool({
+        description:
+          "Busca entre todas tus skills por tema cuando el índice no muestra una que sirva («facturas», «limpiar disco»). Devuelve nombre, descripción y fuente.",
+        inputSchema: z.object({ query: z.string().min(2).max(200) }),
+        execute: async ({ query }) => ({
+          resultados: searchSkills(skills(), query).map((skill) => ({
+            name: skill.name,
+            description: skill.description,
+            fuente: skill.source,
+            archivos: skill.files.length
+          }))
+        })
       })
     }),
     skill_manage: tool({
       description:
-        "Crea, corrige o archiva tus skills personales (procedimientos que funcionaron y quieres repetir). Antes de corregir una, cárgala con load_skill. Prefiere corregir una existente a crear otra parecida. `description` en una línea corta.",
+        "Crea, corrige o archiva tus skills personales (procedimientos que funcionaron y quieres repetir) y sus archivos de apoyo. Antes de crear una, carga la skill crear-skill; antes de corregir una, cárgala con load_skill. Prefiere corregir una existente a crear otra parecida. `description` dice qué hace y cuándo usarla, en una línea.",
       inputSchema: z.object({
-        action: z.enum(["create", "patch", "remove"]),
+        action: z.enum([
+          "create",
+          "patch",
+          "remove",
+          "write_file",
+          "remove_file"
+        ]),
         name: z.string().min(2).max(60),
-        description: z.string().max(120).optional(),
-        body: z.string().max(20_000).optional()
+        description: z.string().max(LIMITS.descriptionChars).optional(),
+        body: z.string().max(LIMITS.bodyChars).optional(),
+        path: z
+          .string()
+          .max(120)
+          .optional()
+          .describe(
+            'Para write_file y remove_file: "references/…", "templates/…" o "examples/…"'
+          ),
+        content: z
+          .string()
+          .max(LIMITS.fileChars)
+          .optional()
+          .describe("Para write_file: el contenido del archivo")
       }),
       // La primera vez que el agente crea o cambia una skill, la persona lo ve.
       needsApproval: () => host.interactive,
-      execute: async ({ action, name, description, body }) => {
+      execute: async ({ action, name, description, body, path, content }) => {
         if (action === "remove") return archiveSkill(host.dataDir, name)
-        const existing = listLocalSkills(host.dataDir, host.workspace).find(
-          (skill) => skill.name.toLowerCase() === name.toLowerCase()
+        if (action === "write_file" || action === "remove_file") {
+          if (!path) throw new ToolError("Falta `path`.")
+          if (action === "remove_file") {
+            return removeSkillFile(host.dataDir, name, path)
+          }
+          if (!content) throw new ToolError("Falta `content`.")
+          return saveSkillFile(host.dataDir, name, path, content)
+        }
+        const existing = findSkill(
+          listLocalSkills(host.dataDir, host.workspace).filter(
+            (skill) => skill.source === "personal"
+          ),
+          name
         )
         if (action === "patch" && !existing) {
-          throw new ToolError(`No hay una skill «${name}» para corregir.`)
+          throw new ToolError(
+            `No hay una skill personal «${name}» para corregir.`
+          )
         }
         if (!body && !existing) throw new ToolError("Falta `body`.")
-        return saveSkill(host.dataDir, {
+        const next = {
           name,
           description: description ?? existing?.description ?? "",
-          body: body ?? existing?.body ?? "",
-          byAgent: true
-        })
+          body: body ?? existing?.body ?? ""
+        }
+        const saved = saveSkill(host.dataDir, { ...next, byAgent: true })
+        // Avisos de calidad (no bloquean): el modelo puede corregirla ya.
+        const avisos = lintSkill({ ...next, files: existing?.files ?? [] })
+        return avisos.length ? { ...saved, avisos } : saved
       }
     })
   }

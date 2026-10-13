@@ -4,6 +4,7 @@ import type { LanguageModelV4 } from "@ai-sdk/provider"
 import { generateText } from "ai"
 import { z } from "zod"
 import { SITE } from "@/config/site"
+import { lintSkill } from "@/libs/skill-lint"
 import { redact } from "../permissions/redact"
 import reviewPrompt from "../prompt/text/review.md"
 import {
@@ -37,7 +38,7 @@ const answerSchema = z.object({
   skill: z
     .object({
       name: z.string().min(2).max(60),
-      description: z.string().max(120),
+      description: z.string().max(SITE.ai.agent.skills.descriptionChars),
       body: z.string().min(20).max(8000)
     })
     .nullable()
@@ -123,9 +124,17 @@ export async function reviewConversation({
     }
   }
   let skill: string | null = null
-  if (parsed.data.skill) {
+  // Una skill sin proceso ni reglas no se puede seguir: mejor no guardarla.
+  const learned = parsed.data.skill
+  const usable =
+    learned &&
+    !lintSkill(learned).some(
+      (warning) =>
+        warning.includes("## Proceso") || warning.includes("## Reglas")
+    )
+  if (learned && usable) {
     try {
-      skill = saveSkill(dataDir, { ...parsed.data.skill, byAgent: true }).name
+      skill = saveSkill(dataDir, { ...learned, byAgent: true }).name
     } catch {
       skill = null
     }
