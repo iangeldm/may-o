@@ -1,0 +1,117 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync
+} from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterAll, describe, expect, it } from "vitest"
+import { closeStores, openStore } from "./store"
+
+/* El SQLite del agente, de verdad, en una carpeta temporal. */
+
+const root = mkdtempSync(path.join(os.tmpdir(), "mayo-store-"))
+afterAll(() => {
+  closeStores()
+  rmSync(root, { recursive: true, force: true })
+})
+
+const text = (id: string, role: string, value: string) => ({
+  id,
+  role,
+  parts: [{ type: "text", text: value }],
+  metadata: { createdAt: "2026-10-01T10:00:00.000Z" }
+})
+
+describe("store", () => {
+  it("migra los JSON de antes y los deja como respaldo", () => {
+    const dir = path.join(root, "legado")
+    mkdirSync(path.join(dir, "threads"), { recursive: true })
+    writeFileSync(
+      path.join(dir, "index.json"),
+      JSON.stringify({
+        projects: [
+          { id: "p1", name: "Tienda", folder: "C:\\x", createdAt: "2026-01-01" }
+        ],
+        threads: [
+          {
+            id: "h1",
+            projectId: "p1",
+            title: "Hola",
+            permissionMode: "auto",
+            pinned: true,
+            createdAt: "2026-01-01",
+            updatedAt: "2026-01-02"
+          }
+        ]
+      })
+    )
+    writeFileSync(
+      path.join(dir, "threads", "h1.json"),
+      JSON.stringify([
+        text("a", "user", "¿Qué logo elegimos?"),
+        text("b", "assistant", "El logotipo azul")
+      ])
+    )
+    writeFileSync(
+      path.join(dir, "threads", "voz.json"),
+      JSON.stringify([text("v", "user", "abre Spotify")])
+    )
+
+    const store = openStore(dir)
+    expect(store.projects().map((p) => p.name)).toEqual(["Tienda"])
+    const thread = store.thread("h1")
+    expect(thread?.permissionMode).toBe("auto")
+    expect(thread?.pinned).toBe(true)
+    expect(thread?.updatedAt).toBe("2026-01-02")
+    expect(store.messages("h1").map((m) => m.id)).toEqual(["a", "b"])
+    expect(store.messages("voz")).toHaveLength(1)
+    expect(existsSync(path.join(dir, "index.json.bak"))).toBe(true)
+    expect(existsSync(path.join(dir, "threads.bak"))).toBe(true)
+  })
+
+  it("busca sin tildes y con prefijo", () => {
+    const store = openStore(path.join(root, "legado"))
+    const hits = store.search("logo")
+    expect(hits.map((hit) => hit.messageId).sort()).toEqual(["a", "b"])
+    expect(store.search("que logo")[0]?.title).toBe("Hola")
+    expect(store.search("")).toEqual([])
+  })
+
+  it("reemplaza por id, rebobina y quita resúmenes que ya no aplican", () => {
+    const store = openStore(path.join(root, "nuevo"))
+    const now = new Date().toISOString()
+    store.insertThread({
+      id: "t",
+      projectId: null,
+      title: "x",
+      permissionMode: "manual",
+      pinned: false,
+      profile: null,
+      createdAt: now,
+      updatedAt: now
+    })
+    store.saveMessage("t", text("1", "user", "uno"))
+    store.saveMessage("t", text("2", "assistant", "dos"))
+    store.saveMessage("t", text("2", "assistant", "dos!"))
+    store.saveMessage("t", text("3", "user", "tres"))
+    store.saveCompaction("t", "2", "resumen")
+    expect(store.messages("t").map((m) => m.id)).toEqual(["1", "2", "3"])
+
+    store.removeFrom("t", "2")
+    expect(store.messages("t").map((m) => m.id)).toEqual(["1"])
+    expect(store.compactions("t")).toEqual([])
+    expect(store.search("tres")).toEqual([])
+  })
+
+  it("entrega cada mensaje para encaminar una sola vez", () => {
+    const store = openStore(path.join(root, "nuevo"))
+    store.pushSteer("t", "no, en la otra carpeta")
+    expect(store.takeSteer("t")).toEqual(["no, en la otra carpeta"])
+    expect(store.takeSteer("t")).toEqual([])
+    store.saveTodos("t", [{ text: "a", status: "pending" }])
+    expect(store.todos("t")).toHaveLength(1)
+  })
+})
