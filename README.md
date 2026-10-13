@@ -65,6 +65,20 @@ servidor, solo si la dueña pone `"serve": { "shareLocalModels": true }` en
 `config.json`. La API está en `src/server/api.ts`; las respuestas son el
 stream de mensajes del AI SDK (sirve `useChat`).
 
+## Telegram (`mayo gateway`)
+
+Un bot por servidor; cada persona une su Telegram con un código.
+
+1. En Telegram, [@BotFather](https://t.me/BotFather) → `/newbot` → copia el token.
+2. `echo TOKEN | mayo gateway token` (queda cifrado) y `mayo gateway`.
+3. Cada persona pide su código (`POST /v1/telegram/pair`, con su token) y le
+   escribe `/start CODIGO` al bot (o abre el enlace que viene con el código).
+
+En el chat: texto, notas de voz (con una clave de Groq u OpenAI), fotos y
+archivos (quedan en tu carpeta); permisos y preguntas con botones; `/new`,
+`/model`, `/mode`, `/undo`, `/stop`, `/sethome` (aquí llegan los trabajos
+programados), `/status`, `/unlink`.
+
 ## Permisos
 
 - **manual** (por defecto): pregunta antes de cambiar archivos o correr

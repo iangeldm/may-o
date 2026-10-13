@@ -4,6 +4,7 @@ import { closeStores } from "@may-o/agent"
 import { signOut } from "./account"
 import { type PermissionMode, readConfig } from "./config"
 import { formatChecks, runDoctor } from "./doctor"
+import { runGateway, saveBotToken } from "./gateway/run"
 import { readStdin, runHeadless } from "./headless"
 import { resolveModel } from "./models"
 import { serve } from "./server/serve"
@@ -36,6 +37,7 @@ Uso:
   mayo login | logout        entra o sal de tu cuenta de May-O
   mayo doctor                revisa la instalación
   mayo serve                 la API para conectarse desde afuera (HTTP + SSE)
+  mayo gateway               el bot de Telegram del servidor (mayo gateway token: guardarlo)
   mayo users add <nombre> [--admin] | list | remove <nombre> | token <nombre>
 
 Opciones:
@@ -84,6 +86,16 @@ async function main(): Promise<number> {
         host: values.host,
         port: values.port ? Number(values.port) : undefined
       })
+      return 0
+    case "gateway":
+      if (sub === "token") {
+        const token = (await readStdin()) || ""
+        if (!token)
+          return fail("Pega el token: echo TOKEN | mayo gateway token")
+        saveBotToken(token.trim())
+        return print("Token del bot guardado (cifrado).")
+      }
+      await runGateway({ unknown: values.quiet ? "ignore" : "reply" })
       return 0
     case "users":
       return users(sub, name, values.admin ?? false)

@@ -1,6 +1,6 @@
 # may-o-cli
 
-`mayo`: the May-O agent in the terminal. One command for every face: the TUI (Ink), `mayo -p` without UI and `mayo serve` (HTTP + SSE API, many people per server). Read `../docs/TODO.md` (Parte 2, fase D) for what comes next; `mayo gateway` (D5) will be a subcommand here too.
+`mayo`: the May-O agent in the terminal. One command for every face: the TUI (Ink), `mayo -p` without UI, `mayo serve` (HTTP + SSE API, many people per server) and `mayo gateway` (Telegram). Read `../docs/TODO.md` (Parte 2, fase D) for what comes next.
 Answer the user in Spanish; code comments and UI text are in Spanish too.
 
 ## Layout
@@ -28,6 +28,10 @@ src/server/         mayo serve: users.ts (people + sha256 of their token, per-pe
                     <home>/server/master.key), space.ts (per person: SQLite, settings, models from
                     their own keys only, limits), api.ts (routes, auth, rate limits, SSE = AI SDK UI
                     message stream), serve.ts (listen)
+src/gateway/        mayo gateway: telegram.ts (Bot API with fetch, long polling), links.ts
+                    (<home>/server/gateway.db: pairing codes, Telegram ↔ person links, fails),
+                    gateway.ts (chat ↔ runTurn, buttons, commands, jobs), voice.ts (Whisper with
+                    the person's Groq/OpenAI key), run.ts (bot token sealed with the master key)
 ```
 
 ### `mayo serve` (public, self-hosted, many people)
@@ -38,6 +42,10 @@ Anyone can run their own server; on each server many people work separately. `ma
 - **Guest (`user`)**: `AgentHost.jail` = their `files/` (engine blocks every path outside it, symlinks too, except their spill), no `sh_*`/`sys_*`/`job_manage` until the Docker sandbox (D8), only their own keys (never the owner's env/keyring, never the owner's May-O account), local models only if `serve.shareLocalModels`.
 - A turn is `startTurn` → `pipeUIMessageStreamToResponse` (the desktop's format). Approvals/questions stay in the message parts; the client answers with `POST /v1/threads/:id/messages { approvals, answers }`. If the client disconnects the turn keeps going and is saved. One turn per thread, 3 per person, 120 requests/min per person, 20 failed tokens/min per IP, 1 MB bodies.
 - Binds 127.0.0.1:4747 by default; on a network only behind HTTPS (D6 guide).
+
+### `mayo gateway` (Telegram)
+
+One bot per server (`echo TOKEN | mayo gateway token`, or `TELEGRAM_BOT_TOKEN`; `TELEGRAM_API_URL` for a self-hosted Bot API). Each person asks for a code (`POST /v1/telegram/pair` → `code` + `t.me/<bot>?start=CODE` for a QR) and sends `/start CODE`: like Hermes' pairing but requested by the person, not approved by the owner. 8 chars, 1 h, 3 pending, 5 fails = 1 h block. Private chats only. Per chat: one turn; text while running = steer; approvals/clarify/plan as inline buttons (in-memory keys; `/status` re-sends them after a restart); voice notes → Whisper; photos/files → `<files>/telegram/`. Commands `/new /model /mode /undo /stop /sethome /status /unlink /help`; others go to the engine. Jobs: every 60 s for owners only (guests have no `job_manage`), delivered to the `/sethome` chat. `serve` and `gateway` can be separate processes: they share `gateway.db` (WAL).
 
 `<home>` = `MAYO_HOME` or `%APPDATA%\mayo` · `~/Library/Application Support/mayo` · `$XDG_DATA_HOME/mayo`.
 

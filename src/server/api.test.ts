@@ -13,6 +13,7 @@ import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { closeStores } from "@may-o/agent"
 import { type ScriptStep, scriptedModel } from "@may-o/agent/testing"
+import { closeLinks, setMeta } from "../gateway/links"
 import type { ResolvedModel } from "../models"
 import { createApi } from "./api"
 import { userSpace } from "./space"
@@ -63,6 +64,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   server.close()
+  closeLinks()
   closeStores()
   rmSync(root, { recursive: true, force: true })
 })
@@ -254,6 +256,20 @@ describe("mayo serve", () => {
       (await call(ana.token, "PUT", "/v1/keys/ollama", { apiKey: "xxxxxxxxx" }))
         .status
     ).toBe(400)
+  })
+})
+
+describe("telegram", () => {
+  it("cada persona pide su código y ve sus Telegram", async () => {
+    setMeta("telegramBot", "mayo_test_bot")
+    const pair = await call(ana.token, "POST", "/v1/telegram/pair")
+    expect(pair.status).toBe(201)
+    expect(pair.json.code).toMatch(/^[A-Z2-9]{8}$/)
+    expect(pair.json.link).toBe(
+      `https://t.me/mayo_test_bot?start=${pair.json.code}`
+    )
+    const status = await call(ana.token, "GET", "/v1/telegram")
+    expect(status.json).toEqual({ bot: "@mayo_test_bot", linked: [] })
   })
 })
 

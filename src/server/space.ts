@@ -44,6 +44,8 @@ export interface UserSpace {
   settings: () => UserSettings
   saveSettings: (changes: UserSettings) => UserSettings
   resolve: ModelResolver
+  /** Su clave de un proveedor (notas de voz con Whisper). */
+  key: (provider: string) => Promise<string | null>
   limits: HostLimits
   /** La carpeta de una conversación (dentro de la suya si es invitada). */
   folderFor: (raw?: string) => string
@@ -107,6 +109,7 @@ export function userSpace(user: ServerUser): UserSpace {
     settings,
     saveSettings,
     resolve,
+    key: sources.key,
     limits: isAdmin
       ? { surface: "server" }
       : {
@@ -118,4 +121,16 @@ export function userSpace(user: ServerUser): UserSpace {
     folderFor,
     session
   }
+}
+
+const spaces = new Map<string, UserSpace>()
+
+/** El espacio de esa persona, uno por proceso (se rehace si cambió su token). */
+export function spaceFor(user: ServerUser): UserSpace {
+  let space = spaces.get(user.id)
+  if (!space || space.user.tokenHash !== user.tokenHash) {
+    space = userSpace(user)
+    spaces.set(user.id, space)
+  }
+  return space
 }

@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http"
 import { z } from "zod"
 import { previewUndo, sendToRecycleBin, undoLast } from "@may-o/agent"
 import { type CliConfig, readConfig } from "../config"
+import { createPairing, getMeta, linksOf, unlinkUser } from "../gateway/links"
 import type { ModelResolver } from "../models"
 import { findProvider } from "../providers"
 import { newThread } from "../session"
@@ -15,7 +16,7 @@ import {
   pendingOf,
   startTurn
 } from "../turn"
-import { type UserSpace, userSpace } from "./space"
+import { type UserSpace, spaceFor } from "./space"
 import { type ServerUser, userByToken } from "./users"
 import { removeUserKey, setUserKey, userKeySummaries } from "./vault"
 
@@ -37,6 +38,8 @@ import { removeUserKey, setUserKey, userKeySummaries } from "./vault"
  *   POST   /v1/threads/:id/steer         { text }
  *   POST   /v1/threads/:id/stop
  *   POST   /v1/threads/:id/undo
+ *   POST   /v1/telegram/pair             código para unir tu Telegram (mayo gateway)
+ *   GET|DELETE /v1/telegram              tus Telegram unidos / desunirlos
  */
 
 const MAX_BODY = 1_000_000
@@ -66,7 +69,6 @@ export interface ApiOptions {
 export function createApi(version: string, options: ApiOptions = {}) {
   const resolverOf = (space: UserSpace) =>
     options.resolver?.(space) ?? space.resolve
-  const spaces = new Map<string, UserSpace>()
   const running = new Map<string, Running>()
   const hits = new Map<string, { count: number; since: number }>()
 
@@ -82,14 +84,7 @@ export function createApi(version: string, options: ApiOptions = {}) {
     return entry.count > max
   }
 
-  const spaceOf = (user: ServerUser) => {
-    let space = spaces.get(user.id)
-    if (!space || space.user.tokenHash !== user.tokenHash) {
-      space = userSpace(user)
-      spaces.set(user.id, space)
-    }
-    return space
-  }
+  const spaceOf = (user: ServerUser) => spaceFor(user)
 
   const authenticate = (req: IncomingMessage) => {
     const ip = req.socket.remoteAddress ?? "?"
@@ -148,6 +143,36 @@ export function createApi(version: string, options: ApiOptions = {}) {
       }
       if (method === "DELETE") {
         removeUserKey(space.user.id, provider.id)
+        return json(res, 200, { ok: true })
+      }
+    }
+
+    // --- Telegram (mayo gateway) ---------------------------------------------
+    if (parts[1] === "telegram") {
+      if (method === "POST" && parts[2] === "pair") {
+        const { code, expiresAt } = createPairing(space.user.id)
+        const bot = getMeta("telegramBot")
+        return json(res, 201, {
+          code,
+          expiresAt,
+          bot: bot ? `@${bot}` : null,
+          // Para un QR: abre el bot con el código puesto.
+          link: bot ? `https://t.me/${bot}?start=${code}` : null
+        })
+      }
+      if (method === "GET" && parts.length === 2) {
+        const bot = getMeta("telegramBot")
+        return json(res, 200, {
+          bot: bot ? `@${bot}` : null,
+          linked: linksOf(space.user.id).map((item) => ({
+            name: item.name,
+            home: item.home,
+            linkedAt: item.linkedAt
+          }))
+        })
+      }
+      if (method === "DELETE" && parts.length === 2) {
+        unlinkUser(space.user.id)
         return json(res, 200, { ok: true })
       }
     }

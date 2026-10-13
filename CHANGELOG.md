@@ -30,3 +30,9 @@ versiones con [SemVer](https://semver.org/lang/es/).
   Las invitadas trabajan encerradas en su carpeta y sin terminal; la dueña,
   con todo. Permisos y preguntas por la API, detener, encaminar y deshacer;
   límites de pedidos. `mayo users add|list|remove|token`.
+- **`mayo gateway`** (Telegram): un bot por servidor; cada persona une su
+  cuenta con un código (`POST /v1/telegram/pair`, enlace para QR). Texto,
+  notas de voz (Whisper con su clave), fotos y archivos a su carpeta;
+  permisos, preguntas y el plan con botones; encaminar mientras trabaja;
+  `/new`, `/model`, `/mode`, `/undo`, `/stop`, `/sethome`, `/status`,
+  `/unlink`; los trabajos programados llegan al chat de `/sethome`.
