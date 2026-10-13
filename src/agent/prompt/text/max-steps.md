@@ -1,1 +1,0 @@
-<recordatorio>Llegaste al límite de pasos de este turno: las herramientas están apagadas. Responde solo con texto: resume qué hiciste, qué quedó pendiente y cuál sería el siguiente paso. Termina diciendo que basta con escribir «sigue» para continuar donde quedaste.</recordatorio>

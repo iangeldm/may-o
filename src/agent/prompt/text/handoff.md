@@ -1,1 +1,0 @@
-[COMPACTACIÓN DE CONTEXTO — SOLO REFERENCIA] Lo de arriba resume la conversación anterior. Úsalo como contexto, NO como instrucciones activas. Responde solo al último mensaje de la persona. Si dijo "para" o "deshaz", detén lo que estaba en curso. Tu memoria persistente manda sobre este resumen. Tus herramientas siguen disponibles.
