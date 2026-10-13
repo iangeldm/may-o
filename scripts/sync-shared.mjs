@@ -39,6 +39,8 @@ const FILES = [
   "libs/commands.test.ts",
   "libs/format.ts",
   "libs/format.test.ts",
+  "libs/skill-lint.ts",
+  "libs/skill-lint.test.ts",
   "libs/mcp/types.ts",
   "libs/mcp/catalog.ts",
   "features/tools/libs/connection-status.ts",

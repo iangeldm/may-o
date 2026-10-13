@@ -45,6 +45,24 @@ describe("draftToYaml", () => {
   })
 })
 
+describe("archivos de apoyo", () => {
+  it("van y vuelven del YAML y el manifiesto los valida", () => {
+    const draft = filledDraft()
+    draft.skills[0].files = [
+      { key: "a", path: "references/tono.md", content: "Formal: usted." }
+    ]
+    const yaml = draftToYaml(draft)
+    const parsed = parseManifest(yaml)
+    expect("manifest" in parsed && parsed.manifest.skills[0].files).toEqual([
+      { path: "references/tono.md", content: "Formal: usted." }
+    ])
+    const back = yamlToDraft(yaml, draft)
+    expect("draft" in back && back.draft.skills[0].files[0].path).toBe(
+      "references/tono.md"
+    )
+  })
+})
+
 describe("yamlToDraft", () => {
   it("vuelve al mismo borrador y conserva la clave por nombre", () => {
     const draft = filledDraft()

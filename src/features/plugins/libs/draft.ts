@@ -16,6 +16,15 @@ export interface DraftSkill {
   command: string
   description: string
   instructions: string
+  /** Guías, plantillas y ejemplos que la IA lee cuando el proceso lo pide. */
+  files: DraftSkillFile[]
+}
+
+export interface DraftSkillFile {
+  key: string
+  /** "references/criterios.md" */
+  path: string
+  content: string
 }
 
 export interface DraftServer {
@@ -49,8 +58,13 @@ export function emptySkill(): DraftSkill {
     name: "",
     command: "",
     description: "",
-    instructions: ""
+    instructions: "",
+    files: []
   }
+}
+
+export function emptySkillFile(): DraftSkillFile {
+  return { key: newKey(), path: "references/", content: "" }
 }
 
 export function emptyServer(): DraftServer {
@@ -96,7 +110,11 @@ function draftToManifest(draft: PluginDraft): Record<string, unknown> {
         name: skill.name,
         command: skill.command,
         description: skill.description,
-        instructions: skill.instructions
+        instructions: skill.instructions,
+        files: skill.files.map((file) => ({
+          path: file.path,
+          content: file.content
+        }))
       })
     ),
     mcp: draft.mcp.map((server) =>
@@ -151,7 +169,12 @@ export function yamlToDraft(
         name: asText(skill.name),
         command: asText(skill.command),
         description: asText(skill.description),
-        instructions: asText(skill.instructions)
+        instructions: asText(skill.instructions),
+        files: list(skill.files).map((file) => ({
+          key: newKey(),
+          path: asText(file.path),
+          content: asText(file.content)
+        }))
       })),
       mcp: list(value.mcp).map((server) => {
         const name = asText(server.name)
@@ -184,7 +207,8 @@ export function manifestToDraft(manifest: Manifest): PluginDraft {
       name: skill.name,
       command: skill.command ?? "",
       description: skill.description,
-      instructions: skill.instructions
+      instructions: skill.instructions,
+      files: skill.files.map((file) => ({ key: newKey(), ...file }))
     })),
     mcp: manifest.mcp.map((server) => ({
       key: newKey(),

@@ -7,6 +7,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- El editor de extensiones conserva los archivos de apoyo de las skills (formato v2) al editar en el formulario y dice cuáles trae; se editan en la vista de código.
+
 ## [0.3.3] - 2026-10-08
 
 ### Added
