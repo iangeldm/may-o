@@ -41,11 +41,15 @@ Anyone can run their own server; on each server many people work separately. `ma
 - **Owner (`admin`)**: no jail, shell on, may use the machine's env/keyring keys and local models, folders anywhere.
 - **Guest (`user`)**: `AgentHost.jail` = their `files/` (engine blocks every path outside it, symlinks too, except their spill), no `sh_*`/`sys_*`/`job_manage` until the Docker sandbox (D8), only their own keys (never the owner's env/keyring, never the owner's May-O account), local models only if `serve.shareLocalModels`.
 - A turn is `startTurn` → `pipeUIMessageStreamToResponse` (the desktop's format). Approvals/questions stay in the message parts; the client answers with `POST /v1/threads/:id/messages { approvals, answers }`. If the client disconnects the turn keeps going and is saved. One turn per thread, 3 per person, 120 requests/min per person, 20 failed tokens/min per IP, 1 MB bodies.
-- Binds 127.0.0.1:4747 by default; on a network only behind HTTPS (D6 guide).
+- Binds 127.0.0.1:4747 by default; on a network only behind HTTPS (`docs/VPS.md`).
 
 ### `mayo gateway` (Telegram)
 
 One bot per server (`echo TOKEN | mayo gateway token`, or `TELEGRAM_BOT_TOKEN`; `TELEGRAM_API_URL` for a self-hosted Bot API). Each person asks for a code (`POST /v1/telegram/pair` → `code` + `t.me/<bot>?start=CODE` for a QR) and sends `/start CODE`: like Hermes' pairing but requested by the person, not approved by the owner. 8 chars, 1 h, 3 pending, 5 fails = 1 h block. Private chats only. Per chat: one turn; text while running = steer; approvals/clarify/plan as inline buttons (in-memory keys; `/status` re-sends them after a restart); voice notes → Whisper; photos/files → `<files>/telegram/`. Commands `/new /model /mode /undo /stop /sethome /status /unlink /help`; others go to the engine. Jobs: every 60 s for owners only (guests have no `job_manage`), delivered to the `/sethome` chat. `serve` and `gateway` can be separate processes: they share `gateway.db` (WAL).
+
+### Docker (`Dockerfile`, `docker-compose.yml`, `deploy/Caddyfile`, guide `docs/VPS.md`)
+
+The engine comes as a named build context `agent` (`--build-context agent=../may-o-agent`, or a git URL; compose reads `MAYO_AGENT`). Image: `node:22-bookworm-slim` + bash, git, procps, tini; user `node`; `MAYO_HOME=/data` (volume), `HOME=/data/home`, `MAYO_NO_KEYRING=1`; healthcheck on `/v1/health`. Compose: `mayo` (127.0.0.1:4747 only, read-only root, `cap_drop: ALL`), profile `https` = Caddy (`MAYO_DOMAIN`), profile `telegram` = `gateway`. Behind a proxy set `MAYO_TRUST_PROXY=1` (or `serve.trustProxy`): the failed-token limit then uses the last `X-Forwarded-For` entry. CI job `docker` builds the image and smoke-tests it.
 
 `<home>` = `MAYO_HOME` or `%APPDATA%\mayo` · `~/Library/Application Support/mayo` · `$XDG_DATA_HOME/mayo`.
 

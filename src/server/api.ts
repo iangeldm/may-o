@@ -87,7 +87,7 @@ export function createApi(version: string, options: ApiOptions = {}) {
   const spaceOf = (user: ServerUser) => spaceFor(user)
 
   const authenticate = (req: IncomingMessage) => {
-    const ip = req.socket.remoteAddress ?? "?"
+    const ip = clientIp(req, trustsProxy(readConfig()))
     if ((hits.get(`fail:${ip}`)?.count ?? 0) > FAILED_AUTH_PER_MINUTE) {
       throw new HttpError(429, "Demasiados intentos. Espera un minuto.")
     }
@@ -466,6 +466,29 @@ function json(res: ServerResponse, status: number, body: unknown) {
     "X-Content-Type-Options": "nosniff"
   })
   res.end(JSON.stringify(body))
+}
+
+/** ¿Hay un proxy propio delante (Caddy en Docker)? `serve.trustProxy` o `MAYO_TRUST_PROXY=1`. */
+export function trustsProxy(config: CliConfig) {
+  return (
+    process.env.MAYO_TRUST_PROXY === "1" || config.serve?.trustProxy === true
+  )
+}
+
+/**
+ * La IP de quien pide. Detrás de un proxy todos llegan con la del proxy: si
+ * confías en él, vale la última de `X-Forwarded-For` (la que agregó tu proxy;
+ * las de antes las escribe quien pide y no se creen).
+ */
+export function clientIp(req: IncomingMessage, trustProxy: boolean) {
+  const direct = req.socket.remoteAddress ?? "?"
+  if (!trustProxy) return direct
+  const header = req.headers["x-forwarded-for"]
+  const list = (Array.isArray(header) ? header.join(",") : (header ?? ""))
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+  return list.at(-1) ?? direct
 }
 
 /** CORS solo para los orígenes que la dueña permitió; responde el preflight. */

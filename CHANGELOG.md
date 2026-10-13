@@ -36,3 +36,9 @@ versiones con [SemVer](https://semver.org/lang/es/).
   permisos, preguntas y el plan con botones; encaminar mientras trabaja;
   `/new`, `/model`, `/mode`, `/undo`, `/stop`, `/sethome`, `/status`,
   `/unlink`; los trabajos programados llegan al chat de `/sethome`.
+- **Docker:** `Dockerfile` (sin root, datos en el volumen `/data`, salud en
+  `/v1/health`) y `docker-compose.yml` con Caddy para HTTPS (perfil
+  `https`) y el bot de Telegram (perfil `telegram`). Guía «Tu May-O en un
+  VPS» en `docs/VPS.md`.
+- `serve.trustProxy` / `MAYO_TRUST_PROXY=1`: detrás de un proxy, el límite
+  de tokens fallidos usa la IP real (`X-Forwarded-For`), no la del proxy.

@@ -6,7 +6,7 @@ import {
   rmSync,
   writeFileSync
 } from "node:fs"
-import { type Server, createServer } from "node:http"
+import { type IncomingMessage, type Server, createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import os from "node:os"
 import path from "node:path"
@@ -15,7 +15,7 @@ import { closeStores } from "@may-o/agent"
 import { type ScriptStep, scriptedModel } from "@may-o/agent/testing"
 import { closeLinks, setMeta } from "../gateway/links"
 import type { ResolvedModel } from "../models"
-import { createApi } from "./api"
+import { clientIp, createApi } from "./api"
 import { userSpace } from "./space"
 import { addUser, userFiles } from "./users"
 import { forgetMasterKey, userKey } from "./vault"
@@ -298,5 +298,22 @@ describe("modelos de cada persona", () => {
     } finally {
       delete process.env.OPENAI_API_KEY
     }
+  })
+})
+
+describe("detrás de un proxy", () => {
+  const request = (forwarded?: string) =>
+    ({
+      socket: { remoteAddress: "172.18.0.5" },
+      headers: forwarded ? { "x-forwarded-for": forwarded } : {}
+    }) as unknown as IncomingMessage
+
+  it("sin confiar, vale la IP de la conexión", () => {
+    expect(clientIp(request("1.2.3.4"), false)).toBe("172.18.0.5")
+  })
+
+  it("confiando, vale la última de X-Forwarded-For (la de tu proxy)", () => {
+    expect(clientIp(request("6.6.6.6, 1.2.3.4"), true)).toBe("1.2.3.4")
+    expect(clientIp(request(), true)).toBe("172.18.0.5")
   })
 })

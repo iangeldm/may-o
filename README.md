@@ -65,6 +65,17 @@ servidor, solo si la dueña pone `"serve": { "shareLocalModels": true }` en
 `config.json`. La API está en `src/server/api.ts`; las respuestas son el
 stream de mensajes del AI SDK (sirve `useChat`).
 
+### Con Docker
+
+```bash
+cp .env.example .env           # MAYO_SERVER_KEY, MAYO_DOMAIN
+docker compose build           # usa ../may-o-agent (o MAYO_AGENT en .env)
+docker compose run --rm mayo users add yo --admin
+docker compose --profile https up -d   # + Caddy con HTTPS
+```
+
+Guía completa (VPS, Telegram, modelos locales, respaldo): [`docs/VPS.md`](docs/VPS.md).
+
 ## Telegram (`mayo gateway`)
 
 Un bot por servidor; cada persona une su Telegram con un código.

@@ -52,3 +52,37 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm ${{ matrix.task }}
+
+  # La imagen de Docker compila y responde: dueña, serve y /v1/health.
+  docker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: may-o-cli
+
+      - uses: actions/checkout@v7
+        with:
+          repository: iangelmanuel/may-o-agent
+          ref: ${{ vars.MAYO_AGENT_REF || 'main' }}
+          path: may-o-agent
+
+      - run: docker build --build-context agent=may-o-agent -t mayo may-o-cli
+
+      - name: Prueba de humo
+        run: |
+          docker volume create mayo-ci
+          docker run --rm -v mayo-ci:/data mayo users add ci --admin
+          docker run -d --name mayo -p 127.0.0.1:4747:4747 -v mayo-ci:/data \
+            --read-only --tmpfs /tmp --cap-drop ALL mayo
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4747/v1/health && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4747/v1/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4747/v1/me)" = 401
+          docker run --rm -v mayo-ci:/data mayo doctor || true
+          docker logs mayo

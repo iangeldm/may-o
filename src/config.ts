@@ -36,6 +36,8 @@ export interface CliConfig {
     shareLocalModels?: boolean
     /** Orígenes web que pueden llamar a la API desde un navegador. */
     corsOrigins?: string[]
+    /** Hay un proxy propio delante (HTTPS): la IP de quien pide sale de X-Forwarded-For. */
+    trustProxy?: boolean
   }
 }
 
