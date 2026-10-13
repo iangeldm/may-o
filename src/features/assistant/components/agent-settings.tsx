@@ -66,6 +66,14 @@ export function AgentSettings({
           models={models}
           onChange={(subagentModel) => update({ subagentModel })}
         />
+        <ModelSelect
+          label="Modelo de respaldo"
+          hint="Si el modelo de Work o de la voz falla (sin saldo, caído, sin internet), el mismo paso sigue con este. Uno local (Ollama, LM Studio) sirve también sin conexión."
+          value={settings.fallbackModel}
+          empty="Ninguno"
+          models={models}
+          onChange={(fallbackModel) => update({ fallbackModel })}
+        />
         <label className="flex flex-col gap-2 text-sm">
           <span>Pasos por turno</span>
           <input
@@ -245,6 +253,8 @@ interface ModelSelectProps {
   label: string
   hint: string
   value: string
+  /** La opción vacía ("" en el ajuste). */
+  empty?: string
   models: ModelInfo[]
   onChange: (value: string) => void
 }
@@ -253,6 +263,7 @@ function ModelSelect({
   label,
   hint,
   value,
+  empty = "El de cada conversación",
   models,
   onChange
 }: ModelSelectProps) {
@@ -265,7 +276,7 @@ function ModelSelect({
         onChange={(event) => onChange(event.target.value)}
         className="h-10 w-full cursor-pointer rounded-lg bg-sidebar px-3 text-sm outline-none focus:bg-muted"
       >
-        <option value="">El de cada conversación</option>
+        <option value="">{empty}</option>
         {models.map((model) => (
           <option
             key={model.id}

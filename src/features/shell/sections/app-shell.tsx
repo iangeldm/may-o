@@ -31,6 +31,8 @@ export interface Shell {
   chatModels: ModelInfo[]
   /** Los que se eligen en la batalla (sin los ocultos si el filtro vale ahí). */
   battleModels: ModelInfo[]
+  /** Los de Work y la voz: los del chat más los de este equipo (locales y claves propias). */
+  workModels: ModelInfo[]
   failedProviders: string[]
   modelsLoading: boolean
   chats: ChatSummary[]
@@ -90,8 +92,14 @@ export function AppShell({
   const { chats, moveToTop } = chatList
   const projectList = useProjectList(data.projects)
   const { projects } = projectList
-  const { models, chatModels, battleModels, failedProviders, loading } =
-    useModels(profile)
+  const {
+    models,
+    chatModels,
+    battleModels,
+    workModels,
+    failedProviders,
+    loading
+  } = useModels(profile)
   const router = useRouter()
   const pathname = usePathname()
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -138,6 +146,7 @@ export function AppShell({
     models,
     chatModels,
     battleModels,
+    workModels,
     failedProviders,
     modelsLoading: loading,
     chats,
@@ -182,6 +191,7 @@ export function AppShell({
               profile={profile}
               models={models}
               chatModels={chatModels}
+              workModels={workModels}
               settings={settings}
               onSettingsTabChange={(tab) => {
                 // Cambiar de sección dentro del modal conserva la vista.

@@ -10,7 +10,11 @@ import {
   rulesFromConfig
 } from "@/agent"
 import { buildAgentFace } from "@/features/chat/server"
-import { checkModel, remoteLanguageModel } from "@/libs/ai/server/remote-model"
+import { modelsDevInfo } from "@/libs/ai/server/local-catalog"
+import {
+  type ResolvedModel,
+  resolveWorkModel
+} from "@/libs/ai/server/work-model"
 import type { Profile } from "@/types/profile"
 import {
   globalInstructionsFile,
@@ -20,16 +24,17 @@ import {
 
 /*
  * El AgentHost del escritorio: lo que Work, la voz y los trabajos programados
- * le dan al motor (src/agent). El modelo pasa por May-O Server (la clave no
- * sale de allí); las herramientas corren en este equipo.
+ * le dan al motor (src/agent). El modelo va directo si es local o hay clave
+ * propia en el equipo; si no, por May-O Server (la clave no sale de allí).
+ * Las herramientas corren en este equipo.
  */
 
 interface WorkHostInput {
   userId: string
   profile: Profile
-  /** "proveedor:modelo" y lo que respondió `checkModel`. */
+  /** "proveedor:modelo" y cómo se llama (`resolveWorkModel`). */
   model: string
-  check: { source: string; modelId: string }
+  resolved: ResolvedModel
   folder: string | null
   surface: AgentHost["surface"]
   /** Viene del asistente de voz del escritorio. */
@@ -65,10 +70,15 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
     })
   ])
 
-  const model = remoteLanguageModel(input.model, input.check)
-  const [auxModel, subagentModel] = await Promise.all([
+  const model = input.resolved.model
+  const [auxModel, subagentModel, fallback, info] = await Promise.all([
     resolveAuxModel(settings.auxModel, model),
-    resolveModel(settings.subagentModel)
+    resolveModel(settings.subagentModel),
+    settings.fallbackModel && settings.fallbackModel !== input.model
+      ? resolveModel(settings.fallbackModel)
+      : null,
+    // El contexto de un modelo de clave propia lo sabe models.dev.
+    input.resolved.direct ? modelsDevInfo(input.model) : null
   ])
   const globalFile = globalInstructionsFile()
 
@@ -87,6 +97,8 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
       interactive: !headless,
       model,
       modelId: input.model,
+      contextWindow: info?.contextLength || undefined,
+      fallbackModels: fallback ? [fallback] : undefined,
       auxModel: () => auxModel,
       subagentModel: subagentModel ?? undefined,
       maxSteps:
@@ -156,7 +168,7 @@ async function resolveModel(
   id: string | undefined
 ): Promise<{ model: LanguageModelV4; id: string } | null> {
   if (!id) return null
-  const check = await checkModel(id)
-  if ("error" in check) return null
-  return { model: remoteLanguageModel(id, check), id }
+  const resolved = await resolveWorkModel(id)
+  if ("error" in resolved) return null
+  return { model: resolved.model, id }
 }

@@ -7,7 +7,15 @@ import { createReviewer } from "../permissions/smart-review"
 import { PROFILES, SUBAGENT_BLOCKED } from "../profiles/profiles"
 import type { AgentRuntime } from "../runtime"
 import { invalidTool } from "../session/repair"
-import { isExternalTool, wrapExternal } from "./external"
+import {
+  OUTWARD,
+  PERSISTENT,
+  defaultModelOutput,
+  isExternalOutput,
+  isExternalTool,
+  markExternal,
+  outwardName
+} from "./external"
 import { jobTools } from "./job-tools"
 import { memoryTools } from "./memory-tools"
 import { planTools } from "./plan-tools"
@@ -28,9 +36,8 @@ import { workTools } from "./work-tools"
  * elige `activeTools` por paso: así plan → código cambia sin rearmar nada.
  */
 
-// Lo que cambia algo o sale del equipo: con turno contaminado, pregunta.
-const OUTWARD =
-  /^(pc_(type_text|press_keys|power|empty_recycle_bin|close_window|open_url)|browser_(click|type)|.*__(send|create|delete|update|post|write|reply|forward|share|move|trash)[a-z_]*)$/i
+// Herramientas propias que a veces traen contenido de afuera (marcan `externo`).
+const MAY_BE_EXTERNAL = new Set(["fs_read"])
 
 export function buildTools(runtime: AgentRuntime): ToolSet {
   const { host } = runtime
@@ -106,7 +113,13 @@ function wrap(
           : Boolean(original.needsApproval)
       const doom = guards.isDoomLoop(repeats)
       if (!ask && doom) ask = true
-      if (!ask && runtime.tainted.value && OUTWARD.test(name)) ask = true
+      if (
+        !ask &&
+        runtime.tainted.value &&
+        (OUTWARD.test(outwardName(name, input)) || PERSISTENT.test(name))
+      ) {
+        ask = true
+      }
       if (ask && !host.interactive) {
         // Nadie puede responder: la llamada se niega al ejecutarse.
         deniedCalls.set(
@@ -124,20 +137,25 @@ function wrap(
         const denied = deniedCalls.get(options.toolCallId)
         if (denied) throw new ToolError(denied)
         const output = await execute(input as never, options)
-        if (external) runtime.tainted.value = true
+        if (external || isExternalOutput(output)) runtime.tainted.value = true
         return fitOutput(guards.dedupeResult(name, output), {
           dataDir: host.dataDir,
           budget: runtime.budget
         })
       }
     }),
-    ...(external &&
-      !original.toModelOutput && {
-        toModelOutput: ({ output }: { output: unknown }) => ({
-          type: "text" as const,
-          value: wrapExternal(name, output)
-        })
-      })
+    ...((external || MAY_BE_EXTERNAL.has(name)) && {
+      toModelOutput: async (
+        options: Parameters<NonNullable<Tool["toModelOutput"]>>[0]
+      ) => {
+        const own = original.toModelOutput
+          ? await original.toModelOutput(options)
+          : defaultModelOutput(options.output)
+        return external || isExternalOutput(options.output)
+          ? markExternal(name, own)
+          : own
+      }
+    })
   } as Tool
 }
 

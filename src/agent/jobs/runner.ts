@@ -2,6 +2,8 @@
 import type { LanguageModelUsage } from "ai"
 import { SITE } from "@/config/site"
 import type { AgentHost } from "../host"
+import { classifyCommand } from "../permissions/command-policy"
+import { hardlineReason } from "../permissions/hardline"
 import { redact } from "../permissions/redact"
 import { runAgent } from "../session/loop"
 import { openStore } from "../session/store"
@@ -63,6 +65,9 @@ async function runJob(job: AgentJob, host: AgentHost): Promise<JobOutcome> {
   // El script previo: si su salida basta (vacía o "[SILENT]"), no se llama al modelo.
   let scriptOutput = ""
   if (job.preScript) {
+    // Sin persona presente: lo prohibido o peligroso no corre (aunque lo hayan aprobado al crearlo).
+    const refused = preScriptRefusal(job.preScript)
+    if (refused) throw new Error(refused)
     const result = await runCommand(
       job.preScript,
       job.workspace ?? process.cwd(),
@@ -110,4 +115,14 @@ async function runJob(job: AgentJob, host: AgentHost): Promise<JobOutcome> {
   } finally {
     clearTimeout(idle)
   }
+}
+
+/** Por qué un script previo no puede correr solo (null = puede). */
+export function preScriptRefusal(command: string): string | null {
+  const hard = hardlineReason(command)
+  if (hard) return `El script previo hace algo que nunca hago: ${hard}.`
+  if (classifyCommand(command) === "dangerous") {
+    return "El script previo es peligroso y no hay nadie presente para aprobarlo."
+  }
+  return null
 }

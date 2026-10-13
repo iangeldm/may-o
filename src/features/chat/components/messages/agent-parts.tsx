@@ -148,7 +148,11 @@ export function RetryNote({ retry }: { retry: RetryNotice }) {
     >
       <RefreshCwIcon className="size-3.5 animate-spin" />
       {retry.detail}{" "}
-      {seconds > 0 ? `Reintento en ${seconds} s…` : "Reintentando…"}
+      {retry.fallback
+        ? ""
+        : seconds > 0
+          ? `Reintento en ${seconds} s…`
+          : "Reintentando…"}
     </p>
   )
 }

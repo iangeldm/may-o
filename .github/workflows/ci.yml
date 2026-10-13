@@ -29,6 +29,53 @@ jobs:
 
       - run: pnpm ${{ matrix.task }}
 
+  # Las evals del agente repitiendo las grabaciones (src/agent/evals/recordings):
+  # sin red ni costo. En Windows, como se grabaron (PowerShell, rutas).
+  evals:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm eval
+
+  # e2e sobre Electron con el modelo guionado y sin May-O Server (e2e/).
+  e2e:
+    needs: quality
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm e2e:build
+
+      - run: pnpm e2e
+
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: e2e-results
+          path: test-results/e2e
+          retention-days: 7
+
   # Los instaladores de Windows, macOS y Linux (sin publicar).
   build:
     needs: quality

@@ -26,7 +26,7 @@ export default async function WorkPage({
   searchParams: Promise<{ project?: string }>
 }) {
   if (!localWorkAvailable()) redirect(SITE.routes.chat)
-  const shell = await loadShell()
+  const shell = await loadShell({ offline: true })
   if (!shell) redirect(SITE.routes.signIn)
 
   const [index, permissionMode] = await Promise.all([

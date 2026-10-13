@@ -4,7 +4,7 @@ import {
   SESSION_COOKIES,
   cookieOptions,
   isExpired,
-  refreshSession
+  renewSession
 } from "./session"
 
 // Rutas que exigen sesión y rutas solo para quien no la tiene.
@@ -22,7 +22,8 @@ const AUTH_ROUTES = [SITE.routes.signIn, SITE.routes.signUp]
 /**
  * Si el token venció lo renueva con May-O Server (y guarda las cookies nuevas
  * antes de que la página las lea); luego redirige según haya sesión. Copia de
- * la web, con las rutas privadas del escritorio (Work y Pulso).
+ * la web, con las rutas privadas del escritorio (Work y Pulso) y una
+ * diferencia: sin red la sesión se conserva (Work funciona sin conexión).
  */
 export async function updateSession(request: NextRequest) {
   const { access, refresh, expires } = SESSION_COOKIES
@@ -30,11 +31,15 @@ export async function updateSession(request: NextRequest) {
   const expiresAt = Number(request.cookies.get(expires)?.value ?? 0)
 
   let signedIn = Boolean(refreshToken)
-  const fresh =
+  const renewed =
     refreshToken && isExpired(expiresAt)
-      ? await refreshSession(refreshToken)
+      ? await renewSession(refreshToken)
       : null
-  if (refreshToken && isExpired(expiresAt) && !fresh) signedIn = false
+  const fresh = renewed === "offline" ? null : renewed
+  // Rechazada por el server: se cierra. Sin red: sigue la que había.
+  if (refreshToken && isExpired(expiresAt) && renewed === null) {
+    signedIn = false
+  }
 
   if (fresh) {
     request.cookies.set(access, fresh.accessToken)

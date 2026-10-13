@@ -98,8 +98,16 @@ export function useConversation({
         lastAssistantMessageIsCompleteWithToolCalls(options)),
     onData: (part) => {
       if (part.type === "data-retry") {
-        const data = part.data as { waitMs: number; detail: string }
-        setRetry({ until: Date.now() + data.waitMs, detail: data.detail })
+        const data = part.data as {
+          waitMs: number
+          detail: string
+          fallback?: boolean
+        }
+        setRetry({
+          until: Date.now() + data.waitMs,
+          detail: data.detail,
+          fallback: data.fallback
+        })
       } else {
         setRetry(null)
       }
@@ -368,6 +376,8 @@ export interface PlanChoice {
 export interface RetryNotice {
   until: number
   detail: string
+  /** Ya no reintenta: siguió con el modelo de respaldo. */
+  fallback?: boolean
 }
 
 /**

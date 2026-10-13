@@ -113,7 +113,13 @@ const eslintConfig = defineConfig([
     files: ["**/*.cjs"],
     rules: { "@typescript-eslint/no-require-imports": "off" }
   },
+  // Las pruebas e2e: el `use` de los fixtures de Playwright no es el hook de React.
+  {
+    files: ["e2e/**"],
+    rules: { "react-hooks/rules-of-hooks": "off" }
+  },
   globalIgnores([
+    "test-results/**",
     ".next/**",
     "dist-electron/**",
     "release/**",

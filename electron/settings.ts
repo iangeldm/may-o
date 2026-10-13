@@ -36,9 +36,11 @@ const DEFAULTS: DesktopSettings = {
   vocabulary: "",
   auxModel: "",
   subagentModel: "",
+  fallbackModel: "",
   maxSteps: 200,
   smartReview: false,
-  jobs: true
+  jobs: true,
+  lastSeenVersion: ""
 }
 
 // Sube cuando un ajuste guardado se cambia al leerlo (ver `read`).
@@ -67,6 +69,7 @@ const PAGE_KEYS = [
   "vocabulary",
   "auxModel",
   "subagentModel",
+  "fallbackModel",
   "maxSteps",
   "smartReview",
   "jobs"
@@ -123,6 +126,7 @@ function isValid(key: (typeof PAGE_KEYS)[number], value: unknown) {
     case "assistantModel":
     case "auxModel":
     case "subagentModel":
+    case "fallbackModel":
       return typeof value === "string" && value.length <= 300
     case "hudPosition":
       return value === "bottom" || value === "top"

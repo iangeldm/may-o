@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import "server-only"
 import { z } from "zod"
+import { userDataDir } from "@/libs/user-data"
 import type { StoredTool } from "./mcp-client"
 
 /*
@@ -33,13 +34,7 @@ export function localServersAllowed(): boolean {
 
 /** <userData>/mcp-local.json. Electron pasa la carpeta; en desarrollo, la de Electron por nombre. */
 function configFile() {
-  const dir =
-    process.env.MAYO_USER_DATA ??
-    path.join(
-      process.env.APPDATA ?? path.join(process.env.HOME ?? ".", ".config"),
-      "may-o-desktop"
-    )
-  return path.join(dir, "mcp-local.json")
+  return path.join(userDataDir(), "mcp-local.json")
 }
 
 export function readLocalServers(): LocalServer[] {

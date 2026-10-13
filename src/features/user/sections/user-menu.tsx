@@ -29,6 +29,8 @@ interface UserMenuProps {
   /** Todos los modelos de tus claves (Uso y Modelos) y los que se ven en el chat. */
   models: ModelInfo[]
   chatModels: ModelInfo[]
+  /** Los de Work y la voz (con los de este equipo). */
+  workModels: ModelInfo[]
   /** Configuración: la controla el marco (se abre también desde otras partes). */
   settings: SettingsView
   onSettingsTabChange: (tab: SettingsTab | null) => void
@@ -40,6 +42,7 @@ export function UserMenu({
   profile,
   models,
   chatModels,
+  workModels,
   settings,
   onSettingsTabChange,
   failedProviders
@@ -110,6 +113,7 @@ export function UserMenu({
         profile={profile}
         models={models}
         chatModels={chatModels}
+        workModels={workModels}
         failedProviders={failedProviders}
       />
     </>

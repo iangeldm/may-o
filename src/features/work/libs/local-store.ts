@@ -4,6 +4,7 @@ import "server-only"
 import { type AgentStore, openStore } from "@/agent/session/store"
 import { SITE } from "@/config/site"
 import type { ChatMessage, PermissionMode } from "@/features/chat"
+import { userDataDir } from "@/libs/user-data"
 import {
   VOICE_THREAD_ID,
   type WorkIndex,
@@ -32,16 +33,7 @@ export function localWorkAvailable(): boolean {
   return process.env.NEXT_PUBLIC_ENABLE_LOCAL_MODELS === "true"
 }
 
-/** <userData>: Electron la pasa; en desarrollo, la de Electron por nombre. */
-export function userDataDir() {
-  return (
-    process.env.MAYO_USER_DATA ??
-    path.join(
-      process.env.APPDATA ?? path.join(process.env.HOME ?? ".", ".config"),
-      "may-o-desktop"
-    )
-  )
-}
+export { userDataDir }
 
 /**
  * <userData>/AGENTS.md: las instrucciones para todas las conversaciones del
@@ -80,6 +72,7 @@ export function readDesktopSettings(): Promise<{
   workPermission?: unknown
   auxModel?: string
   subagentModel?: string
+  fallbackModel?: string
   maxSteps?: number
   smartReview?: boolean
   jobs?: boolean

@@ -1,6 +1,10 @@
+import nextEnv from "@next/env"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
+
+// Grabar con el modelo de verdad usa el May-O Server de tu .env (o el de la terminal).
+const { combinedEnv } = nextEnv.loadEnvConfig(process.cwd())
 
 // Las evals del agente (src/agent/evals/*.eval.ts): `pnpm eval`. Igual que vitest.config.mts.
 export default defineConfig({
@@ -24,8 +28,13 @@ export default defineConfig({
     }
   },
   test: {
-    // La dirección de May-O Server (las pruebas nunca lo llaman).
-    env: { NEXT_PUBLIC_API_URL: "http://127.0.0.1:4000" },
+    // La dirección de May-O Server: solo se llama al grabar (MAYO_EVAL_TOKEN).
+    env: {
+      NEXT_PUBLIC_API_URL:
+        process.env.NEXT_PUBLIC_API_URL ??
+        combinedEnv.NEXT_PUBLIC_API_URL ??
+        "http://127.0.0.1:4000"
+    },
     include: ["src/agent/evals/**/*.eval.ts"]
   }
 })

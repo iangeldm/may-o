@@ -11,7 +11,6 @@ import { BrandLogo } from "@/components/brand-logo"
 import { FormMessage } from "@/components/form/form-message"
 import { SubmitButton } from "@/components/form/submit-button"
 import { StatusPill, type StatusTone } from "@/components/status-pill"
-import { SITE } from "@/config/site"
 import {
   type Provider,
   type ProviderId,
@@ -23,6 +22,7 @@ import { saveProviderKey } from "../../actions/save-provider-key"
 import { updateModelVisibility } from "../../actions/update-model-visibility"
 import { AutoSaveSwitch } from "./auto-save-switch"
 import { BrowserModels } from "./browser-models"
+import { LocalProviders } from "./local-providers"
 import { TabSection } from "./tab-section"
 
 /** Proveedores: conectar cada clave (solo se muestran sus últimos 4 caracteres). */
@@ -42,7 +42,6 @@ export function ProvidersTab({
     (provider) => provider.kind === "gateway" || provider.kind === "cloud"
   )
   const voice = providers.filter((provider) => provider.kind === "voice")
-  const local = providers.filter((provider) => provider.kind === "local")
 
   function renderRow(provider: Provider) {
     const connected = profile.providers.find((item) => item.id === provider.id)
@@ -86,14 +85,7 @@ export function ProvidersTab({
         <ul className="flex flex-col gap-1">{voice.map(renderRow)}</ul>
       </TabSection>
 
-      <TabSection
-        title="En tu equipo"
-        description={`Ollama, LM Studio, llama.cpp, vLLM o LocalAI todavía no están disponibles: ${SITE.brand.name} usa los modelos a través de su servidor, que no llega a tu equipo. Para usar un modelo sin internet, prueba los del navegador.`}
-      >
-        {local.length > 0 && (
-          <ul className="flex flex-col gap-1">{local.map(renderRow)}</ul>
-        )}
-      </TabSection>
+      <LocalProviders failed={failedProviders} />
     </>
   )
 }

@@ -23,7 +23,7 @@ export default async function WorkThreadPage({
   params: Promise<{ id: string }>
 }) {
   if (!localWorkAvailable()) redirect(SITE.routes.chat)
-  const shell = await loadShell()
+  const shell = await loadShell({ offline: true })
   if (!shell) redirect(SITE.routes.signIn)
 
   const { id } = await params

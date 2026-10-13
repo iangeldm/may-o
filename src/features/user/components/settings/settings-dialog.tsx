@@ -161,6 +161,8 @@ interface SettingsDialogProps {
   /** Todos los modelos de tus claves y los que se ven al elegir en el chat. */
   models: ModelInfo[]
   chatModels: ModelInfo[]
+  /** Los de Work y la voz (con los de este equipo): Configuración → Asistente. */
+  workModels: ModelInfo[]
   failedProviders: string[]
 }
 
@@ -171,6 +173,7 @@ export function SettingsDialog({
   profile,
   models,
   chatModels,
+  workModels,
   failedProviders
 }: SettingsDialogProps) {
   const { tab, scope } = view
@@ -273,7 +276,7 @@ export function SettingsDialog({
                 {current.value === "data" && <DataTab />}
                 {current.value === "desktop" && <DesktopSettings />}
                 {current.value === "assistant" && (
-                  <AssistantSettings models={chatModels} />
+                  <AssistantSettings models={workModels} />
                 )}
               </div>
             )}

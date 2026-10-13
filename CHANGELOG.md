@@ -9,12 +9,29 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- **Modelos locales en Work y en la voz:** Ollama y LM Studio se detectan solos; llama.cpp, vLLM, LocalAI o cualquier servidor compatible con OpenAI («Otro compatible con OpenAI»), con su dirección. Configuración → Proveedores → «En tu equipo». Work y «Mayo» los llaman directo desde el PC.
+- **Claves solo en este equipo:** OpenRouter, OpenAI, Anthropic, Google, Groq, DeepSeek, Mistral y xAI, cifradas con el almacén del sistema (DPAPI, Llavero, libsecret) en `provider-keys.json`. Work y la voz llaman al proveedor directo, sin pasar por May-O Server ni contar para los límites de la cuenta; el chat sigue con las claves de la cuenta.
+- **Catálogo de models.dev** para las claves propias: precio, contexto, herramientas e imágenes (guardado un día; sin red, el último).
+- **Modelo de respaldo** (Configuración → Asistente): si el modelo de Work o de la voz falla antes de responder (sin saldo, caído, sin internet), el mismo paso sigue con este y lo avisa.
+- **Sin conexión:** con un modelo local, Work, la voz, la memoria y los trabajos programados siguen sin internet (la sesión y el perfil quedan guardados en el equipo; sin red ya no te saca de la cuenta).
+- **Pantalla de fallo de arranque:** si el servidor local no arranca o se cae, en vez de una ventana en blanco: qué falló, «Reintentar», «Copiar diagnóstico» y «Abrir registros».
+- **Diagnóstico** (Configuración → Escritorio): servidor local y su puerto, May-O Server, sesión, motor de voz, bases de Work (SQLite), micrófono y disco, más el final del registro; «Copiar diagnóstico» oculta tu carpeta personal, tokens y claves.
+- **Novedades tras actualizar:** al abrir una versión nueva se muestran sus notas (y las de las versiones que te saltaste). También en Configuración → Escritorio → Novedades.
+- **Pruebas e2e sobre Electron** (`pnpm e2e:build && pnpm e2e`, Playwright) con un modelo local falso y sin May-O Server: responder, aprobar y rechazar, deshacer, Plan, modo compacto, lanzador rápido, diagnóstico y claves cifradas. Corren en CI (Windows), junto con las evals en modo replay.
 - **Skills v2.** Las skills (de la cuenta y locales) pueden traer archivos de apoyo (`references/`, `templates/`, `examples/`) que la IA lee con `read_skill_file` solo cuando el proceso lo pide; `skill_search` busca entre todas cuando el índice no alcanza (el índice tiene tope y prioriza las fijadas). Editor de extensiones con «Archivos de apoyo» y sugerencias de calidad (`src/libs/skill-lint.ts`). Guía de autoría en `docs/skills.md`.
 - Las 8 skills oficiales de Work reescritas como carpetas con guías (multiplataforma, con verificaciones y reglas) y una nueva, **crear-skill**, que enseña al agente a guardar procedimientos con el formato v2. `skill_manage` escribe y quita archivos de apoyo y avisa de problemas de calidad.
 - Extensiones oficiales v2 (`plugins/examples`) y `scripts/extensions-sql.mjs`, que genera su migración para May-O Server.
 
+### Security
+
+- **Contenido externo:** lo que traen los conectores por `tool_call`/`tool_search` y los archivos leídos fuera del proyecto ahora entran marcados y contaminan el turno; tras contenido de afuera, guardar memoria, crear skills o trabajos programados y mandar/crear/borrar en un conector preguntan (sin persona, se niegan). La contaminación sigue entre pedidos del mismo turno (herramientas del PC, aprobaciones). Tests de inyección de punta a punta.
+- **Trabajos programados sin persona:** un script previo peligroso o de la lista prohibida ya no corre solo.
+
 ### Fixed
 
+- Work exigía una clave de la cuenta aunque el modelo elegido fuera local.
+- Si la primera carga de la ventana se interrumpía, no se creaban el lanzador rápido, el asistente de voz ni la bandeja.
+- Envolver un modelo con reintentos perdía su proveedor (fallaba con «reading 'split'» en modelos que son clases del AI SDK).
 - El curador de skills ahora corre (una vez al día, desde los trabajos programados); antes nunca se llamaba.
 - Skills repetidas entre fuentes: una sola por nombre (proyecto > personal > cuenta > oficial). `load_skill` encuentra también por slug («facturas-mensuales»).
 - Corregir una skill personal ya no la desfija. Las skills de un proyecto se revisan contra inyecciones antes de entrar al prompt.

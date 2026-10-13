@@ -18,7 +18,7 @@ export const metadata = buildMetadata({
 /** /actividad: línea de tiempo del agente (con volver atrás) y trabajos programados. */
 export default async function ActivityPage() {
   if (!localWorkAvailable()) redirect(SITE.routes.chat)
-  const shell = await loadShell()
+  const shell = await loadShell({ offline: true })
   if (!shell) redirect(SITE.routes.signIn)
 
   const [activity, index] = await Promise.all([

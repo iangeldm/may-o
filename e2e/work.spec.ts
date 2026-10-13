@@ -1,0 +1,219 @@
+import type { ElectronApplication, Page } from "@playwright/test"
+import { existsSync, readFileSync } from "node:fs"
+import path from "node:path"
+import { FAKE_MODEL } from "./fake-model"
+import { expect, open, test } from "./fixtures"
+
+/*
+ * Work de punta a punta en Electron con el modelo guionado y sin conexión
+ * (no hay May-O Server): responder, aprobar y rechazar, deshacer, el modo
+ * Plan, el modo compacto y el lanzador rápido.
+ */
+
+test("responde con el modelo local sin May-O Server", async ({
+  page,
+  model
+}) => {
+  model.script([{ text: "Hola desde el modelo local." }])
+  await open(page, "/work/voz")
+  await send(page, "hola")
+  await expect(page.getByText("Hola desde el modelo local.")).toBeVisible()
+})
+
+test("aprobar un comando lo corre", async ({ app, page, model, workspace }) => {
+  await newProject(app, page, workspace)
+  model.script([
+    {
+      tools: [
+        {
+          name: "sh_run",
+          input: { command: "Set-Content -Path aprobado.txt -Value si" }
+        }
+      ]
+    },
+    { text: "Comando listo." }
+  ])
+  await send(page, "crea aprobado.txt")
+  await page.getByRole("button", { name: "Sí", exact: true }).click()
+  await expect(page.getByText("Comando listo.")).toBeVisible()
+  expect(readFileSync(path.join(workspace, "aprobado.txt"), "utf8")).toContain(
+    "si"
+  )
+})
+
+test("rechazar un comando no lo corre", async ({
+  app,
+  page,
+  model,
+  workspace
+}) => {
+  await newProject(app, page, workspace)
+  model.script([
+    {
+      tools: [
+        {
+          name: "sh_run",
+          input: { command: "Set-Content -Path rechazado.txt -Value no" }
+        }
+      ]
+    },
+    { text: "Entendido, no lo hice." }
+  ])
+  await send(page, "crea rechazado.txt")
+  await page.getByRole("button", { name: "No", exact: true }).click()
+  await expect(page.getByText("Entendido, no lo hice.")).toBeVisible()
+  expect(existsSync(path.join(workspace, "rechazado.txt"))).toBe(false)
+})
+
+test("deshacer devuelve la carpeta a como estaba", async ({
+  app,
+  page,
+  model,
+  workspace
+}) => {
+  await newProject(app, page, workspace)
+  model.script([
+    {
+      tools: [
+        {
+          name: "fs_write",
+          input: { path: "borrador.txt", content: "lo escribió el agente" }
+        }
+      ]
+    },
+    { text: "Escribí borrador.txt." }
+  ])
+  await send(page, "escribe un borrador")
+  await expect(page.getByText("Escribí borrador.txt.")).toBeVisible()
+  const file = path.join(workspace, "borrador.txt")
+  expect(existsSync(file)).toBe(true)
+
+  await page.getByTitle("Deshacer los cambios del último pedido").click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByRole("button", { name: "Deshacer", exact: true }).click()
+  await expect(dialog.getByText("Listo, deshecho")).toBeVisible()
+  expect(existsSync(file)).toBe(false)
+})
+
+test("en Plan presenta el plan y se ejecuta al elegir", async ({
+  app,
+  page,
+  model,
+  workspace
+}) => {
+  await newProject(app, page, workspace)
+  await page.getByRole("button", { name: /^Modo: / }).click()
+  await page.getByRole("menuitem", { name: /Plan/ }).click()
+  model.script([
+    {
+      tools: [
+        {
+          name: "plan_exit",
+          input: {
+            plan: "1. Crear plan.txt con un saludo.\n2. Verificar que exista."
+          }
+        }
+      ]
+    },
+    {
+      tools: [
+        { name: "fs_write", input: { path: "plan.txt", content: "hola" } }
+      ]
+    },
+    { text: "Plan ejecutado." }
+  ])
+  await send(page, "planea un saludo")
+  await expect(page.getByText("Crear plan.txt con un saludo.")).toBeVisible()
+  // En Plan no cambia nada hasta que la persona elige.
+  expect(existsSync(path.join(workspace, "plan.txt"))).toBe(false)
+  await page.getByRole("button", { name: "Ejecutar en Manual" }).click()
+  await expect(page.getByText("Plan ejecutado.")).toBeVisible()
+  expect(readFileSync(path.join(workspace, "plan.txt"), "utf8")).toBe("hola")
+})
+
+test("modo compacto achica la ventana y la deja encima", async ({
+  app,
+  page
+}) => {
+  await open(page, "/work/voz")
+  await page.getByRole("button", { name: "Modo compacto" }).first().click()
+  await expect
+    .poll(() => mainWindow(app, (window) => window.getBounds().width))
+    .toBe(440)
+  expect(await mainWindow(app, (window) => window.isAlwaysOnTop())).toBe(true)
+  await page.getByRole("button", { name: "Salir del modo compacto" }).click()
+  await expect
+    .poll(() => mainWindow(app, (window) => window.getBounds().width))
+    .toBeGreaterThan(440)
+})
+
+test("el lanzador rápido manda la pregunta a la ventana principal", async ({
+  app,
+  page
+}) => {
+  await open(page, "/work/voz")
+  await app.evaluate(({ BrowserWindow }) => {
+    const quick = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().endsWith("/quick")
+    )
+    quick?.show()
+  })
+  const isQuick = (window: Page) => new URL(window.url()).pathname === "/quick"
+  await expect.poll(() => app.windows().some(isQuick)).toBe(true)
+  const quick = app.windows().find(isQuick)!
+  await quick.getByPlaceholder("Pregúntale a May-O").fill("¿qué hora es?")
+  const asked = page.waitForURL(/q=%C2%BFqu%C3%A9|signin/)
+  await quick.getByPlaceholder("Pregúntale a May-O").press("Enter")
+  await asked
+})
+
+/** Escribe y manda un mensaje cuando el modelo local ya está elegido. */
+async function send(page: Page, text: string) {
+  // El modelo local aparece cuando la app termina de buscar los de este equipo.
+  await expect(
+    page.getByRole("button", { name: new RegExp(`Modelo: ${FAKE_MODEL}`) })
+  ).toBeVisible()
+  await page.getByLabel("Mensaje").fill(text)
+  await page.getByLabel("Mensaje").press("Enter")
+}
+
+/** Un proyecto nuevo en `folder` (el diálogo del sistema responde solo). */
+async function newProject(
+  app: ElectronApplication,
+  page: Page,
+  folder: string
+) {
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showOpenDialog = (async () => ({
+      canceled: false,
+      filePaths: [dir]
+    })) as typeof dialog.showOpenDialog
+  }, folder)
+  await open(page, "/work")
+  await page
+    .getByRole("button", { name: "Nuevo proyecto (elegir carpeta)" })
+    .click()
+  await expect(
+    page.getByText(`¿Qué hacemos en ${path.basename(folder)}?`)
+  ).toBeVisible()
+}
+
+/** Algo de la ventana principal de Electron (la que no es lanzador, HUD ni asistente). */
+function mainWindow<T>(
+  app: ElectronApplication,
+  read: (window: Electron.BrowserWindow) => T
+): Promise<T> {
+  return app.evaluate(({ BrowserWindow }, source) => {
+    const pick = new Function("window", `return (${source})(window)`) as (
+      window: Electron.BrowserWindow
+    ) => T
+    const main = BrowserWindow.getAllWindows().find((window) => {
+      const url = window.webContents.getURL()
+      return (
+        !/\/(quick|hud|assistant)$/.test(url) && window.getBounds().width > 0
+      )
+    })
+    if (!main) throw new Error("Sin ventana principal")
+    return pick(main)
+  }, read.toString())
+}

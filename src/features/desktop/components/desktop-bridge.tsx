@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
 import { SITE } from "@/config/site"
 import { getDesktop } from "../libs/desktop"
+import { WhatsNewDialog } from "./whats-new-dialog"
 
 /**
  * Une la página con la ventana: le pasa el tema (para Mica y los botones de la
- * ventana) y abre lo que llega del invocador rápido y de la bandeja. En un
- * navegador no hace nada.
+ * ventana), abre lo que llega del invocador rápido y de la bandeja, y muestra
+ * las novedades tras actualizar. En un navegador no hace nada.
  */
 export function DesktopBridge() {
   const { theme } = useTheme()
@@ -37,5 +38,5 @@ export function DesktopBridge() {
     }
   }, [router])
 
-  return null
+  return <WhatsNewDialog />
 }

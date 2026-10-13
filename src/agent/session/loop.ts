@@ -25,6 +25,7 @@ import {
   pruneToolOutputs,
   usableTokens
 } from "./compaction"
+import { withFallback } from "./fallback"
 import { type GuardStep, TurnGuards } from "./guards"
 import { repairToolCall } from "./repair"
 import { withRetry } from "./retry"
@@ -66,6 +67,8 @@ export interface RunAgentInput {
   noTools?: boolean
   /** Permisos rechazados ya en este turno (denial breaker). */
   denials?: number
+  /** El turno ya trajo contenido de afuera en un pedido anterior (gate.ts). */
+  tainted?: boolean
   checkpoint?: Checkpoint
   accountSkills?: Skill[]
   providerOptions?: Parameters<typeof streamText>[0]["providerOptions"]
@@ -86,7 +89,7 @@ export async function runAgent(input: RunAgentInput) {
     profile: { current: input.profile },
     mode: input.mode,
     allowed: input.allowed,
-    tainted: { value: false },
+    tainted: { value: input.tainted ?? false },
     budget: createTurnBudget(),
     guards: new TurnGuards(maxSteps, input.denials ?? 0),
     tracker: trackerFor(input.threadId),
@@ -114,15 +117,7 @@ export async function runAgent(input: RunAgentInput) {
   let stopReason: string | null = null
 
   const result = streamText({
-    model: withRetry(host.model, (info) =>
-      host.emit({
-        type: "session.status",
-        status: "retry",
-        attempt: info.attempt,
-        waitMs: info.waitMs,
-        detail: info.message
-      })
-    ),
+    model: turnModel(host),
     instructions: cachedInstructions(system, host.modelId),
     messages,
     ...(!input.noTools && { tools, activeTools: firstActive }),
@@ -269,4 +264,28 @@ function trackerFor(threadId: string) {
     }
   }
   return tracker
+}
+
+/** El modelo del turno: con reintentos y, si hay, con los de respaldo. */
+function turnModel(host: AgentHost) {
+  const retrying = (model: AgentHost["model"]) =>
+    withRetry(model, (info) =>
+      host.emit({
+        type: "session.status",
+        status: "retry",
+        attempt: info.attempt,
+        waitMs: info.waitMs,
+        detail: info.message
+      })
+    )
+  const primary = retrying(host.model)
+  const backups = (host.fallbackModels ?? []).filter(
+    (item) => item.id !== host.modelId
+  )
+  if (backups.length === 0) return primary
+  return withFallback(
+    { model: primary, id: host.modelId },
+    backups.map((item) => ({ ...item, model: retrying(item.model) })),
+    (info) => host.emit({ type: "model.fallback", ...info })
+  )
 }

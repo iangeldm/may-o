@@ -96,6 +96,18 @@ export async function getAccessToken(): Promise<string | null> {
 export async function refreshSession(
   refreshToken: string
 ): Promise<AuthSession | null> {
+  const result = await renewSession(refreshToken)
+  return result === "offline" ? null : result
+}
+
+/**
+ * Como `refreshSession`, pero distingue "sin red" (o el server caído) de una
+ * sesión rechazada: sin conexión la sesión se conserva (Work sigue con un
+ * modelo local) y se renueva cuando vuelva la red.
+ */
+export async function renewSession(
+  refreshToken: string
+): Promise<AuthSession | null | "offline"> {
   try {
     const response = await fetch(`${readApiUrl()}/api/auth/refresh`, {
       method: "POST",
@@ -103,10 +115,11 @@ export async function refreshSession(
       body: JSON.stringify({ refreshToken }),
       cache: "no-store"
     })
+    if (response.status >= 500) return "offline"
     const result = (await response.json()) as { session?: AuthSession }
     return result.session ?? null
   } catch {
-    return null
+    return "offline"
   }
 }
 

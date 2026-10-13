@@ -3,6 +3,7 @@ import {
   type Rectangle,
   type UtilityProcess,
   app,
+  clipboard,
   dialog,
   globalShortcut,
   ipcMain,
@@ -17,9 +18,13 @@ import { createWriteStream, mkdirSync } from "node:fs"
 import { readdir, stat } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { bootFailurePage } from "../src/features/desktop/libs/boot-failure-page"
+import { formatDoctorReport } from "../src/features/desktop/libs/doctor-report"
 import { type DesktopActions, createActions, readBattery } from "./actions"
 import { type Assistant, createAssistant } from "./assistant"
 import { startBriefings } from "./briefing"
+import { runDoctor, serverLogPath } from "./doctor"
+import { createLocalKeys } from "./local-keys"
 import { createOpenIn } from "./open-in"
 import { type QuickLauncher, createQuickLauncher } from "./quick"
 import { startScheduler } from "./scheduler"
@@ -73,6 +78,8 @@ const MATERIAL =
 
 let window: BrowserWindow | null = null
 let server: UtilityProcess | null = null
+// Con qué código terminó el servidor local (null = sigue o nunca arrancó).
+let serverExit: number | null = null
 let quick: QuickLauncher | null = null
 let tray: AppTray | null = null
 let settings: SettingsStore | null = null
@@ -81,6 +88,8 @@ let whisper: Whisper | null = null
 let spotter: Whisper | null = null
 let assistant: Assistant | null = null
 let actions: DesktopActions | null = null
+// Las claves de IA de este equipo (cifradas) y su puente para el servidor local.
+let localKeys: ReturnType<typeof createLocalKeys> | null = null
 // «Abrir en…» de Work: busca las apps instaladas la primera vez que se piden.
 const openIn = createOpenIn()
 // Abierta al iniciar sesión: arranca escondida en la bandeja.
@@ -91,6 +100,12 @@ let pendingLink: string | null = null
 let quitting = false
 // El tamaño normal mientras está en modo compacto (null = no está compacta).
 let normalBounds: Rectangle | null = null
+
+// Las pruebas e2e (e2e/) corren con su propia carpeta de datos, sin tocar la tuya
+// (y sin chocar con tu May-O abierta: el candado de instancia vive ahí).
+if (!app.isPackaged && process.env.MAYO_E2E_USER_DATA) {
+  app.setPath("userData", process.env.MAYO_E2E_USER_DATA)
+}
 
 // Una sola May-O: la segunda instancia le pasa su mayo:// a la primera.
 if (!app.requestSingleInstanceLock()) {
@@ -117,6 +132,7 @@ if (!app.requestSingleInstanceLock()) {
     server = null
     whisper?.stop()
     spotter?.stop()
+    localKeys?.stopBridge()
   })
   app.on("will-quit", () => globalShortcut.unregisterAll())
   listenToPage()
@@ -171,9 +187,12 @@ async function start() {
   })
   applyLoginItem(settings.get().openAtLogin, settings.get().startHidden)
   limitPermissions()
+  localKeys = createLocalKeys()
+  // Antes que el servidor: Work puede pedir las claves desde el primer turno.
+  await localKeys.startBridge().catch(() => {})
   if (app.isPackaged) startServer()
-  await waitForServer()
-  await createWindow()
+  const ready = await waitForServer()
+  await createWindow(ready)
   quick = createQuickLauncher({
     url: `${ORIGIN}/quick`,
     preload: PRELOAD,
@@ -238,9 +257,8 @@ async function start() {
 /** El servidor de Next de la app (solo empaquetada). Su salida va a un log. */
 function startServer() {
   const dir = path.join(process.resourcesPath, "standalone")
-  const log = createWriteStream(
-    path.join(app.getPath("userData"), "server.log")
-  )
+  serverExit = null
+  const log = createWriteStream(serverLogPath())
   server = utilityProcess.fork(path.join(dir, "server.js"), [], {
     cwd: dir,
     stdio: "pipe",
@@ -255,25 +273,76 @@ function startServer() {
   })
   server.stdout?.pipe(log)
   server.stderr?.pipe(log)
+  const current = server
   server.on("exit", (code) => {
+    if (server !== current) return
     server = null
-    if (code !== 0 && !app.isReady()) app.quit()
+    serverExit = code
+    // Se cayó con la app abierta: la pantalla de fallo en vez de una página rota.
+    if (code !== 0 && !quitting && window) {
+      void showBootFailure("El servidor local de May-O se detuvo.")
+    }
   })
 }
 
-/** Espera a que el servidor responda (hasta 60 s). */
-async function waitForServer() {
+/** Espera a que el servidor responda (hasta 60 s). `false` si nunca respondió. */
+async function waitForServer(): Promise<boolean> {
   const deadline = Date.now() + 60_000
   while (Date.now() < deadline) {
     try {
       const response = await fetch(ORIGIN, { method: "HEAD" })
-      if (response.status < 500) return
+      if (response.status < 500) return true
     } catch {}
+    // Empaquetada y el servidor ya terminó: no tiene sentido esperar más.
+    if (app.isPackaged && !server) return false
     await new Promise((resolve) => setTimeout(resolve, 250))
   }
+  return false
 }
 
-async function createWindow() {
+/** Lo que el diagnóstico sabe del servidor que arrancó la app. */
+function doctor() {
+  return runDoctor({
+    origin: ORIGIN,
+    port: PORT,
+    server: () =>
+      app.isPackaged
+        ? { running: Boolean(server), exitCode: serverExit }
+        : null,
+    stt: () => whisper?.status()
+  })
+}
+
+/** La ventana muestra qué falló, con Reintentar y «Copiar diagnóstico». */
+async function showBootFailure(reason: string) {
+  if (!window) return
+  const report = await doctor()
+  const html = bootFailurePage(reason, report)
+  await window.loadURL(
+    `data:text/html;charset=utf-8,${encodeURIComponent(html)}`
+  )
+  if (!startHidden) window.show()
+}
+
+/** Reintentar desde la pantalla de fallo: arranca el servidor otra vez. */
+async function retryBoot() {
+  if (app.isPackaged && !server) startServer()
+  if (await waitForServer()) {
+    await window?.loadURL(ORIGIN)
+    return
+  }
+  await showBootFailure("Sigue sin arrancar.")
+}
+
+/** La pantalla de fallo (un data: URL en la ventana principal). */
+function isBootPage(sender: Electron.WebContents) {
+  return (
+    sender === window?.webContents &&
+    sender.getURL().startsWith("data:text/html")
+  )
+}
+
+async function createWindow(ready: boolean) {
   const mac = process.platform === "darwin"
   window = new BrowserWindow({
     title: "May-O",
@@ -341,6 +410,7 @@ async function createWindow() {
   // Al iniciar o cerrar sesión, el asistente vuelve a cargar con la cuenta nueva.
   let signedIn: boolean | null = null
   webContents.on("did-navigate", (_event, url) => {
+    if (!url.startsWith(ORIGIN)) return
     const route = new URL(url).pathname
     if (route.startsWith("/auth")) return
     const now = !/^\/(signin|signup)/.test(route)
@@ -348,7 +418,17 @@ async function createWindow() {
     signedIn = now
   })
 
-  await window.loadURL(ORIGIN)
+  if (!ready) {
+    await showBootFailure(
+      app.isPackaged
+        ? "El servidor local no respondió en 60 segundos."
+        : "No encontré `next dev` en el puerto 47831."
+    )
+    return
+  }
+  // Si esta carga se interrumpe (otra navegación, un mayo:// que llega), el
+  // resto del arranque (lanzador, asistente, bandeja) sigue igual.
+  await window.loadURL(ORIGIN).catch(() => {})
   if (pendingLink) {
     const link = pendingLink
     pendingLink = null
@@ -568,6 +648,48 @@ function listenToPage() {
     } catch {
       return "No se pudo buscar actualizaciones. Revisa tu conexión."
     }
+  })
+  // Una sola vez tras actualizar: de qué versión venía (para «Novedades»).
+  ipcMain.handle("app:whats-new", (event) => {
+    if (event.sender !== window?.webContents || !settings) return null
+    const seen = settings.get().lastSeenVersion
+    const version = app.getVersion()
+    if (seen === version || !app.isPackaged) return null
+    settings.set({ lastSeenVersion: version })
+    // Recién instalada: nada que contar.
+    return seen ? { from: seen, to: version } : null
+  })
+  // Solo la ventana principal (Configuración) maneja las claves; nunca las lee.
+  const isMainPage = (event: Electron.IpcMainInvokeEvent) =>
+    event.sender === window?.webContents && isAppPage(event.sender.getURL())
+  ipcMain.handle("localkeys:list", (event) =>
+    isMainPage(event) ? (localKeys?.list() ?? []) : []
+  )
+  ipcMain.handle("localkeys:save", (event, input: unknown) =>
+    isMainPage(event)
+      ? (localKeys?.save(input) ?? { ok: false, error: "No disponible" })
+      : { ok: false, error: "No permitido" }
+  )
+  ipcMain.handle("localkeys:remove", (event, provider: unknown) => {
+    if (isMainPage(event)) localKeys?.remove(provider)
+  })
+  ipcMain.handle("app:doctor", (event) => {
+    if (!isAppPage(event.senderFrame?.url)) throw new Error("No permitido")
+    return doctor()
+  })
+  ipcMain.handle("app:copy-doctor", async (event) => {
+    if (!isAppPage(event.senderFrame?.url) && !isBootPage(event.sender)) {
+      throw new Error("No permitido")
+    }
+    const text = formatDoctorReport(await doctor())
+    clipboard.writeText(text)
+    return text
+  })
+  ipcMain.on("boot:action", (event, action: unknown) => {
+    if (!isBootPage(event.sender)) return
+    if (action === "retry") void retryBoot()
+    else if (action === "logs") void shell.openPath(app.getPath("userData"))
+    else if (action === "quit") app.quit()
   })
   ipcMain.handle("settings:set", (event, patch: unknown) => {
     if (!isAppPage(event.senderFrame?.url)) throw new Error("No permitido")

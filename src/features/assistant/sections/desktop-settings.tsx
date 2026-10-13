@@ -2,15 +2,20 @@
 
 import { useEffect, useState } from "react"
 import {
+  CopyIcon,
   FolderOpenIcon,
   GlobeIcon,
   KeyboardIcon,
   RefreshCwIcon,
-  RotateCcwIcon
+  RotateCcwIcon,
+  SparklesIcon,
+  StethoscopeIcon
 } from "lucide-react"
 import {
   type DesktopInfo,
+  type DoctorReport,
   type HotkeyName,
+  WhatsNewDialog,
   getDesktop,
   openMayoBrowser,
   useDesktopSettings
@@ -155,6 +160,8 @@ export function DesktopSettings() {
       <BrowserSection />
 
       <DataSection info={info} />
+
+      <DoctorSection />
     </>
   )
 }
@@ -325,10 +332,109 @@ function BrowserSection() {
   )
 }
 
+const DOCTOR_TONE: Record<DoctorReport["checks"][number]["status"], string> = {
+  ok: "text-success",
+  warn: "text-warning",
+  fail: "text-destructive",
+  info: "text-info"
+}
+const DOCTOR_LABEL: Record<DoctorReport["checks"][number]["status"], string> = {
+  ok: "Bien",
+  warn: "Aviso",
+  fail: "Falla",
+  info: "Info"
+}
+
+/**
+ * El `doctor`: lo mismo que la pantalla de fallo de arranque, a mano. «Copiar
+ * diagnóstico» copia el texto (sin rutas personales ni tokens) para un issue.
+ */
+function DoctorSection() {
+  const [report, setReport] = useState<DoctorReport | null>(null)
+  const [running, setRunning] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const desktop = getDesktop()
+
+  async function run() {
+    setRunning(true)
+    setCopied(false)
+    setReport((await desktop?.runDoctor()) ?? null)
+    setRunning(false)
+  }
+
+  async function copy() {
+    await desktop?.copyDoctor()
+    setCopied(true)
+  }
+
+  return (
+    <Section
+      title="Diagnóstico"
+      description="Revisa el servidor local, la conexión, la sesión, la voz, la base de Work, el micrófono y el disco."
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={running}
+          className={BUTTON}
+        >
+          <StethoscopeIcon
+            className={`size-3.5 ${running ? "motion-safe:animate-pulse" : ""}`}
+          />
+          {running ? "Revisando…" : "Revisar"}
+        </button>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className={BUTTON}
+        >
+          <CopyIcon className="size-3.5" />
+          Copiar diagnóstico
+        </button>
+        {copied && (
+          <span
+            role="status"
+            className="text-xs text-muted-foreground"
+          >
+            Copiado sin rutas personales ni tokens.
+          </span>
+        )}
+      </div>
+      {report && (
+        <ul className="flex flex-col gap-2 text-sm">
+          {report.checks.map((check) => (
+            <li
+              key={check.id}
+              className="flex items-baseline gap-3"
+            >
+              <span
+                className={`w-10 shrink-0 text-xs font-semibold ${DOCTOR_TONE[check.status]}`}
+              >
+                {DOCTOR_LABEL[check.status]}
+              </span>
+              <span className="w-40 shrink-0 font-medium">{check.label}</span>
+              <span className="min-w-0 text-muted-foreground">
+                {check.detail}
+                {check.hint && check.status !== "ok" && (
+                  <span className="block text-xs text-foreground">
+                    {check.hint}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  )
+}
+
 /** Dónde guarda May-O sus cosas en este equipo, cuánto ocupan y la versión. */
 function DataSection({ info }: { info: DesktopInfo | null }) {
   const [update, setUpdate] = useState("")
   const [checking, setChecking] = useState(false)
+  const [notes, setNotes] = useState(false)
   const desktop = getDesktop()
 
   async function check() {
@@ -407,10 +513,26 @@ function DataSection({ info }: { info: DesktopInfo | null }) {
           />
           Buscar actualizaciones
         </button>
+        <button
+          type="button"
+          onClick={() => setNotes(true)}
+          disabled={!info}
+          className={BUTTON}
+        >
+          <SparklesIcon className="size-3.5" />
+          Novedades
+        </button>
         <span className="text-xs text-muted-foreground">
           {update || (info ? `Versión ${info.version}` : "")}
         </span>
       </div>
+      {info && notes && (
+        <WhatsNewDialog
+          range={{ from: "", to: info.version }}
+          open
+          onOpenChange={setNotes}
+        />
+      )}
     </Section>
   )
 }

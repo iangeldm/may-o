@@ -57,9 +57,8 @@ export function Conversation({
 }: ConversationProps) {
   const { models, modelsLoading, failedProviders } = frame
   // Los modelos del navegador guardan en la base de datos: en Work no van.
-  const chatModels = space
-    ? frame.chatModels.filter((item) => item.source !== "browser")
-    : frame.chatModels
+  // Work y la voz: sin los del navegador y con los de este equipo.
+  const chatModels = space ? frame.workModels : frame.chatModels
   const onNeedKey = () => frame.openSettings("providers")
   const [listening, setListening] = useState(false)
   const [inCall, setInCall] = useState(false)
@@ -68,8 +67,9 @@ export function Conversation({
 
   // Si el modelo elegido quedó oculto en Configuración → Modelos, el automático.
   const model = chatModels.find((item) => item.id === modelId) ?? DEFAULT_MODEL
-  // Un modelo del navegador responde sin clave.
-  const ready = hasProvider || model.source === "browser"
+  // Los del navegador y los de este equipo (locales o clave propia) no usan la cuenta.
+  const ready =
+    hasProvider || model.source === "browser" || Boolean(model.local)
   const {
     messages,
     status,

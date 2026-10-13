@@ -79,7 +79,7 @@ export function withRetry(
   onRetry?: (info: RetryInfo) => void
 ): LanguageModelV4 {
   return {
-    ...model,
+    ...modelFacts(model),
     doGenerate: model.doGenerate.bind(model),
     async doStream(options) {
       for (let attempt = 1; ; attempt++) {
@@ -103,10 +103,24 @@ export function withRetry(
 }
 
 /**
+ * Lo que identifica a un modelo, para envolverlo. Sin `...model`: los del AI
+ * SDK son clases y `provider` / `supportedUrls` son getters que no se copian
+ * (el AI SDK fallaba con «reading 'split'» sobre un `provider` vacío).
+ */
+export function modelFacts(model: LanguageModelV4) {
+  return {
+    specificationVersion: model.specificationVersion,
+    provider: model.provider,
+    modelId: model.modelId,
+    supportedUrls: model.supportedUrls
+  }
+}
+
+/**
  * Lee hasta la primera parte con contenido: si es un error, todavía se
  * puede reintentar. Devuelve un stream equivalente con lo ya leído.
  */
-async function peek(
+export async function peek(
   stream: ReadableStream<LanguageModelV4StreamPart>
 ): Promise<{
   stream: ReadableStream<LanguageModelV4StreamPart>

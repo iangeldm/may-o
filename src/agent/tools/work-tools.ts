@@ -184,9 +184,14 @@ export function workTools(input: WorkToolsInput): ToolSet {
       ),
       execute: ({ path: raw, offset, limit }) =>
         run(async () => {
-          const target = where(raw).path
+          const resolved = where(raw)
+          const target = resolved.path
+          // Fuera del proyecto (Descargas, un adjunto): datos de afuera.
+          const outside = resolved.inside ? {} : { externo: true as const }
           const mediaType = IMAGE_TYPES[path.extname(target).toLowerCase()]
-          if (mediaType) return readImage(target, mediaType)
+          if (mediaType) {
+            return { ...(await readImage(target, mediaType)), ...outside }
+          }
           const result = await files.readText(target, offset, limit)
           await tracker.remember(target)
           const nested = nestedInstructions(
@@ -194,7 +199,11 @@ export function workTools(input: WorkToolsInput): ToolSet {
             context.paths.workspace,
             shown
           )
-          return nested ? { ...result, instrucciones: nested } : result
+          return {
+            ...result,
+            ...(nested && { instrucciones: nested }),
+            ...outside
+          }
         }),
       toModelOutput: ({ output }) => imageOutput(output)
     }),

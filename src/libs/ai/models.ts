@@ -18,6 +18,8 @@ export interface ModelInfo {
   free: boolean
   /** Dólares por token de entrada y de salida, si el servicio los publica. */
   pricing?: { input: number; output: number }
+  /** Se llama desde este equipo (local o clave propia): solo Work y la voz. */
+  local?: boolean
 }
 
 // OpenRouter elige por ti un modelo gratuito disponible.

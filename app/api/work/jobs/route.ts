@@ -4,12 +4,13 @@ import type { ChatMessage } from "@/features/chat"
 import {
   createWorkHost,
   getThread,
+  getWorkProfile,
   saveMessage,
   workStore,
   workUser
 } from "@/features/work/server"
-import { checkModel, recordUsage } from "@/libs/ai/server/remote-model"
-import { getProfile } from "@/libs/profile"
+import { recordUsage } from "@/libs/ai/server/remote-model"
+import { resolveWorkModel } from "@/libs/ai/server/work-model"
 
 /*
  * Corre los trabajos programados que tocan (lo llama Electron cada minuto,
@@ -21,7 +22,7 @@ export const maxDuration = 600
 
 export async function POST() {
   const userId = await workUser()
-  const profile = await getProfile()
+  const profile = await getWorkProfile()
   if (!userId || !profile) {
     return new Response("Inicia sesión.", { status: 401 })
   }
@@ -29,16 +30,19 @@ export async function POST() {
   // Una vez al día: archiva las skills del agente que nadie usó (nunca borra).
   curateSkillsDaily(store.dataDir)
 
+  // Los modelos llamados desde el equipo no cuentan para los límites de la cuenta.
+  const direct = new Set<string>()
   const outcomes = await runDueJobs(
     store.dataDir,
     async (job) => {
-      const check = await checkModel(job.model)
-      if ("error" in check) throw new Error(check.error)
+      const resolved = await resolveWorkModel(job.model)
+      if ("error" in resolved) throw new Error(resolved.error)
+      if (resolved.direct) direct.add(job.model)
       const { host } = await createWorkHost({
         userId,
         profile,
         model: job.model,
-        check,
+        resolved,
         folder: job.workspace,
         surface: "headless",
         desktop: false,
@@ -51,7 +55,7 @@ export async function POST() {
   )
 
   for (const outcome of outcomes) {
-    if (outcome.usage) {
+    if (outcome.usage && !direct.has(outcome.job.model)) {
       await recordUsage(outcome.job.model, { usage: outcome.usage })
     }
   }

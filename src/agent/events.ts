@@ -32,12 +32,20 @@ export type AgentEvent =
   | { type: "steer.delivered"; text: string }
   | { type: "session.compacted"; summary: string }
   | { type: "subagent.finished"; profile: string; summary: string }
+  /** El modelo falló y el paso siguió con el de respaldo. */
+  | { type: "model.fallback"; from: string; to: string; reason: string }
 
 /** Las partes `data-*` que la UI de Work sabe dibujar. */
 export type AgentDataPart =
   | {
       type: "data-retry"
-      data: { attempt: number; waitMs: number; detail: string }
+      /** `fallback`: ya no reintenta, siguió con otro modelo. */
+      data: {
+        attempt: number
+        waitMs: number
+        detail: string
+        fallback?: boolean
+      }
       transient: true
     }
   | { type: "data-todo"; data: { items: TodoItem[] } }
@@ -68,9 +76,26 @@ export function toDataPart(event: AgentEvent): AgentDataPart | null {
       }
     case "steer.delivered":
       return { type: "data-steer", data: { text: event.text } }
+    case "model.fallback":
+      return {
+        type: "data-retry",
+        data: {
+          attempt: 0,
+          waitMs: 0,
+          detail: `${shortName(event.from)} ${event.reason}: sigo con ${shortName(event.to)}.`,
+          fallback: true
+        },
+        transient: true
+      }
     case "session.compacted":
       return { type: "data-compaction", data: { summary: event.summary } }
     default:
       return null
   }
+}
+
+/** "openrouter:anthropic/claude-sonnet-5-5" → "claude-sonnet-5-5". */
+function shortName(id: string) {
+  const model = id.slice(id.indexOf(":") + 1)
+  return model.split("/").at(-1) || id
 }

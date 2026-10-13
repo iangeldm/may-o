@@ -18,6 +18,7 @@ export type ProviderId =
   | "llamacpp"
   | "vllm"
   | "localai"
+  | "custom"
   | "browser"
 
 export interface Provider {
@@ -155,6 +156,15 @@ export const PROVIDERS: Provider[] = [
     description: "Servidor de LocalAI."
   },
   {
+    id: "custom",
+    name: "Otro compatible con OpenAI",
+    kind: "local",
+    keyPlaceholder: "Opcional",
+    baseUrl: "http://localhost:8000/v1",
+    description:
+      "Cualquier servidor con la API de OpenAI (/v1/chat/completions)."
+  },
+  {
     id: "browser",
     name: "Navegador",
     kind: "browser",
@@ -172,9 +182,10 @@ export const LOCAL_MODELS_ENABLED =
   process.env.NEXT_PUBLIC_ENABLE_LOCAL_MODELS === "true"
 
 /**
- * Sin los locales en el escritorio: el chat y Work usan los modelos a través
- * de May-O Server, que no llega a `localhost` de este equipo.
- * (`LOCAL_MODELS_ENABLED` sigue sirviendo para los servidores MCP locales.)
+ * Los proveedores de la cuenta (Configuración → Proveedores), sin los
+ * locales: el chat usa los modelos a través de May-O Server, que no llega a
+ * `localhost` de este equipo. Los locales y las claves propias del equipo
+ * están en `local-providers.ts` (solo Work y la voz).
  */
 export function availableProviders(): Provider[] {
   return PROVIDERS.filter((provider) => provider.kind !== "local")

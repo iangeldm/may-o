@@ -1,3 +1,5 @@
+import type { LocalKeySummary } from "../../libs/ai/local-providers"
+
 /*
  * La forma de lo que electron/preload.ts le da a la página (solo existe en el
  * escritorio). electron/ importa estos tipos para que ambos lados coincidan.
@@ -62,6 +64,8 @@ export interface DesktopSettings {
   auxModel: string
   /** El de los subagentes (explorar, investigar, organizar; "" = el de la conversación). */
   subagentModel: string
+  /** Si el modelo de Work o de la voz falla, sigue con este ("" = ninguno). */
+  fallbackModel: string
   /** Pasos por turno de Work (las guardas cortan antes un bucle). */
   maxSteps: number
   /** En modo Auto, un modelo barato revisa cada comando antes de correrlo. */
@@ -70,7 +74,11 @@ export interface DesktopSettings {
   jobs: boolean
   /** Nombres que el asistente debe entender bien (uno por línea o con comas). */
   vocabulary: string
+  /** La última versión cuyas novedades se mostraron ("" = recién instalada). */
+  lastSeenVersion: string
 }
+
+export type { LocalKeySummary }
 
 export type HudPosition = "bottom" | "top"
 
@@ -88,6 +96,31 @@ export interface DesktopInfo {
   hotkeys: Record<HotkeyName, string>
   /** El nombre de la tarjeta NVIDIA, si hay (para ofrecer la GPU). */
   nvidia: string | null
+}
+
+/** Cómo salió una revisión del diagnóstico. */
+export type DoctorStatus = "ok" | "warn" | "fail" | "info"
+
+/** Una revisión del diagnóstico (electron/doctor.ts). */
+export interface DoctorCheck {
+  id: string
+  label: string
+  status: DoctorStatus
+  /** Lo que se encontró, en una línea. */
+  detail: string
+  /** Qué hacer si algo falla. */
+  hint?: string
+}
+
+/** Lo que muestra Configuración → Escritorio → Diagnóstico y la pantalla de fallo. */
+export interface DoctorReport {
+  /** ISO 8601. */
+  createdAt: string
+  version: string
+  platform: string
+  checks: DoctorCheck[]
+  /** Las últimas líneas del registro del servidor local (rutas personales ocultas). */
+  log: string
 }
 
 /**
@@ -200,6 +233,26 @@ export interface MayoDesktop {
   openDataFolder: (which: "data" | "models" | "logs") => void
   /** Busca una versión nueva (solo en la app instalada). */
   checkForUpdates: () => Promise<string>
+  /** Revisa servidor local, puerto, sesión, voz, SQLite, micrófono y registros. */
+  runDoctor: () => Promise<DoctorReport>
+  /** El diagnóstico como texto, ya copiado al portapapeles. */
+  copyDoctor: () => Promise<string>
+  /** Las claves de IA de este equipo (sin la clave: proveedor, últimos 4, dirección). */
+  listLocalKeys: () => Promise<LocalKeySummary[]>
+  /** Cifra y guarda una clave en este equipo (safeStorage). */
+  saveLocalKey: (input: {
+    provider: string
+    apiKey?: string
+    baseUrl?: string | null
+  }) => Promise<{ ok: true } | { ok: false; error: string }>
+  removeLocalKey: (provider: string) => Promise<void>
+  /**
+   * Tras actualizar (solo la ventana principal, una vez): de qué versión a
+   * cuál, para mostrar las novedades. `null` si no hay nada nuevo.
+   */
+  whatsNew: () => Promise<{ from: string; to: string } | null>
+  /** En la pantalla de fallo de arranque: volver a intentar o salir. */
+  bootAction: (action: "retry" | "logs" | "quit") => void
 
   getSettings: () => Promise<DesktopSettings>
   setSettings: (patch: Partial<DesktopSettings>) => Promise<DesktopSettings>

@@ -18,7 +18,7 @@ export const metadata = buildMetadata({
  */
 export default async function PulsePage() {
   if (!localWorkAvailable()) redirect(SITE.routes.chat)
-  const shell = await loadShell()
+  const shell = await loadShell({ offline: true })
   if (!shell) redirect(SITE.routes.signIn)
 
   const [pulse, index] = await Promise.all([

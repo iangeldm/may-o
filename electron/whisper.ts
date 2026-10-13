@@ -25,7 +25,7 @@ import type { SttStatus, WhisperModel } from "../src/features/desktop/types"
  */
 
 const HOST = "127.0.0.1"
-const SERVER =
+export const SERVER =
   process.platform === "win32" ? "whisper-server.exe" : "whisper-server"
 const MODELS_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main"
 /*
@@ -228,7 +228,7 @@ function audioContext(bytes: number) {
 }
 
 /** vendor/whisper en desarrollo; resources/whisper empaquetada. */
-function binaryDir() {
+export function binaryDir() {
   return app.isPackaged
     ? path.join(process.resourcesPath, "whisper")
     : path.join(app.getAppPath(), "vendor", "whisper")

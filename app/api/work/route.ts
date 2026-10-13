@@ -13,6 +13,7 @@ import {
   isContextOverflow,
   isGitRepo,
   isMainProfile,
+  partsTouchedExternal,
   prepareHistory,
   reviewConversation,
   runAgent,
@@ -29,6 +30,7 @@ import {
   createWorkHost,
   ensureThread,
   getProject,
+  getWorkProfile,
   isValidId,
   localWorkAvailable,
   readMessages,
@@ -46,9 +48,9 @@ import {
   createCostMeter,
   reasoningOptions
 } from "@/libs/ai/server/language-model"
-import { checkModel, recordUsage } from "@/libs/ai/server/remote-model"
+import { recordUsage } from "@/libs/ai/server/remote-model"
+import { resolveWorkModel } from "@/libs/ai/server/work-model"
 import { createSpeedMeter } from "@/libs/ai/speed"
-import { getProfile } from "@/libs/profile"
 
 /*
  * Las conversaciones de Work y la de la voz («Mayo · voz»), con el motor del
@@ -61,7 +63,8 @@ export const maxDuration = 3600
 
 export async function POST(request: Request) {
   // 1. Quién pide y qué pide.
-  const profile = await getProfile()
+  // Sin red, la copia guardada del perfil: Work sigue con un modelo local.
+  const profile = await getWorkProfile()
   if (!profile) {
     return new Response("Inicia sesión para chatear.", { status: 401 })
   }
@@ -77,8 +80,9 @@ export async function POST(request: Request) {
     return new Response("Conversación no válida.", { status: 400 })
   }
 
-  // 2. El modelo elegido (su clave y el límite de gasto los revisa May-O Server).
-  const key = await checkModel(model)
+  // 2. El modelo elegido: local o con clave propia, directo; si no, May-O
+  // Server revisa su clave y el límite de gasto.
+  const key = await resolveWorkModel(model)
   if ("error" in key) return new Response(key.error, { status: 400 })
   const { source, spendWarning } = key
 
@@ -141,7 +145,7 @@ export async function POST(request: Request) {
     userId,
     profile,
     model,
-    check: key,
+    resolved: key,
     folder,
     surface,
     desktop: Boolean(desktop),
@@ -259,6 +263,7 @@ export async function POST(request: Request) {
         messages: toModelMessages,
         noTools: !canUseTools,
         denials,
+        tainted: partsTouchedExternal(lastAnswer?.parts ?? []),
         checkpoint: createCheckpoint(
           path.join(userDir(userId), "checkpoints", id),
           turnId
@@ -319,7 +324,8 @@ export async function POST(request: Request) {
       if (!answer || answer.role !== "assistant" || !hasContent(answer)) return
       await saveMessage(userId, id, answer)
       // Solo cifras (modelo, tokens y costo) para tus límites de gasto: el texto no sale del equipo.
-      await recordUsage(model, answer.metadata)
+      // Lo llamado desde el equipo no pasa por la cuenta (ni sus límites).
+      if (!key.direct) await recordUsage(model, answer.metadata)
       // Aprender en segundo plano (nunca bloquea la respuesta).
       if (shouldReview(store, id)) {
         void reviewConversation({

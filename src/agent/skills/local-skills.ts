@@ -378,7 +378,8 @@ function listFiles(dir: string): string[] {
       if (found.length >= LIMITS.maxFiles) return
     }
   }
-  for (const folder of FOLDERS) walk(path.join(dir, folder), 0)
+  for (const folder of FOLDERS)
+    walk(path.join(/*turbopackIgnore: true*/ dir, folder), 0)
   return found.sort()
 }
 
