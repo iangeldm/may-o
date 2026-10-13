@@ -612,13 +612,13 @@ function SkillFields({
         </View>
       </Labeled>
       <Labeled
-        label="Cuándo usarla"
-        hint="La IA lee esto para decidir si la usa."
+        label="Qué hace y cuándo usarla"
+        hint="La IA solo lee esto para decidir si la usa: di qué entrega y «Úsala cuando…»."
       >
         <Input
           value={skill.description}
           onChangeText={(description) => onChange({ description })}
-          placeholder="Ej: Cuando la persona quiere practicar un idioma"
+          placeholder="Ej: Conversa en el idioma que practicas. Úsala cuando quieras practicar."
           maxLength={SITE.limits.skills.descriptionLength}
         />
       </Labeled>
@@ -667,6 +667,17 @@ function SkillFields({
           </View>
         )}
       </View>
+      {/* Los archivos se conservan al editar aquí; se cambian en la vista de código. */}
+      {skill.files.length > 0 && (
+        <Text
+          variant="caption"
+          tone="muted"
+        >
+          {plural(skill.files.length, "archivo de apoyo", "archivos de apoyo")}{" "}
+          ({skill.files.map((file) => file.path).join(", ")}). Edítalos en la
+          vista de código.
+        </Text>
+      )}
     </View>
   )
 }
