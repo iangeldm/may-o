@@ -2,6 +2,7 @@ import {
   type LanguageModelUsage,
   type ToolSet,
   type UIMessage,
+  type UIMessageChunk,
   convertToModelMessages,
   createUIMessageStream,
   getToolName,
@@ -27,8 +28,8 @@ import {
 } from "@may-o/agent"
 import { type AgentEvent, toDataPart } from "@may-o/agent/protocol"
 import type { CliConfig, PermissionMode } from "./config"
-import { createCliHost } from "./host"
-import type { ResolvedModel } from "./models"
+import { type HostLimits, createCliHost } from "./host"
+import type { ModelResolver, ResolvedModel } from "./models"
 import type { CliSession } from "./session"
 
 /*
@@ -73,9 +74,31 @@ export interface TurnInput {
   abortSignal?: AbortSignal
   onMessage?: (message: UIMessage) => void
   onEvent?: (event: AgentEvent) => void
+  /** Modelos auxiliares (el servidor: con las claves de esa persona). */
+  resolve?: ModelResolver
+  /** Lo que el servidor limita (jaula, herramientas). */
+  limits?: HostLimits
 }
 
+export interface StartedTurn {
+  /** Las partes de la respuesta para otra cara (SSE de `mayo serve`). */
+  stream: ReadableStream<UIMessageChunk>
+  /** Cuando terminó y quedó guardada. */
+  done: Promise<TurnOutcome>
+}
+
+/** Un turno en la terminal: corre y espera el resultado. */
 export async function runTurn(input: TurnInput): Promise<TurnOutcome> {
+  const { stream, done } = await startTurn(input)
+  void stream.cancel()
+  return done
+}
+
+/**
+ * Arranca un turno: devuelve el stream de la respuesta (para quien lo quiera
+ * mandar) y una promesa con el resultado. Se guarda aunque nadie lea el stream.
+ */
+export async function startTurn(input: TurnInput): Promise<StartedTurn> {
   const { session, resolved } = input
   const { store, threadId, folder } = session
   const thread = store.thread(threadId)
@@ -111,7 +134,10 @@ export async function runTurn(input: TurnInput): Promise<TurnOutcome> {
     resolved,
     config: input.config,
     folder,
+    store,
     interactive: input.interactive,
+    resolve: input.resolve,
+    limits: input.limits,
     emit: (event) => {
       input.onEvent?.(event)
       if (emitNow) emitNow(event)
@@ -249,19 +275,27 @@ export async function runTurn(input: TurnInput): Promise<TurnOutcome> {
     }
   })
 
-  let message: UIMessage | null = lastAnswer ?? null
-  for await (const update of readUIMessageStream<UIMessage>({
-    message: lastAnswer ?? undefined,
-    stream,
-    onError: (failure) => {
-      error ??= friendly(failure)
+  const [forCaller, forUs] = stream.tee()
+  const done = (async (): Promise<TurnOutcome> => {
+    let message: UIMessage | null = lastAnswer ?? null
+    for await (const update of readUIMessageStream<UIMessage>({
+      message: lastAnswer ?? undefined,
+      stream: forUs,
+      onError: (failure) => {
+        error ??= friendly(failure)
+      }
+    })) {
+      message = update
+      input.onMessage?.(update)
     }
-  })) {
-    message = update
-    input.onMessage?.(update)
-  }
+    finish(message)
+    if (input.abortSignal?.aborted) error ??= "Detenido."
+    return { message, ...pendingOf(message), error, usage }
+  })()
+  return { stream: forCaller, done }
 
-  if (message && message.role === "assistant" && hasContent(message)) {
+  function finish(message: UIMessage | null) {
+    if (!message || message.role !== "assistant" || !hasContent(message)) return
     store.saveMessage(threadId, message)
     if (input.interactive && shouldReview(store, threadId)) {
       void reviewConversation({
@@ -273,8 +307,6 @@ export async function runTurn(input: TurnInput): Promise<TurnOutcome> {
       }).catch(() => undefined)
     }
   }
-  if (input.abortSignal?.aborted) error ??= "Detenido."
-  return { message, ...pendingOf(message), error, usage }
 }
 
 /** Lo que quedó esperando a la persona en la última respuesta. */

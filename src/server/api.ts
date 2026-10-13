@@ -1,0 +1,465 @@
+import { type UIMessage, pipeUIMessageStreamToResponse } from "ai"
+import { stat } from "node:fs/promises"
+import type { IncomingMessage, ServerResponse } from "node:http"
+import { z } from "zod"
+import { previewUndo, sendToRecycleBin, undoLast } from "@may-o/agent"
+import { type CliConfig, readConfig } from "../config"
+import type { ModelResolver } from "../models"
+import { findProvider } from "../providers"
+import { newThread } from "../session"
+import {
+  answerApproval,
+  answerPlan,
+  answerTool,
+  checkpointDir,
+  pendingOf,
+  startTurn
+} from "../turn"
+import { type UserSpace, userSpace } from "./space"
+import { type ServerUser, userByToken } from "./users"
+import { removeUserKey, setUserKey, userKeySummaries } from "./vault"
+
+/*
+ * La API de `mayo serve` (HTTP + SSE, con token). Cada pedido lleva
+ * `Authorization: Bearer mayo_…` y solo ve lo de su persona. La respuesta de
+ * un turno es el stream de mensajes de UI del AI SDK (el mismo formato que
+ * usa Work en el escritorio): `useChat` o `readUIMessageStream` lo leen tal
+ * cual. Si la respuesta se pausa (un permiso, una pregunta), queda en las
+ * partes del mensaje; el cliente responde con otro POST a /messages.
+ *
+ *   GET    /v1/health
+ *   GET    /v1/me                        quién soy, ajustes, claves
+ *   PUT    /v1/settings                  { model?, auxModel?, mode? }
+ *   GET    /v1/keys · PUT|DELETE /v1/keys/:proveedor   { apiKey }
+ *   GET    /v1/threads · POST /v1/threads { folder?, mode? }
+ *   GET|PATCH|DELETE /v1/threads/:id
+ *   POST   /v1/threads/:id/messages      { text } o { approvals, answers } → SSE
+ *   POST   /v1/threads/:id/steer         { text }
+ *   POST   /v1/threads/:id/stop
+ *   POST   /v1/threads/:id/undo
+ */
+
+const MAX_BODY = 1_000_000
+const REQUESTS_PER_MINUTE = 120
+const FAILED_AUTH_PER_MINUTE = 20
+const TURNS_PER_PERSON = 3
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message)
+  }
+}
+
+interface Running {
+  controller: AbortController
+  userId: string
+}
+
+export interface ApiOptions {
+  /** Pruebas: el modelo de cada persona (por defecto, el de sus claves). */
+  resolver?: (space: UserSpace) => ModelResolver
+}
+
+export function createApi(version: string, options: ApiOptions = {}) {
+  const resolverOf = (space: UserSpace) =>
+    options.resolver?.(space) ?? space.resolve
+  const spaces = new Map<string, UserSpace>()
+  const running = new Map<string, Running>()
+  const hits = new Map<string, { count: number; since: number }>()
+
+  /** Ventana de un minuto por clave (persona o IP). */
+  const limited = (key: string, max: number) => {
+    const now = Date.now()
+    const entry = hits.get(key)
+    if (!entry || now - entry.since > 60_000) {
+      hits.set(key, { count: 1, since: now })
+      return false
+    }
+    entry.count += 1
+    return entry.count > max
+  }
+
+  const spaceOf = (user: ServerUser) => {
+    let space = spaces.get(user.id)
+    if (!space || space.user.tokenHash !== user.tokenHash) {
+      space = userSpace(user)
+      spaces.set(user.id, space)
+    }
+    return space
+  }
+
+  const authenticate = (req: IncomingMessage) => {
+    const ip = req.socket.remoteAddress ?? "?"
+    if ((hits.get(`fail:${ip}`)?.count ?? 0) > FAILED_AUTH_PER_MINUTE) {
+      throw new HttpError(429, "Demasiados intentos. Espera un minuto.")
+    }
+    const header = req.headers.authorization ?? ""
+    const token = /^Bearer\s+(\S+)$/i.exec(header)?.[1] ?? ""
+    const user = token ? userByToken(token) : null
+    if (!user) {
+      limited(`fail:${ip}`, FAILED_AUTH_PER_MINUTE)
+      throw new HttpError(401, "Falta el token o no sirve.")
+    }
+    if (limited(`user:${user.id}`, REQUESTS_PER_MINUTE)) {
+      throw new HttpError(429, "Demasiados pedidos. Espera un minuto.")
+    }
+    return spaceOf(user)
+  }
+
+  async function handle(req: IncomingMessage, res: ServerResponse) {
+    const url = new URL(req.url ?? "/", "http://localhost")
+    const method = req.method ?? "GET"
+    const parts = url.pathname.split("/").filter(Boolean)
+    if (cors(req, res, readConfig())) return
+
+    if (method === "GET" && url.pathname === "/v1/health") {
+      return json(res, 200, { ok: true, version })
+    }
+    if (parts[0] !== "v1") throw new HttpError(404, "No existe.")
+    const space = authenticate(req)
+
+    // --- Persona, ajustes y claves --------------------------------------------
+    if (method === "GET" && url.pathname === "/v1/me") {
+      return json(res, 200, me(space))
+    }
+    if (method === "PUT" && url.pathname === "/v1/settings") {
+      const body = SettingsBody.parse(await readJson(req))
+      if (body.model) {
+        const resolved = await resolverOf(space)(body.model)
+        if ("error" in resolved) throw new HttpError(400, resolved.error)
+      }
+      return json(res, 200, space.saveSettings(body))
+    }
+    if (method === "GET" && url.pathname === "/v1/keys") {
+      return json(res, 200, userKeySummaries(space.user.id))
+    }
+    if (parts[1] === "keys" && parts[2]) {
+      const provider = findProvider(parts[2])
+      if (!provider || provider.kind === "local") {
+        throw new HttpError(400, "Ese proveedor no lleva clave.")
+      }
+      if (method === "PUT") {
+        const { apiKey } = KeyBody.parse(await readJson(req))
+        setUserKey(space.user.id, provider.id, apiKey)
+        return json(res, 200, { ok: true })
+      }
+      if (method === "DELETE") {
+        removeUserKey(space.user.id, provider.id)
+        return json(res, 200, { ok: true })
+      }
+    }
+
+    // --- Conversaciones ---------------------------------------------------------
+    if (parts[1] !== "threads") throw new HttpError(404, "No existe.")
+    const { store } = space
+    if (parts.length === 2) {
+      if (method === "GET") {
+        return json(
+          res,
+          200,
+          store.threads().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        )
+      }
+      if (method === "POST") {
+        const body = ThreadBody.parse(await readJson(req))
+        let folder: string
+        try {
+          folder = space.folderFor(body.folder)
+        } catch (error) {
+          throw new HttpError(400, (error as Error).message)
+        }
+        const mode = body.mode ?? space.settings().mode ?? "manual"
+        const id = newThread(store, folder, mode)
+        return json(res, 201, store.thread(id))
+      }
+    }
+    const threadId = parts[2]
+    const thread = threadId ? store.thread(threadId) : null
+    if (!thread) throw new HttpError(404, "No encontramos esta conversación.")
+    const session = space.session(thread.id)
+    const action = parts[3]
+
+    if (!action) {
+      if (method === "GET") {
+        const messages = store.messages<UIMessage>(thread.id)
+        return json(res, 200, {
+          thread,
+          messages,
+          pending: pendingOf(messages.at(-1) ?? null),
+          running: running.has(thread.id)
+        })
+      }
+      if (method === "PATCH") {
+        const body = PatchThreadBody.parse(await readJson(req))
+        store.updateThread(thread.id, {
+          ...(body.title && { title: body.title }),
+          ...(body.mode && { permissionMode: body.mode })
+        })
+        return json(res, 200, store.thread(thread.id))
+      }
+      if (method === "DELETE") {
+        if (running.has(thread.id)) throw new HttpError(409, "Está trabajando.")
+        store.deleteThread(thread.id)
+        return json(res, 200, { ok: true })
+      }
+    }
+
+    if (method === "POST" && action === "steer") {
+      const { text } = SteerBody.parse(await readJson(req))
+      store.pushSteer(thread.id, text)
+      return json(res, 200, { ok: true })
+    }
+    if (method === "POST" && action === "stop") {
+      running.get(thread.id)?.controller.abort()
+      return json(res, 200, { stopped: running.has(thread.id) })
+    }
+    if (method === "POST" && action === "undo") {
+      if (running.has(thread.id)) throw new HttpError(409, "Está trabajando.")
+      const dir = checkpointDir(session)
+      if (!(await previewUndo(dir))) {
+        throw new HttpError(409, "No hay cambios para deshacer.")
+      }
+      const undone = await undoLast(dir, async (target) => {
+        const info = await stat(target)
+        await sendToRecycleBin(target, info.isDirectory())
+      })
+      return json(res, 200, undone)
+    }
+
+    if (method === "POST" && action === "messages") {
+      const body = MessageBody.parse(await readJson(req))
+      if (running.has(thread.id)) {
+        throw new HttpError(409, "Ya está respondiendo: usa /steer o /stop.")
+      }
+      const mine = [...running.values()].filter(
+        (item) => item.userId === space.user.id
+      )
+      if (mine.length >= TURNS_PER_PERSON) {
+        throw new HttpError(429, "Tienes demasiadas respuestas en curso.")
+      }
+
+      // Lo que la persona respondió a lo pendiente.
+      const last = store.messages<UIMessage>(thread.id).at(-1) ?? null
+      const pending = pendingOf(last?.role === "assistant" ? last : null)
+      for (const answer of body.approvals ?? []) {
+        if (
+          !pending.approvals.some((a) => a.approvalId === answer.approvalId)
+        ) {
+          throw new HttpError(400, `No hay un permiso «${answer.approvalId}».`)
+        }
+        answerApproval(
+          session,
+          answer.approvalId,
+          answer.approved,
+          answer.reason
+        )
+      }
+      for (const answer of body.answers ?? []) {
+        const question = pending.questions.find(
+          (item) => item.toolCallId === answer.toolCallId
+        )
+        if (!question) {
+          throw new HttpError(
+            400,
+            `No hay una pregunta «${answer.toolCallId}».`
+          )
+        }
+        if (question.tool === "plan_exit") {
+          answerPlan(
+            session,
+            answer.toolCallId,
+            PlanAnswer.parse(answer.output)
+          )
+        } else {
+          answerTool(session, answer.toolCallId, answer.output)
+        }
+      }
+      const answered =
+        (body.approvals?.length ?? 0) + (body.answers?.length ?? 0) > 0
+      if (!body.text && !answered) {
+        throw new HttpError(400, "Manda `text`, o `approvals` / `answers`.")
+      }
+      const still = pendingOf(
+        store.messages<UIMessage>(thread.id).at(-1) ?? null
+      )
+      if (!body.text && (still.approvals.length || still.questions.length)) {
+        // Faltan respuestas: se guarda lo respondido y se espera el resto.
+        return json(res, 202, { pending: still })
+      }
+
+      const settings = space.settings()
+      const modelId = settings.model
+      if (!modelId) {
+        throw new HttpError(400, "Elige un modelo: PUT /v1/settings { model }.")
+      }
+      const resolve = resolverOf(space)
+      const resolved = await resolve(modelId)
+      if ("error" in resolved) throw new HttpError(400, resolved.error)
+
+      const controller = new AbortController()
+      running.set(thread.id, { controller, userId: space.user.id })
+      const config: CliConfig = {
+        auxModel: settings.auxModel,
+        maxSteps: readConfig().maxSteps
+      }
+      try {
+        const { stream, done } = await startTurn({
+          session,
+          resolved,
+          config,
+          text: body.text,
+          interactive: true,
+          abortSignal: controller.signal,
+          resolve,
+          limits: space.limits
+        })
+        void done.finally(() => running.delete(thread.id))
+        // Si el cliente se va, el turno sigue y queda guardado (GET /v1/threads/:id).
+        await pipeUIMessageStreamToResponse({
+          response: res,
+          stream,
+          keepAliveMs: 15_000
+        }).catch(() => undefined)
+      } catch (error) {
+        running.delete(thread.id)
+        throw error
+      }
+      return
+    }
+
+    throw new HttpError(404, "No existe.")
+  }
+
+  return async (req: IncomingMessage, res: ServerResponse) => {
+    try {
+      await handle(req, res)
+    } catch (error) {
+      if (res.headersSent) {
+        res.end()
+        return
+      }
+      if (error instanceof HttpError) {
+        return json(res, error.status, { error: error.message })
+      }
+      if (error instanceof z.ZodError) {
+        return json(res, 400, {
+          error: error.issues.map((issue) => issue.message).join("; ")
+        })
+      }
+      // Lo inesperado no muestra rutas ni detalles al cliente.
+      process.stderr.write(`${(error as Error).stack ?? String(error)}\n`)
+      return json(res, 500, { error: "Algo falló en el servidor." })
+    }
+  }
+}
+
+function me(space: UserSpace) {
+  return {
+    id: space.user.id,
+    name: space.user.name,
+    role: space.user.role,
+    settings: space.settings(),
+    keys: userKeySummaries(space.user.id),
+    shell: space.isAdmin,
+    localModels: space.isAdmin || readConfig().serve?.shareLocalModels === true
+  }
+}
+
+// --- Entradas ----------------------------------------------------------------
+
+const Mode = z.enum(["manual", "auto", "plan"])
+const SettingsBody = z.object({
+  model: z.string().min(3).max(200).optional(),
+  auxModel: z.string().min(3).max(200).optional(),
+  mode: Mode.optional()
+})
+const KeyBody = z.object({
+  apiKey: z
+    .string()
+    .min(8)
+    .max(500)
+    .regex(/^\S+$/, "La clave no lleva espacios.")
+})
+const ThreadBody = z.object({
+  folder: z.string().max(500).optional(),
+  mode: Mode.optional()
+})
+const PatchThreadBody = z.object({
+  title: z.string().min(1).max(120).optional(),
+  mode: Mode.optional()
+})
+const SteerBody = z.object({ text: z.string().min(1).max(4000) })
+const MessageBody = z.object({
+  text: z.string().min(1).max(100_000).optional(),
+  approvals: z
+    .array(
+      z.object({
+        approvalId: z.string().min(1).max(200),
+        approved: z.boolean(),
+        reason: z.string().max(500).optional()
+      })
+    )
+    .max(20)
+    .optional(),
+  answers: z
+    .array(
+      z.object({ toolCallId: z.string().min(1).max(200), output: z.unknown() })
+    )
+    .max(10)
+    .optional()
+})
+const PlanAnswer = z.object({
+  choice: z.enum(["auto", "manual", "changes"]),
+  feedback: z.string().max(4000).optional()
+})
+
+// --- HTTP ----------------------------------------------------------------------
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  let size = 0
+  const chunks: Buffer[] = []
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length
+    if (size > MAX_BODY) throw new HttpError(413, "El pedido es muy grande.")
+    chunks.push(chunk as Buffer)
+  }
+  if (size === 0) return {}
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"))
+  } catch {
+    throw new HttpError(400, "El cuerpo no es JSON.")
+  }
+}
+
+function json(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff"
+  })
+  res.end(JSON.stringify(body))
+}
+
+/** CORS solo para los orígenes que la dueña permitió; responde el preflight. */
+function cors(req: IncomingMessage, res: ServerResponse, config: CliConfig) {
+  const origin = req.headers.origin
+  const allowed = config.serve?.corsOrigins ?? []
+  if (origin && allowed.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin)
+    res.setHeader("Vary", "Origin")
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type")
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+    )
+  }
+  if (req.method === "OPTIONS") {
+    res.writeHead(204)
+    res.end()
+    return true
+  }
+  return false
+}

@@ -25,3 +25,8 @@ versiones con [SemVer](https://semver.org/lang/es/).
 - **`mayo doctor`**: Node y SQLite, carpeta de datos, llavero, modelo (y si el
   servidor local lo tiene), cuenta, May-O Server, consola, git y Papelera.
 - Conversaciones por carpeta en el SQLite del motor; `-c` sigue la última.
+- **`mayo serve`**: API HTTP + SSE con token para varias personas, cada una
+  aislada (carpeta, conversaciones, memoria, claves cifradas con AES-256-GCM).
+  Las invitadas trabajan encerradas en su carpeta y sin terminal; la dueña,
+  con todo. Permisos y preguntas por la API, detener, encaminar y deshacer;
+  límites de pedidos. `mayo users add|list|remove|token`.

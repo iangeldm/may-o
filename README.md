@@ -47,6 +47,24 @@ agente.
 - **Tu cuenta de May-O** (`mayo login`, correo y contraseña): los modelos de
   la cuenta, con su límite de gasto.
 
+## Servidor (`mayo serve`)
+
+Tu May-O en un servidor, para varias personas: cada una con su carpeta, sus
+conversaciones, su memoria y sus claves (cifradas), sin ver lo de las demás.
+
+```bash
+mayo users add yo            # la primera persona es la dueña; imprime su token
+mayo users add ana           # una invitada (token aparte)
+mayo serve                   # http://127.0.0.1:4747 (en la red: detrás de HTTPS)
+```
+
+La dueña tiene terminal y todo el equipo. Una invitada solo toca su carpeta y,
+por ahora, no corre comandos (llegan con el sandbox de Docker). Cada una usa
+sus propias claves (`PUT /v1/keys/:proveedor`); los modelos locales del
+servidor, solo si la dueña pone `"serve": { "shareLocalModels": true }` en
+`config.json`. La API está en `src/server/api.ts`; las respuestas son el
+stream de mensajes del AI SDK (sirve `useChat`).
+
 ## Permisos
 
 - **manual** (por defecto): pregunta antes de cambiar archivos o correr

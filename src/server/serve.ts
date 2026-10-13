@@ -1,0 +1,57 @@
+import { createServer } from "node:http"
+import { readConfig } from "../config"
+import { createApi } from "./api"
+import { listUsers, serverDir } from "./users"
+import { masterKey } from "./vault"
+
+/*
+ * `mayo serve`: la API para conectarse desde afuera (escritorio, teléfono,
+ * Telegram). Por defecto solo escucha en este equipo (127.0.0.1); para
+ * abrirlo a la red, ponlo detrás de HTTPS (Caddy, nginx, Cloudflare Tunnel):
+ * el token viaja en cada pedido.
+ */
+
+export interface ServeOptions {
+  host?: string
+  port?: number
+}
+
+export function serve(version: string, options: ServeOptions = {}) {
+  const config = readConfig().serve ?? {}
+  const host = options.host ?? config.host ?? "127.0.0.1"
+  const port = options.port ?? config.port ?? 4747
+
+  if (listUsers().length === 0) {
+    throw new Error(
+      "No hay nadie en este servidor. Crea a la dueña: mayo users add <nombre> --admin"
+    )
+  }
+  masterKey() // Crea la llave maestra antes del primer pedido.
+
+  const server = createServer(createApi(version))
+  // Un turno largo puede tardar: sin tope por pedido; el keep-alive del SSE lo mantiene.
+  server.requestTimeout = 0
+  server.headersTimeout = 30_000
+
+  return new Promise<void>((resolve, reject) => {
+    server.once("error", reject)
+    server.listen(port, host, () => {
+      const local =
+        host === "127.0.0.1" || host === "localhost" || host === "::1"
+      process.stdout.write(
+        [
+          `mayo serve ${version} en http://${host}:${port}`,
+          `Datos: ${serverDir()}`,
+          `Personas: ${listUsers().length} (mayo users list)`,
+          local
+            ? "Solo este equipo. Para la red: --host 0.0.0.0 detrás de HTTPS."
+            : "Abierto a la red: úsalo solo detrás de HTTPS (el token viaja en cada pedido).",
+          ""
+        ].join("\n")
+      )
+      const stop = () => server.close(() => resolve())
+      process.once("SIGINT", stop)
+      process.once("SIGTERM", stop)
+    })
+  })
+}

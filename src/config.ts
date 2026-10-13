@@ -28,6 +28,15 @@ export interface CliConfig {
   apiUrl?: string
   /** Dirección de cada servidor local que no está en la de siempre. */
   local?: Record<string, { baseUrl: string }>
+  /** `mayo serve` (lo decide la dueña del equipo). */
+  serve?: {
+    host?: string
+    port?: number
+    /** ¿Las personas invitadas pueden usar los modelos locales de este equipo? */
+    shareLocalModels?: boolean
+    /** Orígenes web que pueden llamar a la API desde un navegador. */
+    corsOrigins?: string[]
+  }
 }
 
 export const DEFAULT_API_URL = "https://may-o-server.vercel.app"

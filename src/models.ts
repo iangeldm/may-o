@@ -30,16 +30,42 @@ export interface ResolvedModel {
   direct: boolean
 }
 
+/** De dónde salen las claves y qué caminos valen (el servidor los limita por persona). */
+export interface ModelSources {
+  /** La clave de un proveedor (en la terminal: variable de entorno o llavero). */
+  key: (provider: string) => Promise<string | null>
+  /** ¿Puede usar los servidores locales de este equipo? */
+  local: boolean
+  /** ¿Puede pasar por la cuenta de May-O de este equipo? */
+  account: boolean
+}
+
+export const TERMINAL_SOURCES: ModelSources = {
+  key: providerKey,
+  local: true,
+  account: true
+}
+
+export type ModelResolver = (
+  id: string
+) => Promise<ResolvedModel | { error: string }>
+
 export async function resolveModel(
   id: string,
-  config: CliConfig = readConfig()
+  config: CliConfig = readConfig(),
+  sources: ModelSources = TERMINAL_SOURCES
 ): Promise<ResolvedModel | { error: string }> {
   const { source, modelId } = parseModelId(id)
   if (!modelId) return { error: `«${id}» no es un modelo.` }
   const provider = findProvider(source)
-  const apiKey = await providerKey(source)
+  const apiKey = await sources.key(source)
 
   if (provider?.kind === "local") {
+    if (!sources.local) {
+      return {
+        error: "En este servidor no se pueden usar los modelos locales."
+      }
+    }
     const baseUrl = localBaseUrl(source, config)
     return {
       model: createOpenAICompatible({
@@ -63,7 +89,7 @@ export async function resolveModel(
       direct: true
     }
   }
-  if (await accessToken()) {
+  if (sources.account && (await accessToken())) {
     const check = await api<
       | { source: string; modelId: string; spendWarning: string | null }
       | { error: string }
@@ -77,6 +103,13 @@ export async function resolveModel(
       source: check.source,
       modelId: check.modelId,
       direct: false
+    }
+  }
+  if (!sources.account) {
+    return {
+      error: provider
+        ? `No hay clave de ${provider.name}: guárdala con PUT /v1/keys/${source}.`
+        : `No conozco el proveedor «${source}».`
     }
   }
   return {

@@ -1,6 +1,6 @@
 # may-o-cli
 
-`mayo`: the May-O agent in the terminal. One command for both faces: the TUI (Ink) and `mayo -p` without UI. Read `../docs/TODO.md` (Parte 2, fase D) for what comes next; `mayo serve` (D4) and `mayo gateway` (D5) will be subcommands here.
+`mayo`: the May-O agent in the terminal. One command for every face: the TUI (Ink), `mayo -p` without UI and `mayo serve` (HTTP + SSE API, many people per server). Read `../docs/TODO.md` (Parte 2, fase D) for what comes next; `mayo gateway` (D5) will be a subcommand here too.
 Answer the user in Spanish; code comments and UI text are in Spanish too.
 
 ## Layout
@@ -23,15 +23,29 @@ src/headless.ts     mayo -p: stdout text, tool lines on stderr, --json, stdin pi
 src/doctor.ts       checks (Node+SQLite, data dir, keyring, model, account, server, shell, git, trash)
 src/commands.ts     /commands; mentions.ts @files; tool-text.ts one-line tool text + diffs
 src/tui/            Ink components only (app, composer, message-view, prompts, setup)
+src/server/         mayo serve: users.ts (people + sha256 of their token, per-person folders),
+                    vault.ts (AES-256-GCM provider keys; master key MAYO_SERVER_KEY or
+                    <home>/server/master.key), space.ts (per person: SQLite, settings, models from
+                    their own keys only, limits), api.ts (routes, auth, rate limits, SSE = AI SDK UI
+                    message stream), serve.ts (listen)
 ```
+
+### `mayo serve` (public, self-hosted, many people)
+
+Anyone can run their own server; on each server many people work separately. `mayo users add <name> [--admin]` prints a token once (the first person is the owner). Each person: `<home>/server/users/<id>/{files,data,keys.json,settings.json}`.
+
+- **Owner (`admin`)**: no jail, shell on, may use the machine's env/keyring keys and local models, folders anywhere.
+- **Guest (`user`)**: `AgentHost.jail` = their `files/` (engine blocks every path outside it, symlinks too, except their spill), no `sh_*`/`sys_*`/`job_manage` until the Docker sandbox (D8), only their own keys (never the owner's env/keyring, never the owner's May-O account), local models only if `serve.shareLocalModels`.
+- A turn is `startTurn` → `pipeUIMessageStreamToResponse` (the desktop's format). Approvals/questions stay in the message parts; the client answers with `POST /v1/threads/:id/messages { approvals, answers }`. If the client disconnects the turn keeps going and is saved. One turn per thread, 3 per person, 120 requests/min per person, 20 failed tokens/min per IP, 1 MB bodies.
+- Binds 127.0.0.1:4747 by default; on a network only behind HTTPS (D6 guide).
 
 `<home>` = `MAYO_HOME` or `%APPDATA%\mayo` · `~/Library/Application Support/mayo` · `$XDG_DATA_HOME/mayo`.
 
 ## Rules
 
-1. The engine does the work; this repo only drives it. Anything a second face (D4 serve, D5 gateway) will need goes in `turn.ts`/`session.ts`, not in `tui/`.
+1. The engine does the work; this repo only drives it. Anything a second face (serve, D5 gateway) needs goes in `turn.ts`/`session.ts`/`host.ts`, not in `tui/` or `server/`.
 2. `src/tui/` only draws: no model SDKs (ESLint), no store writes except through `session.ts`/`turn.ts`.
-3. Secrets only in the keyring or env vars, never in `config.json` or logs.
+3. Secrets only in the keyring, env vars or the server vault (encrypted), never in `config.json`, responses or logs. A guest never reaches the owner's keys or account (`ModelSources`).
 4. Ink's `<Static>` only appends: never replace `items`, add to them.
 5. Tests use `scriptedModel` from `@may-o/agent/testing`, `MAYO_HOME` in a temp dir and `MAYO_NO_KEYRING=1` (vitest.config.mts).
 

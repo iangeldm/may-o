@@ -6,6 +6,14 @@ import { type PermissionMode, readConfig } from "./config"
 import { formatChecks, runDoctor } from "./doctor"
 import { readStdin, runHeadless } from "./headless"
 import { resolveModel } from "./models"
+import { serve } from "./server/serve"
+import {
+  addUser,
+  listUsers,
+  removeUser,
+  rotateToken,
+  userRoot
+} from "./server/users"
 import { openSession } from "./session"
 import { App } from "./tui/app"
 import { Setup } from "./tui/setup"
@@ -27,6 +35,8 @@ Uso:
   mayo setup                 elige el modelo (clave propia, local o tu cuenta)
   mayo login | logout        entra o sal de tu cuenta de May-O
   mayo doctor                revisa la instalación
+  mayo serve                 la API para conectarse desde afuera (HTTP + SSE)
+  mayo users add <nombre> [--admin] | list | remove <nombre> | token <nombre>
 
 Opciones:
   -p, --print               sin interfaz: la respuesta por stdout
@@ -36,6 +46,8 @@ Opciones:
       --mode <modo>         manual (pregunta), auto (solo lo peligroso) o plan
       --auto                igual que --mode auto
   -C, --cwd <carpeta>       trabaja en otra carpeta
+      --host, --port        con serve: dónde escucha (127.0.0.1:4747)
+      --admin               con users add: la dueña (sin jaula, con terminal)
       --json                con -p: una línea JSON al final
   -q, --quiet               con -p: sin lo que va haciendo (stderr)
   -v, --version
@@ -54,6 +66,9 @@ async function main(): Promise<number> {
       cwd: { type: "string", short: "C" },
       json: { type: "boolean" },
       quiet: { type: "boolean", short: "q" },
+      host: { type: "string" },
+      port: { type: "string" },
+      admin: { type: "boolean" },
       version: { type: "boolean", short: "v" },
       help: { type: "boolean", short: "h" }
     }
@@ -62,8 +77,16 @@ async function main(): Promise<number> {
   if (values.help) return print(HELP)
   if (values.version) return print(__MAYO_VERSION__)
 
-  const [command] = positionals
+  const [command, sub, name] = positionals
   switch (command) {
+    case "serve":
+      await serve(__MAYO_VERSION__, {
+        host: values.host,
+        port: values.port ? Number(values.port) : undefined
+      })
+      return 0
+    case "users":
+      return users(sub, name, values.admin ?? false)
     case "doctor": {
       const checks = await runDoctor()
       print(formatChecks(checks))
@@ -132,6 +155,58 @@ async function main(): Promise<number> {
   )
 }
 
+function users(
+  sub: string | undefined,
+  name: string | undefined,
+  admin: boolean
+) {
+  switch (sub) {
+    case "list": {
+      const all = listUsers()
+      if (all.length === 0)
+        return print("Nadie todavía: mayo users add <nombre> --admin")
+      return print(
+        all
+          .map(
+            (user) =>
+              `${user.name.padEnd(20)} ${user.role.padEnd(6)} ${user.createdAt.slice(0, 10)}`
+          )
+          .join("\n")
+      )
+    }
+    case "add": {
+      if (!name) return fail("mayo users add <nombre> [--admin]")
+      const first = listUsers().length === 0
+      const { user, token } = addUser(name, admin || first ? "admin" : "user")
+      return print(
+        [
+          `${user.name} (${user.role}${first && !admin ? ", la primera persona es la dueña" : ""})`,
+          `Token (guárdalo: no se vuelve a mostrar):`,
+          token
+        ].join("\n")
+      )
+    }
+    case "token": {
+      if (!name) return fail("mayo users token <nombre>")
+      const { token } = rotateToken(name)
+      return print(
+        `Token nuevo de ${name} (el anterior ya no sirve):\n${token}`
+      )
+    }
+    case "remove": {
+      if (!name) return fail("mayo users remove <nombre>")
+      const user = removeUser(name)
+      return print(
+        `Quité a ${user.name}. Sus archivos siguen en ${userRoot(user.id)}.`
+      )
+    }
+    default:
+      return fail(
+        "mayo users add <nombre> [--admin] | list | remove <nombre> | token <nombre>"
+      )
+  }
+}
+
 async function interactive(
   start: () => { waitUntilExit: () => Promise<unknown> }
 ) {
@@ -157,6 +232,8 @@ main()
     setTimeout(() => process.exit(code), 100).unref()
   })
   .catch((error: Error) => {
-    process.stderr.write(`${error.stack ?? error.message}\n`)
+    // MAYO_DEBUG=1 para ver de dónde vino.
+    const detail = process.env.MAYO_DEBUG ? error.stack : null
+    process.stderr.write(`${detail ?? error.message}\n`)
     process.exit(1)
   })
