@@ -38,6 +38,7 @@ Ships **TypeScript source** (`exports` → `src/*.ts`); each face compiles it. E
 ## Consumers
 
 - `../may-o-desktop` installs it with `file:../may-o-agent` and re-copies `src/` before `dev`, `build`, `e2e:build`, `check` and `test` (`scripts/sync-agent.mjs`). After adding a dependency here, run `pnpm install` there. Its CI clones this repo next to it (`MAYO_AGENT_REF`, default `main`): push here before the desktop.
+- `../may-o-cli` (`mayo`: TUI + `mayo -p`) consumes it the same way (`file:` + `scripts/sync-agent.mjs`, `nodeLinker: hoisted`) and bundles it into `dist/mayo.js`; its CI also clones this repo.
 - When every May-O service moves to one monorepo, this becomes `workspace:*`.
 
 ## Commands
