@@ -2,6 +2,7 @@ import Link from "next/link"
 import { BookOpenIcon, PlusIcon } from "lucide-react"
 import { SITE } from "@/config/site"
 import type { Skill } from "@/features/skills"
+import { plural } from "@/libs/format"
 import { type PluginFilter, matches } from "../../libs/filter-plugins"
 import type { PluginSummary } from "../../types"
 import { CardGrid, EmptyNote } from "../discover/card-section"
@@ -47,7 +48,12 @@ export function MySkills({
             title={skill.name}
             badge={skill.command && <CommandChip command={skill.command} />}
             description={skill.description || "Sin descripción"}
-            meta={plugin ? `de ${plugin.name}` : "Skill suelta"}
+            meta={[
+              plugin ? `de ${plugin.name}` : "Skill suelta",
+              skill.fileCount ? plural(skill.fileCount, "guía", "guías") : ""
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           />
         )
       })}

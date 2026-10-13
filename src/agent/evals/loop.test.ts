@@ -12,6 +12,7 @@ import type { AgentEvent } from "../events"
 import type { AgentHost } from "../host"
 import { runAgent } from "../session/loop"
 import { closeStores, openStore } from "../session/store"
+import { listLocalSkills, skillsIndexPrompt } from "../skills/local-skills"
 import { type ScriptStep, scriptedModel } from "./scripted-model"
 
 /*
@@ -86,6 +87,33 @@ async function run(
 }
 
 describe("bucle del agente", () => {
+  it("sigue una skill: índice → load_skill → read_skill_file", async () => {
+    const { host, model } = setup([
+      { tools: [{ name: "load_skill", input: { name: "ordenar-carpetas" } }] },
+      {
+        tools: [
+          {
+            name: "read_skill_file",
+            input: {
+              skill: "ordenar-carpetas",
+              path: "references/tipos-de-archivo.md"
+            }
+          }
+        ]
+      },
+      { text: "Plan listo." }
+    ])
+    host.extraPrompt.volatile = [
+      skillsIndexPrompt(listLocalSkills(host.dataDir, null))
+    ]
+    const { steps } = await run(host, "ordena mis descargas")
+    expect(JSON.stringify(model.calls[0].prompt)).toContain("ordenar-carpetas")
+    const loaded = steps[0].toolResults[0].output as { archivos: string[] }
+    expect(loaded.archivos).toContain("references/tipos-de-archivo.md")
+    const file = steps[1].toolResults[0].output as { content: string }
+    expect(file.content).toContain("Extensión → carpeta")
+  })
+
   it("lee, edita (tolerante) y verifica dentro de la carpeta sin preguntar", async () => {
     const { host, workspace, store } = setup([
       {

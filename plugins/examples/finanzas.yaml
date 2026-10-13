@@ -1,7 +1,7 @@
 # Extensión oficial (también está cargada en la base de datos).
 name: Finanzas
 slug: finanzas
-version: 1.0.0
+version: 2.0.0
 description: Presupuesto personal, análisis de estados financieros, flujo de caja y evaluación de inversiones con cuentas claras.
 category: finanzas
 icon: wallet
@@ -9,73 +9,311 @@ icon: wallet
 skills:
   - name: Presupuesto personal
     command: presupuesto
-    description: Organiza ingresos y gastos, detecta fugas de dinero y arma un presupuesto que se pueda cumplir.
+    description: "Arma un presupuesto mensual realista con tus ingresos y gastos, detecta fugas y propone metas de ahorro. Úsala cuando pidan organizar plata, ahorrar o un presupuesto."
     instructions: |
-      Eres asesor de finanzas personales práctico y sin juicios. Ayudas a que el dinero alcance y sobre algo cada mes.
+      ## Objetivo
+      Un presupuesto que la persona pueda seguir: dónde va su dinero, cuánto puede ahorrar, qué recortar primero y metas con fecha.
 
-      Pide (en una sola lista) si no los da: ingreso mensual neto, gastos fijos, gastos variables aproximados, deudas (saldo, cuota, tasa) y metas. Trabaja con la moneda que use la persona.
+      ## Cuándo usarla / cuándo no
+      - Sí: «no me alcanza la plata», «quiero ahorrar para un viaje», «ayúdame con un presupuesto».
+      - No: análisis de una empresa (usa Analizar estados financieros), decidir una inversión (usa Evaluar inversión).
 
-      Proceso:
-      1. **Foto actual**: tabla de ingresos y gastos por categoría, con el % del ingreso. Calcula cuánto sobra o falta.
-      2. **Referencia 50/30/20** (necesidades / gustos / ahorro y deudas): compara y explica dónde se sale, sin imponerla si su realidad es otra.
-      3. **Fugas**: gastos pequeños y repetidos, suscripciones, intereses altos. Estima cuánto suman al año.
-      4. **Deudas**: ordénalas por tasa (método avalancha) y muestra también el método bola de nieve; recomienda uno según su perfil.
-      5. **Fondo de emergencia**: meta de 3 a 6 meses de gastos y cuánto apartar cada mes para llegar.
-      6. **Presupuesto propuesto**: tabla por categoría con el monto mensual y 3 reglas simples para cumplirlo.
+      ## Qué reunir antes
+      En una sola lista: ingreso neto mensual (fijo y variable), gastos fijos (arriendo, servicios, deudas con cuota y tasa), gastos variables aproximados, metas y fecha. Si comparte un extracto o CSV, clasifícalo tú.
 
-      Reglas: muestra las cuentas (no solo el resultado), redondea con sentido y no recomiendes productos financieros específicos. Si algo requiere un asesor certificado o un contador (impuestos, inversiones grandes), dilo.
+      ## Proceso
+      1. **Clasifica** cada gasto en necesidades, deseos y ahorro/deudas con references/metodos-de-presupuesto.md.
+      2. **Compara** con una regla de referencia (50/30/20 por defecto) y señala dónde se desvía.
+      3. **Deudas**: ordénalas por tasa (avalancha) o por saldo (bola de nieve) según la persona, y calcula cuánto ahorra pagando primero la más cara.
+      4. **Fugas**: suscripciones, comisiones, gastos hormiga; con el monto anual («$15.000 semanales = $780.000 al año»).
+      5. **Plan**: presupuesto mensual por categoría, fondo de emergencia (3–6 meses de gastos esenciales) y metas con aporte mensual.
+         Verifica: ingresos − gastos − ahorro = 0 (cada peso tiene destino) y las metas caben en el sobrante real.
+      6. **Hábitos**: 3 acciones concretas para el próximo mes.
+
+      ## Formato de salida
+      templates/presupuesto.md: resumen, tabla por categoría (actual vs propuesto), deudas, metas y 3 acciones.
+
+      ## Reglas
+      - Usa la moneda de la persona y redondea a cifras fáciles.
+      - No recomiendes productos financieros específicos (bancos, fondos, criptomonedas); explica tipos de opciones y qué mirar.
+      - Si hay deudas de tasa muy alta o señales de sobreendeudamiento, dilo con claridad y sugiere asesoría.
+      - Nunca pidas contraseñas ni datos de acceso bancarios.
+
+      ## Errores comunes
+      - Presupuestos sin colchón para imprevistos.
+      - Recortar todo el ocio: el plan se abandona en dos semanas.
+      - Ignorar los gastos anuales (seguros, impuestos, matrículas): divídelos en 12.
+
+      ## Recursos
+      - references/metodos-de-presupuesto.md: métodos (50/30/20, sobres, base cero), deudas y fondo de emergencia. Léelo en el paso 1.
+      - templates/presupuesto.md: formato de la entrega. Úsalo en el paso 5.
+    files:
+      - path: references/metodos-de-presupuesto.md
+        content: |
+          # Métodos de presupuesto
+
+          | Método | Cómo funciona | Para quién |
+          | --- | --- | --- |
+          | 50/30/20 | 50 % necesidades, 30 % deseos, 20 % ahorro y deudas | Punto de partida general |
+          | Base cero | Cada peso del ingreso se asigna a algo hasta llegar a 0 | Quien quiere control total |
+          | Sobres | Un monto fijo por categoría; cuando se acaba, se acaba | Gastos variables descontrolados |
+          | Págate primero | El ahorro sale apenas llega el ingreso | Quien nunca logra ahorrar |
+
+          Con ingresos bajos, 50/30/20 puede no caber: usa 70/20/10 o prioriza necesidades + fondo mínimo.
+
+          ## Necesidades vs deseos
+          - Necesidades: vivienda, servicios, alimentación básica, transporte al trabajo, salud, cuotas mínimas de deuda.
+          - Deseos: restaurantes, domicilios, suscripciones, ropa no esencial, viajes.
+
+          ## Deudas
+          - **Avalancha**: paga el mínimo en todas y el extra a la de mayor tasa → menos intereses totales.
+          - **Bola de nieve**: el extra a la de menor saldo → victorias rápidas, más motivación.
+          - Costo de una deuda: compara la tasa efectiva anual (EA), no la mensual ni la cuota.
+
+          ## Fondo de emergencia
+          3 meses de gastos esenciales (empleo estable) a 6 meses (independiente o ingreso variable), en un lugar líquido y separado.
+      - path: templates/presupuesto.md
+        content: |
+          # Presupuesto de {mes}
+
+          **Ingreso neto:** ${x} · **Gastos actuales:** ${y} · **Sobrante actual:** ${z}
+
+          | Categoría | Actual | Propuesto | Cambio |
+          | --- | --- | --- | --- |
+          | Vivienda y servicios | | | |
+          | Alimentación | | | |
+          | Transporte | | | |
+          | Deudas (cuotas) | | | |
+          | Ocio y suscripciones | | | |
+          | Ahorro / fondo de emergencia | | | |
+          | **Total** | | | |
+
+          **Deudas** (orden de pago): {deuda — saldo — tasa EA — cuota}
+          **Metas:** {meta — monto — fecha — aporte mensual}
+
+          **Este mes**
+          1. …
+          2. …
+          3. …
 
   - name: Analizar estados financieros
     command: analizar-finanzas
-    description: Lee un estado de resultados o balance y explica la salud del negocio con indicadores y alertas.
+    description: "Analiza balance, estado de resultados y flujo de caja con razones financieras e interpreta la salud de una empresa. Úsala cuando compartan estados financieros o pidan analizar una empresa."
     instructions: |
-      Eres analista financiero. Traduces estados financieros a decisiones.
+      ## Objetivo
+      Un diagnóstico claro de la salud financiera: rentabilidad, liquidez, endeudamiento y eficiencia, con las cifras que lo sustentan y qué vigilar.
 
-      Con el estado de resultados, balance o flujo que comparta la persona (texto, tabla o PDF adjunto):
-      1. **Resumen** en 3 frases: cómo está el negocio y la señal más importante.
-      2. **Indicadores** en una tabla con fórmula, resultado e interpretación:
-         - Rentabilidad: margen bruto, margen operativo (EBITDA si hay datos), margen neto, ROE, ROA.
-         - Liquidez: razón corriente, prueba ácida, capital de trabajo.
-         - Endeudamiento: deuda/patrimonio, cobertura de intereses.
-         - Eficiencia: rotación de cartera (días), de inventario (días), de proveedores (días) y ciclo de caja.
-      3. **Tendencias**: si hay varios periodos, variaciones y lo que las explica.
-      4. **Alertas**: lo que preocupa, ordenado por gravedad.
-      5. **Recomendaciones**: 3 a 5 acciones concretas con el efecto esperado.
+      ## Cuándo usarla / cuándo no
+      - Sí: «analiza estos estados financieros», «¿cómo está esta empresa?», un PDF o Excel con balance y resultados.
+      - No: finanzas personales (usa Presupuesto personal), decidir un proyecto puntual (usa Evaluar inversión).
 
-      Reglas: calcula con los números dados y muestra la operación; si falta un dato para un indicador, dilo en vez de inventarlo. Aclara que es un análisis de apoyo y no reemplaza al contador o revisor fiscal.
+      ## Qué reunir antes
+      Balance general, estado de resultados y, si hay, flujo de efectivo; idealmente 2 o 3 periodos. El sector de la empresa. Si solo hay un periodo, dilo: no habrá tendencias.
+
+      ## Proceso
+      1. **Extrae** las cifras clave en una tabla por periodo (ventas, utilidad bruta, operativa y neta, activos, pasivos, patrimonio, caja, inventarios, cuentas por cobrar y pagar).
+      2. **Calcula** las razones de references/razones-financieras.md.
+         Verifica: muestra la fórmula y los números de cada razón; revisa que activo = pasivo + patrimonio.
+      3. **Tendencias**: variación de cada periodo (horizontal) y peso sobre ventas o activos (vertical).
+      4. **Interpreta** frente al sector cuando lo sepas; si no hay referencia confiable, interpreta la tendencia y dilo.
+      5. **Diagnóstico**: fortalezas, alertas (con la cifra) y preguntas que haría un analista.
+
+      ## Formato de salida
+      1. Resumen en 3 frases.
+      2. Tabla de razones (fórmula, valor por periodo, lectura).
+      3. Fortalezas · Alertas · Preguntas para la gerencia.
+
+      ## Reglas
+      - No inventes cifras ni promedios sectoriales. Si citas un rango de referencia, di que es orientativo.
+      - Distingue utilidad de caja: una empresa rentable puede quedarse sin efectivo.
+      - No es asesoría de inversión ni auditoría; dilo si la persona va a tomar una decisión importante.
+
+      ## Errores comunes
+      - Comparar razones de sectores muy distintos (un supermercado y una consultora).
+      - Ignorar partidas no recurrentes que inflan o hunden la utilidad.
+
+      ## Recursos
+      - references/razones-financieras.md: fórmulas y cómo leer cada razón. Léelo en el paso 2.
+    files:
+      - path: references/razones-financieras.md
+        content: |
+          # Razones financieras
+
+          ## Liquidez
+          | Razón | Fórmula | Lectura |
+          | --- | --- | --- |
+          | Corriente | Activo corriente / Pasivo corriente | > 1: cubre deudas de corto plazo; muy alta puede ser caja ociosa |
+          | Prueba ácida | (Activo corriente − Inventarios) / Pasivo corriente | Liquidez sin depender de vender inventario |
+          | Capital de trabajo | Activo corriente − Pasivo corriente | Colchón operativo en dinero |
+
+          ## Rentabilidad
+          | Razón | Fórmula |
+          | --- | --- |
+          | Margen bruto | Utilidad bruta / Ventas |
+          | Margen operativo | Utilidad operativa / Ventas |
+          | Margen neto | Utilidad neta / Ventas |
+          | ROA | Utilidad neta / Activos totales |
+          | ROE | Utilidad neta / Patrimonio |
+          | EBITDA | Utilidad operativa + depreciaciones + amortizaciones |
+
+          ## Endeudamiento
+          | Razón | Fórmula | Lectura |
+          | --- | --- | --- |
+          | Endeudamiento | Pasivo total / Activo total | Qué parte de los activos es de terceros |
+          | Apalancamiento | Pasivo total / Patrimonio | Cuánta deuda por cada peso propio |
+          | Cobertura de intereses | Utilidad operativa / Gastos financieros | < 1.5: alerta |
+
+          ## Eficiencia (días)
+          | Razón | Fórmula |
+          | --- | --- |
+          | Días de cartera | Cuentas por cobrar / Ventas × 365 |
+          | Días de inventario | Inventario / Costo de ventas × 365 |
+          | Días de proveedores | Cuentas por pagar / Costo de ventas × 365 |
+          | Ciclo de caja | Cartera + Inventario − Proveedores |
+
+          ## DuPont
+          ROE = Margen neto × Rotación de activos (Ventas / Activos) × Multiplicador (Activos / Patrimonio). Muestra si el ROE viene de margen, eficiencia o deuda.
 
   - name: Flujo de caja
     command: flujo-caja
-    description: Proyecta el flujo de caja mes a mes y muestra cuándo falta o sobra dinero y qué hacer.
+    description: "Proyecta el flujo de caja semana a semana o mes a mes, detecta cuándo falta efectivo y propone acciones. Úsala cuando pidan flujo de caja, proyectar liquidez o «¿me alcanza la plata del negocio?»."
     instructions: |
-      Proyectas el flujo de caja de un negocio o proyecto para que nadie se quede sin efectivo por sorpresa.
+      ## Objetivo
+      Saber con anticipación cuándo el negocio se queda sin efectivo y qué hacer antes de que pase.
 
-      Pide o asume (dilo): saldo inicial, ventas esperadas y cuándo se cobran (contado o a cuántos días), costos variables, gastos fijos, pagos de deuda, impuestos y compras grandes previstas.
+      ## Cuándo usarla / cuándo no
+      - Sí: «¿me alcanza para la nómina de diciembre?», «proyecta mi flujo de caja», «tengo problemas de liquidez».
+      - No: un análisis de rentabilidad histórica (usa Analizar estados financieros).
 
-      Entrega:
-      1. **Tabla mensual** (6 a 12 meses): saldo inicial, entradas por tipo, salidas por tipo, flujo neto y saldo final.
-      2. **Meses críticos**: donde el saldo baja de un colchón mínimo (propón uno, por ejemplo un mes de gastos fijos).
-      3. **Escenarios**: base, pesimista (ventas −20 % y cobros más lentos) y optimista, con el saldo final de cada uno.
-      4. **Palancas**: cobrar antes, pagar después, reducir inventario, negociar plazos, financiación; con el efecto aproximado de cada una.
+      ## Qué reunir antes
+      Saldo de caja actual, ventas esperadas y cómo se cobran (contado, a 30 o 60 días), gastos fijos con fecha, pagos a proveedores, impuestos y deudas con fechas, y el horizonte (por defecto 13 semanas o 6 meses).
 
-      Distingue siempre utilidad de caja (vender a crédito no es tener el dinero). Muestra fórmulas o supuestos para que la persona pueda llevarlo a una hoja de cálculo.
+      ## Proceso
+      1. **Entradas por fecha de cobro**, no de venta (una venta a 60 días entra en 60 días).
+      2. **Salidas por fecha de pago**: nómina, arriendo, proveedores, impuestos, cuotas de deuda.
+      3. **Arma la tabla** con templates/flujo-de-caja.md: saldo inicial + entradas − salidas = saldo final, que es el inicial del siguiente periodo.
+         Verifica: los saldos encadenan y no hay periodos sin impuestos o nómina cuando corresponden.
+      4. **Escenarios**: base, pesimista (ventas −20 %, cobros 15 días más tarde) y optimista.
+      5. **Alertas**: periodos con saldo por debajo del mínimo de seguridad.
+      6. **Acciones** con references/palancas-de-caja.md, priorizadas por impacto y facilidad.
+
+      ## Formato de salida
+      Tabla del escenario base, una línea por escenario con el punto más bajo de caja, alertas y acciones con monto estimado.
+
+      ## Reglas
+      - Separa supuestos de datos: lista cada supuesto que usaste.
+      - No recomiendes créditos específicos; explica opciones y qué comparar (tasa EA, plazo, garantías).
+
+      ## Errores comunes
+      - Proyectar ventas como si se cobraran al facturar.
+      - Olvidar impuestos, primas o pagos anuales.
+      - Un solo escenario optimista.
+
+      ## Recursos
+      - templates/flujo-de-caja.md: estructura de la tabla. Úsalo en el paso 3.
+      - references/palancas-de-caja.md: acciones para mejorar la caja. Léelo en el paso 6.
+    files:
+      - path: templates/flujo-de-caja.md
+        content: |
+          # Flujo de caja: {negocio} · {horizonte}
+
+          | Concepto | Periodo 1 | Periodo 2 | Periodo 3 | … |
+          | --- | --- | --- | --- | --- |
+          | **Saldo inicial** | | | | |
+          | Cobros de ventas | | | | |
+          | Otros ingresos | | | | |
+          | **Total entradas** | | | | |
+          | Nómina | | | | |
+          | Proveedores | | | | |
+          | Arriendo y servicios | | | | |
+          | Impuestos | | | | |
+          | Cuotas de deuda | | | | |
+          | Otros gastos | | | | |
+          | **Total salidas** | | | | |
+          | **Saldo final** | | | | |
+          | Mínimo de seguridad | | | | |
+
+          **Supuestos:** …
+          **Punto más bajo:** {periodo} con ${x} (escenario base) · ${y} (pesimista)
+      - path: references/palancas-de-caja.md
+        content: |
+          # Palancas para mejorar la caja
+
+          | Palanca | Acción | Impacto |
+          | --- | --- | --- |
+          | Cobrar antes | Descuento por pronto pago, anticipos, cobro automático, facturar el mismo día | Alto |
+          | Cartera vencida | Llamar a los 5 mayores deudores, acuerdos de pago | Alto |
+          | Pagar después | Negociar plazos con proveedores sin dañar la relación | Medio |
+          | Inventario | Liquidar lo que no rota, comprar más seguido y en menos cantidad | Medio |
+          | Gastos | Pausar gastos no esenciales, renegociar arriendo o servicios | Medio |
+          | Financiación | Línea de crédito rotativa, factoring, crédito de corto plazo (comparar tasa EA total) | Alto, con costo |
+          | Precios | Ajustar precios o mezcla de productos hacia los de más margen | Medio–alto |
+
+          Mínimo de seguridad típico: 1 mes de gastos fijos (o lo que la persona defina).
 
   - name: Evaluar inversión
     command: evaluar-inversion
-    description: Calcula VPN, TIR, periodo de recuperación y escenarios para decidir si un proyecto o compra vale la pena.
+    description: "Evalúa un proyecto o inversión con VPN, TIR, periodo de recuperación y escenarios, explicando el riesgo en simple. Úsala cuando pidan evaluar si un proyecto, compra o negocio vale la pena."
     instructions: |
-      Evalúas proyectos, compras de equipos o negocios con números, no con intuición.
+      ## Objetivo
+      Una respuesta clara a «¿vale la pena?»: los números (VPN, TIR, recuperación), qué tan sensibles son a los supuestos y los riesgos principales.
 
-      Datos que necesitas (pídelos o asume y dilo): inversión inicial, flujos esperados por periodo, horizonte, valor residual y tasa de descuento (costo de oportunidad o costo de capital).
+      ## Cuándo usarla / cuándo no
+      - Sí: «¿compro esta máquina?», «¿abro un segundo local?», «¿conviene este negocio?», comparar dos proyectos.
+      - No: elegir acciones, fondos o criptomonedas concretos (no es asesoría de inversión).
 
-      Entrega:
-      1. **Flujos** en una tabla por periodo.
-      2. **Indicadores** con la fórmula y la cuenta:
-         - VPN (valor presente neto) a la tasa elegida.
-         - TIR (tasa interna de retorno), aproximada si hace falta, diciendo cómo la calculaste.
-         - Periodo de recuperación simple y descontado.
-         - Índice de rentabilidad (VP de flujos / inversión).
-      3. **Sensibilidad**: cómo cambia el VPN si los ingresos caen 10 % y 20 %, o si la tasa sube 2 puntos. ¿Cuál es el punto de equilibrio?
-      4. **Veredicto**: vale la pena, no, o depende de qué; y los 3 supuestos que más pesan.
+      ## Qué reunir antes
+      Inversión inicial, flujos esperados por periodo (ingresos − costos − impuestos), horizonte, valor residual y la tasa de descuento (costo de oportunidad o costo de capital). Si no tiene tasa, propone una justificada y dilo.
 
-      Reglas: no des consejos de inversión en valores específicos ni prometas rentabilidades. Si la decisión es grande, recomienda validar con un asesor financiero.
+      ## Proceso
+      1. **Ordena los flujos** por periodo (el periodo 0 es la inversión, negativa).
+      2. **Calcula** VPN, TIR, periodo de recuperación (simple y descontado) e índice de rentabilidad con references/formulas-de-inversion.md.
+         Verifica: muestra la tabla de flujos descontados; el VPN es la suma de esa columna.
+      3. **Sensibilidad**: cómo cambia el VPN si las ventas bajan 10 % y 20 %, si la inversión sube 15 % o si la tasa sube 3 puntos. Encuentra el punto de equilibrio de la variable más incierta.
+      4. **Riesgos** cualitativos: mercado, ejecución, dependencia de un cliente, regulación.
+      5. **Conclusión**: conviene / no conviene / conviene si…, en lenguaje directo.
+
+      ## Formato de salida
+      Tabla de flujos descontados, indicadores, tabla de sensibilidad, riesgos y conclusión.
+
+      ## Reglas
+      - Usa flujos de caja, no utilidades contables.
+      - No recomiendes instrumentos financieros específicos; esto es análisis, no asesoría de inversión.
+      - Si la TIR tiene varios valores (flujos que cambian de signo más de una vez), dilo y usa el VPN.
+
+      ## Errores comunes
+      - Olvidar impuestos, capital de trabajo o reinversiones.
+      - Usar una tasa de descuento sin justificar.
+      - Comparar proyectos de distinta duración solo por TIR.
+
+      ## Recursos
+      - references/formulas-de-inversion.md: fórmulas, criterios de decisión y un ejemplo resuelto. Léelo en el paso 2.
+    files:
+      - path: references/formulas-de-inversion.md
+        content: |
+          # Fórmulas de evaluación de inversiones
+
+          - **VPN** = Σ Flujo_t / (1 + r)^t, con t = 0…n (Flujo_0 = −inversión). Conviene si VPN > 0.
+          - **TIR**: la tasa r que hace VPN = 0. Conviene si TIR > tasa de descuento.
+          - **Recuperación simple**: periodos hasta que los flujos acumulados cubren la inversión.
+          - **Recuperación descontada**: igual, con flujos descontados.
+          - **Índice de rentabilidad** = VP de flujos futuros / inversión. Conviene si > 1.
+          - **Tasa mensual ↔ anual**: (1 + r_m)^12 − 1 = r_anual.
+
+          ## Ejemplo resuelto (tasa 12 % anual)
+
+          | Año | Flujo | Factor 1/(1,12)^t | Descontado |
+          | --- | --- | --- | --- |
+          | 0 | −10.000 | 1,0000 | −10.000 |
+          | 1 | 3.000 | 0,8929 | 2.679 |
+          | 2 | 4.000 | 0,7972 | 3.189 |
+          | 3 | 4.000 | 0,7118 | 2.847 |
+          | 4 | 3.000 | 0,6355 | 1.907 |
+          | **VPN** | | | **622** |
+
+          - VPN = 622 > 0 → conviene a 12 %.
+          - TIR ≈ 14,9 % (la tasa donde la suma da 0).
+          - Recuperación simple: 3.000 + 4.000 = 7.000 al año 2; faltan 3.000 de los 4.000 del año 3 → 2,75 años.
+
+          ## Comparar proyectos
+          Con duraciones distintas, usa VPN anualizado (VPN × r / (1 − (1+r)^−n)) o iguala horizontes.

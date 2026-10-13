@@ -29,7 +29,9 @@ export {
 export {
   archiveSkill,
   curateSkills,
+  curateSkillsDaily,
   listLocalSkills,
+  mergeSkills,
   saveSkill,
   skillsIndexPrompt,
   type Skill

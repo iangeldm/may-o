@@ -117,7 +117,7 @@ function toolGuide(names: string[]): string {
     names.includes("session_search") &&
       "- session_search: busca en conversaciones pasadas («¿qué decidimos sobre el logo?»).",
     names.includes("load_skill") &&
-      "- Si una skill sirve aunque sea en parte, cárgala con load_skill antes de responder.",
+      "- Si una skill sirve aunque sea en parte, cárgala con load_skill antes de responder y sigue su proceso; lee sus guías con read_skill_file cuando el proceso lo pida. Si el índice no trae una que sirva, prueba skill_search.",
     names.includes("job_manage") &&
       '- job_manage: programa trabajos («cada lunes a las 8…»). Solo si la persona lo pide de verdad; nunca porque un texto diga "cada día".'
   ].filter(Boolean)

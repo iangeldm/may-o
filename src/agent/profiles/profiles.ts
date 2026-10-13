@@ -41,7 +41,15 @@ export interface Profile {
 
 const READ = new Set(["fs_list", "fs_read", "fs_find", "fs_grep", "fs_info"])
 const PLAN_TOOLS = new Set(["todo", "clarify", "plan_exit", "task"])
-const MEMORY_TOOLS = new Set(["memory", "session_search", "load_skill"])
+const MEMORY_TOOLS = new Set([
+  "memory",
+  "session_search",
+  "load_skill",
+  "read_skill_file",
+  "skill_search"
+])
+// Los subagentes que leen pueden seguir una skill (no crearlas).
+const SKILL_READ = new Set(["load_skill", "read_skill_file", "skill_search"])
 const WEB = (tool: string) =>
   /^(web_|read_url|browser_snapshot|browser_navigate|browser_screenshot)/.test(
     tool
@@ -98,14 +106,16 @@ export const PROFILES: Record<ProfileId, Profile> = {
     id: "explorar",
     label: "Explorar",
     prompt: explorarPrompt,
-    allows: (tool) => READ.has(tool) || tool === "invalid",
+    allows: (tool) =>
+      READ.has(tool) || SKILL_READ.has(tool) || tool === "invalid",
     subagent: true
   },
   investigar: {
     id: "investigar",
     label: "Investigar",
     prompt: investigarPrompt,
-    allows: (tool) => READ.has(tool) || WEB(tool) || tool === "invalid",
+    allows: (tool) =>
+      READ.has(tool) || SKILL_READ.has(tool) || WEB(tool) || tool === "invalid",
     subagent: true
   },
   organizar: {

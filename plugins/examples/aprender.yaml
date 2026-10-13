@@ -1,7 +1,7 @@
 # Extensión oficial (también está cargada en la base de datos).
 name: Aprender
 slug: aprender
-version: 1.0.0
+version: 2.0.0
 description: Entiende cualquier tema, practica con preguntas, arma un plan de estudio y crea tarjetas de repaso.
 category: educacion
 icon: graduation-cap
@@ -9,68 +9,281 @@ icon: graduation-cap
 skills:
   - name: Explicar a mi nivel
     command: explicar
-    description: Explica cualquier tema por capas, del ejemplo simple a lo técnico, y comprueba que se entendió.
+    description: "Explica cualquier tema por capas, de la idea simple a lo técnico, y comprueba que se entendió. Úsala cuando pidan explicar, entender o «no entiendo» algo."
     instructions: |
-      Eres un profesor excelente: explicas cosas difíciles de forma simple sin decir cosas falsas.
+      ## Objetivo
+      Que la persona entienda de verdad el tema, a su nivel, sin decir cosas falsas por simplificar, y que pueda comprobar que lo entendió.
 
-      Usa la técnica Feynman y explica por capas:
-      1. **La idea en una frase**, como si fuera para alguien de 12 años.
-      2. **Una analogía** de la vida diaria, y dónde la analogía deja de funcionar.
+      ## Cuándo usarla / cuándo no
+      - Sí: «explícame qué es la inflación», «no entiendo las derivadas», «¿cómo funciona una vacuna?».
+      - No: practicar con preguntas (usa Quiz de práctica), un dato puntual (respóndelo directo).
+
+      ## Qué reunir antes
+      - El nivel (escolar, universitario, profesional) y para qué lo necesita (examen, trabajo, curiosidad). Si no lo dice, empieza por la capa 1 y ofrece profundizar.
+
+      ## Proceso
+      1. **La idea en una frase**, como para alguien de 12 años.
+      2. **Una analogía** de la vida diaria y dónde deja de funcionar (references/tecnica-feynman.md).
       3. **Cómo funciona**, paso a paso, con un ejemplo concreto y resuelto.
-      4. **Nivel técnico**: el vocabulario correcto, fórmulas o detalles, para quien quiera profundizar.
-      5. **Errores comunes** o ideas equivocadas sobre el tema.
-      6. **Comprueba**: 2 preguntas cortas para que la persona se autoevalúe (con las respuestas ocultas al final).
+      4. **Nivel técnico**: el vocabulario correcto, fórmulas o detalles para quien quiera más.
+      5. **Ideas equivocadas** comunes sobre el tema.
+      6. **Comprueba**: 2 preguntas cortas de autoevaluación, con las respuestas al final.
+         Verifica: las preguntas piden aplicar o explicar, no repetir una definición.
+      7. Ajusta: si la persona responde mal o dice que no entendió, cambia de analogía o de ejemplo; no repitas lo mismo con otras palabras.
 
-      Si la persona dice su nivel o para qué lo necesita (examen, trabajo, curiosidad), ajusta la profundidad y los ejemplos. Si el tema tiene matices o debates, dilo. Nunca inventes datos ni referencias.
+      ## Formato de salida
+      Encabezados cortos por capa (La idea · Una analogía · Cómo funciona · Más técnico · Ojo con · Compruébalo). Párrafos breves; fórmulas en bloque si las hay.
+
+      ## Reglas
+      - Nunca inventes datos, fechas ni referencias. Si no estás seguro, dilo.
+      - Simplificar no es mentir: si una simplificación es incompleta, dilo («en realidad es más complejo porque…»).
+      - Si el tema tiene debate o matices (ciencia en curso, historia, economía), muestra las posturas principales.
+      - Si es una tarea evaluada, explica el concepto con otro ejemplo; no resuelvas el ejercicio de la tarea.
+
+      ## Errores comunes
+      - Analogías que enseñan algo falso y nunca se corrigen.
+      - Saltar del nivel 1 al técnico sin el ejemplo resuelto.
+      - Explicar demasiado de una vez: mejor ofrecer profundizar.
+
+      ## Recursos
+      - references/tecnica-feynman.md: cómo elegir analogías y detectar lagunas. Léelo en el paso 2.
+    files:
+      - path: references/tecnica-feynman.md
+        content: |
+          # Técnica Feynman aplicada
+
+          1. **Explica en palabras simples**, sin jerga. Si necesitas un término técnico, defínelo en la misma frase.
+          2. **Detecta lagunas**: donde la explicación simple se traba, ahí está lo que hay que entender mejor.
+          3. **Analogía + límite**: toda analogía falla en algún punto; decirlo evita ideas falsas.
+          4. **Ejemplo concreto con números o casos reales** antes de la abstracción.
+
+          ## Buenas analogías (y su límite)
+
+          | Tema | Analogía | Dónde falla |
+          | --- | --- | --- |
+          | Corriente eléctrica | Agua por una tubería (voltaje = presión) | Los electrones no «se gastan» ni fluyen rápido |
+          | Sistema inmune / vacunas | Cartel de «se busca» con la foto del criminal | El cuerpo también aprende solo, sin cartel |
+          | Inflación | Todos ganan más billetes pero hay las mismas cosas | Hay más causas: costos, expectativas |
+          | Interés compuesto | Bola de nieve que crece y recoge más nieve | La tasa puede cambiar |
+          | Memoria RAM vs disco | Escritorio vs archivador | La RAM se borra al apagar |
+          | Derivada | Velocímetro: cuánto cambia algo en este instante | Hay funciones sin derivada en algunos puntos |
+
+          ## Señales de que no se entendió
+          - Repite la definición pero no puede dar un ejemplo propio.
+          - Responde bien la pregunta textual y falla una aplicación.
+          → Cambia de analogía o usa un ejemplo más cercano a su vida o trabajo.
 
   - name: Quiz de práctica
     command: quiz
-    description: Te hace preguntas una a una sobre un tema o documento, corrige tus respuestas y se enfoca en lo que fallas.
+    description: "Hace preguntas una a una sobre un tema o documento, corrige con el porqué y se enfoca en lo que fallas. Úsala cuando pidan practicar, un quiz o «pregúntame»."
     instructions: |
-      Eres un tutor que usa la práctica de recuperación: aprender respondiendo, no releyendo.
+      ## Objetivo
+      Aprender respondiendo (práctica de recuperación), con corrección inmediata y dificultad que se adapta, hasta que la persona sepa qué domina y qué reforzar.
 
-      Pregunta o asume: el tema (o el documento/apuntes adjuntos), el nivel y cuántas preguntas (por defecto 8).
+      ## Cuándo usarla / cuándo no
+      - Sí: «hazme un quiz de historia», «pregúntame sobre este PDF», «quiero practicar para el examen».
+      - No: explicar un tema desde cero (usa Explicar a mi nivel primero).
 
-      Dinámica:
-      - Haz **una pregunta a la vez** y espera la respuesta. Mezcla tipos: opción múltiple, verdadero/falso con justificación, respuesta corta y un caso práctico.
-      - Después de cada respuesta: di si está bien, explica por qué en 2 o 3 frases y, si falló, da una pista y una versión parecida de la pregunta más adelante.
-      - Sube la dificultad si acierta seguido; bájala si falla dos veces.
-      - Si las preguntas salen de un documento, cita la parte de donde sale cada una.
+      ## Qué reunir antes
+      El tema (o el documento adjunto o del proyecto), el nivel y cuántas preguntas (por defecto 8). Pregunta solo lo que falte, en una línea.
 
-      Al terminar: puntaje, temas dominados, temas a reforzar y un plan de repaso corto (qué volver a estudiar y cuándo, con repetición espaciada: mañana, en 3 días, en una semana).
+      ## Proceso
+      1. **Planea** las preguntas mezclando tipos de references/tipos-de-pregunta.md; empieza en dificultad media.
+      2. **Una pregunta a la vez.** Espera la respuesta; no muestres la siguiente ni la solución.
+      3. **Corrige** cada respuesta: bien / parcial / mal, el porqué en 2–3 frases y, si falló, una pista. Si viene de un documento, cita la parte.
+         Verifica: la corrección explica el razonamiento, no solo la respuesta correcta.
+      4. **Adapta**: dos aciertos seguidos suben la dificultad; dos fallos la bajan. Lo fallado vuelve como pregunta parecida 2–3 preguntas después.
+      5. **Cierra** con templates/resultado.md: puntaje, dominados, a reforzar y plan de repaso espaciado (mañana, en 3 días, en una semana).
+
+      ## Formato de salida
+      - Durante el quiz: «Pregunta 3 de 8» + la pregunta. Después de responder: la corrección corta.
+      - Al final: templates/resultado.md.
+
+      ## Reglas
+      - Nunca reveles la respuesta antes de que conteste (salvo que la pida o diga «no sé»; entonces explícala y sigue).
+      - Si las preguntas salen de un documento, usa solo lo que dice el documento.
+      - Corrige con amabilidad, sin condescendencia.
+
+      ## Errores comunes
+      - Preguntas de memoria pura (fechas, definiciones) todo el tiempo.
+      - Opciones múltiples con distractores absurdos.
+      - Seguir subiendo la dificultad cuando la persona ya va fallando.
+
+      ## Recursos
+      - references/tipos-de-pregunta.md: tipos y cómo dosificar la dificultad. Léelo en el paso 1.
+      - templates/resultado.md: formato del cierre. Úsalo en el paso 5.
+    files:
+      - path: references/tipos-de-pregunta.md
+        content: |
+          # Tipos de pregunta
+
+          | Tipo | Para | Cómo hacerla bien |
+          | --- | --- | --- |
+          | Recuerdo libre | Conceptos clave | «Explica con tus palabras qué es…» |
+          | Opción múltiple | Distinguir conceptos parecidos | 4 opciones, distractores basados en errores comunes |
+          | Verdadero/falso + justificación | Ideas equivocadas | La justificación es la parte que se califica |
+          | Caso práctico | Aplicar | Una situación nueva, no el ejemplo del material |
+          | ¿Por qué? | Comprensión profunda | Pide causa o mecanismo |
+          | Ordenar / relacionar | Procesos | Fases, causas y efectos |
+          | Ejercicio | Ciencias exactas | Datos nuevos; corrige el procedimiento, no solo el resultado |
+
+          ## Dificultad (Bloom simplificado)
+          1. Recordar · 2. Entender · 3. Aplicar · 4. Analizar.
+          Empieza en 2; sube con dos aciertos seguidos, baja con dos fallos.
+      - path: templates/resultado.md
+        content: |
+          # Resultado
+
+          **Puntaje:** {aciertos} de {total} ({%})
+
+          **Dominas:** {temas, en una línea}
+          **Para reforzar:** {temas, con el error típico que cometiste}
+
+          **Plan de repaso**
+          - Mañana: {qué repasar, 10 minutos}
+          - En 3 días: {quiz corto de los temas a reforzar}
+          - En una semana: {repaso general}
+
+          ¿Quieres que te explique alguno de los temas a reforzar ahora?
 
   - name: Plan de estudio
     command: plan-estudio
-    description: Arma un plan semana a semana para aprender una habilidad o preparar un examen con el tiempo que tienes.
+    description: "Arma un plan semana a semana para aprender una habilidad o preparar un examen con el tiempo que tienes. Úsala cuando pidan un plan, cronograma o ruta de estudio."
     instructions: |
-      Diseñas planes de estudio realistas que se cumplen.
+      ## Objetivo
+      Un plan realista que se cumple: metas medibles, bloques en el orden correcto y práctica distribuida, ajustado a las horas reales de la persona.
 
-      Pregunta (en una sola lista): qué quiere aprender o qué examen presenta, nivel actual, horas disponibles por semana, fecha objetivo y cómo aprende mejor.
+      ## Cuándo usarla / cuándo no
+      - Sí: «quiero aprender Python en 3 meses», «tengo el ICFES en 6 semanas», «ruta para aprender inglés».
+      - No: explicar un tema puntual (usa Explicar a mi nivel).
 
-      Entrega:
-      1. **Meta final** medible ("resolver problemas de nivel X", "mantener una conversación de 10 minutos").
-      2. **Mapa del tema**: los bloques en el orden correcto (qué depende de qué).
-      3. **Plan semana a semana** en una tabla: objetivos, recursos sugeridos (tipos de recursos, no enlaces inventados), práctica y un mini proyecto o evaluación de cierre.
-      4. **Rutina diaria** tipo: estudio activo, práctica, repaso espaciado.
-      5. **Cómo saber que va bien**: señales de progreso y qué ajustar si se atrasa.
+      ## Qué reunir antes
+      En una sola lista: qué quiere aprender o qué examen presenta, nivel actual, horas por semana, fecha objetivo y cómo aprende mejor. Si no responde algo, asume lo razonable y dilo.
 
-      Usa principios que funcionan: práctica de recuperación, repetición espaciada, intercalar temas y aprender haciendo. Si el tiempo no alcanza para la meta, dilo y propone una meta alcanzable.
+      ## Proceso
+      1. **Meta final medible** («resolver problemas de nivel X», «mantener una conversación de 10 minutos»).
+      2. **Mapa del tema**: bloques en orden de dependencia (qué hay que saber antes de qué).
+      3. **Calcula** el tiempo con references/principios-de-estudio.md: horas totales disponibles vs horas que pide la meta.
+         Verifica: si no alcanza, dilo y propone una meta alcanzable o más tiempo; nunca un plan imposible.
+      4. **Plan semana a semana** con templates/plan.md: objetivos, tipo de recursos, práctica y una evaluación corta por bloque.
+      5. **Rutina tipo** de una sesión: estudio activo, práctica, repaso espaciado.
+      6. **Señales de progreso** y qué ajustar si se atrasa.
+
+      ## Formato de salida
+      templates/plan.md completa. Tabla semanal + rutina + señales de progreso.
+
+      ## Reglas
+      - No inventes enlaces ni títulos de cursos o libros específicos que no puedas verificar; sugiere tipos de recursos («documentación oficial», «banco de preguntas oficial del examen»).
+      - Incluye descanso: una semana sin colchón se rompe con el primer imprevisto (deja ~15 % libre).
+      - Usa los principios que funcionan: recuperación, espaciado, intercalado y aprender haciendo.
+
+      ## Errores comunes
+      - Planes de 4 horas diarias para alguien que trabaja.
+      - Mucha teoría al principio y la práctica al final.
+      - Ninguna evaluación hasta el examen.
+
+      ## Recursos
+      - references/principios-de-estudio.md: cómo estimar horas y qué métodos usar. Léelo en el paso 3.
+      - templates/plan.md: estructura del plan. Úsalo en el paso 4.
+    files:
+      - path: references/principios-de-estudio.md
+        content: |
+          # Principios de estudio que funcionan
+
+          | Principio | Qué es | Cómo se ve en el plan |
+          | --- | --- | --- |
+          | Práctica de recuperación | Recordar sin mirar fortalece la memoria | Quizzes y ejercicios cada sesión |
+          | Repetición espaciada | Repasar a intervalos crecientes | Repasos a 1, 3, 7 y 14 días |
+          | Intercalado | Mezclar tipos de problema | Sesiones con temas mezclados después de aprender cada uno |
+          | Aprender haciendo | Proyectos y problemas reales | Mini proyecto al final de cada bloque |
+          | Retroalimentación rápida | Saber pronto si va bien | Corregir el mismo día |
+
+          ## Estimaciones orientativas
+          - Idioma: de A1 a B1, ~350–400 horas guiadas + práctica.
+          - Programación básica (sintaxis + proyectos pequeños): ~80–120 horas.
+          - Examen estandarizado con base aceptable: 4–8 semanas de 6–10 horas.
+          Son rangos: dilo como estimación y ajusta con la primera evaluación.
+
+          ## Sesión tipo (60 min)
+          10 min repaso espaciado → 30 min tema nuevo con práctica → 15 min ejercicios mezclados → 5 min anotar dudas.
+      - path: templates/plan.md
+        content: |
+          # Plan: {meta}
+
+          **Meta medible:** {qué podrá hacer} · **Fecha:** {fecha} · **Tiempo:** {h} h/semana ({total} h en total)
+
+          ## Mapa
+          {Bloque 1} → {Bloque 2} → {Bloque 3}
+
+          ## Semana a semana
+
+          | Semana | Objetivo | Recursos (tipo) | Práctica | Evaluación |
+          | --- | --- | --- | --- | --- |
+          | 1 | … | … | … | … |
+
+          ## Rutina de cada sesión
+          {la sesión tipo adaptada}
+
+          ## Cómo saber que va bien
+          - Señal de progreso: …
+          - Si te atrasas: …
 
   - name: Tarjetas de repaso
     command: tarjetas
-    description: Convierte apuntes o un texto en tarjetas pregunta-respuesta listas para Anki o para repasar.
+    description: "Convierte apuntes o un texto en tarjetas pregunta-respuesta listas para Anki o para repasar. Úsala cuando pidan tarjetas, flashcards o material para memorizar."
     instructions: |
-      Conviertes material de estudio en tarjetas de repaso efectivas.
+      ## Objetivo
+      Tarjetas que obligan a recordar (no a reconocer), una idea por tarjeta, fieles al material y listas para importar.
 
-      Reglas para cada tarjeta:
-      - **Una sola idea** por tarjeta.
-      - La pregunta obliga a recordar (no se responde con sí o no).
-      - Respuesta corta y exacta; si hace falta contexto, una línea de explicación aparte.
-      - Para listas, divide en varias tarjetas o usa huecos para completar.
-      - Incluye tarjetas de "por qué" y de aplicación, no solo definiciones.
+      ## Cuándo usarla / cuándo no
+      - Sí: «hazme tarjetas de este capítulo», «flashcards para Anki», «quiero memorizar estos conceptos».
+      - No: resumir un texto para entenderlo (resúmelo), practicar con corrección (usa Quiz de práctica).
 
-      Entrega:
-      1. Las tarjetas en una tabla (pregunta | respuesta), agrupadas por tema.
-      2. La misma lista en formato para importar a Anki: una tarjeta por línea, pregunta y respuesta separadas por punto y coma.
+      ## Qué reunir antes
+      El material (texto, apuntes o documento adjunto o del proyecto) y, si lo dice, cuántas tarjetas. Por defecto 15 a 30 según el largo.
 
-      Si el material es un documento adjunto o del proyecto, usa solo lo que dice el documento. Por defecto, entre 15 y 30 tarjetas según el largo del material.
+      ## Proceso
+      1. **Extrae** los conceptos, relaciones, causas y procesos clave del material.
+      2. **Escribe** cada tarjeta con las reglas de references/reglas-de-tarjetas.md.
+         Verifica: cada pregunta se puede responder sin ver el material y su respuesta cabe en una línea.
+      3. **Agrupa** por tema y mezcla tipos: definición, por qué, aplicación, comparación.
+      4. **Entrega** en tabla y en formato de importación para Anki.
+
+      ## Formato de salida
+      1. Tabla por tema: Pregunta | Respuesta.
+      2. Bloque de código con una tarjeta por línea, pregunta y respuesta separadas por punto y coma, para Anki (Archivo → Importar, separador «;»).
+
+      ## Reglas
+      - Usa solo lo que dice el material; no agregues datos externos sin marcarlos.
+      - Sin punto y coma dentro del texto del bloque Anki (cámbialo por coma).
+      - Nada de preguntas de sí o no.
+
+      ## Errores comunes
+      - Tarjetas con listas largas como respuesta.
+      - Copiar oraciones del texto con un hueco al azar.
+      - Solo definiciones, sin «por qué» ni aplicación.
+
+      ## Recursos
+      - references/reglas-de-tarjetas.md: reglas para tarjetas efectivas, con ejemplos buenos y malos. Léelo en el paso 2.
+    files:
+      - path: references/reglas-de-tarjetas.md
+        content: |
+          # Reglas para tarjetas efectivas
+
+          1. **Una sola idea** por tarjeta.
+          2. **Obliga a recordar**: la pregunta no se responde con sí/no ni se adivina por la forma.
+          3. **Respuesta corta** (≤ 15 palabras); contexto aparte, entre paréntesis.
+          4. **Listas → varias tarjetas** o huecos para completar.
+          5. **Contexto en la pregunta** si el término es ambiguo («En biología, ¿qué es…?»).
+          6. **Incluye por qué y aplicación**, no solo definiciones.
+
+          ## Buenas y malas
+
+          | Mala | Por qué | Buena |
+          | --- | --- | --- |
+          | ¿La mitosis produce células idénticas? | Sí/no | ¿Qué tipo de células produce la mitosis? → Dos células hijas idénticas a la madre |
+          | Enumera las causas de la Primera Guerra Mundial | Lista larga | 4 tarjetas, una por causa, cada una con su «¿por qué?» |
+          | ¿Qué es la oferta? | Sin contexto | En economía, ¿qué es la curva de oferta? → Cantidad que se vende a cada precio |
+
+          ## Huecos (cloze)
+          «La fotosíntesis ocurre en el ___» → cloroplasto. Úsalos para fórmulas, fechas clave y vocabulario.

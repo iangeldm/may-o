@@ -276,7 +276,18 @@ export const SITE = {
       /** Trabajos programados: tope de inactividad y de duración. */
       jobs: { idleMs: 600_000, tickMs: 60_000 },
       /** Skills creadas por el agente sin usar en estos días se archivan. */
-      curatorDays: 30
+      curatorDays: 30,
+      /** Skills locales (docs/skills.md). */
+      skills: {
+        /** Archivos de apoyo por skill (references/, templates/, examples/). */
+        maxFiles: 12,
+        /** Tope de cada archivo que lee read_skill_file. */
+        fileChars: 16_000,
+        /** Tope del índice de skills en el prompt. */
+        indexChars: 3000,
+        descriptionChars: 200,
+        bodyChars: 20_000
+      }
     }
   },
 
@@ -326,14 +337,17 @@ export const SITE = {
     skills: {
       nameLength: 40,
       descriptionLength: 200,
-      instructionsLength: 8000
+      instructionsLength: 8000,
+      /** Archivos de apoyo por skill (references/, templates/, examples/). */
+      maxFiles: 8,
+      fileLength: 12_000
     },
     connections: {
       nameLength: 40
     },
     plugins: {
       /** Largo máximo del manifiesto (YAML o JSON). */
-      manifestChars: 40_000,
+      manifestChars: 200_000,
       nameLength: 40,
       /** El slug de la dirección (/extensions/<slug>). */
       slugLength: 40,

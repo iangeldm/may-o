@@ -1,8 +1,13 @@
 import type { ToolSet } from "ai"
 import "server-only"
-import { type Skill, listLocalSkills, skillsIndexPrompt } from "@/agent"
+import {
+  type Skill,
+  listLocalSkills,
+  mergeSkills,
+  skillsIndexPrompt
+} from "@/agent"
 import { DESKTOP_PROMPT, desktopTools } from "@/features/assistant/server"
-import { loadChatSkills } from "@/features/skills/server"
+import { buildSkillsPrompt, loadChatSkills } from "@/features/skills/server"
 import {
   loadAllowedTools,
   loadMcpTools,
@@ -82,15 +87,25 @@ export async function buildAgentFace({
     loadChatSkills(skillId),
     loadMcpTools(allowed)
   ])
-  const accountSkills: Skill[] = skills.available.map((skill) => ({
+  const fromAccount = skills.forced
+    ? [
+        ...skills.available.filter(
+          (skill) => skill.name !== skills.forced?.name
+        ),
+        skills.forced
+      ]
+    : skills.available
+  const accountSkills: Skill[] = fromAccount.map((skill) => ({
     name: skill.name,
     description: skill.description,
     body: skill.instructions,
-    source: "account"
+    source: "account",
+    files: (skill.files ?? []).map((file) => file.path),
+    contents: Object.fromEntries(
+      (skill.files ?? []).map((file) => [file.path, file.content])
+    )
   }))
-  const forced = skills.forced
-    ? `La persona pidió la skill "${skills.forced.name}"${skills.forced.command ? ` (/${skills.forced.command})` : ""}. Síguela en esta respuesta:\n<skill nombre="${skills.forced.name}">\n${skills.forced.instructions}\n</skill>`
-    : ""
+  const forced = skills.forced ? buildSkillsPrompt([], skills.forced, true) : ""
 
   const pcTools = clientTools
     ? desktopTools({ withoutOverlap: !(voice && desktop) })
@@ -118,10 +133,9 @@ export async function buildAgentFace({
       desktop && DESKTOP_PROMPT
     ].filter((item): item is string => Boolean(item)),
     volatile: [
-      skillsIndexPrompt([
-        ...accountSkills,
-        ...listLocalSkills(dataDir, workspace)
-      ]),
+      skillsIndexPrompt(
+        mergeSkills([...accountSkills, ...listLocalSkills(dataDir, workspace)])
+      ),
       personPrompt(profile),
       forced
     ].filter(Boolean),

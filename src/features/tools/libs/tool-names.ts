@@ -11,6 +11,8 @@ const SEPARATOR = "__"
 // Las herramientas propias de May-O y cómo se muestran en el chat.
 const BUILTIN_TOOLS = {
   load_skill: "Usó una skill",
+  read_skill_file: "Leyó una guía de una skill",
+  skill_search: "Buscó entre las skills",
   search_documents: "Buscó en los documentos del proyecto",
   remember: "Guardar en la memoria del proyecto",
   read_url: "Leyó una página",
