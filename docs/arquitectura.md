@@ -156,5 +156,5 @@ No hay monorepo (todavía). Lo puro de `src/libs/ai`, `src/libs/chat`, `src/libs
 - **Express 5** y no Hono o Fastify: es el más conocido y documentado; los conceptos se pasan igual a los otros si algún día hace falta.
 - **Mismos contratos que la web**: los clientes no cambian código, solo la URL. Por eso los errores son texto plano en español, como en la web.
 - **Solo el token de la persona**: nunca una clave de servicio. Si una consulta necesitara saltarse RLS, eso es una señal de que falta una política o una función en Supabase.
-- **Límites en memoria**: suficientes para una instancia. Con varias, se pasan a Redis/Upstash cambiando el `store` de `express-rate-limit`.
+- **Límites por minuto**: en memoria por defecto (suficiente para una instancia). Con `UPSTASH_REDIS_REST_*`, `UpstashStore` los comparte entre instancias y, si Upstash no responde, cae a memoria.
 - **Lo que sigue**: sumar el motor del agente de May-O (sesiones REST y eventos por SSE) con estas mismas capas, cuando el motor salga del escritorio como paquete propio.

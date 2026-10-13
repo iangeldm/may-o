@@ -111,6 +111,7 @@ Todas en [`.env.example`](./.env.example).
 | `GOOGLE_MCP_CLIENT_ID`, `GOOGLE_MCP_CLIENT_SECRET`, `SLACK_MCP_CLIENT_ID`, `SLACK_MCP_CLIENT_SECRET` | Opcionales: los conectores de Google y Slack. Sin ellas no aparecen                                                                                                                                                                         |
 | `ENABLE_LOCAL_MODELS`                                                                                | Proveedores locales (Ollama, LM Studio…). Solo si el servidor corre en tu equipo                                                                                                                                                            |
 | `TRUST_PROXY`                                                                                        | Saltos de proxy a confiar para leer la IP real (`1` en Vercel)                                                                                                                                                                              |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                                                 | Opcionales: los límites por minuto se comparten entre instancias (Upstash Redis). Sin ellas, cada instancia cuenta en memoria                                                                                                               |
 | `LOG_LEVEL`                                                                                          | `trace` · `debug` · `info` · `warn` · `error` · `fatal` · `silent`                                                                                                                                                                          |
 
 Para publicarlo en Vercel, sigue [`docs/despliegue.md`](./docs/despliegue.md).
@@ -179,7 +180,6 @@ Entradas, respuestas y errores de cada una en [`docs/api.md`](./docs/api.md).
 
 ## Lo que viene
 
-- Límites de peticiones compartidos entre instancias (Redis/Upstash).
 - El agente de May-O en el servidor: sesiones y eventos en vivo (SSE).
 
 ## Licencias

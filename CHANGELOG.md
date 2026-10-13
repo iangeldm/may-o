@@ -5,7 +5,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ## [Unreleased]
 
+### Security
+
+- **Claves de IA cifradas con Supabase Vault.** Migración `20261013120000_provider_keys_vault.sql`: las claves existentes pasan al Vault, `provider_keys` guarda solo el id del secreto y los últimos 4 caracteres, y ya no acepta claves en claro ni INSERT/UPDATE directos (todo pasa por la RPC `save_provider_key`). Borrar una clave o la cuenta borra su secreto. **Aplicar la migración y desplegar enseguida:** el server anterior no puede leer las claves migradas.
+
 ### Added
+
+- **Límites por minuto compartidos con Upstash Redis** (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, opcionales): con varias instancias de Vercel el tope es global. Si Upstash no responde, cada instancia sigue contando en memoria.
 
 - **Skills con archivos de apoyo** (formato v2): cada skill del manifiesto puede traer `files` (hasta 8 guías, plantillas o ejemplos en `references/`, `templates/` o `examples/`, de hasta 12 000 caracteres). Migración `20261012222650_skill_files.sql` (columna `skills.files`). `load_skill` devuelve la lista de archivos y la nueva herramienta `read_skill_file` lee uno; la skill pedida con `/` también puede leer los suyos. `GET /api/skills` trae `fileCount` y `/api/skills/chat` los archivos.
 - Las 13 extensiones oficiales pasan a la versión 2 (3 en Escritura y Tutor de idiomas): skills reescritas con objetivo, proceso verificable, formato de salida, reglas, errores comunes y archivos de apoyo. Migración `20261012230000_extensions_v2.sql`, generada con `may-o-desktop/scripts/extensions-sql.mjs`.

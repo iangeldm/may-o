@@ -538,7 +538,9 @@ export type Database = {
           api_key: string
           base_url: string | null
           created_at: string
+          key_hint: string
           provider: string
+          secret_id: string | null
           updated_at: string
           user_id: string
         }
@@ -546,7 +548,9 @@ export type Database = {
           api_key?: string
           base_url?: string | null
           created_at?: string
+          key_hint?: string
           provider: string
+          secret_id?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -554,7 +558,9 @@ export type Database = {
           api_key?: string
           base_url?: string | null
           created_at?: string
+          key_hint?: string
           provider?: string
+          secret_id?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -733,6 +739,22 @@ export type Database = {
     }
     Functions: {
       get_shared_chat: { Args: { p_share_id: string }; Returns: Json }
+      provider_key_secrets: {
+        Args: never
+        Returns: {
+          api_key: string
+          base_url: string | null
+          provider: string
+        }[]
+      }
+      save_provider_key: {
+        Args: {
+          p_api_key: string
+          p_base_url: string | null
+          p_provider: string
+        }
+        Returns: undefined
+      }
       is_admin: { Args: never; Returns: boolean }
       match_project_chunks: {
         Args: {

@@ -106,8 +106,8 @@ export class ChatModel {
 ## Seguridad
 
 - **Solo el token de la persona.** `requireUser` valida el Bearer con `supabase.auth.getUser` y deja `req.auth = { user, supabase }`. Nunca hay clave de servicio (`service_role`): RLS protege cada fila.
-- Las claves de `provider_keys` nunca salen en una respuesta (el perfil solo trae `keyHint`, los últimos 4).
-- Límites por minuto: `generalLimit` (por IP, antes de la sesión) y `aiLimit` (por persona) — en memoria; con varias instancias hay que pasarlos a Redis/Upstash.
+- Las claves de `provider_keys` nunca salen en una respuesta (el perfil solo trae `keyHint`, los últimos 4). Viven cifradas en Supabase Vault (`20261013120000_provider_keys_vault.sql`): se guardan con la RPC `save_provider_key`, se leen descifradas con `provider_key_secrets()` (solo las propias; el nombre del secreto `provider_key:<user>:<provider>` lo amarra a su dueño) y `ProviderKeyModel.hints` lee `key_hint` sin descifrar. La tabla no acepta INSERT/UPDATE directos ni `api_key` con texto.
+- Límites por minuto: `generalLimit` (por IP, antes de la sesión) y `aiLimit` (por persona). Con `UPSTASH_REDIS_REST_URL` + `_TOKEN` usan `UpstashStore` (`src/libs/upstash-store.ts`: REST, ventana fija con INCR + PEXPIRE NX, cae a memoria si Upstash no responde); sin ellas, en memoria de cada instancia.
 - Errores en texto plano y en español; nunca stack ni SQL (eso va al registro). El registro tapa `Authorization`, cookies y claves.
 - `HOST=127.0.0.1` por defecto. Proveedores locales (`ENABLE_LOCAL_MODELS`) solo en el equipo de la persona (riesgo de SSRF). Leer páginas pasa por `libs/net/network-guard.ts`.
 - Streams: `abortOnClose(res)` corta el modelo si el cliente se va.

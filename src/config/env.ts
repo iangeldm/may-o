@@ -40,6 +40,12 @@ const Env = z.object({
   GOOGLE_MCP_CLIENT_SECRET: z.string().optional(),
   SLACK_MCP_CLIENT_ID: z.string().optional(),
   SLACK_MCP_CLIENT_SECRET: z.string().optional(),
+  // Upstash Redis (REST): los límites de peticiones compartidos entre instancias.
+  UPSTASH_REDIS_REST_URL: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.url("UPSTASH_REDIS_REST_URL debe ser una URL.").optional()
+  ),
+  UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   LOG_LEVEL: z
     .enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"])

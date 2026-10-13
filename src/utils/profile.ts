@@ -11,7 +11,7 @@ import type { Profile } from "@/types/profile"
 export async function getProfile(auth: RequestAuth): Promise<Profile | null> {
   const [profile, keys] = await Promise.all([
     ProfileModel.find(auth),
-    ProviderKeyModel.list(auth)
+    ProviderKeyModel.hints(auth)
   ])
   if (!profile) return null
 
@@ -35,7 +35,7 @@ export async function getProfile(auth: RequestAuth): Promise<Profile | null> {
     isAdmin: profile.role === "admin",
     providers: keys.map((key) => ({
       id: key.provider,
-      keyHint: key.apiKey.slice(-4),
+      keyHint: key.keyHint,
       baseUrl: key.baseUrl
     }))
   }

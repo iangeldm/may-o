@@ -58,18 +58,19 @@ Si `vercel build` termina con `"status": "ok"`, en Vercel también.
 
 En **Settings → Environment Variables**, para _Production_ y _Preview_:
 
-| Variable                                           | Valor                                                                                          | Por qué                                                                                                                                       |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUPABASE_URL`                                     | `https://<proyecto>.supabase.co`                                                               | Obligatoria: sin ella la función no arranca                                                                                                   |
-| `SUPABASE_PUBLISHABLE_KEY`                         | `sb_publishable_…`                                                                             | Obligatoria. Es pública; RLS protege los datos                                                                                                |
-| `PUBLIC_URL`                                       | `https://may-o-server.vercel.app`                                                              | Adonde vuelven Google (`/api/auth/callback`) y los conectores (`/api/mcp/oauth/callback`). Si falta, se usa la URL de producción del proyecto |
-| `ALLOWED_ORIGINS`                                  | `https://may-o.vercel.app,http://127.0.0.1:47831,http://localhost:47831,http://localhost:3000` | La web y la ventana del escritorio llaman desde un navegador (CORS); también son las únicas vueltas permitidas de Google y de los conectores  |
-| `TRUST_PROXY`                                      | `1`                                                                                            | Vercel es un proxy: así los límites por minuto ven la IP real                                                                                 |
-| `ENABLE_LOCAL_MODELS`                              | `false`                                                                                        | En la nube `localhost` no es el equipo de la persona (riesgo de SSRF)                                                                         |
-| `LOG_LEVEL`                                        | `info`                                                                                         | Una línea JSON por petición en los logs de Vercel                                                                                             |
-| `ENABLE_EXPERIMENTAL_COREPACK`                     | `1`                                                                                            | Usa el pnpm de `packageManager` (11) en vez del que Vercel adivina                                                                            |
-| `GOOGLE_MCP_CLIENT_ID`, `GOOGLE_MCP_CLIENT_SECRET` | Del cliente OAuth de Google Cloud (paso 6)                                                     | Opcionales: los 5 conectores de Google. Marca el secreto como _Sensitive_                                                                     |
-| `SLACK_MCP_CLIENT_ID`, `SLACK_MCP_CLIENT_SECRET`   | De la app de Slack (paso 6)                                                                    | Opcionales: el conector de Slack                                                                                                              |
+| Variable                                             | Valor                                                                                          | Por qué                                                                                                                                       |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_URL`                                       | `https://<proyecto>.supabase.co`                                                               | Obligatoria: sin ella la función no arranca                                                                                                   |
+| `SUPABASE_PUBLISHABLE_KEY`                           | `sb_publishable_…`                                                                             | Obligatoria. Es pública; RLS protege los datos                                                                                                |
+| `PUBLIC_URL`                                         | `https://may-o-server.vercel.app`                                                              | Adonde vuelven Google (`/api/auth/callback`) y los conectores (`/api/mcp/oauth/callback`). Si falta, se usa la URL de producción del proyecto |
+| `ALLOWED_ORIGINS`                                    | `https://may-o.vercel.app,http://127.0.0.1:47831,http://localhost:47831,http://localhost:3000` | La web y la ventana del escritorio llaman desde un navegador (CORS); también son las únicas vueltas permitidas de Google y de los conectores  |
+| `TRUST_PROXY`                                        | `1`                                                                                            | Vercel es un proxy: así los límites por minuto ven la IP real                                                                                 |
+| `ENABLE_LOCAL_MODELS`                                | `false`                                                                                        | En la nube `localhost` no es el equipo de la persona (riesgo de SSRF)                                                                         |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Los de tu base en [upstash.com](https://upstash.com) (REST API)                                | Opcionales: límites por minuto compartidos entre instancias                                                                                   |
+| `LOG_LEVEL`                                          | `info`                                                                                         | Una línea JSON por petición en los logs de Vercel                                                                                             |
+| `ENABLE_EXPERIMENTAL_COREPACK`                       | `1`                                                                                            | Usa el pnpm de `packageManager` (11) en vez del que Vercel adivina                                                                            |
+| `GOOGLE_MCP_CLIENT_ID`, `GOOGLE_MCP_CLIENT_SECRET`   | Del cliente OAuth de Google Cloud (paso 6)                                                     | Opcionales: los 5 conectores de Google. Marca el secreto como _Sensitive_                                                                     |
+| `SLACK_MCP_CLIENT_ID`, `SLACK_MCP_CLIENT_SECRET`     | De la app de Slack (paso 6)                                                                    | Opcionales: el conector de Slack                                                                                                              |
 
 `ALLOWED_ORIGINS` se compara exacto con el `Origin` del navegador: sin `/` al
 final y con el esquema correcto. La app del teléfono no manda `Origin` y vuelve
@@ -78,7 +79,7 @@ por `mayo://` (o `exp://` en Expo Go), que se aceptan siempre.
 No hacen falta `HOST`, `PORT` ni `NODE_ENV`: Vercel pone `VERCEL=1` y
 `NODE_ENV=production`, y la función no escucha un puerto. **Nunca** pongas una
 clave `service_role` ni claves de proveedores de IA: viven en Supabase
-(`provider_keys`) y se leen con la sesión de cada persona. Los secretos de los
+(`provider_keys`, cifradas con Supabase Vault) y se leen con la sesión de cada persona. Los secretos de los
 conectores (`GOOGLE_MCP_*`, `SLACK_MCP_*`) van **solo aquí**: ningún cliente
 los lleva.
 
@@ -201,7 +202,7 @@ de unir.
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Cuerpo máximo 4.5 MB** por petición     | Gana sobre `jsonLimit` (25 MB) y `fileSizeMb` (10 MB): un chat con adjuntos grandes o un documento de proyecto de más de 4.5 MB recibe `413` de Vercel |
 | **Duración máxima** 300 s (`vercel.json`) | Hobby llega hasta 300 s; Pro hasta 800 s. Un chat con muchas herramientas que pase de ahí se corta                                                     |
-| **Límites por minuto en memoria**         | Cada instancia cuenta aparte: con tráfico alto el tope real es mayor. Para un tope global, Redis/Upstash (ver "Lo que viene" en el README)             |
+| **Límites por minuto en memoria**         | Sin Upstash, cada instancia cuenta aparte: con tráfico alto el tope real es mayor. Con `UPSTASH_REDIS_REST_*` el tope es global                        |
 | **Sin `localhost`**                       | Ollama / LM Studio no funcionan desde la nube: para eso, el servidor corre en tu equipo (`pnpm start`)                                                 |
 
 ## Volver a correrlo fuera de Vercel
