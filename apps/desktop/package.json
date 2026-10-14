@@ -4,7 +4,6 @@
   "private": true,
   "description": "May-O para Windows, macOS y Linux: la web de May-O (Next.js) dentro de Electron",
   "license": "MIT",
-  "packageManager": "pnpm@11.17.0",
   "homepage": "https://github.com/iangelmanuel/may-o-desktop",
   "author": {
     "name": "Angel DM",
@@ -13,7 +12,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/iangelmanuel/may-o-desktop.git"
+    "url": "https://github.com/iangelmanuel/may-o.git",
+    "directory": "apps/desktop"
   },
   "main": "dist-electron/main.js",
   "engines": {
@@ -22,15 +22,15 @@
   },
   "scripts": {
     "dev": "concurrently -k -n next,electron -c gray,blue \"pnpm:dev:next\" \"pnpm:dev:electron\"",
-    "dev:next": "node scripts/sync-agent.mjs && node scripts/prepare-voice.mjs && next dev -H 127.0.0.1 -p 47831",
+    "dev:next": "node scripts/prepare-voice.mjs && next dev -H 127.0.0.1 -p 47831",
     "dev:electron": "node scripts/build-electron.mjs && wait-on -t 120000 http-get://127.0.0.1:47831 && electron .",
-    "build": "node scripts/sync-agent.mjs && node scripts/prepare-voice.mjs && next build && node scripts/prepare-standalone.mjs && node scripts/build-electron.mjs --production",
+    "build": "node scripts/prepare-voice.mjs && next build && node scripts/prepare-standalone.mjs && node scripts/build-electron.mjs --production",
     "dist": "pnpm build && electron-builder --publish never",
     "release": "pnpm build && electron-builder --publish always",
-    "check": "node scripts/sync-agent.mjs && tsc --noEmit",
+    "check": "tsc --noEmit",
     "lint": "eslint",
-    "test": "node scripts/sync-agent.mjs && vitest run",
-    "e2e:build": "node scripts/sync-agent.mjs && node scripts/build-e2e.mjs",
+    "test": "vitest run",
+    "e2e:build": "node scripts/build-e2e.mjs",
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "prettier": "prettier --write .",
     "prettier:check": "prettier . --check"
@@ -43,7 +43,7 @@
     "@ai-sdk/openai-compatible": "^3.0.67",
     "@ai-sdk/provider": "4.0.22",
     "@ai-sdk/react": "^4.0.111",
-    "@may-o/agent": "file:../may-o-agent",
+    "@may-o/agent": "workspace:*",
     "@mlc-ai/web-llm": "^0.2.85",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@radix-ui/react-use-controllable-state": "^1.2.6",
@@ -76,6 +76,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@may-o/config": "workspace:*",
     "@next/env": "16.3.8",
     "@playwright/test": "^1.64.0",
     "@tailwindcss/postcss": "^4",
@@ -85,7 +86,7 @@
     "@types/react-dom": "^19",
     "@types/three": "^0.186.0",
     "concurrently": "^10.0.5",
-    "electron": "^44.5.1",
+    "electron": "44.5.1",
     "electron-builder": "^26.15.3",
     "esbuild": "^0.28.2",
     "eslint": "^9",

@@ -1,8 +1,8 @@
 # May-O App (Expo)
 
-La app de May-O para iOS y Android. Es hermana de `../may-o`
+La app de May-O para iOS y Android. Es hermana de `../web`
 (la web en Next.js): misma funcionalidad, misma UI y el mismo backend,
-May-O Server (`../may-o-server`, producción `https://may-o-server.vercel.app`).
+May-O Server (`../server`, producción `https://may-o-server.vercel.app`).
 Todo lo que se ve en pantalla está en español.
 
 ## Sistema May-O
@@ -11,9 +11,9 @@ Cuatro repos, un solo backend:
 
 | Repo               | Qué es                                                                                                                                                                |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `../may-o-server`  | Express (`https://may-o-server.vercel.app`). **El único backend**: cuenta, sesión, datos, modelos, voz, conectores (guarda sus secretos). Solo él habla con Supabase. |
-| `../may-o`         | La web en Next.js (`https://may-o.vercel.app`). Cliente.                                                                                                              |
-| `../may-o-desktop` | Electron con una copia de la web. Cliente.                                                                                                                            |
+| `../server`        | Express (`https://may-o-server.vercel.app`). **El único backend**: cuenta, sesión, datos, modelos, voz, conectores (guarda sus secretos). Solo él habla con Supabase. |
+| `../web`           | La web en Next.js (`https://may-o.vercel.app`). Cliente.                                                                                                              |
+| `../desktop`       | Electron con una copia de la web. Cliente.                                                                                                                            |
 | `may-o-app` (este) | Expo / React Native para iOS y Android. Cliente.                                                                                                                      |
 
 Los clientes no guardan secretos: llaman a las rutas `/api` del servidor con
@@ -23,8 +23,8 @@ la app por `mayo://` (o `exp://` en Expo Go).
 
 ## Reglas del proyecto
 
-- **La web manda.** El diseño sale de `../may-o/DESIGN.md` y
-  `../may-o/src/styles/globals.css`; sus tokens están transcritos en
+- **La web manda.** El diseño sale de `../web/DESIGN.md` y
+  `../web/src/styles/globals.css`; sus tokens están transcritos en
   `src/theme/`. Si cambia algo allá, se cambia aquí.
 - **Código compartido = copia sincronizada.** `scripts/sync-shared.mjs` copia
   la lógica pura de la web (`config/site.ts`, `types/`, `libs/ai/`,
@@ -36,7 +36,7 @@ la app por `mayo://` (o `exp://` en Expo Go).
   rutas del servidor, mismos mensajes, el mismo `ActionResult` y el mismo
   patrón (lecturas `.catch(() => [] | null)`, escrituras `.catch(apiError)`).
   Nada de `fetch` suelto en pantallas ni hooks: llaman a esas funciones.
-- **May-O Server (`../may-o-server`, Express) es el backend:** cada función de
+- **May-O Server (`../server`, Express) es el backend:** cada función de
   `features/*/api/*.ts` llama a sus rutas con `api` (`src/libs/api/index.ts`:
   `api.get/post/put/patch/delete`, hecho con `createApi` de
   `src/libs/api/create-api.ts`, copia sincronizada de la web, la misma carpeta
@@ -48,7 +48,7 @@ la app por `mayo://` (o `exp://` en Expo Go).
   (`src/libs/session.ts`, `getAccessToken` la renueva) y `SessionProvider`
   (`src/libs/session-provider.tsx`) avisa al marco. La app no usa Supabase. **Nunca se lee
   `provider_keys.api_key`**: las claves solo se escriben, en el servidor.
-- **El escritorio no usa este código:** `../may-o-desktop` es Electron con una
+- **El escritorio no usa este código:** `../desktop` es Electron con una
   copia de la web. Aquí se prefiere JS puro, `react-native-svg` y `Animated`
   de React Native (nada de Reanimated ni Skia) para que la web de Expo siga
   funcionando.
@@ -93,6 +93,8 @@ an Expo, EAS or React Native API, read the `expo` major version in
 https://docs.expo.dev/llms.txt).
 
 ## Comandos
+
+`pnpm install` va en la raíz del monorepo (ver el `AGENTS.md` de la raíz); los scripts de abajo corren dentro de `apps/mobile` (o `pnpm dev:mobile` desde la raíz).
 
 ```bash
 pnpm start             # servidor de desarrollo (May-O Server al alcance del teléfono: EXPO_PUBLIC_API_URL)

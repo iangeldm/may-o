@@ -7,13 +7,15 @@
 #   docker compose --profile https up -d     # + Caddy con HTTPS en tu dominio
 #   docker compose --profile telegram up -d  # + el bot de Telegram
 
+# Nombre fijo: los volúmenes siguen siendo may-o-cli_* aunque la carpeta sea apps/cli.
+name: may-o-cli
+
 x-mayo: &mayo
   image: mayo:latest
   build:
-    context: .
-    additional_contexts:
-      # El motor: la carpeta de al lado o el repo (MAYO_AGENT en .env).
-      agent: ${MAYO_AGENT:-../may-o-agent}
+    # La raíz del monorepo: el motor vive en packages/agent.
+    context: ../..
+    dockerfile: apps/cli/Dockerfile
   restart: unless-stopped
   init: false # tini ya va en la imagen
   volumes:

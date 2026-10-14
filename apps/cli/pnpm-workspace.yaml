@@ -1,5 +1,0 @@
-# El motor se recopia en node_modules/@may-o/agent (sync-agent): sus
-# dependencias tienen que estar a la vista, como en el escritorio.
-nodeLinker: hoisted
-allowBuilds:
-  esbuild: true

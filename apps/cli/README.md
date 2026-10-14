@@ -6,13 +6,14 @@ Es el mismo motor que Work en May-O Desktop (`@may-o/agent`).
 
 ## Instalar (desde el código)
 
-Necesitas Node 22.13 o más y pnpm. `may-o-agent` tiene que estar al lado:
+Necesitas Node 22.13 o más y pnpm. El CLI vive en el monorepo de May-O (el
+motor está en `packages/agent`):
 
 ```bash
-git clone https://github.com/iangelmanuel/may-o-agent
-git clone https://github.com/iangelmanuel/may-o-cli
-cd may-o-cli
+git clone https://github.com/iangelmanuel/may-o
+cd may-o
 pnpm install
+cd apps/cli
 pnpm build
 pnpm link --global   # deja `mayo` en tu PATH
 mayo setup
@@ -69,7 +70,7 @@ stream de mensajes del AI SDK (sirve `useChat`).
 
 ```bash
 cp .env.example .env           # MAYO_SERVER_KEY, MAYO_DOMAIN
-docker compose build           # usa ../may-o-agent (o MAYO_AGENT en .env)
+docker compose build           # compila desde la raíz del monorepo
 docker compose run --rm mayo users add yo --admin
 docker compose --profile https up -d   # + Caddy con HTTPS
 ```

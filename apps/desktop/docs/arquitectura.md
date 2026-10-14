@@ -92,7 +92,7 @@ La batalla (`battle-ai`) prueba a los modelos **sin ayuda**: nada de skills, her
 3. **Su pantalla**, `src/features/projects/sections/projects.tsx`.
 4. **Una acción**, por ejemplo `src/features/projects/actions/create-project.ts`.
 5. **El marco:** `src/features/shell/sections/app-shell.tsx` (qué le da `frame` a cada pantalla).
-6. **El chat:** `/api/chat` vive en May-O Server (`../may-o-server`); aquí, `app/api/work/route.ts` (Work, local) usa `src/features/chat/libs/assistant-context.ts`, que junta instrucciones y herramientas de skills, tools y voz; `src/features/chat/hooks/use-conversation.ts` tiene todo lo que hace la conversación en el navegador.
+6. **El chat:** `/api/chat` vive en May-O Server (`../server`); aquí, `app/api/work/route.ts` (Work, local) usa `src/features/chat/libs/assistant-context.ts`, que junta instrucciones y herramientas de skills, tools y voz; `src/features/chat/hooks/use-conversation.ts` tiene todo lo que hace la conversación en el navegador.
 
 ## Props: cuántas y cómo
 

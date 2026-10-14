@@ -5,14 +5,14 @@
   "description": "El backend de May-O: Express + Supabase para la app de escritorio y la de teléfono",
   "license": "MIT",
   "type": "module",
-  "packageManager": "pnpm@11.17.0",
   "homepage": "https://github.com/iangelmanuel/may-o-server#readme",
   "bugs": {
-    "url": "https://github.com/iangelmanuel/may-o-server/issues"
+    "url": "https://github.com/iangelmanuel/may-o/issues"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/iangelmanuel/may-o-server.git"
+    "url": "https://github.com/iangelmanuel/may-o.git",
+    "directory": "apps/server"
   },
   "keywords": [
     "may-o",
@@ -66,6 +66,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@may-o/config": "workspace:*",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",

@@ -27,7 +27,7 @@ Al participar en este proyecto aceptas cumplir nuestro [Código de Conducta](./C
 
 ## Reportar bugs
 
-1. Busca en los [issues existentes](https://github.com/iangelmanuel/may-o-server/issues) para evitar duplicados.
+1. Busca en los [issues existentes](https://github.com/iangelmanuel/may-o/issues) para evitar duplicados.
 2. Abre un issue con la plantilla **Reporte de bug** e incluye:
    - La petición (método, ruta y cuerpo) y la respuesta (código y texto).
    - Comportamiento esperado y comportamiento actual.
@@ -46,14 +46,15 @@ Requisitos: Node.js **22.9+**, pnpm **11+** y un proyecto de [Supabase](https://
 
 ```bash
 # 1. Haz fork del repositorio y clónalo
-git clone https://github.com/<tu-usuario>/may-o-server.git
-cd may-o-server
+git clone https://github.com/<tu-usuario>/may-o.git
+cd may-o
 
 # 2. Agrega el repositorio original como upstream
-git remote add upstream https://github.com/iangelmanuel/may-o-server.git
+git remote add upstream https://github.com/iangelmanuel/may-o.git
 
 # 3. Instala dependencias
-pnpm install
+pnpm install   # en la raíz del monorepo
+cd apps/server
 
 # 4. Configura las variables de entorno
 cp .env.example .env
@@ -138,4 +139,4 @@ Los cambios que rompen el contrato de una ruta se marcan con `!` o con `BREAKING
 
 ---
 
-¿Dudas? Revisa [SUPPORT.md](./SUPPORT.md) o abre una [discusión](https://github.com/iangelmanuel/may-o-server/discussions).
+¿Dudas? Revisa [SUPPORT.md](./SUPPORT.md) o abre una [discusión](https://github.com/iangelmanuel/may-o/discussions).

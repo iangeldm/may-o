@@ -1,0 +1,9 @@
+# Cada app y paquete tiene además su propio .gitignore.
+node_modules/
+.turbo/
+.env*
+!.env.example
+*.tsbuildinfo
+.DS_Store
+.claude/settings.local.json
+docs/**

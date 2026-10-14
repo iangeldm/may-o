@@ -48,13 +48,22 @@ copyOnnxRuntime()
 await prepareWhisper()
 
 function copyOnnxRuntime() {
-  const from = path.join(root, "node_modules", "onnxruntime-web", "dist")
+  const dist = path.join(findPackage("onnxruntime-web"), "dist")
   const to = path.join(root, "public", "ort")
   mkdirSync(to, { recursive: true })
   for (const file of ORT_FILES) {
-    copyFileSync(path.join(from, file), path.join(to, file))
+    copyFileSync(path.join(dist, file), path.join(to, file))
   }
   console.log("onnxruntime-web listo en public/ort/.")
+}
+
+/** La carpeta de un paquete: en el monorepo suele estar en el node_modules de la raíz. */
+function findPackage(name) {
+  for (let dir = root; ; dir = path.dirname(dir)) {
+    const candidate = path.join(dir, "node_modules", name)
+    if (existsSync(candidate)) return candidate
+    if (path.dirname(dir) === dir) throw new Error(`No encontré ${name}.`)
+  }
 }
 
 async function prepareWhisper() {

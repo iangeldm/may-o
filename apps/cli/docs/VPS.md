@@ -29,9 +29,8 @@ En tu proveedor de DNS crea un registro **A** (y **AAAA** si tienes IPv6) de
 ## 2. Baja May-O
 
 ```bash
-git clone https://github.com/iangelmanuel/may-o-agent
-git clone https://github.com/iangelmanuel/may-o-cli
-cd may-o-cli
+git clone https://github.com/iangelmanuel/may-o
+cd may-o/apps/cli
 cp .env.example .env
 ```
 
@@ -311,7 +310,7 @@ Después: `docker compose run --rm mayo doctor` debe mostrar «Sandbox Docker �
 | Ver los registros | `docker compose logs -f mayo`                                                                                             |
 | Personas          | `docker compose run --rm mayo users list` · `users remove ana` · `users token ana`                                        |
 | Diagnóstico       | `docker compose run --rm mayo doctor` (el «Modelo» de ahí es el de la terminal; el de cada persona va por `/v1/settings`) |
-| Actualizar        | `git -C ../may-o-agent pull && git pull && docker compose build && docker compose up -d`                                  |
+| Actualizar        | `git pull && docker compose build && docker compose up -d`                                                                |
 | Respaldo          | ver abajo                                                                                                                 |
 | Apagar            | `docker compose --profile https --profile telegram down` (los datos quedan)                                               |
 

@@ -4,26 +4,28 @@ Guía para agentes de IA (Claude Code, Codex…) que trabajan en este repositori
 
 ## Proyecto
 
-**May-O Server**: el backend de May-O en **Express 5 + Supabase**, en TypeScript. Es el único backend de la web (`../may-o`), el escritorio (`../may-o-desktop`) y la app (`../may-o-app`): las server actions de Next y las funciones de la app solo llaman a sus rutas. Es el único que habla con Supabase, también para la sesión (`/api/auth/*`). En el escritorio, Work corre en el equipo (archivos, terminal) pero usa el modelo, las skills, los conectores y el uso por aquí (`/api/models/stream`…). Textos para personas en español (`es-CO`), con "tú".
+**May-O Server**: el backend de May-O en **Express 5 + Supabase**, en TypeScript. Es el único backend de la web (`../web`), el escritorio (`../desktop`) y la app (`../mobile`): las server actions de Next y las funciones de la app solo llaman a sus rutas. Es el único que habla con Supabase, también para la sesión (`/api/auth/*`). En el escritorio, Work corre en el equipo (archivos, terminal) pero usa el modelo, las skills, los conectores y el uso por aquí (`/api/models/stream`…). Textos para personas en español (`es-CO`), con "tú".
 
 Producción: **`https://may-o-server.vercel.app`** (`PUBLIC_URL`). Local: `http://127.0.0.1:4000`.
 
 ## Sistema May-O
 
-Cuatro repos hermanos en `../`, sin monorepo:
+Un monorepo (ver `AGENTS.md` de la raíz); este es `apps/server`:
 
-| Repo                  | Qué es                                                 | Qué guarda o corre en el cliente                                                                                                                                                  |
-| --------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `may-o-server` (este) | El **único backend** (Express 5 + Supabase, en Vercel) | Nada de cliente. Habla con Supabase (Auth, Postgres con RLS, Storage) y con los proveedores de IA. Los secretos de los conectores (`GOOGLE_MCP_*`, `SLACK_MCP_*`) viven solo aquí |
-| `may-o` (web)         | Cliente Next.js 16 en `https://may-o.vercel.app`       | Páginas y server actions que llaman aquí; la sesión en sus cookies. Sin acceso a Supabase                                                                                         |
-| `may-o-desktop`       | Electron: copia de la web en `http://127.0.0.1:47831`  | Work (`/api/work`: archivos y terminal del equipo), el asistente de voz, los MCP locales (stdio) y Pulso; el modelo de Work pasa por `/api/models/stream`                         |
-| `may-o-app`           | Cliente Expo (teléfono)                                | Solo pantallas; vuelve de Google y de los conectores por `mayo://` (Expo Go: `exp://`)                                                                                            |
+| Repo                 | Qué es                                                 | Qué guarda o corre en el cliente                                                                                                                                                  |
+| -------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/server` (este) | El **único backend** (Express 5 + Supabase, en Vercel) | Nada de cliente. Habla con Supabase (Auth, Postgres con RLS, Storage) y con los proveedores de IA. Los secretos de los conectores (`GOOGLE_MCP_*`, `SLACK_MCP_*`) viven solo aquí |
+| `apps/web`           | Cliente Next.js 16 en `https://may-o.vercel.app`       | Páginas y server actions que llaman aquí; la sesión en sus cookies. Sin acceso a Supabase                                                                                         |
+| `apps/desktop`       | Electron: copia de la web en `http://127.0.0.1:47831`  | Work (`/api/work`: archivos y terminal del equipo), el asistente de voz, los MCP locales (stdio) y Pulso; el modelo de Work pasa por `/api/models/stream`                         |
+| `apps/mobile`        | Cliente Expo (teléfono)                                | Solo pantallas; vuelve de Google y de los conectores por `mayo://` (Expo Go: `exp://`)                                                                                            |
 
 El esquema de Supabase vive **aquí**: `supabase/migrations/*.sql` (todas, también `voice_routines`; los clientes ya no tienen migraciones). Se aplican al proyecto de `SUPABASE_URL`; después de un cambio, regenera `src/types/database.types.ts`.
 
-No hay monorepo: la lógica pura (`src/libs/ai`, `src/libs/chat`, `src/libs/projects`…) es **copia** de `may-o-desktop/src`. Cuando allá cambie algo, se trae a mano (`git diff` en el escritorio y se aplica aquí). Cada archivo copiado lo dice en su comentario.
+Todavía sin paquetes compartidos: la lógica pura (`src/libs/ai`, `src/libs/chat`, `src/libs/projects`…) es **copia** de `apps/desktop/src` (pasarla a `packages/` es la fase 2 del monorepo). Cuando allá cambie algo, se trae a mano (`git diff` en el escritorio y se aplica aquí). Cada archivo copiado lo dice en su comentario.
 
 ## Comandos
+
+`pnpm install` va en la raíz del monorepo (ver el `AGENTS.md` de la raíz); los scripts de abajo corren dentro de `apps/server` (o `pnpm dev:server` desde la raíz).
 
 ```bash
 pnpm dev       # tsx watch, lee .env

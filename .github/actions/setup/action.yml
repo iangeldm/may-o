@@ -1,0 +1,22 @@
+name: Preparar el monorepo
+description: pnpm, Node 22 y pnpm install (un solo lockfile en la raíz)
+
+inputs:
+  electron:
+    description: Bajar el binario de Electron (solo lo usa apps/desktop)
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 22
+        cache: pnpm
+
+    - shell: bash
+      env:
+        ELECTRON_SKIP_BINARY_DOWNLOAD: ${{ inputs.electron != 'true' && '1' || '' }}
+      run: pnpm install --frozen-lockfile

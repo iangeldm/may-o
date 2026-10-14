@@ -2,17 +2,17 @@
 
 ¿Necesitas ayuda con **May-O App**? Elige el canal adecuado:
 
-| Necesito…                        | Canal                                                                                               |
-| -------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Hacer una pregunta o pedir ayuda | [GitHub Discussions](https://github.com/iangelmanuel/may-o-app/discussions)                         |
-| Reportar un bug                  | [Abrir un issue](https://github.com/iangelmanuel/may-o-app/issues/new?template=bug_report.yml)      |
-| Proponer una función             | [Abrir un issue](https://github.com/iangelmanuel/may-o-app/issues/new?template=feature_request.yml) |
-| Reportar una vulnerabilidad      | Sigue la [política de seguridad](./SECURITY.md) — **nunca** en público                              |
+| Necesito…                        | Canal                                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Hacer una pregunta o pedir ayuda | [GitHub Discussions](https://github.com/iangelmanuel/may-o/discussions)                         |
+| Reportar un bug                  | [Abrir un issue](https://github.com/iangelmanuel/may-o/issues/new?template=bug_report.yml)      |
+| Proponer una función             | [Abrir un issue](https://github.com/iangelmanuel/may-o/issues/new?template=feature_request.yml) |
+| Reportar una vulnerabilidad      | Sigue la [política de seguridad](./SECURITY.md) — **nunca** en público                          |
 
 ## Antes de preguntar
 
 1. Lee el [README](./README.md), en especial la sección de instalación y variables de entorno.
-2. Busca en los [issues](https://github.com/iangelmanuel/may-o-app/issues?q=is%3Aissue) y [discusiones](https://github.com/iangelmanuel/may-o-app/discussions) existentes.
+2. Busca en los [issues](https://github.com/iangelmanuel/may-o/issues?q=is%3Aissue) y [discusiones](https://github.com/iangelmanuel/may-o/discussions) existentes.
 3. Verifica que usas Node.js 20.9+, que ejecutaste `pnpm install` y que May-O Server se ve desde el teléfono (`EXPO_PUBLIC_API_URL`).
 
 ## Problemas comunes

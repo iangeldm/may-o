@@ -1,6 +1,6 @@
-# may-o-cli
+# apps/cli (`@may-o/cli`)
 
-`mayo`: the May-O agent in the terminal. One command for every face: the TUI (Ink), `mayo -p` without UI, `mayo serve` (HTTP + SSE API, many people per server) and `mayo gateway` (Telegram). Read `../docs/TODO.md` (Parte 2, fase D) for what comes next.
+`mayo`: the May-O agent in the terminal. One command for every face: the TUI (Ink), `mayo -p` without UI, `mayo serve` (HTTP + SSE API, many people per server) and `mayo gateway` (Telegram). Read `../../docs/TODO.md` (Parte 2, fase D) for what comes next.
 Answer the user in Spanish; code comments and UI text are in Spanish too.
 
 ## Layout
@@ -49,7 +49,7 @@ One bot per server (`echo TOKEN | mayo gateway token`, or `TELEGRAM_BOT_TOKEN`; 
 
 ### Docker (`Dockerfile`, `docker-compose.yml`, `deploy/Caddyfile`, guide `docs/VPS.md`)
 
-The engine comes as a named build context `agent` (`--build-context agent=../may-o-agent`, or a git URL; compose reads `MAYO_AGENT`). Image: `node:22-bookworm-slim` + bash, git, procps, tini; user `node`; `MAYO_HOME=/data` (volume), `HOME=/data/home`, `MAYO_NO_KEYRING=1`; healthcheck on `/v1/health`. Compose: `mayo` (127.0.0.1:4747 only, read-only root, `cap_drop: ALL`), profile `https` = Caddy (`MAYO_DOMAIN`), profile `telegram` = `gateway`. Behind a proxy set `MAYO_TRUST_PROXY=1` (or `serve.trustProxy`): the failed-token limit then uses the last `X-Forwarded-For` entry. CI job `docker` builds the image and smoke-tests it.
+The build context is the monorepo root (`docker build -f apps/cli/Dockerfile .`; compose sets `context: ../..` and `name: may-o-cli` so volumes keep their names); `pnpm deploy --legacy` installs only the CLI closure from the root lockfile (dev for the build, `--prod` for `/app`). Image: `node:22-bookworm-slim` + bash, git, procps, tini; user `node`; `MAYO_HOME=/data` (volume), `HOME=/data/home`, `MAYO_NO_KEYRING=1`; healthcheck on `/v1/health`. Compose: `mayo` (127.0.0.1:4747 only, read-only root, `cap_drop: ALL`), profile `https` = Caddy (`MAYO_DOMAIN`), profile `telegram` = `gateway`. Behind a proxy set `MAYO_TRUST_PROXY=1` (or `serve.trustProxy`): the failed-token limit then uses the last `X-Forwarded-For` entry. CI job `docker` builds the image and smoke-tests it.
 
 `<home>` = `MAYO_HOME` or `%APPDATA%\mayo` · `~/Library/Application Support/mayo` · `$XDG_DATA_HOME/mayo`.
 
@@ -63,12 +63,12 @@ The engine comes as a named build context `agent` (`--build-context agent=../may
 
 ## Engine
 
-`@may-o/agent` comes from `file:../may-o-agent` and `scripts/sync-agent.mjs` re-copies its `src/` before `build`, `dev`, `check` and `test` (pnpm never re-copies a `file:` dependency). `nodeLinker: hoisted` so the copied engine finds its dependencies. `scripts/build.mjs` bundles the engine (TS + `.md` as text) into `dist/mayo.js`; every other dependency stays external. CI clones `may-o-agent` next to this repo (`MAYO_AGENT_REF`).
+`@may-o/agent` is `workspace:*` (`packages/agent`, TypeScript source): edits there are live, no copy step. `scripts/build.mjs` bundles the engine (TS + `.md` as text) into `dist/mayo.js`; every other dependency stays external. CI is the monorepo's `.github/workflows/ci.yml` (jobs `quality`, `windows`, `cli-docker`).
 
 ## Commands
 
 ```bash
-pnpm install
+pnpm install           # at the monorepo root
 pnpm build            # dist/mayo.js (pnpm dev: watch)
 pnpm mayo             # run it (node dist/mayo.js …); or `pnpm link --global` for `mayo`
 pnpm check            # TypeScript

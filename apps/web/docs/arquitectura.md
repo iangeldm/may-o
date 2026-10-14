@@ -2,7 +2,7 @@
 
 May-O se divide en **features**: carpetas que agrupan todo lo de una parte de la app (el chat, los proyectos, la voz…). Lo que usan varias features vive en la **base**.
 
-Esta web es solo un **cliente**: el backend es **May-O Server** (`../may-o-server`, `https://may-o-server.vercel.app`), el único que habla con Supabase y con los proveedores de IA. Las server actions lo llaman con `api` (`src/libs/api/server.ts`) y el navegador abre los streams (chat, batalla, títulos, voz) directo contra él con `apiUrl` + `apiHeaders` (`src/libs/api/index.ts`). La dirección sale de `NEXT_PUBLIC_API_URL`.
+Esta web es solo un **cliente**: el backend es **May-O Server** (`../server`, `https://may-o-server.vercel.app`), el único que habla con Supabase y con los proveedores de IA. Las server actions lo llaman con `api` (`src/libs/api/server.ts`) y el navegador abre los streams (chat, batalla, títulos, voz) directo contra él con `apiUrl` + `apiHeaders` (`src/libs/api/index.ts`). La dirección sale de `NEXT_PUBLIC_API_URL`.
 
 ```
 src/
@@ -92,7 +92,7 @@ La batalla (`battle-ai`) prueba a los modelos **sin ayuda**: nada de skills, her
 3. **Su pantalla**, `src/features/projects/sections/projects.tsx`.
 4. **Una acción**, por ejemplo `src/features/projects/actions/create-project.ts`.
 5. **El marco:** `src/features/shell/sections/app-shell.tsx` (qué le da `frame` a cada pantalla).
-6. **El chat:** `src/features/chat/hooks/use-conversation.ts` tiene todo lo que hace la conversación en el navegador y abre el stream contra el `/api/chat` de May-O Server. Las instrucciones y herramientas (proyectos, skills, conectores, voz) se juntan allá (`src/utils/chat-context.ts` en `../may-o-server`).
+6. **El chat:** `src/features/chat/hooks/use-conversation.ts` tiene todo lo que hace la conversación en el navegador y abre el stream contra el `/api/chat` de May-O Server. Las instrucciones y herramientas (proyectos, skills, conectores, voz) se juntan allá (`src/utils/chat-context.ts` en `../server`).
 
 ## Props: cuántas y cómo
 

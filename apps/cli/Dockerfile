@@ -1,12 +1,11 @@
 # syntax=docker/dockerfile:1.7
 #
-# `mayo serve` (y `mayo gateway`) en un contenedor. El motor llega como un
-# contexto aparte llamado `agent`:
+# `mayo serve` (y `mayo gateway`) en un contenedor. El contexto es la raíz del
+# monorepo (el motor vive en packages/agent):
 #
-#   docker build --build-context agent=../may-o-agent -t mayo .
-#   docker build --build-context agent=https://github.com/iangelmanuel/may-o-agent.git#main -t mayo .
+#   docker build -f apps/cli/Dockerfile -t mayo .
 #
-# docker-compose.yml ya lo pasa. Los datos viven en /data (un volumen).
+# apps/cli/docker-compose.yml ya lo pasa. Los datos viven en /data (un volumen).
 
 ARG NODE_IMAGE=node:22-bookworm-slim
 ARG PNPM_VERSION=11.17.0
@@ -16,20 +15,31 @@ FROM ${NODE_IMAGE} AS build
 ARG PNPM_VERSION
 RUN npm install -g pnpm@${PNPM_VERSION}
 
-# Lado a lado, como en tu equipo: package.json pide file:../may-o-agent.
-COPY --from=agent package.json /build/may-o-agent/package.json
-COPY --from=agent src /build/may-o-agent/src
-
-WORKDIR /build/may-o-cli
+WORKDIR /repo
+# Los manifiestos de todo el workspace (el lockfile es uno solo). `pnpm deploy`
+# instala solo lo del CLI (con el motor y la configuración), no las demás apps.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
-COPY tsconfig.json ./
-COPY scripts ./scripts
-COPY src ./src
-RUN pnpm build
+COPY apps/web/package.json apps/web/
+COPY apps/desktop/package.json apps/desktop/
+COPY apps/mobile/package.json apps/mobile/
+COPY apps/server/package.json apps/server/
+COPY apps/cli/package.json apps/cli/
+COPY packages/agent/package.json packages/agent/
+COPY packages/agent/src packages/agent/src
+COPY packages/config packages/config
 
-# Solo lo que corre: sin las herramientas de desarrollo.
-RUN rm -rf node_modules && pnpm install --frozen-lockfile --prod
+# Con herramientas de desarrollo (esbuild) para compilar dist/mayo.js.
+RUN pnpm --filter @may-o/cli deploy --legacy /build
+COPY apps/cli/tsconfig.json /build/
+COPY apps/cli/scripts /build/scripts
+COPY apps/cli/src /build/src
+RUN cd /build && node scripts/build.mjs
+
+# Solo lo que corre: sin herramientas de desarrollo. El motor ya va dentro de
+# dist/mayo.js.
+RUN pnpm --filter @may-o/cli deploy --legacy --prod /app \
+  && rm -rf /app/node_modules/@may-o \
+  && cp -r /build/dist /app/dist
 
 # --- Correr ---------------------------------------------------------------------
 FROM ${NODE_IMAGE}
@@ -41,9 +51,9 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=build /build/may-o-cli/package.json ./package.json
-COPY --from=build /build/may-o-cli/node_modules ./node_modules
-COPY --from=build /build/may-o-cli/dist ./dist
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
 RUN chmod +x dist/mayo.js && ln -s /app/dist/mayo.js /usr/local/bin/mayo \
   && mkdir -p /data/home && chown -R node:node /data
 

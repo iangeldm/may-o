@@ -28,7 +28,7 @@ Al participar en este proyecto aceptas cumplir nuestro [Código de Conducta](./C
 
 ## Reportar bugs
 
-1. Busca en los [issues existentes](https://github.com/iangelmanuel/may-o-desktop/issues) para evitar duplicados.
+1. Busca en los [issues existentes](https://github.com/iangelmanuel/may-o/issues) para evitar duplicados.
 2. Abre un issue con la plantilla **Reporte de bug** e incluye:
    - Pasos para reproducir el problema.
    - Comportamiento esperado y comportamiento actual.
@@ -49,14 +49,15 @@ Requisitos: **Windows 10/11**, **macOS 12+ (Apple Silicon)** o **Linux x64**, No
 
 ```bash
 # 1. Haz fork del repositorio y clónalo
-git clone https://github.com/<tu-usuario>/may-o-desktop.git
-cd may-o-desktop
+git clone https://github.com/<tu-usuario>/may-o.git
+cd may-o
 
 # 2. Agrega el repositorio original como upstream
-git remote add upstream https://github.com/iangelmanuel/may-o-desktop.git
+git remote add upstream https://github.com/iangelmanuel/may-o.git
 
 # 3. Instala dependencias
-pnpm install
+pnpm install   # en la raíz del monorepo
+cd apps/desktop
 
 # 4. Configura las variables de entorno (las mismas claves públicas de Supabase que la web)
 cp .env.example .env
@@ -144,4 +145,4 @@ Al proponer un nuevo proveedor de IA, verifica e indica en el PR:
 
 ---
 
-¿Dudas? Revisa [SUPPORT.md](./SUPPORT.md) o abre una [discusión](https://github.com/iangelmanuel/may-o-desktop/discussions).
+¿Dudas? Revisa [SUPPORT.md](./SUPPORT.md) o abre una [discusión](https://github.com/iangelmanuel/may-o/discussions).

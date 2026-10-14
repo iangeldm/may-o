@@ -1,17 +1,21 @@
 import type { NextConfig } from "next"
 import path from "node:path"
 
+// La raíz del monorepo: node_modules (plano) y packages/agent viven ahí.
+const ROOT = path.join(process.cwd(), "..", "..")
+
 const nextConfig: NextConfig = {
   // Electron arranca este servidor (.next/standalone/server.js) dentro de la app.
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
   typedRoutes: true,
-  // El motor (../may-o-agent) se publica como TypeScript: Next lo compila.
+  // El motor (packages/agent) se publica como TypeScript: Next lo compila.
   transpilePackages: ["@may-o/agent"],
   // Los prompts y las descripciones de herramientas del motor son .md, y el
   // CHANGELOG que se muestra tras actualizar también.
   turbopack: {
+    root: ROOT,
     rules: {
       "*.md": {
         loaders: [path.join(process.cwd(), "scripts", "md-loader.cjs")],
@@ -19,6 +23,10 @@ const nextConfig: NextConfig = {
       }
     }
   },
+  // En el monorepo Next rastrea desde la raíz: el servidor queda en
+  // .next/standalone/apps/desktop (scripts/prepare-standalone.mjs deja un
+  // server.js de entrada en .next/standalone).
+  outputFileTracingRoot: ROOT,
   // Algún `process.cwd()` del agente hace que Next rastree el proyecto entero
   // (.git, .env, src/, release/…) y lo copie a .next/standalone, que va dentro
   // del instalador. El servidor solo necesita su código compilado y node_modules.

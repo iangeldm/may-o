@@ -1,11 +1,11 @@
-# may-o-agent
+# packages/agent (`@may-o/agent`)
 
-The May-O agent engine, outside any face. Read `../docs/REFERENCIAS.md` §5 for the why and `../docs/TODO.md` (Parte 2, fase D) for what comes next.
+The May-O agent engine, outside any face. Read `../../docs/REFERENCIAS.md` §5 for the why and `../../docs/TODO.md` (Parte 2, fase D) for what comes next.
 Answer the user in Spanish; code comments and UI text are in Spanish too.
 
 ## Layout
 
-One package, `@may-o/agent` (no workspaces: the monorepo for every May-O service comes later, for all of them at once).
+One package, `@may-o/agent`, inside the May-O monorepo (root `AGENTS.md`). It ships TypeScript source; consumers compile it.
 
 ```
 src/                 the engine (session loop, tools, permissions, memory, skills, jobs, evals)
@@ -39,14 +39,14 @@ Ships **TypeScript source** (`exports` → `src/*.ts`); each face compiles it. E
 
 ## Consumers
 
-- `../may-o-desktop` installs it with `file:../may-o-agent` and re-copies `src/` before `dev`, `build`, `e2e:build`, `check` and `test` (`scripts/sync-agent.mjs`). After adding a dependency here, run `pnpm install` there. Its CI clones this repo next to it (`MAYO_AGENT_REF`, default `main`): push here before the desktop.
-- `../may-o-cli` (`mayo`: TUI + `mayo -p`) consumes it the same way (`file:` + `scripts/sync-agent.mjs`, `nodeLinker: hoisted`) and bundles it into `dist/mayo.js`; its CI also clones this repo.
-- When every May-O service moves to one monorepo, this becomes `workspace:*`.
+- `../../apps/desktop` and `../../apps/cli` depend on it with `workspace:*`: edits here are live in both (no copy step). Next compiles it (`transpilePackages`), vitest inlines it (`server.deps.inline`), the CLI bundles it into `dist/mayo.js`.
+- After adding a dependency here, run `pnpm install` at the monorepo root.
+- A change here runs the desktop and CLI jobs in CI too (`.github/workflows/ci.yml` at the root).
 
 ## Commands
 
 ```bash
-pnpm install
+pnpm install          # at the monorepo root
 pnpm check            # TypeScript (tsc --noEmit)
 pnpm lint             # ESLint
 pnpm test             # Vitest (src + architecture)
@@ -54,4 +54,4 @@ pnpm eval             # evals: replay; live with MAYO_EVAL_TOKEN + MAYO_EVAL_MOD
 pnpm prettier         # format everything
 ```
 
-Gotchas: the Bash tool mangles backslash escapes inside heredocs — write code with backslashes via Write/Edit. Don't `git stash` (autocrlf rewrites CRLF).
+Gotchas: the Bash tool mangles backslash escapes inside heredocs — write code with backslashes via Write/Edit.

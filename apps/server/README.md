@@ -4,7 +4,7 @@
 
 ### El backend de May-O: Express 5 + Supabase, con las mismas rutas `/api` para la web, el escritorio y el teléfono
 
-[![CI](https://github.com/iangelmanuel/may-o-server/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o-server/actions/workflows/ci.yml)
+[![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22-5FA04E?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)](https://expressjs.com)
@@ -24,19 +24,19 @@
 estilo de Jarvis, por texto y por voz. Su backend vivía dentro de la web
 (Next.js); **May-O Server** lo saca a una app propia en Express y es **el único
 backend** de los tres clientes: la [web](https://github.com/iangelmanuel/may-o),
-[May-O Desktop](https://github.com/iangelmanuel/may-o-desktop) y la app del
+[May-O Desktop](https://github.com/iangelmanuel/may-o) y la app del
 teléfono. Ningún cliente habla con Supabase: la sesión, cada server action de la
 web y el streaming pasan por aquí, con las mismas respuestas. Está en `v0.x` y
 corre en **[may-o-server.vercel.app](https://may-o-server.vercel.app/api/health)**.
 
 ### Sistema May-O
 
-| Proyecto                                                       | Rol                                                                                    | Qué queda en el cliente                                                                                                     |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| **May-O Server** (este repo)                                   | El único backend: Supabase, proveedores de IA y secretos de los conectores             | —                                                                                                                           |
-| [May-O](https://github.com/iangelmanuel/may-o) (web)           | Cliente Next.js en [may-o.vercel.app](https://may-o.vercel.app), sin acceso a Supabase | Las páginas; la sesión en sus cookies                                                                                       |
-| [May-O Desktop](https://github.com/iangelmanuel/may-o-desktop) | Copia de la web en Electron (Windows y macOS), en `http://127.0.0.1:47831`             | Work (archivos y terminal del equipo, con el modelo por `/api/models/stream`), el asistente de voz, los MCP locales y Pulso |
-| May-O App                                                      | Cliente Expo para el teléfono                                                          | Solo las pantallas; vuelve por `mayo://`                                                                                    |
+| Proyecto                                               | Rol                                                                                    | Qué queda en el cliente                                                                                                     |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **May-O Server** (este repo)                           | El único backend: Supabase, proveedores de IA y secretos de los conectores             | —                                                                                                                           |
+| [May-O](https://github.com/iangelmanuel/may-o) (web)   | Cliente Next.js en [may-o.vercel.app](https://may-o.vercel.app), sin acceso a Supabase | Las páginas; la sesión en sus cookies                                                                                       |
+| [May-O Desktop](https://github.com/iangelmanuel/may-o) | Copia de la web en Electron (Windows y macOS), en `http://127.0.0.1:47831`             | Work (archivos y terminal del equipo, con el modelo por `/api/models/stream`), el asistente de voz, los MCP locales y Pulso |
+| May-O App                                              | Cliente Expo para el teléfono                                                          | Solo las pantallas; vuelve por `mayo://`                                                                                    |
 
 Ningún cliente lleva secretos: las claves de IA de cada persona viven en
 Supabase y las de los conectores de Google y Slack, solo en este servidor.
@@ -87,9 +87,10 @@ un proyecto de [Supabase](https://supabase.com) con el esquema de May-O
 aplicado (`supabase/migrations/*.sql`, en orden).
 
 ```bash
-git clone https://github.com/iangelmanuel/may-o-server.git
-cd may-o-server
-pnpm install
+git clone https://github.com/iangelmanuel/may-o.git
+cd may-o
+pnpm install           # en la raíz: instala todo el monorepo
+cd apps/server
 cp .env.example .env   # SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY y ALLOWED_ORIGINS
 pnpm dev               # http://127.0.0.1:4000/api
 ```
@@ -132,11 +133,11 @@ Para publicarlo en Vercel, sigue [`docs/despliegue.md`](./docs/despliegue.md).
 Cada cliente necesita la URL del servidor; es obligatoria, porque ya no tienen
 otro backend.
 
-| App                                                            | Variable              | Desarrollo                  | Producción                        |
-| -------------------------------------------------------------- | --------------------- | --------------------------- | --------------------------------- |
-| [May-O](https://github.com/iangelmanuel/may-o) (web)           | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:4000`     | `https://may-o-server.vercel.app` |
-| [May-O Desktop](https://github.com/iangelmanuel/may-o-desktop) | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:4000`     | `https://may-o-server.vercel.app` |
-| May-O App (teléfono)                                           | `EXPO_PUBLIC_API_URL` | `http://<IP de tu PC>:4000` | `https://may-o-server.vercel.app` |
+| App                                                    | Variable              | Desarrollo                  | Producción                        |
+| ------------------------------------------------------ | --------------------- | --------------------------- | --------------------------------- |
+| [May-O](https://github.com/iangelmanuel/may-o) (web)   | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:4000`     | `https://may-o-server.vercel.app` |
+| [May-O Desktop](https://github.com/iangelmanuel/may-o) | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:4000`     | `https://may-o-server.vercel.app` |
+| May-O App (teléfono)                                   | `EXPO_PUBLIC_API_URL` | `http://<IP de tu PC>:4000` | `https://may-o-server.vercel.app` |
 
 `ALLOWED_ORIGINS` debe incluir el origen de la web (`http://localhost:3000` en
 desarrollo, `https://may-o.vercel.app` en producción) y `http://127.0.0.1:47831`

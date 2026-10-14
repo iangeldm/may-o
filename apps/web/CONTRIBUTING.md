@@ -53,7 +53,8 @@ cd may-o
 git remote add upstream https://github.com/iangelmanuel/may-o.git
 
 # 3. Instala dependencias
-pnpm install
+pnpm install   # en la raíz del monorepo
+cd apps/web
 
 # 4. Configura las variables de entorno
 cp .env.example .env

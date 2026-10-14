@@ -6,14 +6,14 @@
 
 ### May-O para iOS y Android: tu asistente personal de IA por texto y por voz, con la misma cuenta que la web
 
-[![CI](https://github.com/iangelmanuel/may-o-app/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o-app/actions/workflows/ci.yml)
+[![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Expo](https://img.shields.io/badge/Expo-SDK_57-000020?logo=expo&logoColor=white)](https://expo.dev)
 [![React Native](https://img.shields.io/badge/React_Native-0.86-61DAFB?logo=react&logoColor=black)](https://reactnative.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
-**[La web](https://github.com/iangelmanuel/may-o)** &nbsp;•&nbsp; **[May-O Server](https://github.com/iangelmanuel/may-o-server)** &nbsp;•&nbsp; **[Escritorio](https://github.com/iangelmanuel/may-o-desktop)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
+**[La web](https://github.com/iangelmanuel/may-o)** &nbsp;•&nbsp; **[May-O Server](https://github.com/iangelmanuel/may-o)** &nbsp;•&nbsp; **[Escritorio](https://github.com/iangelmanuel/may-o)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
 
 </div>
 
@@ -39,17 +39,17 @@ una se ve en la otra. Está en `v0.x`.
 - **El orbe.** El mismo plasma de la web (su shader, con `expo-gl`), que late
   con tu voz y la de la IA.
 
-| Proyecto                                                         | Tecnología          | Para                             |
-| ---------------------------------------------------------------- | ------------------- | -------------------------------- |
-| [`may-o-server`](https://github.com/iangelmanuel/may-o-server)   | Express             | El backend de todos los clientes |
-| [`may-o`](https://github.com/iangelmanuel/may-o)                 | Next.js             | La web                           |
-| `may-o-app` (este)                                               | Expo / React Native | iOS y Android                    |
-| [`may-o-desktop`](https://github.com/iangelmanuel/may-o-desktop) | Electron + Next.js  | Windows                          |
+| Proyecto                                                 | Tecnología          | Para                             |
+| -------------------------------------------------------- | ------------------- | -------------------------------- |
+| [`may-o-server`](https://github.com/iangelmanuel/may-o)  | Express             | El backend de todos los clientes |
+| [`may-o`](https://github.com/iangelmanuel/may-o)         | Next.js             | La web                           |
+| `may-o-app` (este)                                       | Expo / React Native | iOS y Android                    |
+| [`may-o-desktop`](https://github.com/iangelmanuel/may-o) | Electron + Next.js  | Windows                          |
 
 ## Cómo funciona
 
 La app no tiene servidor propio ni habla con la base de datos: todo pasa por
-[May-O Server](https://github.com/iangelmanuel/may-o-server) (`../may-o-server`,
+[May-O Server](https://github.com/iangelmanuel/may-o) (`../server`,
 Express), el mismo backend de la web y el escritorio. Conversaciones,
 proyectos, extensiones, conectores, configuración, el chat, los modelos, los
 títulos y las voces son rutas `/api/*` que la app llama con
@@ -59,7 +59,7 @@ sesión de los conectores MCP van y vuelven por él. Las claves de IA nunca
 llegan al teléfono.
 
 La lógica pura (tipos, formatos, reglas del chat, manifiestos de extensiones…)
-es una copia de la web: `pnpm sync:shared` la trae de `../may-o` y
+es una copia de la web: `pnpm sync:shared` la trae de `../web` y
 `pnpm sync:check` avisa si quedó vieja. Las reglas del código están en
 [`AGENTS.md`](./AGENTS.md).
 
@@ -67,14 +67,15 @@ es una copia de la web: `pnpm sync:shared` la trae de `../may-o` y
 
 Requisitos: [Node.js](https://nodejs.org) 20.9+, [pnpm](https://pnpm.io) 11,
 un teléfono con [Expo Go](https://expo.dev/go) o un emulador, y
-[May-O Server](https://github.com/iangelmanuel/may-o-server) corriendo (con
-`HOST=0.0.0.0` para que el teléfono lo alcance). Para `sync:shared`, clona
-también la [web](https://github.com/iangelmanuel/may-o) en la misma carpeta.
+[May-O Server](https://github.com/iangelmanuel/may-o) corriendo (con
+`HOST=0.0.0.0` para que el teléfono lo alcance). `sync:shared` copia de
+`apps/web` (está en el mismo monorepo).
 
 ```bash
-git clone https://github.com/iangelmanuel/may-o-app.git
-cd may-o-app
-pnpm install
+git clone https://github.com/iangelmanuel/may-o.git
+cd may-o
+pnpm install           # en la raíz: instala todo el monorepo
+cd apps/mobile
 cp .env.example .env   # May-O Server y la web vistos desde el teléfono
 pnpm start             # escanea el QR con Expo Go, o `a` para Android
 ```

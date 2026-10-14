@@ -6,7 +6,7 @@
 
 ### May-O para Windows, macOS y Linux: chat, un asistente de voz que actúa en tu PC y un agente que trabaja en tus carpetas
 
-[![CI](https://github.com/iangelmanuel/may-o-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o-desktop/actions/workflows/ci.yml)
+[![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/iangelmanuel/may-o-desktop-releases?include_prereleases)](https://github.com/iangelmanuel/may-o-desktop-releases/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white)](https://www.electronjs.org)
@@ -85,7 +85,7 @@ instalador (en `127.0.0.1:47831`, solo visible desde tu equipo) y abre una
 ventana con él. La página no ve Node ni Electron: solo `window.mayoDesktop`, y
 el proceso principal valida cada mensaje.
 
-El backend es [May-O Server](https://github.com/iangelmanuel/may-o-server)
+El backend es [May-O Server](https://github.com/iangelmanuel/may-o)
 (Express), el mismo de la web y del teléfono: la cuenta, el chat, la batalla,
 los proyectos, las extensiones, los conectores, las voces de la nube y las
 claves de IA viven allá. La app no habla con Supabase: la sesión viene del
@@ -110,14 +110,15 @@ estructura del código, en [`docs/arquitectura.md`](./docs/arquitectura.md).
 
 Requisitos: Windows 10/11, macOS 12+ (con `cmake` para la voz local:
 `brew install cmake`) o Linux x64; [Node.js](https://nodejs.org) 20.9+,
-[pnpm](https://pnpm.io) 11 y [May-O Server](https://github.com/iangelmanuel/may-o-server):
+[pnpm](https://pnpm.io) 11 y [May-O Server](https://github.com/iangelmanuel/may-o):
 el de producción (`https://may-o-server.vercel.app`, el valor de
 `.env.example`) o uno local (`http://127.0.0.1:4000`).
 
 ```bash
-git clone https://github.com/iangelmanuel/may-o-desktop.git
-cd may-o-desktop
-pnpm install
+git clone https://github.com/iangelmanuel/may-o.git
+cd may-o
+pnpm install           # en la raíz: instala todo el monorepo
+cd apps/desktop
 cp .env.example .env   # NEXT_PUBLIC_API_URL: la URL de May-O Server
 pnpm dev               # Next en 127.0.0.1:47831 + la ventana de Electron
 ```

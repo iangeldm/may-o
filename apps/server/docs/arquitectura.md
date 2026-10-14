@@ -149,7 +149,7 @@ tests/              tubería HTTP con supertest
 
 ## Código copiado del escritorio
 
-No hay monorepo (todavía). Lo puro de `src/libs/ai`, `src/libs/chat`, `src/libs/projects`, `src/libs/skills`, `src/libs/tools` y `src/libs/voice` es **copia** de `may-o-desktop/src`, sin `import "server-only"` y sin APIs de Next (`after`, caché de `fetch`). Cuando allá cambie algo, se trae a mano. Las pruebas de esas libs también se copiaron y corren aquí.
+Todavía sin paquetes compartidos en el monorepo. Lo puro de `src/libs/ai`, `src/libs/chat`, `src/libs/projects`, `src/libs/skills`, `src/libs/tools` y `src/libs/voice` es **copia** de `apps/desktop/src`, sin `import "server-only"` y sin APIs de Next (`after`, caché de `fetch`). Cuando allá cambie algo, se trae a mano. Las pruebas de esas libs también se copiaron y corren aquí.
 
 ## Decisiones
 

@@ -1,5 +1,5 @@
 /*
- * Copia la lógica pura de la web (../may-o/src) a esta app, en las mismas
+ * Copia la lógica pura de la web (apps/web/src) a esta app, en las mismas
  * rutas, para que los imports "@/..." sirvan igual en los dos proyectos.
  *
  * Uso: pnpm sync:shared   (o `--check` para solo avisar si hay diferencias)
@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
-const WEB = resolve(ROOT, "../may-o/src")
+const WEB = resolve(ROOT, "../web/src")
 const APP = join(ROOT, "src")
 
 const FILES = [

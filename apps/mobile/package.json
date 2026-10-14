@@ -4,7 +4,6 @@
   "private": true,
   "description": "May-O para iOS y Android: el asistente personal de IA de la web, hecho con Expo y React Native",
   "license": "MIT",
-  "packageManager": "pnpm@11.17.0",
   "homepage": "https://github.com/iangelmanuel/may-o-app",
   "author": {
     "name": "Angel DM",
@@ -13,10 +12,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/iangelmanuel/may-o-app.git"
+    "url": "https://github.com/iangelmanuel/may-o.git",
+    "directory": "apps/mobile"
   },
   "bugs": {
-    "url": "https://github.com/iangelmanuel/may-o-app/issues"
+    "url": "https://github.com/iangelmanuel/may-o/issues"
   },
   "engines": {
     "node": ">=20.9.0",
@@ -76,6 +76,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@may-o/config": "workspace:*",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
     "@types/react": "~19.2.2",
     "@types/ungap__structured-clone": "^1.2.0",

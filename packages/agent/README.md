@@ -1,4 +1,4 @@
-# may-o-agent
+# @may-o/agent
 
 El motor del agente de [May-O](https://may-o.vercel.app), separado de sus
 caras (escritorio, voz y, más adelante, la terminal, Telegram y tu propio
@@ -18,13 +18,13 @@ en su propio proyecto).
 Requiere Node 22.13+ y pnpm 10+.
 
 ```bash
-pnpm install
+pnpm install   # en la raíz del monorepo
 pnpm check && pnpm lint && pnpm test
 pnpm eval   # repite las grabaciones del modelo, sin red ni costo
 ```
 
-El escritorio (`../may-o-desktop`) usa estos paquetes desde la carpeta de al
-lado: clona los dos repos en la misma carpeta. Ver `AGENTS.md`.
+El escritorio (`apps/desktop`) y la terminal (`apps/cli`) lo usan como paquete
+del workspace (`workspace:*`). Ver `AGENTS.md`.
 
 ## Licencia
 

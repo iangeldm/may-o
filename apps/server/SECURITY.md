@@ -18,7 +18,7 @@ El proyecto está en desarrollo temprano. Solo la última versión publicada rec
 
 Usa uno de estos canales privados:
 
-1. **Recomendado:** [GitHub Private Vulnerability Reporting](https://github.com/iangelmanuel/may-o-server/security/advisories/new).
+1. **Recomendado:** [GitHub Private Vulnerability Reporting](https://github.com/iangelmanuel/may-o/security/advisories/new).
 2. **Correo electrónico:** [iangelmanuel02@gmail.com](mailto:iangelmanuel02@gmail.com) con el asunto `[SECURITY] May-O Server`.
 
 Incluye, en la medida de lo posible:

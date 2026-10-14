@@ -1,0 +1,5 @@
+# Cada app y paquete se formatea solo (pnpm prettier:check).
+apps
+packages
+node_modules
+pnpm-lock.yaml

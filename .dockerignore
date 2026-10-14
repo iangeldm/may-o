@@ -1,0 +1,17 @@
+# Contexto de apps/cli/Dockerfile (la raíz del monorepo).
+**/node_modules
+**/.next
+**/dist
+**/dist-electron
+**/release
+**/vendor
+**/coverage
+**/test-results
+**/.turbo
+**/.expo
+**/.vercel
+.git
+**/.github
+**/.claude
+**/.env*
+**/*.tsbuildinfo

@@ -4,7 +4,6 @@
   "private": true,
   "description": "El motor del agente de May-O y su contrato con las caras (/protocol): sin Next, React ni Electron",
   "license": "MIT",
-  "packageManager": "pnpm@11.17.0",
   "author": {
     "name": "Angel DM",
     "email": "iangelmanuel02@gmail.com",
@@ -12,7 +11,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/iangelmanuel/may-o-agent.git"
+    "url": "https://github.com/iangelmanuel/may-o.git",
+    "directory": "packages/agent"
   },
   "type": "module",
   "exports": {
@@ -50,6 +50,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9",
+    "@may-o/config": "workspace:*",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
     "@types/node": "^24.19.1",
     "eslint": "^9",

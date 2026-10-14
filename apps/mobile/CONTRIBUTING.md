@@ -28,7 +28,7 @@ Al participar en este proyecto aceptas cumplir nuestro [Código de Conducta](./C
 
 ## Reportar bugs
 
-1. Busca en los [issues existentes](https://github.com/iangelmanuel/may-o-app/issues) para evitar duplicados.
+1. Busca en los [issues existentes](https://github.com/iangelmanuel/may-o/issues) para evitar duplicados.
 2. Abre un issue con la plantilla **Reporte de bug** e incluye:
    - Pasos para reproducir el problema.
    - Comportamiento esperado y comportamiento actual.
@@ -44,18 +44,19 @@ Abre un issue con la plantilla **Solicitud de función** describiendo el problem
 
 ## Configurar el entorno
 
-Requisitos: Node.js **20.9+**, pnpm **11+**, un teléfono con [Expo Go](https://expo.dev/go) o un emulador, y [May-O Server](https://github.com/iangelmanuel/may-o-server) al alcance del teléfono (el de producción, `https://may-o-server.vercel.app`, o uno local con `HOST=0.0.0.0`). Junto a este repo debe estar `../may-o`: `pnpm sync:shared` copia de ahí la lógica compartida.
+Requisitos: Node.js **20.9+**, pnpm **11+**, un teléfono con [Expo Go](https://expo.dev/go) o un emulador, y [May-O Server](https://github.com/iangelmanuel/may-o) al alcance del teléfono (el de producción, `https://may-o-server.vercel.app`, o uno local con `HOST=0.0.0.0`). Junto a este repo debe estar `../web`: `pnpm sync:shared` copia de ahí la lógica compartida.
 
 ```bash
 # 1. Haz fork del repositorio y clónalo
-git clone https://github.com/<tu-usuario>/may-o-app.git
-cd may-o-app
+git clone https://github.com/<tu-usuario>/may-o.git
+cd may-o
 
 # 2. Agrega el repositorio original como upstream
-git remote add upstream https://github.com/iangelmanuel/may-o-app.git
+git remote add upstream https://github.com/iangelmanuel/may-o.git
 
 # 3. Instala dependencias
-pnpm install
+pnpm install   # en la raíz del monorepo
+cd apps/mobile
 
 # 4. Configura las variables de entorno (EXPO_PUBLIC_API_URL = May-O Server visto desde el teléfono)
 cp .env.example .env
@@ -118,7 +119,7 @@ Los cambios que rompen compatibilidad se marcan con `!` o con `BREAKING CHANGE:`
 - **Imports**: se ordenan automáticamente; usa el alias `@/` para importar desde `src/`.
 - **Estilos**: Tailwind CSS; las clases se ordenan automáticamente con Prettier.
 - **Expo / React Native**: usa los componentes y APIs de Expo SDK 57 y Expo Router. Lo que solo existe en un development build (reconocimiento de voz) debe avisar en vez de fallar en Expo Go.
-- **Lógica compartida**: lo que copia `pnpm sync:shared` desde la web no se edita aquí: se cambia en `../may-o` y se vuelve a copiar.
+- **Lógica compartida**: lo que copia `pnpm sync:shared` desde la web no se edita aquí: se cambia en `../web` y se vuelve a copiar.
 - **Secretos**: la app no tiene servidor propio; todo lo `EXPO_PUBLIC_*` queda dentro de la app. Las claves de IA nunca llegan al teléfono: las usa la web.
 - Las reglas completas están en [AGENTS.md](./AGENTS.md).
 
@@ -137,4 +138,4 @@ Los modelos y proveedores viven en la web: proponlos en [May-O](https://github.c
 
 ---
 
-¿Dudas? Revisa [SUPPORT.md](./SUPPORT.md) o abre una [discusión](https://github.com/iangelmanuel/may-o-app/discussions).
+¿Dudas? Revisa [SUPPORT.md](./SUPPORT.md) o abre una [discusión](https://github.com/iangelmanuel/may-o/discussions).

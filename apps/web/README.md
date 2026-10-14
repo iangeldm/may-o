@@ -39,7 +39,7 @@ IA ni trae claves propias: cada persona conecta las suyas. Está en `v0.x`.
 Hecho con [Next.js](https://nextjs.org) 16 y [React](https://react.dev) 19 en
 [TypeScript](https://www.typescriptlang.org), [Tailwind CSS](https://tailwindcss.com)
 4, el [AI SDK](https://ai-sdk.dev) 7 en el navegador y [three.js](https://threejs.org)
-para el orbe. El backend es **May-O Server** (`../may-o-server`, Express), el
+para el orbe. El backend es **May-O Server** (`../server`, Express), el
 mismo de la app de teléfono y la de escritorio: la sesión, los datos
 ([Supabase](https://supabase.com)), los modelos, la voz y los conectores pasan
 por ahí, y la web no habla con Supabase. Las server actions lo llaman con `api`
@@ -56,7 +56,8 @@ May-O Server corriendo (con su proyecto de [Supabase](https://supabase.com)).
 ```bash
 git clone https://github.com/iangelmanuel/may-o.git
 cd may-o
-pnpm install
+pnpm install           # en la raíz: instala todo el monorepo
+cd apps/web
 cp .env.example .env   # NEXT_PUBLIC_API_URL: la dirección de May-O Server
 pnpm dev               # http://localhost:3000
 ```

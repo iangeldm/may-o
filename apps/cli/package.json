@@ -4,7 +4,6 @@
   "private": true,
   "description": "mayo: el agente de May-O en la terminal (TUI con Ink, `mayo -p` sin interfaz, `mayo doctor`, `mayo setup`)",
   "license": "MIT",
-  "packageManager": "pnpm@11.17.0",
   "author": {
     "name": "Angel DM",
     "email": "iangelmanuel02@gmail.com",
@@ -12,7 +11,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/iangelmanuel/may-o-cli.git"
+    "url": "https://github.com/iangelmanuel/may-o.git",
+    "directory": "apps/cli"
   },
   "type": "module",
   "bin": {
@@ -26,13 +26,12 @@
     "pnpm": ">=10.0.0"
   },
   "scripts": {
-    "sync-agent": "node scripts/sync-agent.mjs",
-    "build": "node scripts/sync-agent.mjs && node scripts/build.mjs",
-    "dev": "node scripts/sync-agent.mjs && node scripts/build.mjs --watch",
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch",
     "mayo": "node dist/mayo.js",
-    "check": "node scripts/sync-agent.mjs && tsc --noEmit",
+    "check": "tsc --noEmit",
     "lint": "eslint",
-    "test": "node scripts/sync-agent.mjs && vitest run",
+    "test": "vitest run",
     "prettier": "prettier --write .",
     "prettier:check": "prettier . --check"
   },
@@ -42,7 +41,7 @@
     "@ai-sdk/openai": "^4.0.91",
     "@ai-sdk/openai-compatible": "^3.0.67",
     "@ai-sdk/provider": "4.0.22",
-    "@may-o/agent": "file:../may-o-agent",
+    "@may-o/agent": "workspace:*",
     "@napi-rs/keyring": "2.1.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "ai": "^7.0.108",
@@ -50,15 +49,16 @@
     "ink": "~7.1.1",
     "mailparser": "3.9.31",
     "nodemailer": "10.0.12",
-    "react": "~19.2.0",
+    "react": "19.3.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
     "@eslint/js": "^9",
+    "@may-o/config": "workspace:*",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
     "@types/mailparser": "3.9.0",
     "@types/node": "^24.19.1",
-    "@types/react": "~19.2.0",
+    "@types/react": "^19",
     "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-prettier": "^10.1.8",
