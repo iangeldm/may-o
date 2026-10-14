@@ -1,0 +1,95 @@
+# Empaquetado de May-O Desktop (pnpm dist / pnpm release): arma el instalador
+# del sistema donde corre (Windows, macOS o Linux). Release.yml corre uno por
+# sistema y los sube al mismo release.
+appId: app.mayo.desktop
+productName: May-O
+copyright: Copyright © 2026 Angel DM
+
+directories:
+  output: release
+  buildResources: build
+
+# La app solo lleva el código de Electron (con sus dependencias dentro). El
+# servidor de Next (.next/standalone, con sus propios node_modules) lo copia
+# scripts/after-pack.cjs a resources/standalone.
+files:
+  - dist-electron/**/*
+  - package.json
+  - "!node_modules/**/*"
+# El ícono de la bandeja (electron/tray.ts lo lee de resources/icon.png).
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+  # whisper.cpp para la voz local (lo baja scripts/prepare-voice.mjs).
+  - from: vendor/whisper
+    to: whisper
+    filter:
+      - "whisper-server*"
+      - "*.dll"
+      - "*.so*"
+afterPack: scripts/after-pack.cjs
+npmRebuild: false
+
+# mayo:// abre la app (la vuelta del inicio de sesión con Google).
+protocols:
+  - name: May-O
+    schemes:
+      - mayo
+
+win:
+  target: nsis
+  icon: build/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: May-O
+
+# Solo Apple Silicon (whisper se compila para arm64). Sin certificado de
+# Apple: firma ad hoc ("-"), que macOS exige en arm64. Gatekeeper avisa la
+# primera vez (Ajustes → Privacidad y seguridad → Abrir igualmente) y la
+# actualización automática no instala sola hasta que la app esté firmada y
+# notarizada. El .zip es el que usa electron-updater.
+mac:
+  target:
+    - target: dmg
+      arch: arm64
+    - target: zip
+      arch: arm64
+  icon: build/icon.png
+  category: public.app-category.productivity
+  identity: "-"
+  hardenedRuntime: false
+  extendInfo:
+    NSMicrophoneUsageDescription: May-O usa el micrófono para escucharte cuando le hablas.
+dmg:
+  artifactName: May-O-${version}-${arch}.${ext}
+
+# AppImage (se actualiza solo) y .deb (Ubuntu, Debian). Solo x64: es el único
+# whisper.cpp oficial que se baja para Linux.
+linux:
+  target:
+    - target: AppImage
+      arch: x64
+    - target: deb
+      arch: x64
+  icon: build/icon.png
+  executableName: may-o
+  category: Utility
+  maintainer: Angel DM <iangelmanuel02@gmail.com>
+  synopsis: Asistente personal de IA por texto y por voz
+appImage:
+  artifactName: May-O-${version}.${ext}
+deb:
+  artifactName: may-o_${version}_amd64.${ext}
+
+# Actualizaciones automáticas (electron-updater) desde GitHub Releases de un
+# repo público solo de descargas: este repo es privado y las apps instaladas
+# no podrían leer sus releases.
+publish:
+  provider: github
+  owner: iangelmanuel
+  repo: may-o-desktop-releases
+  # Los tres sistemas suben al mismo borrador; release.yml lo publica cuando
+  # están todos (así nadie se actualiza a una versión a medias).
+  releaseType: draft

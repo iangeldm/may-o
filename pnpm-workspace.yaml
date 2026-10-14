@@ -1,6 +1,19 @@
+packages:
+  - apps/*
+  - packages/*
+
+# node_modules plano para todo el monorepo: electron-builder (apps/desktop) no
+# sigue los symlinks de pnpm y Metro (apps/mobile) resuelve mejor así.
+nodeLinker: hoisted
+
 allowBuilds:
+  electron: true
+  esbuild: true
+  electron-winstaller: false
+  protobufjs: false
   sharp: false
   unrs-resolver: false
+
 minimumReleaseAgeExclude:
   - "@ai-sdk/gateway@4.0.88"
   - ai@7.0.108

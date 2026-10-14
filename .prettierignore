@@ -1,15 +1,5 @@
-.next
-build
-coverage
-dist
+# Cada app y paquete se formatea solo (pnpm prettier:check).
+apps
+packages
 node_modules
-out
-bun.lock
-bun.lockb
-package-lock.json
 pnpm-lock.yaml
-
-# local tooling
-.agents
-.claude
-.impeccable

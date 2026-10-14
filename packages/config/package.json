@@ -1,0 +1,20 @@
+{
+  "name": "@may-o/config",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Configuración compartida de May-O: Prettier y bases de tsconfig",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./prettier/web": "./prettier/web.mjs",
+    "./prettier/node": "./prettier/node.mjs",
+    "./prettier/server": "./prettier/server.mjs",
+    "./prettier/mobile": "./prettier/mobile.mjs",
+    "./tsconfig/next.json": "./tsconfig/next.json",
+    "./tsconfig/node.json": "./tsconfig/node.json"
+  },
+  "peerDependencies": {
+    "@trivago/prettier-plugin-sort-imports": "^6.0.2",
+    "prettier": "^3.9.6"
+  }
+}

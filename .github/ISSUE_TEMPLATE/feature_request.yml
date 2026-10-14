@@ -26,10 +26,28 @@ body:
       label: Alternativas consideradas
 
   - type: dropdown
+    id: project
+    attributes:
+      label: Proyecto
+      options:
+        - Web (apps/web)
+        - Escritorio (apps/desktop)
+        - Teléfono (apps/mobile)
+        - May-O Server (apps/server)
+        - CLI, serve o gateway (apps/cli)
+        - Motor del agente (packages/agent)
+        - No sé / varios
+    validations:
+      required: true
+
+  - type: dropdown
     id: type
     attributes:
       label: Tipo de propuesta
       options:
+        - Asistente de voz «Mayo»
+        - Nueva acción del computador o del navegador
+        - Work (agente del PC)
         - Nuevo modelo / proveedor de IA
         - Nueva capacidad (texto, imágenes, audio, etc.)
         - Mejora de interfaz / experiencia

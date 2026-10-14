@@ -54,23 +54,25 @@ body:
       required: true
 
   - type: dropdown
+    id: project
+    attributes:
+      label: Proyecto
+      options:
+        - Web (apps/web)
+        - Escritorio (apps/desktop)
+        - Teléfono (apps/mobile)
+        - May-O Server (apps/server)
+        - CLI, serve o gateway (apps/cli)
+        - Motor del agente (packages/agent)
+        - No sé / varios
+    validations:
+      required: true
+
+  - type: input
     id: area
     attributes:
       label: Área afectada
-      options:
-        - Chat / texto
-        - Selector de modelos
-        - Adjuntos (imágenes y PDF)
-        - Voz (dictado, modo voz o voces)
-        - Cuenta e inicio de sesión
-        - Configuración / proveedores
-        - Conversaciones guardadas
-        - Landing (página de inicio)
-        - Interfaz / estilos
-        - Rendimiento
-        - Otro
-    validations:
-      required: true
+      placeholder: "Work, voz, chat, selector de modelos, instalador…"
 
   - type: input
     id: model
@@ -79,20 +81,29 @@ body:
       description: Si aplica, indica el modelo o proveedor usado.
 
   - type: input
-    id: browser
+    id: version
     attributes:
-      label: Navegador y sistema operativo
-      placeholder: "Chrome 140, Windows 11"
+      label: Versión y sistema
+      placeholder: "May-O Desktop 0.4.0, Windows 11 24H2 / Android 15 / navegador"
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Equipo (si es de la voz)
+      description: Modelo de transcripción, si usas la GPU y qué tarjeta tienes.
+      placeholder: "Preciso, GPU sí, RTX 4050"
 
   - type: input
     id: node
     attributes:
-      label: Versión de Node.js (si ejecutas localmente)
+      label: Versión de Node.js (si ejecutas el código)
       placeholder: "22.x"
 
   - type: textarea
     id: logs
     attributes:
       label: Logs o capturas
-      description: Pega logs relevantes o arrastra imágenes aquí.
+      description: Pega logs relevantes (en el escritorio, `%APPDATA%\May-O\server.log`) o arrastra imágenes aquí.
       render: shell

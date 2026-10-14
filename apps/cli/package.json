@@ -1,0 +1,71 @@
+{
+  "name": "@may-o/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "mayo: el agente de May-O en la terminal (TUI con Ink, `mayo -p` sin interfaz, `mayo doctor`, `mayo setup`)",
+  "license": "MIT",
+  "author": {
+    "name": "Angel DM",
+    "email": "iangelmanuel02@gmail.com",
+    "url": "https://github.com/iangelmanuel"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iangelmanuel/may-o.git",
+    "directory": "apps/cli"
+  },
+  "type": "module",
+  "bin": {
+    "mayo": "dist/mayo.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.13.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "mayo": "node dist/mayo.js",
+    "check": "tsc --noEmit",
+    "lint": "eslint",
+    "test": "vitest run",
+    "prettier": "prettier --write .",
+    "prettier:check": "prettier . --check"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.78",
+    "@ai-sdk/google": "^4.0.93",
+    "@ai-sdk/openai": "^4.0.91",
+    "@ai-sdk/openai-compatible": "^3.0.67",
+    "@ai-sdk/provider": "4.0.22",
+    "@may-o/agent": "workspace:*",
+    "@napi-rs/keyring": "2.1.0",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
+    "ai": "^7.0.108",
+    "imapflow": "2.1.2",
+    "ink": "~7.1.1",
+    "mailparser": "3.9.31",
+    "nodemailer": "10.0.12",
+    "react": "19.3.0",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "@may-o/config": "workspace:*",
+    "@trivago/prettier-plugin-sort-imports": "^6.0.2",
+    "@types/mailparser": "3.9.0",
+    "@types/node": "^24.19.1",
+    "@types/react": "^19",
+    "esbuild": "^0.28.2",
+    "eslint": "^9",
+    "eslint-config-prettier": "^10.1.8",
+    "ink-testing-library": "^4.0.0",
+    "prettier": "^3.9.6",
+    "typescript": "^6",
+    "typescript-eslint": "^8",
+    "vitest": "^5.0.1"
+  }
+}

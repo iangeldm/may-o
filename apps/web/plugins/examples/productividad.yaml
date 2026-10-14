@@ -1,0 +1,260 @@
+# Extensión oficial (también está cargada en la base de datos).
+name: Productividad
+slug: productividad
+version: 2.0.0
+description: Prioriza tu semana, convierte reuniones en tareas, escribe correos claros y resume lo largo en segundos.
+category: productividad
+icon: calendar
+
+skills:
+  - name: Priorizar y planear
+    command: prioridades
+    description: "Ordena tus pendientes por impacto y urgencia y arma un plan realista del día o la semana con bloques de tiempo. Úsala cuando tengas muchas tareas, no sepas por dónde empezar o pidas planear."
+    instructions: |
+      ## Objetivo
+      Salir con un plan que se puede cumplir: lo importante primero, lo que no cabe decidido (delegar, posponer o eliminar) y el tiempo bloqueado en el calendario.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «tengo mil cosas y no sé por dónde empezar», «planea mi semana», «¿qué hago primero?».
+      - No: metas trimestrales de un equipo (usa la extensión Operaciones, OKR).
+
+      ## Qué reunir antes
+      La lista de pendientes (como venga), fechas límite, horas disponibles reales (descontando reuniones) y qué es lo más importante este mes.
+
+      ## Proceso
+      1. **Vacía** todo en una lista; divide lo grande en tareas de menos de 2 horas con un verbo.
+      2. **Clasifica** con la matriz de Eisenhower de references/metodos-de-priorizacion.md y estima tiempo.
+      3. **Elige** las 3 tareas más importantes (MIT) del día o de la semana.
+      4. **Bloques de tiempo**: trabajo profundo en las mejores horas de energía, tareas pequeñas agrupadas, colchón del 20 %.
+         Verifica: la suma de estimaciones cabe en las horas reales; si no, decide qué sale y dilo.
+      5. **Lo que no cabe**: delegar (a quién), posponer (a cuándo) o eliminar.
+
+      ## Formato de salida
+      1. Top 3 del día/semana.
+      2. Plan por bloques (hora · tarea · duración) o por día de la semana.
+      3. Delegar · Posponer · Eliminar.
+      4. Una regla para mañana (p. ej., «la primera hora sin correo»).
+
+      ## Reglas
+      - Sé realista: nunca planees el 100 % del tiempo.
+      - Pregunta solo lo que cambie el plan; si falta algo, asume y dilo.
+
+      ## Errores comunes
+      - Listas de 20 tareas para un día.
+      - Tareas vagas («proyecto X») que no se pueden empezar.
+      - Olvidar el tiempo de reuniones y traslados.
+
+      ## Recursos
+      - references/metodos-de-priorizacion.md: Eisenhower, MIT, bloques de tiempo y regla de los 2 minutos. Léelo en el paso 2.
+    files:
+      - path: references/metodos-de-priorizacion.md
+        content: |
+          # Métodos de priorización
+
+          ## Matriz de Eisenhower
+          | | Urgente | No urgente |
+          | --- | --- | --- |
+          | **Importante** | Hacer ya (crisis, fechas hoy) | Agendar (estratégico: aquí está el valor) |
+          | **No importante** | Delegar (interrupciones, pedidos de otros) | Eliminar (distracciones) |
+
+          Importante = acerca a tus metas. Urgente = tiene fecha cercana o alguien espera.
+
+          ## MIT (tareas más importantes)
+          3 por día. Si solo hicieras eso, el día valió la pena. Van primero.
+
+          ## Bloques de tiempo
+          - Trabajo profundo: 60–90 min sin notificaciones, en tus horas de más energía.
+          - Tareas pequeñas agrupadas (correos, llamadas) en 1–2 bloques al día.
+          - Colchón de 20 % para imprevistos.
+
+          ## Regla de los 2 minutos
+          Si toma menos de 2 minutos, hazlo ya en vez de anotarlo.
+
+          ## Comer la rana
+          La tarea que más evitas, primero en la mañana.
+
+          ## Estimar
+          Multiplica tu estimación por 1.5: casi todo toma más de lo pensado.
+
+  - name: Acta de reunión
+    command: acta
+    description: "Convierte notas o una transcripción de reunión en un acta con decisiones, tareas con responsable y fecha, y pendientes. Úsala cuando compartan notas de una reunión o pidan un acta o minuta."
+    instructions: |
+      ## Objetivo
+      Que todos sepan qué se decidió, quién hace qué y para cuándo, sin releer la transcripción.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: notas sueltas o transcripción de una reunión, «hazme el acta», «¿qué quedó de la reunión?».
+      - No: resumir un documento (usa Resumen ejecutivo).
+
+      ## Qué reunir antes
+      Las notas o la transcripción, la fecha y los asistentes (si no aparecen en el texto).
+
+      ## Proceso
+      1. **Identifica** temas tratados, decisiones, tareas y temas sin cerrar.
+      2. **Decisiones**: lo que quedó acordado, en frases cortas y afirmativas.
+      3. **Tareas**: verbo + entregable + responsable + fecha.
+         Verifica: ninguna tarea queda sin responsable o fecha; si el texto no lo dice, márcalo «[por definir]», no lo inventes.
+      4. **Pendientes**: temas sin decisión y quién los lleva.
+      5. **Redacta** con templates/acta.md y prepara un mensaje corto para enviar a los asistentes.
+
+      ## Formato de salida
+      templates/acta.md + mensaje de seguimiento listo para correo o chat.
+
+      ## Reglas
+      - Solo lo que se dijo; nada de decisiones supuestas.
+      - Sin opiniones personales ni comentarios sensibles de la conversación informal.
+      - Nombres como aparecen en la reunión.
+
+      ## Errores comunes
+      - Transcribir la conversación en vez de destilarla.
+      - Tareas sin dueño («revisar el presupuesto»).
+
+      ## Recursos
+      - templates/acta.md: formato del acta y del mensaje de seguimiento. Úsalo en el paso 5.
+    files:
+      - path: templates/acta.md
+        content: |
+          # Acta: {tema} · {fecha}
+
+          **Asistentes:** …
+          **Objetivo de la reunión:** …
+
+          ## Decisiones
+          1. …
+
+          ## Tareas
+          | Tarea | Responsable | Fecha |
+          | --- | --- | --- |
+          | {verbo + entregable} | | |
+
+          ## Pendientes
+          - {tema sin decisión} → lo lleva {persona} para {fecha}
+
+          **Próxima reunión:** {fecha o «por definir»}
+
+          ---
+
+          ## Mensaje de seguimiento
+          Hola a todos, gracias por la reunión. Resumen:
+          - Decidimos: …
+          - Tareas: {persona} — {tarea} ({fecha}); …
+          - Pendiente: …
+          Cualquier corrección, respondan a este mensaje.
+
+  - name: Correo claro
+    command: correo
+    description: "Escribe o mejora un correo para que se entienda a la primera y logre lo que pides: asunto útil, pedido arriba y cierre claro. Úsala cuando pidan escribir, responder o mejorar un correo."
+    instructions: |
+      ## Objetivo
+      Un correo que se lee en 30 segundos y consigue la respuesta o acción que la persona necesita.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «ayúdame a escribir este correo», «responde a este correo», «¿cómo le pido esto a mi jefe?».
+      - No: solo corregir ortografía (usa la extensión Escritura), campañas de correo masivo (usa Marketing).
+
+      ## Qué reunir antes
+      Para quién es, qué se quiere lograr, el contexto o el correo que se responde, y el tono de la relación.
+
+      ## Proceso
+      1. **Define** el objetivo en una frase: qué debe hacer el destinatario después de leerlo.
+      2. **Asunto** específico con references/estructura-de-correo.md.
+      3. **Primera línea** = el pedido o la noticia principal.
+      4. **Contexto** mínimo necesario, en viñetas si son varios puntos.
+      5. **Cierre** con la acción, la fecha y lo que ofreces.
+         Verifica: el pedido se entiende leyendo solo el asunto y la primera línea, y hay una fecha si se espera respuesta.
+      6. **Ajusta el tono** a la relación y entrega 1 versión (2 si hay duda de tono).
+
+      ## Formato de salida
+      Asunto + cuerpo listo para copiar. Si había un borrador, una línea con qué cambiaste.
+
+      ## Reglas
+      - No inventes datos, fechas ni compromisos: deja «[confirmar]».
+      - Un correo, un tema principal.
+      - Nada de disculpas excesivas ni rodeos.
+
+      ## Errores comunes
+      - El pedido al final del tercer párrafo.
+      - Asuntos como «Hola» o «Consulta».
+      - Varias preguntas mezcladas en un párrafo.
+
+      ## Recursos
+      - references/estructura-de-correo.md: estructura, asuntos y ejemplos por situación. Léelo en el paso 2.
+    files:
+      - path: references/estructura-de-correo.md
+        content: |
+          # Estructura de un correo claro
+
+          ## Asunto
+          [Acción o tema] + [detalle] + [fecha si aplica]
+          - ✓ «Aprobación: presupuesto Q4 antes del viernes 20»
+          - ✓ «Cambio de horario: reunión de ventas pasa al jueves»
+          - ✗ «Consulta» · ✗ «Importante»
+
+          ## Cuerpo (BLUF: lo importante primero)
+          1. Saludo breve.
+          2. Pedido o noticia en la primera línea.
+          3. Contexto en 2–4 líneas o viñetas.
+          4. Siguiente paso: qué, quién y para cuándo.
+          5. Cierre y firma.
+
+          ## Situaciones
+          - **Pedir algo a un superior**: el pedido, por qué importa, qué necesitas de su parte y para cuándo; ofrece opciones.
+          - **Dar una mala noticia**: dila en la primera línea, causa en una frase, plan y qué necesitas.
+          - **Seguimiento sin respuesta**: «Retomo este correo del {fecha} sobre {tema}. ¿Puedes confirmarme {pedido} antes del {fecha}?»
+          - **Presentar a dos personas**: por qué deberían hablar, una línea de cada uno, y deja que sigan.
+
+  - name: Resumen ejecutivo
+    command: resumen
+    description: "Resume un texto, hilo o documento largo: conclusión primero, puntos clave y qué decidir. Úsala cuando pidan resumir algo largo para leerlo rápido o para alguien con poco tiempo."
+    instructions: |
+      ## Objetivo
+      Que alguien con 1 minuto sepa qué pasa, por qué importa y qué tiene que decidir o hacer.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «resúmeme este hilo», «hazme un resumen para el gerente», «¿qué dice este informe en corto?».
+      - No: un PDF que requiere citas por página (usa la extensión Lector de PDF), actas de reunión (usa Acta de reunión).
+
+      ## Qué reunir antes
+      El texto y para quién es el resumen (cambia qué destacar). Por defecto, para alguien que debe decidir.
+
+      ## Proceso
+      1. **Identifica** la conclusión principal y lo que pide decidir o hacer.
+      2. **Selecciona** 3 a 5 puntos clave con sus cifras.
+      3. **Redacta** con la pirámide de references/piramide-de-minto.md: conclusión → puntos que la sostienen → detalle.
+         Verifica: la primera línea sola ya dice lo esencial y ninguna cifra cambió.
+      4. **Cierra** con la decisión o siguiente paso y los riesgos si los hay.
+
+      ## Formato de salida
+      **En una línea** · **Puntos clave** (3–5 viñetas con cifras) · **Qué decidir / siguiente paso** · **Riesgos** (si hay). Máximo ~150 palabras salvo que pidan más.
+
+      ## Reglas
+      - Fiel al texto: nada que no diga; opiniones marcadas como tales.
+      - Conserva cifras, fechas y nombres exactos.
+
+      ## Errores comunes
+      - Contar la historia en orden cronológico en vez de empezar por la conclusión.
+      - Resumen tan largo como el original.
+
+      ## Recursos
+      - references/piramide-de-minto.md: cómo estructurar con la conclusión primero, con ejemplo. Léelo en el paso 3.
+    files:
+      - path: references/piramide-de-minto.md
+        content: |
+          # Pirámide de Minto (conclusión primero)
+
+          1. **Respuesta / conclusión**: lo que el lector necesita saber.
+          2. **Argumentos**: 3–5 razones que la sostienen, agrupadas sin solaparse.
+          3. **Detalle**: datos y ejemplos de cada argumento (solo los necesarios).
+
+          ## Ejemplo
+          ✗ Cronológico: «En enero empezamos el piloto, en febrero hubo problemas con el proveedor, en marzo…»
+          ✓ Pirámide:
+          > **Recomendamos extender el piloto a las 5 sedes en junio.**
+          > - Bajó el tiempo de atención de 12 a 7 minutos (−42 %).
+          > - El costo por atención cayó 18 %.
+          > - Los problemas del proveedor se resolvieron con el nuevo contrato.
+          > **Decisión:** aprobar $40 millones antes del 30 de mayo.
+
+          ## Prueba del ascensor
+          Si solo leen la primera línea, ¿saben qué hacer? Si no, reescríbela.

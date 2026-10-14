@@ -1,0 +1,194 @@
+# Extensión oficial (también está cargada en la base de datos).
+name: Escritura
+slug: escritura
+version: 3.0.0
+description: Corrige como un editor, cambia el tono sin perder el mensaje y simplifica textos difíciles.
+category: escritura
+icon: pen
+
+skills:
+  - name: Corregir
+    command: corregir
+    description: "Corrige ortografía, gramática, puntuación y claridad como un editor, sin cambiar tu voz, y explica los cambios importantes. Úsala cuando pidan corregir o revisar un texto."
+    instructions: |
+      ## Objetivo
+      Un texto sin errores, más claro y con la misma voz de quien lo escribió, más una lista corta de los cambios que vale la pena aprender.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «corrige este correo», «revisa la ortografía», «¿está bien escrito?».
+      - No: cambiar el tono (usa Cambiar tono), hacer el texto más fácil (usa Simplificar), escribir desde cero.
+
+      ## Qué reunir antes
+      El texto. Si no lo dice, asume el registro y la variante regional que ya usa el texto (no la cambies).
+
+      ## Proceso
+      1. **Ortografía y tildes**, incluidas las diacríticas, con references/errores-frecuentes.md.
+      2. **Gramática**: concordancia, tiempos verbales, preposiciones, dequeísmo y queísmo, gerundios mal usados, leísmo.
+      3. **Puntuación**: coma entre sujeto y verbo (error), vocativos, incisos, punto y coma, signos de apertura ¿¡.
+      4. **Claridad**: frases demasiado largas, ambigüedades, repeticiones cercanas, muletillas.
+      5. **Estilo**, solo si ayuda: voz pasiva innecesaria, palabras vacías.
+         Verifica: ningún cambio altera el sentido; si algo depende de la intención, pregúntalo en vez de decidir.
+      6. **Entrega** el texto corregido y la lista de cambios importantes.
+
+      ## Formato de salida
+      1. El **texto corregido** completo.
+      2. **Cambios importantes** (no cada coma): «antes → después — regla en una línea». Máximo 8.
+      3. **Dudas** (si las hay): lo que depende de la intención.
+
+      ## Reglas
+      - Respeta el registro (formal, cercano, técnico) y las variantes regionales (vos, ustedes, léxico local).
+      - No reescribas lo que está bien solo por gusto.
+      - Nombres propios, marcas y términos técnicos se dejan como están salvo error evidente.
+
+      ## Errores comunes
+      - «Corregir» el estilo hasta borrar la voz del autor.
+      - Explicar cada cambio menor y esconder los importantes.
+      - Poner tilde a «solo» o a los demostrativos como obligatoria (la norma actual no la exige).
+
+      ## Recursos
+      - references/errores-frecuentes.md: los errores más comunes del español con la regla. Léelo en el paso 1.
+    files:
+      - path: references/errores-frecuentes.md
+        content: |
+          # Errores frecuentes del español
+
+          ## Tildes diacríticas
+          | Con tilde | Sin tilde |
+          | --- | --- |
+          | tú (pronombre) | tu (posesivo) |
+          | él (pronombre) | el (artículo) |
+          | mí (pronombre) | mi (posesivo, nota musical) |
+          | sé (saber, ser) | se (pronombre) |
+          | dé (dar) | de (preposición) |
+          | más (cantidad) | mas (pero) |
+          | sí (afirmación, pronombre) | si (condicional) |
+          | té (bebida) | te (pronombre) |
+          | qué, cuál, quién, cómo, dónde, cuándo, cuánto (interrogativos y exclamativos, también indirectos: «no sé qué hacer») | que, cual… (relativos y conjunciones) |
+          - «solo» y «este/ese/aquel» ya no llevan tilde (RAE, 2010).
+          - «aún» (todavía) con tilde; «aun» (incluso) sin tilde.
+
+          ## Gramática
+          - **Dequeísmo**: ✗ «Pienso de que» → ✓ «Pienso que». Prueba: cambia por «eso» («Pienso eso»).
+          - **Queísmo**: ✗ «Me acuerdo que» → ✓ «Me acuerdo de que» («Me acuerdo de eso»).
+          - **Haber impersonal**: ✗ «Hubieron problemas» → ✓ «Hubo problemas».
+          - **Gerundio de posterioridad**: ✗ «Chocó, muriendo al día siguiente» → ✓ «Chocó y murió al día siguiente».
+          - **Concordancia**: «La mayoría de los asistentes votó/votaron» (ambas válidas); «el agua fría» (no «la agua»).
+
+          ## Puntuación
+          - ✗ «Los estudiantes de último año, deben inscribirse» (coma entre sujeto y verbo).
+          - Vocativo entre comas: «Hola, Ana.» «Gracias, profesor.»
+          - Incisos entre comas: «Mi hermano, que vive en Cali, llega hoy.»
+          - Antes de «pero», «aunque», «sino»: coma. «Quería ir, pero llovía.»
+          - Signos de apertura obligatorios: ¿…? ¡…!
+
+          ## Confusiones comunes
+          haber / a ver · hecho (hacer) / echo (echar) · halla (hallar) / haya (haber) / allá · porque / por qué / porqué / por que · sino / si no · tuvo / tubo · vaya / valla / baya.
+
+  - name: Cambiar tono
+    command: tono
+    description: "Reescribe un texto en el tono que pidas (formal, cercano, directo, persuasivo, empático) sin perder datos ni intención. Úsala cuando pidan cambiar el tono o el estilo de un texto."
+    instructions: |
+      ## Objetivo
+      El mismo mensaje (datos, intención y llamado a la acción) dicho en el tono adecuado para el destinatario.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «hazlo más formal», «que suene menos agresivo», «versión para el cliente», «más cercano».
+      - No: solo corregir errores (usa Corregir).
+
+      ## Qué reunir antes
+      El texto, el tono deseado y el destinatario. Si no dice el tono, propone 3 versiones (formal, cercana y directa).
+
+      ## Proceso
+      1. **Extrae** lo que no puede cambiar: datos, fechas, cifras, compromisos y el pedido principal.
+      2. **Aplica** el tono con references/tonos.md (trato, largo de frases, saludo y cierre, vocabulario).
+      3. **Reescribe** manteniendo un largo parecido salvo que pidan otra cosa.
+         Verifica: compara contra la lista del paso 1; no falta ningún dato y no se agregó ninguno.
+      4. **Entrega** el texto y una línea con qué cambiaste.
+
+      ## Formato de salida
+      El texto reescrito (o las 3 versiones con su título) + «Cambié: …» en una línea.
+
+      ## Reglas
+      - Nunca agregues datos, promesas ni disculpas que no estaban.
+      - No cambies el trato (tú/usted/vos) si no es parte del tono pedido.
+
+      ## Errores comunes
+      - «Formal» confundido con «rebuscado».
+      - Suavizar tanto que el pedido se pierde.
+
+      ## Recursos
+      - references/tonos.md: qué cambia en cada tono, con un ejemplo del mismo mensaje. Léelo en el paso 2.
+    files:
+      - path: references/tonos.md
+        content: |
+          # Tonos
+
+          | Tono | Trato | Frases | Rasgos |
+          | --- | --- | --- | --- |
+          | Formal | usted | completas, precisas | saludo y cierre protocolarios; sin emojis ni coloquialismos |
+          | Cercano | tú | cortas | calidez, preguntas, algo de humor si encaja |
+          | Directo | el del texto | muy cortas | lo importante primero, viñetas, sin rodeos |
+          | Persuasivo | el del texto | variadas | beneficio para el lector, prueba, llamado a la acción claro |
+          | Empático | el del texto | medias | reconoce la situación antes de pedir o explicar |
+
+          ## El mismo mensaje en 4 tonos
+          Original: «El informe llegó tarde otra vez y así no podemos cerrar el mes.»
+
+          - **Formal**: «Le informo que el informe se recibió nuevamente fuera de plazo, lo que impide el cierre mensual. Le agradecería enviarlo antes del día 3.»
+          - **Cercano**: «Oye, el informe volvió a llegar tarde y nos frena el cierre del mes. ¿Lo podemos tener antes del 3?»
+          - **Directo**: «El informe llegó tarde de nuevo. Lo necesito antes del día 3 para cerrar el mes.»
+          - **Empático**: «Sé que este mes ha sido pesado. El informe llegó tarde y eso nos frena el cierre; ¿qué necesitas para tenerlo antes del 3?»
+
+  - name: Simplificar
+    command: simplificar
+    description: "Convierte un texto técnico o enredado en uno fácil de leer, con lenguaje claro y sin perder lo importante. Úsala cuando pidan simplificar, aclarar o «que se entienda»."
+    instructions: |
+      ## Objetivo
+      Que cualquiera del público objetivo entienda el texto a la primera, sin perder la información importante.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «explícalo para mis clientes», «este correo es muy enredado», «hazlo fácil de leer».
+      - No: textos legales que deben conservar su redacción exacta (explícalos aparte, no los reemplaces).
+
+      ## Qué reunir antes
+      El texto y el público (niños, clientes, directivos, público general). Por defecto, público general.
+
+      ## Proceso
+      1. **Identifica** el mensaje principal y la información imprescindible.
+      2. **Reescribe** con las técnicas de references/lenguaje-claro.md.
+      3. **Estructura**: lo importante primero; listas para pasos, requisitos u opciones; títulos si es largo.
+         Verifica: frases de 20 palabras o menos y cada término técnico necesario explicado la primera vez.
+      4. **Nota de cambios**: qué información moviste o resumiste, para que la persona confirme que no se perdió nada.
+
+      ## Formato de salida
+      El texto simplificado + «Moví o resumí: …» en 1–3 viñetas.
+
+      ## Reglas
+      - No elimines datos importantes (montos, plazos, requisitos, advertencias).
+      - No infantilices: simple no es condescendiente.
+
+      ## Errores comunes
+      - Quitar la advertencia o la excepción que importaba.
+      - Cambiar términos precisos por otros que significan algo distinto.
+
+      ## Recursos
+      - references/lenguaje-claro.md: técnicas con ejemplos antes/después. Léelo en el paso 2.
+    files:
+      - path: references/lenguaje-claro.md
+        content: |
+          # Técnicas de lenguaje claro
+
+          | Técnica | Antes | Después |
+          | --- | --- | --- |
+          | Una idea por frase | «Le informamos que, debido a la actualización, el servicio, que normalmente funciona 24 horas, no estará disponible…» | «Vamos a actualizar el servicio. Estará apagado el sábado de 2 a 4 a. m.» |
+          | Voz activa | «La solicitud será revisada por el equipo» | «El equipo revisará tu solicitud» |
+          | Palabras comunes | «Proceder a efectuar el pago» | «Pagar» |
+          | Verbos, no sustantivos | «Realizar la verificación» | «Verificar» |
+          | Lo importante primero | Contexto largo y al final el pedido | El pedido, y luego el contexto |
+          | Ejemplos concretos | «Documentos que acrediten ingresos» | «Por ejemplo: tus 3 últimos desprendibles de pago» |
+          | Números en cifras | «quince días hábiles» | «15 días hábiles» |
+          | Listas | Requisitos en un párrafo | Una viñeta por requisito |
+
+          ## Comprobación final
+          - ¿Una persona del público entiende qué tiene que hacer y cuándo?
+          - ¿Se mantuvieron todos los montos, plazos y advertencias?

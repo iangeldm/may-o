@@ -1,0 +1,89 @@
+name: Release Desktop
+
+# Publica los instaladores en GitHub Releases de iangelmanuel/may-o-desktop-releases
+# (público: las apps instaladas se actualizan desde ahí) al subir una etiqueta
+# desktop-v* (p. ej. desktop-v0.4.0). En ese repo el release se llama v0.4.0,
+# como antes del monorepo. El GITHUB_TOKEN del workflow no puede escribir en
+# otro repo: necesita el secret RELEASES_TOKEN (token fine-grained con
+# «Contents: Read and write» solo en may-o-desktop-releases). Sin él, el
+# workflow avisa y no publica (se puede publicar desde cada equipo con
+# `pnpm release` en apps/desktop).
+# La versión sale de apps/desktop/package.json: súbela antes de crear la etiqueta.
+#
+# 1. `draft` crea el borrador del release (uno solo: si cada sistema lo creara
+#    a la vez saldrían borradores repetidos).
+# 2. `build` arma Windows, macOS y Linux en paralelo y los sube al borrador.
+# 3. `publish` lo publica cuando están los tres.
+on:
+  push:
+    tags: ["desktop-v*"]
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+  RELEASES_REPO: iangelmanuel/may-o-desktop-releases
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+
+    steps:
+      - id: tag
+        run: echo "tag=${GITHUB_REF_NAME#desktop-}" >> "$GITHUB_OUTPUT"
+
+      - if: env.GH_TOKEN == ''
+        run: echo "::warning::Falta el secret RELEASES_TOKEN; no se publica. Publica con pnpm release desde tu equipo."
+
+      - if: env.GH_TOKEN != ''
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if ! gh release view "$TAG" --repo "$RELEASES_REPO" > /dev/null 2>&1; then
+            gh release create "$TAG" --repo "$RELEASES_REPO" \
+              --draft --title "May-O Desktop ${TAG#v}" --notes ""
+          fi
+
+  build:
+    needs: draft
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    env:
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:47831
+      NEXT_PUBLIC_ENABLE_LOCAL_MODELS: "true"
+      # May-O Server (el único backend). No es secreto: va dentro del instalador.
+      # La variable del repositorio NEXT_PUBLIC_API_URL lo cambia si hace falta.
+      NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://may-o-server.vercel.app' }}
+
+    steps:
+      - if: env.GH_TOKEN != ''
+        uses: actions/checkout@v7
+
+      - if: env.GH_TOKEN != ''
+        uses: ./.github/actions/setup
+        with:
+          electron: "true"
+
+      - if: env.GH_TOKEN != ''
+        working-directory: apps/desktop
+        run: pnpm release
+
+  publish:
+    needs: [draft, build]
+    runs-on: ubuntu-latest
+
+    steps:
+      - if: env.GH_TOKEN != ''
+        env:
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: gh release edit "$TAG" --repo "$RELEASES_REPO" --draft=false --latest

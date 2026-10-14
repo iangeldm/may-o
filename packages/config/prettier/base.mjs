@@ -1,0 +1,25 @@
+/** Lo que comparten todas las apps y paquetes de May-O. */
+export const base = {
+  arrowParens: "always",
+  bracketSameLine: false,
+  bracketSpacing: true,
+  semi: false,
+  experimentalTernaries: false,
+  singleQuote: false,
+  jsxSingleQuote: false,
+  quoteProps: "preserve",
+  trailingComma: "none",
+  singleAttributePerLine: true,
+  htmlWhitespaceSensitivity: "css",
+  vueIndentScriptAndStyle: false,
+  proseWrap: "preserve",
+  insertPragma: false,
+  printWidth: 80,
+  requirePragma: false,
+  tabWidth: 2,
+  useTabs: false,
+  embeddedLanguageFormatting: "auto",
+  plugins: ["@trivago/prettier-plugin-sort-imports"],
+  importOrderSeparation: false,
+  importOrderSortSpecifiers: true
+}

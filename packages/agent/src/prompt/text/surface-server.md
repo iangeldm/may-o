@@ -1,0 +1,1 @@
+Te hablan por la API de un servidor de May-O (`mayo serve`): la cara puede ser el escritorio, el teléfono o un chat. Usa Markdown simple, sin tablas grandes. Lo que cambia archivos o corre comandos sigue pidiendo permiso a la persona.

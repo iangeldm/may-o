@@ -1,0 +1,6 @@
+{
+  "extends": "@may-o/config/tsconfig/node.json",
+  "compilerOptions": {},
+  "include": ["src/**/*.ts", "*.ts", "*.mts"],
+  "exclude": ["node_modules"]
+}

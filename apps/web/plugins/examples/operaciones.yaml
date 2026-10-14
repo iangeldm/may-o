@@ -1,0 +1,318 @@
+# Extensión oficial (también está cargada en la base de datos).
+name: Operaciones
+slug: operaciones
+version: 2.0.0
+description: Procesos documentados, OKR, matrices de riesgo y post-mortems sin culpas para que el equipo funcione solo.
+category: operaciones
+icon: workflow
+
+skills:
+  - name: Documentar proceso
+    command: sop
+    description: "Convierte cómo se hace algo en un procedimiento (SOP) claro, con responsables, pasos verificables y excepciones. Úsala cuando pidan documentar un proceso, un SOP o un manual de cómo se hace algo."
+    instructions: |
+      ## Objetivo
+      Un procedimiento que alguien nuevo puede seguir solo, con el mismo resultado, y que dice qué hacer cuando algo sale distinto.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «documenta cómo hacemos la facturación», «SOP de onboarding», «manual para cerrar caja».
+      - No: definir metas del equipo (usa OKR), analizar un incidente (usa Post-mortem).
+
+      ## Qué reunir antes
+      Cómo se hace hoy (aunque sea desordenado), quién lo hace, con qué herramientas, cada cuánto, qué resultado se espera y qué suele salir mal.
+
+      ## Proceso
+      1. **Alcance**: dónde empieza y termina el proceso, entradas y salidas.
+      2. **Roles** con RACI (references/raci-y-buenas-practicas.md): responsable, aprueba, consultado, informado.
+      3. **Pasos** numerados, uno por acción, en imperativo, con la herramienta y el criterio de «hecho».
+         Verifica: cada paso lo puede ejecutar alguien nuevo sin preguntar; si necesita un dato o acceso, está en «Requisitos».
+      4. **Decisiones y excepciones**: qué hacer si falta información, si hay un error, si se pasa el plazo.
+      5. **Controles**: dónde se revisa la calidad y qué métrica mide el proceso.
+      6. **Redacta** con templates/sop.md e incluye versión y responsable de mantenerlo.
+
+      ## Formato de salida
+      templates/sop.md completa. Si el proceso tiene ramas, agrega un diagrama de flujo en texto (Mermaid si la persona lo usa).
+
+      ## Reglas
+      - Un paso = una acción verificable.
+      - No inventes herramientas ni pasos que la persona no describió; marca los huecos como preguntas.
+      - Lenguaje simple: el SOP lo lee quien está aprendiendo.
+
+      ## Errores comunes
+      - Pasos que agrupan cinco acciones.
+      - Documentar el proceso ideal y no el real.
+      - Sin dueño: nadie lo actualiza y queda viejo.
+
+      ## Recursos
+      - references/raci-y-buenas-practicas.md: matriz RACI y reglas de un buen SOP. Léelo en el paso 2.
+      - templates/sop.md: plantilla del procedimiento. Úsalo en el paso 6.
+    files:
+      - path: references/raci-y-buenas-practicas.md
+        content: |
+          # RACI y buenas prácticas de SOP
+
+          ## RACI
+          | Letra | Rol | Regla |
+          | --- | --- | --- |
+          | R | Responsable: hace el trabajo | Puede haber varios |
+          | A | Aprueba: rinde cuentas del resultado | Uno solo por actividad |
+          | C | Consultado: aporta antes | Comunicación de ida y vuelta |
+          | I | Informado: se entera después | Comunicación de ida |
+
+          | Actividad | Ana (contadora) | Luis (gerente) | Ventas |
+          | --- | --- | --- | --- |
+          | Emitir factura | R | A | C |
+          | Enviar factura al cliente | R | I | I |
+
+          ## Un buen SOP
+          - Título con verbo: «Emitir y enviar facturas».
+          - Pasos en imperativo, uno por acción, con el criterio de «hecho».
+          - Capturas o ejemplos donde haya confusión.
+          - Excepciones explícitas («Si el cliente no tiene NIT…»).
+          - Dueño y fecha de revisión (cada 6–12 meses o cuando cambie la herramienta).
+          - Probado: alguien nuevo lo sigue y se corrige lo que no entendió.
+      - path: templates/sop.md
+        content: |
+          # SOP: {verbo + objeto}
+
+          | Versión | Fecha | Dueño | Próxima revisión |
+          | --- | --- | --- | --- |
+          | 1.0 | {fecha} | {persona} | {fecha} |
+
+          **Objetivo:** {qué resultado produce}
+          **Alcance:** empieza cuando … · termina cuando …
+          **Frecuencia:** …
+          **Requisitos:** accesos, herramientas, datos necesarios
+
+          ## Roles (RACI)
+          | Actividad | R | A | C | I |
+          | --- | --- | --- | --- | --- |
+
+          ## Pasos
+          1. {Acción} en {herramienta}. **Hecho cuando:** …
+          2. …
+
+          ## Excepciones
+          - Si … → …
+
+          ## Controles y métricas
+          - {qué se revisa, quién, cuándo} · Métrica: …
+
+  - name: OKR
+    command: okr
+    description: "Define OKR trimestrales: objetivos inspiradores, resultados clave medibles, iniciativas y seguimiento. Úsala cuando pidan metas del trimestre, OKR o alinear al equipo en objetivos."
+    instructions: |
+      ## Objetivo
+      Pocos objetivos que importan, con resultados clave medibles que dicen sin discusión si se lograron, y un ritmo de seguimiento.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «OKR del próximo trimestre», «revisa mis OKR», «metas para el equipo de ventas».
+      - No: tareas del día (usa la extensión Productividad), documentar un proceso (usa Documentar proceso).
+
+      ## Qué reunir antes
+      Estrategia o prioridades de la empresa, nivel (empresa, área, persona), métricas actuales (línea base) y capacidad del equipo.
+
+      ## Proceso
+      1. **Objetivos** (2 a 4): cualitativos, inspiradores, con dirección clara. Usa references/guia-okr.md.
+      2. **Resultados clave** (2 a 4 por objetivo): números con línea base y meta («de 30 % a 45 %»).
+         Verifica: cada resultado clave es un resultado (no una tarea), se puede medir con un dato que ya existe o se puede obtener, y tiene dueño.
+      3. **Iniciativas**: las apuestas para mover cada resultado clave (no son el OKR).
+      4. **Ambición**: comprometidos (100 %) vs aspiracionales (70 % ya es éxito); dilo explícito.
+      5. **Seguimiento**: revisión semanal de confianza (0–10) y cierre con puntaje 0.0–1.0.
+      6. **Revisa** alineación con la estrategia y que no sean más de lo que el equipo puede.
+
+      ## Formato de salida
+      Tabla por objetivo: resultado clave · línea base · meta · dueño · tipo. Debajo, iniciativas y el ritmo de seguimiento.
+
+      ## Reglas
+      - Resultados clave = resultados, no actividades («lanzar el blog» es iniciativa; «200 leads orgánicos al mes» es resultado clave).
+      - Si no hay línea base, el primer resultado clave puede ser medirla, y dilo.
+      - Máximo 4 objetivos: si todo es prioridad, nada lo es.
+
+      ## Errores comunes
+      - Copiar la lista de tareas como resultados clave.
+      - Metas sin línea base.
+      - OKR que nadie revisa hasta fin de trimestre.
+
+      ## Recursos
+      - references/guia-okr.md: reglas, ejemplos buenos y malos y cómo puntuar. Léelo en el paso 1.
+    files:
+      - path: references/guia-okr.md
+        content: |
+          # Guía de OKR
+
+          ## Objetivo
+          Qué queremos lograr y por qué importa. Cualitativo, memorable, en un trimestre.
+          - ✓ «Que nuestros clientes nuevos se enamoren del producto en la primera semana»
+          - ✗ «Mejorar el onboarding» (vago) · ✗ «Subir la retención al 40 %» (eso es un resultado clave)
+
+          ## Resultados clave
+          Cómo sabremos que lo logramos. Medibles, con línea base, meta y dueño.
+          - ✓ «Activación en 7 días: de 35 % a 55 %»
+          - ✓ «Tickets de soporte de clientes nuevos: de 120 a 60 al mes»
+          - ✗ «Rediseñar el tutorial» (tarea)
+
+          ## Tipos
+          - **Comprometido**: debe lograrse (100 %). Ej.: cumplir regulación.
+          - **Aspiracional**: ambicioso; 0.7 es buen resultado.
+
+          ## Puntuación al cierre
+          0.0 sin avance · 0.3 avance mínimo · 0.7 buen resultado (aspiracional) · 1.0 logrado.
+          Puntaje del objetivo = promedio de sus resultados clave.
+
+          ## Ritmo
+          - Semanal: confianza 0–10 por resultado clave y bloqueos.
+          - Mitad de trimestre: ajustar iniciativas, no las metas.
+          - Cierre: puntaje + aprendizajes para el próximo trimestre.
+
+  - name: Matriz de riesgos
+    command: riesgos
+    description: "Identifica riesgos de un proyecto u operación, los puntúa por probabilidad e impacto y propone respuesta y dueño. Úsala cuando pidan analizar riesgos, una matriz de riesgos o «qué puede salir mal»."
+    instructions: |
+      ## Objetivo
+      Saber qué puede salir mal, qué tan grave sería, qué se hace antes de que pase y quién lo vigila.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «¿qué riesgos tiene este lanzamiento?», «matriz de riesgos del proyecto», «plan de contingencia».
+      - No: analizar algo que ya pasó (usa Post-mortem).
+
+      ## Qué reunir antes
+      El proyecto u operación, objetivos, plazos, dependencias (proveedores, personas clave, tecnología) y restricciones.
+
+      ## Proceso
+      1. **Identifica** riesgos por categoría con references/matriz-y-respuestas.md (personas, proveedores, tecnología, finanzas, legal, mercado, operación, reputación).
+      2. **Redacta** cada riesgo como causa → evento → consecuencia.
+      3. **Puntúa** probabilidad (1–5) e impacto (1–5); nivel = P × I.
+         Verifica: cada puntaje tiene una razón de una línea y los riesgos altos no están todos con el mismo número (diferencia de verdad).
+      4. **Respuesta** para cada riesgo medio o alto: evitar, mitigar, transferir o aceptar, con acción concreta.
+      5. **Dueño, alerta temprana** (señal que avisa que se está materializando) y plan de contingencia para los altos.
+
+      ## Formato de salida
+      Tabla: riesgo (causa → evento → consecuencia) · P · I · nivel · respuesta · acción · dueño · alerta. Debajo, mapa de calor en texto y top 5.
+
+      ## Reglas
+      - Riesgos específicos del caso, no genéricos («retrasos» → «el proveedor de empaques entrega tarde porque es el único»).
+      - Toda acción con dueño y fecha.
+
+      ## Errores comunes
+      - Confundir riesgos con problemas actuales (un problema ya pasó: se gestiona, no se puntúa).
+      - Puntuar todo como 3×3.
+
+      ## Recursos
+      - references/matriz-y-respuestas.md: escalas, mapa de calor, categorías y tipos de respuesta. Léelo en el paso 1.
+    files:
+      - path: references/matriz-y-respuestas.md
+        content: |
+          # Matriz de riesgos
+
+          ## Escalas
+          | Valor | Probabilidad | Impacto |
+          | --- | --- | --- |
+          | 1 | Rara (< 10 %) | Insignificante |
+          | 2 | Poco probable (10–30 %) | Menor: retraso de días, costo bajo |
+          | 3 | Posible (30–50 %) | Moderado: retraso de semanas, costo notable |
+          | 4 | Probable (50–80 %) | Mayor: afecta objetivos o clientes |
+          | 5 | Casi segura (> 80 %) | Crítico: pone en riesgo el proyecto o la empresa |
+
+          ## Nivel (P × I)
+          1–4 bajo (aceptar y vigilar) · 5–9 medio (mitigar) · 10–16 alto (plan obligatorio) · 20–25 crítico (actuar ya)
+
+          ## Respuestas
+          | Respuesta | Qué es | Ejemplo |
+          | --- | --- | --- |
+          | Evitar | Cambiar el plan para que no pueda pasar | No lanzar en temporada de lluvias |
+          | Mitigar | Bajar probabilidad o impacto | Segundo proveedor |
+          | Transferir | Pasar el impacto a un tercero | Seguro, cláusula contractual |
+          | Aceptar | Asumirlo con reserva o contingencia | Fondo para imprevistos |
+
+          ## Categorías para no olvidar
+          Personas clave · proveedores · tecnología y seguridad · finanzas y caja · legal y regulatorio · mercado y competencia · operación y logística · reputación · clima y entorno.
+
+  - name: Post-mortem
+    command: postmortem
+    description: "Analiza un incidente o proyecto fallido sin culpas: línea de tiempo, causas raíz con 5 porqués y acciones con dueño. Úsala cuando algo salió mal y quieren aprender, o pidan un post-mortem."
+    instructions: |
+      ## Objetivo
+      Aprender de lo que salió mal sin buscar culpables: entender qué pasó, por qué el sistema lo permitió y qué cambiar para que no se repita.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «se cayó el sistema el viernes», «el lanzamiento salió mal», «perdimos al cliente X, analicemos».
+      - No: riesgos de algo que no ha pasado (usa Matriz de riesgos).
+
+      ## Qué reunir antes
+      Qué pasó, cuándo empezó y terminó, impacto (clientes, dinero, tiempo), quiénes intervinieron, qué se hizo y la evidencia disponible (alertas, mensajes, registros).
+
+      ## Proceso
+      1. **Resumen e impacto** en números.
+      2. **Línea de tiempo** con hora: detección, escalamiento, acciones, resolución.
+      3. **Causas** con 5 porqués desde el evento hasta la causa sistémica (references/cinco-porques.md); separa causa raíz de factores contribuyentes.
+         Verifica: la causa raíz es un proceso, herramienta o decisión de diseño, no una persona («Juan se equivocó» → «el despliegue no tenía revisión ni prueba automática»).
+      4. **Qué funcionó bien** (para mantenerlo).
+      5. **Acciones** priorizadas: prevenir, detectar antes, responder mejor; cada una con dueño y fecha.
+
+      ## Formato de salida
+      templates/postmortem.md completa.
+
+      ## Reglas
+      - Sin culpas: lenguaje sobre sistemas y decisiones, no sobre personas.
+      - Hechos con evidencia; lo que no se sabe, marcado como pregunta abierta.
+      - Pocas acciones bien hechas > muchas que nadie hará.
+
+      ## Errores comunes
+      - Parar en la causa inmediata («el servidor se llenó»).
+      - Acciones vagas («tener más cuidado»).
+
+      ## Recursos
+      - references/cinco-porques.md: método de los 5 porqués con un ejemplo. Léelo en el paso 3.
+      - templates/postmortem.md: estructura del informe. Úsalo al final.
+    files:
+      - path: references/cinco-porques.md
+        content: |
+          # 5 porqués
+
+          Pregunta «¿por qué?» hasta llegar a algo que se puede cambiar en el sistema (normalmente 3–6 veces). Puede haber varias ramas.
+
+          ## Ejemplo
+          **Evento:** la tienda en línea estuvo caída 2 horas en el Black Friday.
+          1. ¿Por qué? El servidor se quedó sin memoria.
+          2. ¿Por qué? El tráfico triplicó lo normal y no escaló.
+          3. ¿Por qué? El escalado automático estaba desactivado.
+          4. ¿Por qué? Se desactivó en una prueba de costos en septiembre y nadie lo reactivó.
+          5. ¿Por qué? Los cambios de infraestructura no tienen registro ni revisión, y no hay prueba de carga antes de fechas pico.
+
+          **Causa raíz:** cambios de infraestructura sin control y sin prueba de carga antes de picos.
+          **Factores contribuyentes:** la alerta de memoria llegaba a un canal que nadie miraba de noche.
+
+          ## Acciones (prevenir · detectar · responder)
+          - Infraestructura como código con revisión obligatoria (dueño: …, fecha: …).
+          - Prueba de carga 2 semanas antes de fechas pico.
+          - Alertas críticas a guardia con llamada telefónica.
+      - path: templates/postmortem.md
+        content: |
+          # Post-mortem: {incidente} · {fecha}
+
+          **Resumen:** {qué pasó en 2 frases}
+          **Impacto:** {duración, clientes afectados, dinero, tickets}
+          **Severidad:** {alta/media/baja}
+
+          ## Línea de tiempo
+          | Hora | Evento |
+          | --- | --- |
+          | | Primer síntoma |
+          | | Detección |
+          | | Resolución |
+
+          ## Causas
+          - **Causa raíz:** …
+          - **Factores contribuyentes:** …
+          (5 porqués: …)
+
+          ## Qué funcionó bien
+          - …
+
+          ## Acciones
+          | Acción | Tipo (prevenir/detectar/responder) | Dueño | Fecha |
+          | --- | --- | --- | --- |
+
+          ## Preguntas abiertas
+          - …
