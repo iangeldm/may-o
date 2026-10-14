@@ -9,6 +9,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- **Instancia remota:** Configuración → «Instancia remota» agrega tu propio servidor de May-O (`mayo serve`) con su dirección y tu token (cifrado con el almacén del sistema en `remote-instance.json`), prueba la conexión, elige el modelo de allá y «Conectar Telegram» muestra el QR del enlace del bot con tu código. En Work → «Tu servidor» hablas con su agente (permisos, preguntas, plan, encaminar y detener); todo queda guardado en el servidor.
 - **Modelos locales en Work y en la voz:** Ollama y LM Studio se detectan solos; llama.cpp, vLLM, LocalAI o cualquier servidor compatible con OpenAI («Otro compatible con OpenAI»), con su dirección. Configuración → Proveedores → «En tu equipo». Work y «Mayo» los llaman directo desde el PC.
 - **Claves solo en este equipo:** OpenRouter, OpenAI, Anthropic, Google, Groq, DeepSeek, Mistral y xAI, cifradas con el almacén del sistema (DPAPI, Llavero, libsecret) en `provider-keys.json`. Work y la voz llaman al proveedor directo, sin pasar por May-O Server ni contar para los límites de la cuenta; el chat sigue con las claves de la cuenta.
 - **Catálogo de models.dev** para las claves propias: precio, contexto, herramientas e imágenes (guardado un día; sin red, el último).

@@ -22,8 +22,8 @@ const SPACES = [
   }
 ] as const
 
-// Work, la voz y su Pulso: lo que vive en este equipo.
-const WORK_PATHS = [SITE.routes.work, SITE.routes.pulse]
+// Work, la voz, su Pulso y tu servidor (se abre desde Work).
+const WORK_PATHS = [SITE.routes.work, SITE.routes.pulse, SITE.routes.remote]
 
 /**
  * Arriba del sidebar (solo en el escritorio): Chat o Work, dos espacios

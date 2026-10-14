@@ -158,6 +158,8 @@ export const SITE = {
     activity: "/actividad",
     /** Work: el agente del PC, con sus proyectos (carpetas) guardados solo en el equipo. */
     work: "/work",
+    /** Tu servidor propio (mayo serve): hablar con su agente desde Work. */
+    remote: "/remoto",
     /** Las páginas legales (públicas). */
     legal: {
       privacy: "/privacidad",
@@ -177,6 +179,9 @@ export const SITE = {
       workSteer: "/api/work/steer",
       /** Trabajos programados: los corre el proceso de Electron cada minuto. */
       workJobs: "/api/work/jobs",
+      /** Las conversaciones con tu servidor (mayo serve), por el Next local. */
+      remote: "/api/remote",
+      remoteSteer: "/api/remote/steer",
       battle: "/api/battle",
       speech: "/api/speech",
       /** El nombre de una conversación nueva, en streaming. */

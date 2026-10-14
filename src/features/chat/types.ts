@@ -84,6 +84,13 @@ export interface ConversationSpace {
   planMode?: boolean
   /** Comandos "/" propios de este espacio (además de las skills). */
   commands?: { command: string; description: string }[]
+  /**
+   * Los modelos que se ofrecen (en vez de los de Work). La instancia remota
+   * pasa solo el de tu servidor: el modelo lo elige allá.
+   */
+  models?: ModelInfo[]
+  /** El nombre es el inicio del primer mensaje (sin pedírselo a un modelo de aquí). */
+  titleFromMessage?: boolean
 }
 
 /** El modelo elegido y cómo cambiarlo: lo comparten el cuadro de texto y su selector. */

@@ -58,7 +58,9 @@ export function Conversation({
   const { models, modelsLoading, failedProviders } = frame
   // Los modelos del navegador guardan en la base de datos: en Work no van.
   // Work y la voz: sin los del navegador y con los de este equipo.
-  const chatModels = space ? frame.workModels : frame.chatModels
+  const chatModels = space
+    ? (space.models ?? frame.workModels)
+    : frame.chatModels
   const onNeedKey = () => frame.openSettings("providers")
   const [listening, setListening] = useState(false)
   const [inCall, setInCall] = useState(false)
@@ -109,7 +111,9 @@ export function Conversation({
           ? space.showTitle(chatId, title)
           : frame.showChatTitle(chatId, title)
       // Un modelo del navegador no corre en el servidor: queda el inicio del mensaje.
-      if (model.source === "browser") return show(fallbackTitle)
+      if (model.source === "browser" || space?.titleFromMessage) {
+        return show(fallbackTitle)
+      }
       const title = await streamTitle(chatId, model.id, show, Boolean(space))
       if (!title) show(fallbackTitle)
     }

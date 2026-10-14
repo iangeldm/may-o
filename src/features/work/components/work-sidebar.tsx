@@ -12,6 +12,7 @@ import {
   HistoryIcon,
   MicIcon,
   PlusIcon,
+  ServerIcon,
   SquarePenIcon
 } from "lucide-react"
 import { SITE } from "@/config/site"
@@ -106,6 +107,13 @@ export function WorkSidebar({
           onNavigate={onNavigate}
           icon={HistoryIcon}
           label="Actividad"
+        />
+        <NavLink
+          href={SITE.routes.remote}
+          active={activeId === "remote"}
+          onNavigate={onNavigate}
+          icon={ServerIcon}
+          label="Tu servidor"
         />
         <BrowserNavButton
           className={`${ROW} text-foreground/85 hover:bg-muted hover:text-foreground`}

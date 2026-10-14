@@ -27,6 +27,7 @@ import { runDoctor, serverLogPath } from "./doctor"
 import { createLocalKeys } from "./local-keys"
 import { createOpenIn } from "./open-in"
 import { type QuickLauncher, createQuickLauncher } from "./quick"
+import { type RemoteInstance, createRemoteInstance } from "./remote-instance"
 import { startScheduler } from "./scheduler"
 import { type SettingsStore, createSettings } from "./settings"
 import { type AppTray, createTray } from "./tray"
@@ -90,6 +91,8 @@ let assistant: Assistant | null = null
 let actions: DesktopActions | null = null
 // Las claves de IA de este equipo (cifradas) y su puente para el servidor local.
 let localKeys: ReturnType<typeof createLocalKeys> | null = null
+// Tu servidor propio (mayo serve): su token, cifrado como las claves.
+let remote: RemoteInstance | null = null
 // «Abrir en…» de Work: busca las apps instaladas la primera vez que se piden.
 const openIn = createOpenIn()
 // Abierta al iniciar sesión: arranca escondida en la bandeja.
@@ -188,8 +191,11 @@ async function start() {
   applyLoginItem(settings.get().openAtLogin, settings.get().startHidden)
   limitPermissions()
   localKeys = createLocalKeys()
+  remote = createRemoteInstance()
   // Antes que el servidor: Work puede pedir las claves desde el primer turno.
-  await localKeys.startBridge().catch(() => {})
+  await localKeys
+    .startBridge({ "/remote": () => remote?.credential() ?? null })
+    .catch(() => {})
   if (app.isPackaged) startServer()
   const ready = await waitForServer()
   await createWindow(ready)
@@ -672,6 +678,18 @@ function listenToPage() {
   )
   ipcMain.handle("localkeys:remove", (event, provider: unknown) => {
     if (isMainPage(event)) localKeys?.remove(provider)
+  })
+  // La instancia remota, igual: la página la guarda o la quita, nunca lee el token.
+  ipcMain.handle("remote:get", (event) =>
+    isMainPage(event) ? (remote?.summary() ?? null) : null
+  )
+  ipcMain.handle("remote:save", (event, input: unknown) =>
+    isMainPage(event)
+      ? (remote?.save(input) ?? { ok: false, error: "No disponible" })
+      : { ok: false, error: "No permitido" }
+  )
+  ipcMain.handle("remote:remove", (event) => {
+    if (isMainPage(event)) remote?.remove()
   })
   ipcMain.handle("app:doctor", (event) => {
     if (!isAppPage(event.senderFrame?.url)) throw new Error("No permitido")

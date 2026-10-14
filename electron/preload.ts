@@ -63,6 +63,9 @@ const desktop: MayoDesktop = {
   saveLocalKey: (input) => ipcRenderer.invoke("localkeys:save", input),
   removeLocalKey: (provider) =>
     ipcRenderer.invoke("localkeys:remove", provider),
+  getRemoteInstance: () => ipcRenderer.invoke("remote:get"),
+  saveRemoteInstance: (input) => ipcRenderer.invoke("remote:save", input),
+  removeRemoteInstance: () => ipcRenderer.invoke("remote:remove"),
   whatsNew: () => ipcRenderer.invoke("app:whats-new"),
   bootAction: (action) => ipcRenderer.send("boot:action", action),
   getSettings: () => ipcRenderer.invoke("settings:get"),

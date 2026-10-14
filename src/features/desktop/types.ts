@@ -1,4 +1,8 @@
 import type { LocalKeySummary } from "../../libs/ai/local-providers"
+import type {
+  RemoteInstanceInput,
+  RemoteInstanceSummary
+} from "../../libs/remote-instance"
 
 /*
  * La forma de lo que electron/preload.ts le da a la página (solo existe en el
@@ -246,6 +250,13 @@ export interface MayoDesktop {
     baseUrl?: string | null
   }) => Promise<{ ok: true } | { ok: false; error: string }>
   removeLocalKey: (provider: string) => Promise<void>
+  /** Tu servidor propio (mayo serve), sin el token. `null` si no hay. */
+  getRemoteInstance: () => Promise<RemoteInstanceSummary | null>
+  /** Cifra el token y guarda la instancia (sin token: se queda el guardado). */
+  saveRemoteInstance: (
+    input: RemoteInstanceInput
+  ) => Promise<{ ok: true } | { ok: false; error: string }>
+  removeRemoteInstance: () => Promise<void>
   /**
    * Tras actualizar (solo la ventana principal, una vez): de qué versión a
    * cuál, para mostrar las novedades. `null` si no hay nada nuevo.

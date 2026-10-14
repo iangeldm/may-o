@@ -33,8 +33,11 @@ export interface LocalKeys {
   list: () => LocalKeySummary[]
   save: (input: unknown) => { ok: true } | { ok: false; error: string }
   remove: (provider: unknown) => void
-  /** Arranca el puente para el servidor local. */
-  startBridge: () => Promise<void>
+  /**
+   * Arranca el puente para el servidor local. `extra`: otras rutas GET que
+   * el puente sirve con el mismo token (p. ej. /remote, la instancia remota).
+   */
+  startBridge: (extra?: Record<string, () => unknown>) => Promise<void>
   stopBridge: () => void
 }
 
@@ -100,13 +103,20 @@ export function createLocalKeys(): LocalKeys {
       )
       write()
     },
-    async startBridge() {
+    async startBridge(extra = {}) {
       if (server) return
+      const routes: Record<string, () => unknown> = {
+        ...extra,
+        "/keys": decrypted
+      }
       server = http.createServer((request, response) => {
         // Un navegador manda Origin: el puente es solo para el servidor local.
+        const route = Object.hasOwn(routes, request.url ?? "")
+          ? routes[request.url!]
+          : undefined
         const allowed =
           request.method === "GET" &&
-          request.url === "/keys" &&
+          route &&
           !request.headers.origin &&
           sameToken(request.headers.authorization, `Bearer ${token}`)
         if (!allowed) {
@@ -119,7 +129,7 @@ export function createLocalKeys(): LocalKeys {
               "Content-Type": "application/json",
               "Cache-Control": "no-store"
             })
-            .end(JSON.stringify(decrypted()))
+            .end(JSON.stringify(route() ?? null))
         } catch {
           // Cambió el usuario del sistema o el Llavero: no se pueden leer.
           response.writeHead(500).end()

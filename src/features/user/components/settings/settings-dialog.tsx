@@ -12,6 +12,7 @@ import {
   MonitorIcon,
   PlugIcon,
   PuzzleIcon,
+  ServerIcon,
   SlidersHorizontalIcon,
   UserIcon
 } from "lucide-react"
@@ -59,6 +60,15 @@ const DesktopSettings = dynamic(
 const AssistantSettings = dynamic(
   () =>
     import("@/features/assistant").then((module) => module.AssistantSettings),
+  {
+    ssr: false,
+    loading: () => <TabLoading />
+  }
+)
+
+// Tu servidor propio (mayo serve): solo en el escritorio.
+const RemoteSettings = dynamic(
+  () => import("@/features/remote").then((module) => module.RemoteSettings),
   {
     ssr: false,
     loading: () => <TabLoading />
@@ -123,6 +133,13 @@ const TABS: Tab[] = [
     icon: MicIcon,
     description:
       "Tu asistente de voz: despertarlo, cómo te oye y qué hace solo."
+  },
+  {
+    value: "remote",
+    label: "Instancia remota",
+    icon: ServerIcon,
+    description:
+      "Tu propio servidor de May-O: agrégalo, habla con su agente y conecta Telegram."
   }
 ]
 
@@ -181,7 +198,10 @@ export function SettingsDialog({
   const tabs = desktop
     ? TABS
     : TABS.filter(
-        (item) => item.value !== "assistant" && item.value !== "desktop"
+        (item) =>
+          item.value !== "assistant" &&
+          item.value !== "desktop" &&
+          item.value !== "remote"
       )
   const groups = [{ title: "Configuración", tabs }, GROUPS[1]]
   const current =
@@ -275,6 +295,7 @@ export function SettingsDialog({
                 {current.value === "usage" && <UsageTab models={models} />}
                 {current.value === "data" && <DataTab />}
                 {current.value === "desktop" && <DesktopSettings />}
+                {current.value === "remote" && <RemoteSettings />}
                 {current.value === "assistant" && (
                   <AssistantSettings models={workModels} />
                 )}

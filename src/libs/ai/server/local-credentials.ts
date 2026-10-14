@@ -30,19 +30,27 @@ export function forgetLocalCredentials() {
 }
 
 async function fetchKeys(): Promise<LocalCredential[]> {
+  const data = await readKeyBridge("/keys")
+  return Array.isArray(data) ? (data as LocalCredential[]) : []
+}
+
+/**
+ * Una ruta del puente de Electron (`/keys`, `/remote`); `null` si Electron no
+ * está o no responde.
+ */
+export async function readKeyBridge(route: string): Promise<unknown> {
   const file = path.join(userDataDir(), "key-bridge.json")
-  if (!existsSync(file)) return []
+  if (!existsSync(file)) return null
   const { port, token } = JSON.parse(readFileSync(file, "utf8")) as {
     port?: number
     token?: string
   }
-  if (!port || !token) return []
-  const response = await fetch(`http://127.0.0.1:${port}/keys`, {
+  if (!port || !token) return null
+  const response = await fetch(`http://127.0.0.1:${port}${route}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
     signal: AbortSignal.timeout(TIMEOUT_MS)
   })
-  if (!response.ok) return []
-  const data = (await response.json()) as unknown
-  return Array.isArray(data) ? (data as LocalCredential[]) : []
+  if (!response.ok) return null
+  return (await response.json()) as unknown
 }

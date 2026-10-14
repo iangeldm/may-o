@@ -30,6 +30,7 @@ export const SETTINGS_TABS = [
   "data",
   "desktop",
   "assistant",
+  "remote",
   "skills",
   "connectors",
   "extensions"
