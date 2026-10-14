@@ -1,0 +1,109 @@
+name: 🐛 Reporte de bug
+description: Reporta un error o comportamiento inesperado.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por tomarte el tiempo de reportar un error.
+        **No incluyas claves de API ni datos personales.** Para vulnerabilidades de seguridad, usa [SECURITY.md](../blob/main/SECURITY.md).
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Verificaciones previas
+      options:
+        - label: Busqué en los issues existentes y no encontré uno similar.
+          required: true
+        - label: Estoy usando la última versión de `main`.
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción
+      description: Describe claramente el error.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Ir a '...'
+        2. Seleccionar el modelo '...'
+        3. Enviar el mensaje '...'
+        4. Ver el error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamiento esperado
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Comportamiento actual
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área afectada
+      options:
+        - Asistente de voz «Mayo» (despertar, entender, hablar)
+        - Acciones del computador o navegador de Mayo
+        - Work (agente del PC, deshacer, permisos)
+        - Chat / texto
+        - Selector de modelos
+        - Adjuntos (imágenes y PDF)
+        - Dictado o llamada de voz
+        - Cuenta e inicio de sesión
+        - Configuración / proveedores
+        - Ventana, bandeja, modo compacto o invocador rápido
+        - Instalador o actualizaciones
+        - Rendimiento
+        - Otro
+    validations:
+      required: true
+
+  - type: input
+    id: model
+    attributes:
+      label: Modelo / proveedor
+      description: Si aplica, indica el modelo o proveedor usado.
+
+  - type: input
+    id: version
+    attributes:
+      label: Versión de May-O Desktop y de Windows
+      placeholder: "0.2.0, Windows 11 24H2"
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Equipo (si es de la voz)
+      description: Modelo de transcripción, si usas la GPU y qué tarjeta tienes.
+      placeholder: "Preciso, GPU sí, RTX 4050"
+
+  - type: input
+    id: node
+    attributes:
+      label: Versión de Node.js (si ejecutas el código)
+      placeholder: "22.x"
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs o capturas
+      description: Pega logs relevantes (`%APPDATA%\May-O\server.log`) o arrastra imágenes aquí.
+      render: shell
