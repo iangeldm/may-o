@@ -25,6 +25,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Changed
 
+- **Switch Chat | Work** redondo, con una pastilla que se desliza al espacio elegido. **Sidebar más compacto** (filas de 32px) y **Configuración reorganizada** en tarjetas con filas y acordeones que guardan los formularios (también Escritorio, Asistente, Instancia remota y las claves de este equipo). La memoria se prende y apaga al tocar el switch.
 - **El motor del agente sale a su propio repo** ([`may-o-agent`](https://github.com/iangelmanuel/may-o-agent)): `src/agent` ahora es `@may-o/agent` y el contrato con la interfaz (eventos, esquemas, `skill-lint`) es su subruta `@may-o/agent/protocol`. Se instala desde `../may-o-agent` (clona los dos repos en la misma carpeta) y `scripts/sync-agent.mjs` lo copia antes de `dev`, `build`, `check` y `test`. Sin cambios para quien usa la app. Las evals y sus grabaciones se mudaron allá.
 
 ### Security

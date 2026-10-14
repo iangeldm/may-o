@@ -113,10 +113,10 @@ export function ChatSidebar({
           onNavigate={onClose}
         />
 
-        <div className="mt-5 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] px-3 pb-6">
+        <div className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] px-3 pb-6">
           {pinnedChats.length > 0 && (
             <SidebarSection title="Fijadas">
-              <ul className="flex flex-col gap-0.5">
+              <ul className="flex flex-col gap-px">
                 {pinnedChats.map((chat) => (
                   <SidebarChatRow
                     key={chat.id}
@@ -164,7 +164,7 @@ export function ChatSidebar({
                     {moveError}
                   </p>
                 )}
-                <ul className="flex flex-col gap-0.5">
+                <ul className="flex flex-col gap-px">
                   {looseChats.map((chat) => (
                     <SidebarChatRow
                       key={chat.id}

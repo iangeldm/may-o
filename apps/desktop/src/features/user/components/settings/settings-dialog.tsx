@@ -216,17 +216,17 @@ export function SettingsDialog({
       <DialogContent className="flex h-[min(42rem,90dvh)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-4xl md:flex-row">
         <nav
           aria-label="Secciones de configuración"
-          className="flex shrink-0 [scrollbar-width:none] gap-1 overflow-x-auto bg-sidebar p-2 pr-12 max-md:[mask-image:linear-gradient(to_left,transparent_2.5rem,#000_4.5rem)] md:w-52 md:flex-col md:gap-4 md:overflow-y-auto md:p-3"
+          className="flex shrink-0 [scrollbar-width:none] gap-1 overflow-x-auto bg-sidebar p-2 pr-12 max-md:[mask-image:linear-gradient(to_left,transparent_2.5rem,#000_4.5rem)] md:w-56 md:flex-col md:gap-5 md:overflow-y-auto md:px-3 md:pt-4 md:pb-3"
         >
-          <DialogTitle className="hidden px-3 pt-2 font-heading text-lg font-semibold tracking-tight md:block">
+          <DialogTitle className="hidden px-2.5 font-heading text-lg font-semibold tracking-tight md:block">
             Configuración
           </DialogTitle>
           {groups.map((group) => (
             <div
               key={group.title}
-              className="flex shrink-0 gap-1 md:flex-col md:gap-0.5"
+              className="flex shrink-0 gap-1 md:flex-col md:gap-px"
             >
-              <p className="hidden px-3 pb-1 text-xs font-medium text-muted-foreground md:block">
+              <p className="hidden px-2.5 pb-1 text-xs font-medium text-muted-foreground md:block">
                 {group.title}
               </p>
               {group.tabs.map(({ value, label, icon: Icon }) => (
@@ -235,13 +235,13 @@ export function SettingsDialog({
                   type="button"
                   onClick={() => onTabChange(value)}
                   aria-current={value === current.value ? "page" : undefined}
-                  className={`flex h-9 shrink-0 items-center gap-2.5 rounded-lg px-3 text-left text-sm transition-colors ${
+                  className={`flex h-8 shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors ${
                     value === current.value
-                      ? "bg-background font-medium text-foreground shadow-xs"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      ? "bg-background font-medium text-foreground shadow-xs dark:bg-foreground/10 dark:shadow-none"
+                      : "text-foreground/75 hover:bg-muted hover:text-foreground"
                   }`}
                 >
-                  <Icon className="size-4" />
+                  <Icon className="size-4 shrink-0" />
                   {label}
                 </button>
               ))}
@@ -251,7 +251,7 @@ export function SettingsDialog({
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {/* Queda fijo al bajar: siempre se sabe en qué sección se está. */}
-          <header className="sticky top-0 z-10 bg-popover px-5 pt-5 pr-14 pb-4 md:px-8 md:pt-7">
+          <header className="sticky top-0 z-10 bg-popover px-5 pt-5 pr-14 pb-4 md:px-8 md:pt-6">
             <h2 className="font-heading text-xl font-semibold tracking-tight">
               {current.label}
             </h2>
@@ -260,7 +260,11 @@ export function SettingsDialog({
             </DialogDescription>
           </header>
 
-          <div className="px-5 pt-2 pb-8 md:px-8">
+          <div
+            // Al cambiar de sección el contenido entra suave, sin saltar.
+            key={current.value}
+            className="animate-in px-5 pt-2 pb-10 duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none md:px-8"
+          >
             {isMarketplace ? (
               <ExtensionsTab
                 key={scope}
@@ -269,7 +273,7 @@ export function SettingsDialog({
                 initialScope={scope}
               />
             ) : (
-              <div className="flex max-w-2xl flex-col gap-10">
+              <div className="flex max-w-2xl flex-col gap-8">
                 {current.value === "general" && (
                   <GeneralTab profile={profile} />
                 )}

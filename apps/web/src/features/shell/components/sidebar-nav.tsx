@@ -21,7 +21,7 @@ const SECTIONS = [
 ] as const
 
 const ROW =
-  "flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors"
+  "flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors"
 
 /** Arriba del sidebar: nueva conversación, buscar y las secciones de la app. */
 export function SidebarNav({
@@ -39,7 +39,7 @@ export function SidebarNav({
   return (
     <nav
       aria-label="Secciones"
-      className="flex flex-col gap-0.5 px-3"
+      className="flex flex-col gap-px px-3"
     >
       <Link
         href={SITE.routes.chat}

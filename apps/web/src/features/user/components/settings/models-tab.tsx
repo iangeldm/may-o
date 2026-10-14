@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { ChevronDownIcon, SearchIcon } from "lucide-react"
+import { SearchIcon } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
 import { FormMessage } from "@/components/form/form-message"
 import { Switch } from "@/components/switch"
@@ -12,6 +12,7 @@ import type { Profile } from "@/types/profile"
 import { updateHiddenModels } from "../../actions/update-hidden-models"
 import { updateModelFilter } from "../../actions/update-model-filter"
 import { AutoSaveSwitch } from "./auto-save-switch"
+import { SettingDisclosure, SettingsCard } from "./setting-rows"
 import { TabSection } from "./tab-section"
 import { TabEmpty } from "./tab-status"
 
@@ -82,20 +83,23 @@ export function ModelsTab({
 
   return (
     <>
-      <AutoSaveSwitch
-        title="Dónde se aplica"
-        label="Ocultarlos también en la Batalla de modelos"
-        hint="Siempre se ocultan en el chat y en los proyectos. Apagado, la batalla muestra todos tus modelos."
-        name="inBattle"
-        defaultChecked={profile.hideModelsInBattle}
-        action={updateModelFilter}
-      />
+      <TabSection title="Dónde se aplica">
+        <SettingsCard>
+          <AutoSaveSwitch
+            label="Ocultarlos también en la Batalla de modelos"
+            hint="Siempre se ocultan en el chat y en los proyectos. Apagado, la batalla muestra todos tus modelos."
+            name="inBattle"
+            defaultChecked={profile.hideModelsInBattle}
+            action={updateModelFilter}
+          />
+        </SettingsCard>
+      </TabSection>
 
       <TabSection
         title="Tus modelos"
         description="Apaga los que no uses: dejan de salir en el selector. Los modelos nuevos aparecen encendidos."
       >
-        <label className="flex h-10 items-center gap-2 rounded-lg bg-sidebar px-3 text-sm transition-colors focus-within:bg-muted">
+        <label className="flex h-10 items-center gap-2 rounded-xl bg-sidebar px-3 text-sm transition-colors focus-within:bg-muted">
           <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
           <span className="sr-only">Buscar un modelo</span>
           <input
@@ -112,7 +116,7 @@ export function ModelsTab({
         {groups.length === 0 ? (
           <TabEmpty>Ningún modelo coincide con “{query.trim()}”.</TabEmpty>
         ) : (
-          <ul className="flex flex-col gap-1">
+          <SettingsCard>
             {groups.map((group) => (
               <ProviderGroup
                 /* Al empezar o dejar de buscar, cada grupo vuelve a su estado
@@ -133,7 +137,7 @@ export function ModelsTab({
                 }
               />
             ))}
-          </ul>
+          </SettingsCard>
         )}
       </TabSection>
     </>
@@ -161,73 +165,53 @@ function ProviderGroup({
   onToggle,
   onAll
 }: ProviderGroupProps) {
-  const [open, setOpen] = useState(initiallyOpen)
   const name = findProvider(source)?.name ?? source
   const visibleCount = total.filter(
     (model) => !hidden.includes(model.id)
   ).length
 
   return (
-    <li className="rounded-xl bg-sidebar">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className="flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors hover:bg-muted"
-      >
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background">
-          <BrandLogo
-            name={name}
-            className="size-4"
-          />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-medium">{name}</span>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {visibleCount} de {total.length} visibles
-          </span>
-        </span>
-        <ChevronDownIcon
-          className={`size-4 shrink-0 text-muted-foreground transition-transform ${
-            open ? "rotate-180" : ""
-          }`}
+    <SettingDisclosure
+      title={name}
+      icon={
+        <BrandLogo
+          name={name}
+          className="size-4 text-foreground"
         />
-      </button>
-
-      {open && (
-        <div className="flex flex-col gap-1 px-1.5 pb-1.5">
-          <div className="flex justify-end gap-1 px-1.5">
-            <GroupAction onClick={() => onAll(true)}>Mostrar todos</GroupAction>
-            <GroupAction onClick={() => onAll(false)}>
-              Ocultar todos
-            </GroupAction>
-          </div>
-          <ul className="flex flex-col">
-            {shown.map((model) => (
-              <li key={model.id}>
-                <label className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-muted">
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm">{model.name}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {[model.free ? "Gratis" : "", ...modelTraits(model)]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  </span>
-                  <Switch
-                    checked={!hidden.includes(model.id)}
-                    onChange={(event) =>
-                      onToggle(model.id, event.currentTarget.checked)
-                    }
-                    aria-label={`Mostrar ${model.name}`}
-                  />
-                </label>
-              </li>
-            ))}
-          </ul>
+      }
+      summary={`${visibleCount} de ${total.length}`}
+      defaultOpen={initiallyOpen}
+    >
+      <div className="-mx-2 flex flex-col gap-1">
+        <div className="flex justify-end gap-1">
+          <GroupAction onClick={() => onAll(true)}>Mostrar todos</GroupAction>
+          <GroupAction onClick={() => onAll(false)}>Ocultar todos</GroupAction>
         </div>
-      )}
-    </li>
+        <ul className="flex flex-col">
+          {shown.map((model) => (
+            <li key={model.id}>
+              <label className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-muted">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm">{model.name}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {[model.free ? "Gratis" : "", ...modelTraits(model)]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+                <Switch
+                  checked={!hidden.includes(model.id)}
+                  onChange={(event) =>
+                    onToggle(model.id, event.currentTarget.checked)
+                  }
+                  aria-label={`Mostrar ${model.name}`}
+                />
+              </label>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </SettingDisclosure>
   )
 }
 

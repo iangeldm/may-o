@@ -51,7 +51,7 @@ export function SidebarProject({
   return (
     <li {...drag.dropTarget(project.id)}>
       <div
-        className={`group flex h-9 items-center rounded-lg pr-1 transition-colors ${rowTone(active, over, drag.draggedId !== null)}`}
+        className={`group flex h-8 items-center rounded-lg pr-1 transition-colors ${rowTone(active, over, drag.draggedId !== null)}`}
       >
         <button
           type="button"
@@ -94,7 +94,7 @@ export function SidebarProject({
       </div>
 
       {expanded && chats.length > 0 && (
-        <ul className="mt-0.5 flex flex-col gap-0.5 pl-5">
+        <ul className="mt-px flex flex-col gap-px pl-5">
           {chats.map((chat) => (
             <SidebarChatRow
               key={chat.id}

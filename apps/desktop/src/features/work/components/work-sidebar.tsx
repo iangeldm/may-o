@@ -23,7 +23,7 @@ import { VOICE_THREAD_ID, type WorkProject, type WorkThread } from "../types"
 import { ThreadMenu, WorkProjectMenu } from "./work-menus"
 
 const ROW =
-  "flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors"
+  "flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors"
 const ACTION =
   "grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
 
@@ -77,7 +77,7 @@ export function WorkSidebar({
     <>
       <nav
         aria-label="Work"
-        className="flex flex-col gap-0.5 px-3"
+        className="flex flex-col gap-px px-3"
       >
         <Link
           href={projectId ? newThreadHref(projectId) : SITE.routes.work}
@@ -120,10 +120,10 @@ export function WorkSidebar({
         />
       </nav>
 
-      <div className="mt-5 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] px-3 pb-6">
+      <div className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] px-3 pb-6">
         {pinned.length > 0 && (
           <SidebarSection title="Fijadas">
-            <ul className="flex flex-col gap-0.5">
+            <ul className="flex flex-col gap-px">
               {pinned.map((thread) => (
                 <ThreadRow
                   key={thread.id}
@@ -168,7 +168,7 @@ export function WorkSidebar({
               Elegir una carpeta
             </button>
           ) : (
-            <ul className="flex flex-col gap-0.5">
+            <ul className="flex flex-col gap-px">
               {list.projects.map((project) => (
                 <ProjectRow
                   key={project.id}
@@ -257,7 +257,7 @@ function ProjectRow({
     <li>
       <div
         title={project.folder}
-        className={`group flex h-9 items-center rounded-lg pr-1 transition-colors ${active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+        className={`group flex h-8 items-center rounded-lg pr-1 transition-colors ${active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
       >
         <button
           type="button"
@@ -297,7 +297,7 @@ function ProjectRow({
       </div>
 
       {expanded && threads.length > 0 && (
-        <ul className="mt-0.5 flex flex-col gap-0.5 pl-5">
+        <ul className="mt-px flex flex-col gap-px pl-5">
           {threads.map((thread) => (
             <ThreadRow
               key={thread.id}
@@ -339,7 +339,7 @@ function ThreadRow({
         href={`${SITE.routes.work}/${thread.id}`}
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
-        className={`flex items-center gap-2 rounded-lg py-2 pr-9 pl-2.5 text-sm transition-colors ${
+        className={`flex items-center gap-2 rounded-lg py-1.5 pr-9 pl-2.5 text-sm transition-colors ${
           active
             ? "bg-muted font-medium text-foreground"
             : "text-muted-foreground hover:bg-muted hover:text-foreground"

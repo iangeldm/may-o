@@ -15,6 +15,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Changed
 
+- **Sidebar más compacto** (filas de 32px, 1px entre ellas) y **Configuración reorganizada**: cada sección agrupa sus ajustes en tarjetas con filas (nombre, pista y control a la derecha) y acordeones que guardan los formularios y muestran el valor actual cerrados (perfil, usuario, sobre ti, instrucciones, memoria, claves de cada proveedor, exportar, archivadas, archivos enviados, poner un límite). La memoria se prende y apaga al tocar el switch.
 - «Lo que viene» ya no muestra como futuro lo que existe: quedan la app en las tiendas, la generación de imágenes y más canales de mensajería.
 
 ## [0.14.3] - 2026-10-08

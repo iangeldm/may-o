@@ -49,7 +49,7 @@ export function UserMenu({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-muted aria-expanded:bg-muted">
+        <DropdownMenuTrigger className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-muted aria-expanded:bg-muted">
           <Avatar name={name} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-sm font-medium">{name}</span>
@@ -127,7 +127,7 @@ function Avatar({ name }: { name: string }) {
   return (
     <span
       aria-hidden
-      className="grid size-9 shrink-0 place-items-center rounded-full bg-foreground text-xs font-semibold text-background"
+      className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground text-xs font-semibold text-background"
     >
       {initials || "?"}
     </span>

@@ -16,7 +16,7 @@ import {
 } from "../../libs/chat-archive"
 
 const BUTTON =
-  "flex h-10 items-center gap-2 rounded-lg bg-sidebar px-4 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-60"
+  "flex h-9 items-center gap-2 rounded-lg bg-background px-3.5 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-60"
 
 /**
  * Descargar tus conversaciones (JSON o Markdown) y traer las de ChatGPT o

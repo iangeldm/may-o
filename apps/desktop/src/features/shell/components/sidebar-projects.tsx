@@ -66,7 +66,7 @@ export function SidebarProjects({
         </>
       }
     >
-      <ul className="flex flex-col gap-0.5">
+      <ul className="flex flex-col gap-px">
         {projects.map((project) => (
           <SidebarProject
             key={project.id}

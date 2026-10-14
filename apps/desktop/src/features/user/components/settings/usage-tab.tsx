@@ -8,6 +8,7 @@ import { findProvider, parseModelId } from "@/libs/ai/providers"
 import { formatCost, formatTokens } from "@/libs/format"
 import { getUsage } from "../../actions/get-usage"
 import type { ModelUsage } from "../../types"
+import { SettingsCard } from "./setting-rows"
 import { SpendLimits } from "./spend-limits"
 import { TabSection } from "./tab-section"
 import { TabEmpty, TabLoading } from "./tab-status"
@@ -69,7 +70,7 @@ function Totals({ usage }: { usage: ModelUsage[] }) {
   )
 
   return (
-    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-0.5 overflow-hidden rounded-2xl sm:grid-cols-4">
       <Stat
         label="Respuestas"
         value={String(totals.answers)}
@@ -102,7 +103,7 @@ function ModelList({
   )
 
   return (
-    <ul className="flex flex-col gap-1">
+    <SettingsCard as="ul">
       {usage.map((row) => {
         const { source, modelId } = parseModelId(row.model)
         const name =
@@ -112,7 +113,7 @@ function ModelList({
         return (
           <li
             key={row.model}
-            className="rounded-xl bg-sidebar p-3"
+            className="bg-sidebar px-4 py-3"
           >
             <div className="flex items-center gap-3">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background">
@@ -145,13 +146,13 @@ function ModelList({
           </li>
         )
       })}
-    </ul>
+    </SettingsCard>
   )
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-sidebar px-3 py-2.5">
+    <div className="bg-sidebar px-4 py-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd>
     </div>

@@ -35,7 +35,7 @@ export function SidebarChatRow({
         onClick={onNavigate}
         {...drag.draggable(chat.id)}
         aria-current={active ? "page" : undefined}
-        className={`block truncate rounded-lg py-2 pr-9 pl-2.5 text-sm transition-colors ${
+        className={`block truncate rounded-lg py-1.5 pr-9 pl-2.5 text-sm transition-colors ${
           active
             ? "bg-muted font-medium text-foreground"
             : "text-muted-foreground hover:bg-muted hover:text-foreground"

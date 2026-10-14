@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+/** Un grupo de la sección: título corto, una línea de para qué sirve y su tarjeta. */
 export function TabSection({
   title,
   description,
@@ -10,11 +11,13 @@ export function TabSection({
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-4">
-      <div>
+    <section className="flex flex-col gap-3">
+      <div className="px-1">
         <h3 className="text-sm font-semibold">{title}</h3>
         {description && (
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">
+            {description}
+          </p>
         )}
       </div>
       {children}
