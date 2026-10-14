@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [check, lint, test, "prettier:check"]
+
+    env:
+      EXPO_PUBLIC_SITE_URL: http://localhost:3000
+      EXPO_PUBLIC_API_URL: http://127.0.0.1:4000
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm ${{ matrix.task }}
+
+  # Que el bundle de JavaScript se arme para las dos plataformas (sin compilar nativo).
+  export:
+    needs: quality
+    runs-on: ubuntu-latest
+
+    env:
+      EXPO_PUBLIC_SITE_URL: https://may-o.vercel.app
+      EXPO_PUBLIC_API_URL: https://may-o-server.vercel.app
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm exec expo export --platform android --platform ios --output-dir dist
