@@ -1,0 +1,64 @@
+import type { LanguageModelV4 } from "@ai-sdk/provider"
+import type { ToolSet } from "ai"
+import type { PermissionRule } from "./permissions/rules"
+import type { PlatformId } from "./platform/types"
+import type { AgentEvent } from "./protocol"
+import type { ShellBackend } from "./tools/shell/backend"
+
+/*
+ * La frontera del motor: todo lo que depende de la cara (ventana, voz,
+ * terminal, trabajo programado) se inyecta aquí. El motor no sabe quién lo
+ * usa.
+ */
+
+export type Surface = "work" | "voice" | "tui" | "headless" | "server"
+/** El sistema donde corre el motor (`detectPlatform()` de `@may-o/agent`). */
+export type Platform = PlatformId
+
+export interface AgentHost {
+  surface: Surface
+  platform: Platform
+  /** Carpeta de trabajo (`null` = la carpeta personal). */
+  workspace: string | null
+  /**
+   * Servidor con varias personas (`mayo serve`): ninguna ruta fuera de esta
+   * carpeta, ni con permiso (salvo el spill de `dataDir`). Sin ella, el equipo
+   * entero con la política de siempre.
+   */
+  jail?: string
+  /**
+   * Dónde corren sh_* (`localShell()` o `dockerShell()`); sin ella, en este
+   * equipo. Con un contenedor, los comandos solo ven la carpeta montada.
+   */
+  shell?: ShellBackend
+  /** Datos locales de esta persona: SQLite, memoria, spill, snapshots. */
+  dataDir: string
+  /** <userData>/AGENTS.md (instrucciones para todo), si existe. */
+  globalInstructions: string | null
+  /** ¿Hay una persona que pueda aprobar o responder? (cron: no). */
+  interactive: boolean
+  /** El modelo de la conversación, su id ("proveedor:modelo") y su ventana. */
+  model: LanguageModelV4
+  modelId: string
+  contextWindow?: number
+  /** Si el de la conversación falla, en este orden (Configuración → Asistente). */
+  fallbackModels?: { model: LanguageModelV4; id: string }[]
+  /** El modelo barato (compactar, repasar, elegir perfil, revisor). */
+  auxModel: () => LanguageModelV4
+  /** El de los subagentes (explorar, investigar…); sin él, el de la conversación. */
+  subagentModel?: { model: LanguageModelV4; id: string }
+  /** Pasos máximos por turno (Configuración → Agente); sin él, `AGENT_CONFIG.maxSteps`. */
+  maxSteps?: number
+  /** Herramientas de esta cara (pc_*, browser_*, web, MCP, artifact). */
+  extraTools: ToolSet
+  /** Herramientas del motor que esta cara esconde (en voz, las de programar). */
+  hiddenTools: string[]
+  /** Secciones de prompt de esta cara (artefactos, voz, escritorio, skills…). */
+  extraPrompt: { stable: string[]; volatile: string[] }
+  /** Reglas de permisos de la persona y del proyecto (rules.ts). */
+  rules: PermissionRule[]
+  /** Revisor smart de comandos en modo Auto (apagado por defecto). */
+  smartReview: boolean
+  /** A dónde va cada evento (UI, consola…). */
+  emit: (event: AgentEvent) => void
+}

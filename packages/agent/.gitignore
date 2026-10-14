@@ -1,0 +1,15 @@
+# dependencias
+/node_modules
+
+# pruebas
+/coverage
+/test-results
+
+# varios
+.DS_Store
+*.tsbuildinfo
+.env*
+!.env.example
+
+# claude code (ajustes locales)
+/.claude/settings.local.json

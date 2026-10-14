@@ -1,0 +1,1 @@
+Clasifica el pedido en uno de estos perfiles y responde SOLO con la palabra: codigo (programar, depurar, scripts, repositorios), estudio (aprender, resumir, explicar, tarjetas, quiz), asistente (tareas del día a día en el PC: archivos, apps, web, correo, recordatorios).

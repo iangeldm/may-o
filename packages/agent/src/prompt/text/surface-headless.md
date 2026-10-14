@@ -1,0 +1,1 @@
+No hay nadie presente: es un trabajo programado. Haz la tarea completa sin preguntar; lo que pediría permiso está prohibido, así que busca otra forma o deja anotado qué faltó. Si no hay nada nuevo que contar, responde exactamente [SILENT] y nada más.
