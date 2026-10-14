@@ -6,10 +6,13 @@ import { motion, useReducedMotion, useScroll, useTransform } from "motion/react"
 import { Orb } from "@/components/orb"
 import { SITE } from "@/config/site"
 import { useRevealCount } from "../../hooks/use-demo-progress"
-import { DESKTOP_CONCEPT } from "../../libs/content"
+import { DESKTOP_VOICE } from "../../libs/content"
 
-/** Concepto de la app de escritorio: le hablas, dice qué hará y pide permiso. */
-export function DesktopConcept() {
+/**
+ * «Mayo» en el escritorio: la píldora de abajo oye la orden, y la tarjeta
+ * dice qué hará antes de hacerlo. La mueve el scroll.
+ */
+export function VoiceDemo() {
   const ref = useRef<HTMLDivElement>(null)
   const reduce = useReducedMotion()
   const { scrollYProgress } = useScroll({
@@ -20,7 +23,7 @@ export function DesktopConcept() {
     scrollYProgress,
     0.05,
     0.6,
-    DESKTOP_CONCEPT.heard.length
+    DESKTOP_VOICE.heard.length
   )
   const cardY = useTransform(scrollYProgress, [0.5, 0.8], [16, 0])
   const cardOpacity = useTransform(scrollYProgress, [0.5, 0.75], [0.3, 1])
@@ -28,14 +31,15 @@ export function DesktopConcept() {
   const cardFilter = useTransform(cardBlur, (blur) => `blur(${blur}px)`)
 
   const text = reduce
-    ? DESKTOP_CONCEPT.heard
-    : DESKTOP_CONCEPT.heard.slice(0, heard)
+    ? DESKTOP_VOICE.heard
+    : DESKTOP_VOICE.heard.slice(0, heard)
+  const listening = !reduce && heard > 0 && heard < DESKTOP_VOICE.heard.length
 
   return (
     <figure
       ref={ref}
-      aria-label={`Concepto de la app de escritorio de ${SITE.brand.name}`}
-      className="relative overflow-hidden rounded-[28px] bg-sidebar"
+      aria-label={`Ejemplo del asistente de voz de ${SITE.brand.name} para escritorio`}
+      className="relative overflow-hidden rounded-[28px] bg-background"
     >
       <div
         aria-hidden
@@ -45,7 +49,7 @@ export function DesktopConcept() {
         <span className="size-2.5 rounded-full bg-muted-foreground/30" />
         <span className="size-2.5 rounded-full bg-muted-foreground/30" />
         <span className="ml-3 text-xs text-muted-foreground">
-          Tu escritorio
+          Cualquier app
         </span>
       </div>
 
@@ -57,17 +61,17 @@ export function DesktopConcept() {
               ? undefined
               : { y: cardY, opacity: cardOpacity, filter: cardFilter }
           }
-          className="w-full max-w-sm rounded-[20px] bg-background p-4 shadow-lg"
+          className="w-full max-w-sm rounded-[20px] bg-sidebar p-4 shadow-lg"
         >
           <p className="flex items-center gap-2 text-sm font-medium">
             <ShieldCheckIcon
               aria-hidden
               className="size-4"
             />
-            {SITE.brand.name} quiere hacer esto
+            ¿Confirmas?
           </p>
           <ul className="mt-3 flex flex-col gap-1.5 text-sm text-muted-foreground">
-            {DESKTOP_CONCEPT.actions.map((action) => (
+            {DESKTOP_VOICE.actions.map((action) => (
               <li
                 key={action}
                 className="flex gap-2"
@@ -80,40 +84,24 @@ export function DesktopConcept() {
               </li>
             ))}
           </ul>
-          <div
-            aria-hidden
-            className="mt-4 flex justify-end gap-2 text-sm"
-          >
-            <span className="rounded-full px-4 py-1.5 text-muted-foreground">
-              Cancelar
-            </span>
-            <span className="rounded-full bg-foreground px-4 py-1.5 font-medium text-background">
-              Permitir
-            </span>
-          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Responde «sí» o «no», en voz alta.
+          </p>
         </motion.div>
 
-        <div className="flex w-full max-w-sm items-center gap-3 rounded-full bg-background py-1.5 pr-5 pl-1.5">
+        <div className="flex w-full max-w-sm items-center gap-3 rounded-full bg-sidebar py-1.5 pr-5 pl-1.5 shadow-md">
           <Orb
-            state={
-              heard > 0 && heard < DESKTOP_CONCEPT.heard.length
-                ? "listening"
-                : "idle"
-            }
-            size={40}
+            state={listening ? "listening" : "idle"}
+            size={36}
           />
           <p className="min-h-5 text-sm">
-            {text || (
-              <span className="text-muted-foreground">
-                Di “Oye {SITE.brand.name}”…
-              </span>
-            )}
+            {text || <span className="text-muted-foreground">Di «Mayo»…</span>}
           </p>
         </div>
       </div>
 
       <figcaption className="px-5 pb-5 text-xs text-muted-foreground">
-        Concepto. La app de escritorio todavía no existe.
+        Ejemplo del asistente de voz en la app de escritorio.
       </figcaption>
     </figure>
   )

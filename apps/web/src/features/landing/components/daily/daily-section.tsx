@@ -2,27 +2,29 @@
 
 import type { ReactNode } from "react"
 import { motion } from "motion/react"
-import { MOMENTS } from "../../libs/content"
+import { MOMENTS, type MomentId } from "../../libs/content"
 import {
-  AskPreview,
-  EffortPreview,
-  FilePreview,
-  UsagePreview,
+  ArtifactPreview,
+  ImportPreview,
+  MemoryPreview,
+  SpendPreview,
+  VersionsPreview,
   VoicePreview
 } from "./moment-previews"
 
-// Una pieza de la app por momento, en el orden de MOMENTS.
-const PREVIEWS: ReactNode[] = [
-  <AskPreview key="ask" />,
-  <FilePreview key="file" />,
-  <EffortPreview key="effort" />,
-  <VoicePreview key="voice" />,
-  <UsagePreview key="usage" />
-]
+// Una pieza de la app por momento.
+const PREVIEWS: Record<MomentId, ReactNode> = {
+  artifacts: <ArtifactPreview />,
+  versions: <VersionsPreview />,
+  voice: <VoicePreview />,
+  memory: <MemoryPreview />,
+  import: <ImportPreview />,
+  spend: <SpendPreview />
+}
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
-/** "Tu día": lo que ya puedes hacer, cada momento con su pieza real de la app. */
+/** Lo que no se espera de un chat, cada cosa con su pieza real de la app. */
 export function DailySection() {
   return (
     <section
@@ -36,19 +38,18 @@ export function DailySection() {
             id="daily-title"
             className="font-heading text-4xl leading-[1.05] font-semibold tracking-[-0.02em] text-balance md:text-5xl"
           >
-            Un asistente para todo el día.
+            Hace más de lo que esperas de un chat.
           </h2>
           <p className="mt-5 text-muted-foreground md:text-lg">
-            La idea es sencilla: tener a mano algo como el Jarvis de las
-            películas, pero para tu día real. Consultar, escribir, entender y
-            conversar, sin cambiar de app.
+            Preguntarle, mandarle un PDF o hacerlo pensar más ya lo das por
+            hecho. Esto es lo que lo vuelve tu asistente y no uno más.
           </p>
         </div>
 
         <ol className="mt-16 flex flex-col">
-          {MOMENTS.map((moment, index) => (
+          {MOMENTS.map((moment) => (
             <motion.li
-              key={moment.title}
+              key={moment.id}
               initial={{ y: 28, opacity: 0.35, filter: "blur(6px)" }}
               whileInView={{ y: 0, opacity: 1, filter: "blur(0px)" }}
               viewport={{ once: true, amount: 0.4 }}
@@ -67,7 +68,7 @@ export function DailySection() {
                 aria-hidden
                 className="rounded-[20px] bg-background p-5"
               >
-                {PREVIEWS[index]}
+                {PREVIEWS[moment.id]}
               </div>
             </motion.li>
           ))}

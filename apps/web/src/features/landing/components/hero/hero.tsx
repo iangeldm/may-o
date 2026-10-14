@@ -5,6 +5,7 @@ import { motion, useScroll, useTransform } from "motion/react"
 import { Orb } from "@/components/orb"
 import { SITE } from "@/config/site"
 import { ChatCta } from "../chat-cta"
+import { DownloadCta } from "../download-cta"
 import { OrbField } from "./orb-field"
 
 const EASE = [0.16, 1, 0.3, 1] as const
@@ -68,8 +69,8 @@ export function Hero() {
           >
             Pregúntale, pídele cosas o simplemente háblale.{" "}
             <span className="whitespace-nowrap">{SITE.brand.name}</span> reúne
-            los modelos de IA que ya conoces, gratis para empezar, en un chat
-            que también te escucha.
+            los modelos de IA que ya conoces, gratis para empezar, en la web, en
+            tu computador, en la terminal y en tu propio servidor.
           </motion.p>
 
           <motion.div
@@ -79,12 +80,7 @@ export function Hero() {
             className="mt-9 flex flex-col items-center gap-3 sm:flex-row"
           >
             <ChatCta />
-            <a
-              href="#como-funciona"
-              className="inline-flex h-12 items-center rounded-full px-6 text-base font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              Ver cómo funciona
-            </a>
+            <DownloadCta />
           </motion.div>
         </motion.div>
       </div>

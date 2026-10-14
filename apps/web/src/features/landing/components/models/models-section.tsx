@@ -1,5 +1,4 @@
 import { BrandLogo } from "@/components/brand-logo"
-import { SITE } from "@/config/site"
 import { PROVIDERS } from "@/libs/ai/providers"
 import type { ShowcaseProvider } from "../../types"
 import { ModelShowcase } from "./model-showcase"
@@ -80,7 +79,7 @@ export function ModelsSection() {
                 </span>
               ))}
               <span className="basis-full">
-                Si instalas {SITE.brand.name} en tu computador.
+                Con la app de escritorio o con mayo en la terminal.
               </span>
             </dd>
           </div>

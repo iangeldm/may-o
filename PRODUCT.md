@@ -20,12 +20,13 @@ Muchos modelos, una interfaz: lo central es poder elegir entre todos los modelos
 
 ## Roadmap
 
-Todavía no existe; en la landing se muestra como "Próximamente" o "Concepto", nunca como algo disponible:
+Ya existen (la landing los promociona como disponibles): la web, la app de escritorio (Windows completa; macOS y Linux sin acciones del sistema) con «Mayo» por voz y Work, la terminal `mayo` (TUI, `mayo -p`, `mayo serve`) y el canal de Telegram (`mayo gateway`).
 
+Todavía no existe o no está publicado; en la landing se muestra como "Próximamente", nunca como algo disponible:
+
+- App móvil en las tiendas (la app existe, falta publicarla).
 - Generación de imágenes.
-- Comandos de voz.
-- App de escritorio que se activa con la voz y, con MCP, controla el computador y las aplicaciones, siempre pidiendo confirmación antes de actuar.
-- App móvil.
+- Más canales de mensajería: WhatsApp, Discord, Slack y correo.
 
 El proyecto está en fase experimental (tiene fallos); la landing lo dice con una barra fija en el color de advertencia.
 
