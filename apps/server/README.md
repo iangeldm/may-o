@@ -5,7 +5,7 @@
 ### El backend de May-O: Express 5 + Supabase, con las mismas rutas `/api` para la web, el escritorio y el teléfono
 
 [![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22-5FA04E?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)](https://expressjs.com)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -177,7 +177,7 @@ Entradas, respuestas y errores de cada una en [`docs/api.md`](./docs/api.md).
 | [`docs/despliegue.md`](./docs/despliegue.md)     | Desplegar en Vercel paso a paso y sus límites         |
 | [`AGENTS.md`](./AGENTS.md)                       | Reglas para agentes de IA que trabajan en el código   |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md)           | Cómo contribuir y cómo agregar una ruta               |
-| [`SECURITY.md`](./SECURITY.md)                   | Cómo reportar una vulnerabilidad sin hacerla pública  |
+| [`SECURITY.md`](../../SECURITY.md)               | Cómo reportar una vulnerabilidad sin hacerla pública  |
 
 ## Lo que viene
 
@@ -185,7 +185,7 @@ Entradas, respuestas y errores de cada una en [`docs/api.md`](./docs/api.md).
 
 ## Licencias
 
-- **Código:** MIT, en [`LICENSE`](./LICENSE).
+- **Código:** MIT, en [`LICENSE`](../../LICENSE).
 - **Lógica de IA, chat y proyectos** (`src/libs/`): viene de
   [May-O](https://github.com/iangelmanuel/may-o), con la misma licencia.
 

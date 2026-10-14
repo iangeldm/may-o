@@ -3,17 +3,6 @@
   "version": "0.2.2",
   "private": true,
   "description": "El backend de May-O: Express + Supabase para la app de escritorio y la de teléfono",
-  "license": "MIT",
-  "type": "module",
-  "homepage": "https://github.com/iangelmanuel/may-o-server#readme",
-  "bugs": {
-    "url": "https://github.com/iangelmanuel/may-o/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/iangelmanuel/may-o.git",
-    "directory": "apps/server"
-  },
   "keywords": [
     "may-o",
     "express",
@@ -22,11 +11,22 @@
     "api",
     "typescript"
   ],
+  "homepage": "https://github.com/iangelmanuel/may-o/tree/main/apps/server#readme",
+  "bugs": {
+    "url": "https://github.com/iangelmanuel/may-o/issues"
+  },
+  "license": "MIT",
   "author": {
     "name": "Angel DM",
     "email": "iangelmanuel02@gmail.com",
     "url": "https://github.com/iangelmanuel"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iangelmanuel/may-o.git",
+    "directory": "apps/server"
+  },
+  "type": "module",
   "engines": {
     "node": ">=22.9.0",
     "pnpm": ">=10.0.0"

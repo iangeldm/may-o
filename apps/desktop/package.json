@@ -3,8 +3,21 @@
   "version": "0.4.0",
   "private": true,
   "description": "May-O para Windows, macOS y Linux: la web de May-O (Next.js) dentro de Electron",
+  "keywords": [
+    "may-o",
+    "electron",
+    "nextjs",
+    "desktop",
+    "ai",
+    "voice-assistant",
+    "agent",
+    "whisper"
+  ],
+  "homepage": "https://github.com/iangelmanuel/may-o/tree/main/apps/desktop#readme",
+  "bugs": {
+    "url": "https://github.com/iangelmanuel/may-o/issues"
+  },
   "license": "MIT",
-  "homepage": "https://github.com/iangelmanuel/may-o-desktop",
   "author": {
     "name": "Angel DM",
     "email": "iangelmanuel02@gmail.com",

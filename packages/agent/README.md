@@ -28,4 +28,4 @@ del workspace (`workspace:*`). Ver `AGENTS.md`.
 
 ## Licencia
 
-MIT
+MIT, en [`LICENSE`](../../LICENSE).

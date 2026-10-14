@@ -130,7 +130,7 @@ This app does not use Supabase: the database, Auth, Storage, RLS and migrations 
 
 - Prettier: no semicolons, double quotes, no trailing commas, 80 cols, one JSX attribute per line; imports and Tailwind classes auto-sorted — run `pnpm prettier`.
 - ESLint: `eslint-config-next` core-web-vitals + typescript, `eslint-config-prettier` last, plus the import rule. React Compiler rules are relaxed only for `src/components/ui` and `src/components/ai-elements`.
-- Conventional Commits; branches `feat/`, `fix/`, `docs/`, `refactor/`, `chore/` (see `CONTRIBUTING.md`). User-visible changes go to `[Unreleased]` in `CHANGELOG.md`.
+- Conventional Commits; branches `feat/`, `fix/`, `docs/`, `refactor/`, `chore/` (see the root `CONTRIBUTING.md`). User-visible changes go to `[Unreleased]` in `CHANGELOG.md`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

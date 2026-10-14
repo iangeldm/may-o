@@ -31,7 +31,7 @@ Closes #
 
 ## Checklist
 
-- [ ] Leí la guía de contribución del proyecto (`apps/<proyecto>/CONTRIBUTING.md`).
+- [ ] Leí la guía de contribución (`CONTRIBUTING.md` de la raíz y, si existe, la de la app).
 - [ ] `pnpm verify` (check, lint, test y prettier:check de todo) pasa en la raíz.
 - [ ] `pnpm build` del proyecto se completa correctamente.
 - [ ] Probé los cambios en la app (`pnpm dev:<proyecto>`).

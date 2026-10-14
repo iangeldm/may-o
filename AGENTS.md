@@ -54,9 +54,21 @@ siempre (`pnpm dev`, `pnpm test`, `pnpm dist`…).
   de `@may-o/config` (`web`, `node`, `mobile`, `server`); `tsconfig.json`
   extiende `@may-o/config/tsconfig/{next,node}.json` y conserva sus `paths`.
   ESLint es propio de cada app (reglas de frontera distintas).
-- **Claude Code:** cada carpeta tiene su `CLAUDE.md` (`@AGENTS.md`) y, si hace
-  falta, su `.claude/` (impeccable en web y escritorio, el plugin de Expo en el
-  teléfono).
+- **Instrucciones para agentes:** solo `AGENTS.md` (Claude Code lo lee solo
+  desde la v2.1.277; no agregues `CLAUDE.md`, que lo taparía). Si hace falta,
+  cada carpeta tiene su `.claude/` (impeccable en web y escritorio, el plugin
+  de Expo en el teléfono).
+- **Archivos del monorepo:** `LICENSE`, `CODE_OF_CONDUCT.md`, `SECURITY.md`,
+  `SUPPORT.md` y `CONTRIBUTING.md` viven en la raíz y valen para todo. Cada
+  app conserva su `README.md`, su `CHANGELOG.md` (versiones propias) y, si
+  tiene algo propio que contar, un `CONTRIBUTING.md` corto que enlaza al de la
+  raíz. Lo que cambia del monorepo (CI, Turbo, `@may-o/config`) va al
+  `CHANGELOG.md` de la raíz.
+- **`package.json`:** todos con las claves en este orden (las que tenga):
+  `name`, `version`, `private`, `description`, `keywords`, `homepage`, `bugs`,
+  `license`, `author`, `repository`, `type`, `main`, `bin`, `exports`,
+  `files`, `packageManager`, `engines`, `scripts`, `dependencies`,
+  `devDependencies`, `peerDependencies`.
 
 ## Reglas comunes
 

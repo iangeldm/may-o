@@ -3,8 +3,21 @@
   "version": "0.3.3",
   "private": true,
   "description": "May-O para iOS y Android: el asistente personal de IA de la web, hecho con Expo y React Native",
+  "keywords": [
+    "may-o",
+    "expo",
+    "react-native",
+    "ios",
+    "android",
+    "ai",
+    "chat",
+    "voice-assistant"
+  ],
+  "homepage": "https://github.com/iangelmanuel/may-o/tree/main/apps/mobile#readme",
+  "bugs": {
+    "url": "https://github.com/iangelmanuel/may-o/issues"
+  },
   "license": "MIT",
-  "homepage": "https://github.com/iangelmanuel/may-o-app",
   "author": {
     "name": "Angel DM",
     "email": "iangelmanuel02@gmail.com",
@@ -15,14 +28,24 @@
     "url": "https://github.com/iangelmanuel/may-o.git",
     "directory": "apps/mobile"
   },
-  "bugs": {
-    "url": "https://github.com/iangelmanuel/may-o/issues"
-  },
+  "main": "index.ts",
   "engines": {
     "node": ">=20.9.0",
     "pnpm": ">=10.0.0"
   },
-  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "check": "tsc --noEmit",
+    "lint": "expo lint",
+    "test": "vitest run",
+    "sync:shared": "node scripts/sync-shared.mjs",
+    "sync:check": "node scripts/sync-shared.mjs --check",
+    "prettier": "prettier --write .",
+    "prettier:check": "prettier . --check"
+  },
   "dependencies": {
     "@ai-sdk/react": "^4.0.130",
     "@expo-google-fonts/funnel-display": "^0.4.1",
@@ -85,18 +108,5 @@
     "prettier": "^3.9.9",
     "typescript": "~6.0.3",
     "vitest": "^5.0.3"
-  },
-  "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web",
-    "check": "tsc --noEmit",
-    "lint": "expo lint",
-    "test": "vitest run",
-    "sync:shared": "node scripts/sync-shared.mjs",
-    "sync:check": "node scripts/sync-shared.mjs --check",
-    "prettier": "prettier --write .",
-    "prettier:check": "prettier . --check"
   }
 }

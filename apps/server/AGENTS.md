@@ -144,5 +144,5 @@ Y una ruta por cada server action de la web (chats, proyectos, skills, extension
 - Archivos en kebab-case con el sufijo de su capa (`chats.controller.ts`, `chat.model.ts`). Clases en PascalCase con métodos `static` (`ChatsController.rename`, `ChatModel.rename`).
 - Comentarios en español: `/** */` de una línea arriba de lo exportado cuando el nombre no lo dice todo; `/* */` arriba del archivo para el porqué; pasos numerados (`// 1. …`) en los métodos largos.
 - Nunca un número mágico ni una ruta escritos a mano: van en `SITE` (`src/config/site.ts`).
-- Conventional Commits; ramas `feat/`, `fix/`, `docs/`, `refactor/`, `chore/` desde `main` (ver `CONTRIBUTING.md`). Lo visible para clientes va a `CHANGELOG.md` en `[Unreleased]`.
+- Conventional Commits; ramas `feat/`, `fix/`, `docs/`, `refactor/`, `chore/` desde `main` (ver el `CONTRIBUTING.md` de la raíz). Lo visible para clientes va a `CHANGELOG.md` en `[Unreleased]`.
 - Una ruta nueva o cambiada se documenta en `docs/api.md`; un cambio de capas o decisiones, en `docs/arquitectura.md`.

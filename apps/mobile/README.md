@@ -7,7 +7,7 @@
 ### May-O para iOS y Android: tu asistente personal de IA por texto y por voz, con la misma cuenta que la web
 
 [![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Expo](https://img.shields.io/badge/Expo-SDK_57-000020?logo=expo&logoColor=white)](https://expo.dev)
 [![React Native](https://img.shields.io/badge/React_Native-0.86-61DAFB?logo=react&logoColor=black)](https://reactnative.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -125,11 +125,11 @@ pnpm start             # escanea el QR con Expo Go, o `a` para Android
 | [`AGENTS.md`](./AGENTS.md)             | Cómo está hecho y las reglas para trabajar el código |
 | [`PRODUCT.md`](./PRODUCT.md)           | Para quién es y qué promete May-O                    |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Cómo contribuir                                      |
-| [`SECURITY.md`](./SECURITY.md)         | Cómo reportar una vulnerabilidad sin hacerla pública |
+| [`SECURITY.md`](../../SECURITY.md)     | Cómo reportar una vulnerabilidad sin hacerla pública |
 
 ## Licencias
 
-- **Código:** MIT, en [`LICENSE`](./LICENSE).
+- **Código:** MIT, en [`LICENSE`](../../LICENSE).
 - **Fuentes:** Funnel Sans y Funnel Display (SIL Open Font License), vía
   `@expo-google-fonts`.
 
