@@ -1,6 +1,7 @@
 import type {
   LanguageModelV4,
   LanguageModelV4CallOptions,
+  LanguageModelV4Content,
   LanguageModelV4StreamPart
 } from "@ai-sdk/provider"
 
@@ -30,7 +31,27 @@ export function scriptedModel(script: ScriptStep[]): ScriptedModel {
     modelId: "guion:pruebas",
     supportedUrls: {},
     calls,
-    doGenerate: () => Promise.reject(new Error("Solo streaming.")),
+    // Los subagentes usan generateText: las mismas partes, sin stream.
+    async doGenerate(options) {
+      calls.push(options)
+      const current = script[Math.min(step, script.length - 1)]
+      step += 1
+      if ("error" in current) throw current.error
+      const parts = partsFor(current, step)
+      const finish = parts.find((part) => part.type === "finish")
+      return {
+        content: parts.flatMap((part): LanguageModelV4Content[] =>
+          part.type === "tool-call"
+            ? [part]
+            : part.type === "text-delta"
+              ? [{ type: "text" as const, text: part.delta }]
+              : []
+        ),
+        finishReason: finish!.finishReason,
+        usage: finish!.usage,
+        warnings: []
+      }
+    },
     async doStream(options) {
       calls.push(options)
       const current = script[Math.min(step, script.length - 1)]

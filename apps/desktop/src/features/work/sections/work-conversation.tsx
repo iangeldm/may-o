@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useState } from "react"
 import { useRouter } from "next/navigation"
 import { SITE } from "@/config/site"
 import {
@@ -10,7 +10,9 @@ import {
   type PermissionMode
 } from "@/features/chat"
 import { useFrame } from "@/features/shell"
+import { useActionData } from "@/hooks/use-action-data"
 import type { Effort } from "@/libs/ai/efforts"
+import { getWorkCommands } from "../actions/get-work-commands"
 import { setWorkPermission } from "../actions/set-work-permission"
 import { ProjectPicker } from "../components/project-picker"
 import { WorkHeader } from "../components/work-header"
@@ -88,6 +90,12 @@ export function WorkConversation({
   // «Borrar conversación» (voz): la conversación vuelve a empezar vacía.
   const [cleared, setCleared] = useState(0)
   const voice = threadId === VOICE_THREAD_ID
+  // Los de .mayo/commands/ del proyecto y los personales.
+  const loadCommands = useCallback(
+    () => getWorkCommands(voice ? null : projectId),
+    [voice, projectId]
+  )
+  const custom = useActionData(loadCommands).data ?? []
   const project = list.projects.find((item) => item.id === projectId) ?? null
   const title =
     list.threads.find((item) => item.id === threadId)?.title ??
@@ -143,7 +151,7 @@ export function WorkConversation({
       : undefined,
     savePermissionMode: (mode) => setWorkPermission(threadId, mode),
     steer: SITE.routes.api.workSteer,
-    commands: WORK_COMMANDS,
+    commands: [...WORK_COMMANDS, ...custom],
     planMode: !voice,
     onFinished: (id, fallback) => {
       setStarted(true)

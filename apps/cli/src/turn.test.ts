@@ -3,7 +3,8 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  rmSync
+  rmSync,
+  writeFileSync
 } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -173,6 +174,35 @@ describe("turno de la terminal", () => {
     expect(session.store.thread(session.threadId)?.permissionMode).toBe("auto")
     const second = await turn()
     expect(textOf(second.message)).toContain("Ejecuto el plan.")
+  })
+
+  it("un comando de .mayo/commands llega expandido; se guarda como se escribió", async () => {
+    const { session, folder } = setup([])
+    const model = scriptedModel([{ text: "Hola, Ana." }])
+    mkdirSync(path.join(folder, ".mayo", "commands"), { recursive: true })
+    writeFileSync(
+      path.join(folder, ".mayo", "commands", "saluda.md"),
+      "---\ndescription: Saluda\n---\nSaluda a $ARGUMENTS en verso."
+    )
+    const outcome = await runTurn({
+      session,
+      resolved: {
+        model,
+        id: "anthropic:claude-test",
+        source: "anthropic",
+        modelId: "claude-test",
+        direct: true
+      },
+      config: {},
+      text: "/saluda Ana",
+      interactive: true
+    })
+    expect(outcome.error).toBeNull()
+    const sent = JSON.stringify(model.calls[0]?.prompt)
+    expect(sent).toContain("Saluda a Ana en verso.")
+    expect(sent).not.toContain("/saluda")
+    const [question] = session.store.messages(session.threadId)
+    expect(textOf(question as never)).toBe("/saluda Ana")
   })
 
   it("un error del modelo vuelve como texto para la persona", async () => {

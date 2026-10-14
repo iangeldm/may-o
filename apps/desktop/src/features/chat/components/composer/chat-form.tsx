@@ -203,7 +203,7 @@ function Composer({
             />
           </PromptInputBody>
 
-          {skill && !menu.open && (
+          {skill && !skill.id.startsWith(AGENT_COMMAND) && !menu.open && (
             <p className="flex w-full items-center gap-1.5 px-4 pb-1 text-xs font-medium text-muted-foreground">
               <BookOpenIcon className="size-3.5" />
               Usará la skill “{skill.name}”

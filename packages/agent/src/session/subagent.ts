@@ -1,6 +1,7 @@
 // Idea de opencode (MIT, © 2025 opencode): packages/opencode/src/tool/task.ts
 import { generateText, isStepCount } from "ai"
 import { AGENT_CONFIG } from "../config"
+import { type CustomAgent, customProfile } from "../custom/agents"
 import { PROFILES, type SubagentId, maxStepsFor } from "../profiles/profiles"
 import { buildSystemPrompt } from "../prompt/build"
 import type { AgentRuntime } from "../runtime"
@@ -18,6 +19,9 @@ import { withRetry } from "./retry"
  * preguntas (profundidad 1), y que devuelve solo un informe. Mantiene limpio
  * el contexto del agente principal. Hasta 3 a la vez por conversación.
  *
+ * También los agentes propios (`.mayo/agents/*.md`, custom/agents.ts): su
+ * prompt, sus herramientas, sus pasos y, si la cara lo sabe llamar, su modelo.
+ *
  * Puede usar otro modelo (Configuración → Agente → «Modelo de subagentes»):
  * explorar con uno rápido y barato mientras el principal razona con el mejor.
  */
@@ -27,19 +31,28 @@ const waiting = new Map<string, (() => void)[]>()
 
 export async function runSubagent(
   parent: AgentRuntime,
-  profileId: SubagentId,
+  agent: SubagentId | CustomAgent,
   prompt: string
 ): Promise<{ summary: string; steps: number }> {
   await acquire(parent.threadId)
   try {
-    const profile = PROFILES[profileId]
+    const custom = typeof agent === "string" ? undefined : agent
+    const profile = custom
+      ? customProfile(custom)
+      : PROFILES[agent as SubagentId]
     // Nadie responde preguntas adentro: lo que pediría permiso se niega.
     const host = { ...parent.host, interactive: false }
-    const maxSteps = maxStepsFor(host.surface, true)
+    const maxSteps = Math.min(
+      custom?.steps ?? Number.POSITIVE_INFINITY,
+      maxStepsFor(host.surface, true)
+    )
     const child: AgentRuntime = {
       ...parent,
       host,
-      profile: { current: profileId },
+      // `current` solo importa sin `custom` (los de May-O).
+      profile: custom
+        ? { current: "explorar", custom: profile }
+        : { current: agent as SubagentId },
       depth: 1,
       guards: new TurnGuards(maxSteps),
       budget: createTurnBudget(),
@@ -48,7 +61,12 @@ export async function runSubagent(
     }
     const tools = buildTools(child)
     const names = activeToolNames(tools, child)
-    const model = host.subagentModel ?? { model: host.model, id: host.modelId }
+    const own =
+      custom?.model && host.resolveModel
+        ? await host.resolveModel(custom.model).catch(() => null)
+        : null
+    const model = own ??
+      host.subagentModel ?? { model: host.model, id: host.modelId }
     const cache = usesPromptCache(model.id)
     const result = await generateText({
       model: withRetry(model.model),

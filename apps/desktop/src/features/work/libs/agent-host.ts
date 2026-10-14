@@ -97,6 +97,8 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
       fallbackModels: fallback ? [fallback] : undefined,
       auxModel: () => auxModel,
       subagentModel: subagentModel ?? undefined,
+      // El `model:` de un agente propio (.mayo/agents/).
+      resolveModel,
       maxSteps:
         typeof settings.maxSteps === "number" ? settings.maxSteps : undefined,
       extraTools: face.extraTools,

@@ -28,8 +28,11 @@ export type MainProfileId = (typeof MAIN_PROFILES)[number]
 export const SUBAGENTS = ["explorar", "investigar", "organizar"] as const
 export type SubagentId = (typeof SUBAGENTS)[number]
 
+/** Un agente propio (`.mayo/agents/<nombre>.md`) corriendo como subagente. */
+export type CustomProfileId = `agente:${string}`
+
 export interface Profile {
-  id: ProfileId
+  id: ProfileId | CustomProfileId
   /** Cómo se ve en la UI. */
   label: string
   prompt: string

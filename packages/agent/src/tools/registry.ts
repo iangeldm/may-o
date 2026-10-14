@@ -109,7 +109,7 @@ export function usesApplyPatch(modelId: string): boolean {
 
 /** Las herramientas que ve el perfil activo en este paso. */
 export function activeToolNames(tools: ToolSet, runtime: AgentRuntime) {
-  const profile = PROFILES[runtime.profile.current]
+  const profile = runtime.profile.custom ?? PROFILES[runtime.profile.current]
   return Object.keys(tools).filter(
     (name) =>
       profile.allows(name) &&

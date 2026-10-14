@@ -11,6 +11,10 @@ versiones con [SemVer](https://semver.org/lang/es/).
   Biome, Ruff, Black, gofmt); `"format": false` en `config.json` lo apaga.
 - `apply_patch` (los modelos GPT-5 y Codex): la línea dice qué archivos toca
   y el permiso muestra el parche.
+- Comandos propios de `.mayo/commands/*.md` (y `<home>/data/commands/`):
+  `/nombre argumentos` en la TUI, `mayo -p`, `mayo serve` y el gateway; Tab
+  los completa y `/help` los lista. Agentes propios de `.mayo/agents/*.md`
+  para `task`, con su `model:`.
 - **`mayo`**, la TUI con Ink: la conversación con cada herramienta y su
   estado, diffs en color, la lista de tareas, permisos («Sí», «Sí, siempre»
   para un tipo de comando, «No») con la vista previa del cambio, preguntas

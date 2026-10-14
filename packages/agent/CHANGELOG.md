@@ -21,6 +21,16 @@ versiones con [SemVer](https://semver.org/lang/es/).
   archivo (borrar va como `fs_delete`) y el diff de cada archivo. Los modelos
   GPT-5 y Codex la ven en vez de `fs_edit`/`fs_multi_edit`/`fs_write`
   (`usesApplyPatch`); los demás no. Entra en los grupos `edit` y `write`.
+- **Agentes y comandos propios** (`src/custom/`): un `.md` por cada uno en
+  `<dataDir>/agents|commands/` (personales) y `.mayo/agents|commands/` del
+  proyecto (gana el proyecto; lo del proyecto pasa por el escáner de
+  inyección). Los agentes (`description`, `tools` con patrones y `!`,
+  `model`, `steps`) son subagentes de `task`; su `model:` lo resuelve la
+  cara con el nuevo `AgentHost.resolveModel`. Los comandos (`description`,
+  `argument-hint`, `agent`) se expanden con `expandCustomCommand`:
+  `$ARGUMENTS`, `$1`…`$9`, `@archivo` dentro de la carpeta (nunca sensibles).
+  `listCustomAgents`, `listCustomCommands`, `RESERVED_COMMANDS`. El modelo
+  guionado ahora también responde a `generateText` (subagentes).
 - **`@may-o/agent`:** el motor que vivía en `may-o-desktop/src/agent`, sin
   cambios de comportamiento. Los topes que estaban en `SITE.ai.agent` y
   `SITE.ai.work` del escritorio ahora son `AGENT_CONFIG`. Subrutas

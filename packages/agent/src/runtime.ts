@@ -1,5 +1,5 @@
 import type { AgentHost } from "./host"
-import type { ProfileId } from "./profiles/profiles"
+import type { Profile, ProfileId } from "./profiles/profiles"
 import type { TurnGuards } from "./session/guards"
 import type { AgentStore } from "./session/store"
 import type { Skill } from "./skills/local-skills"
@@ -18,7 +18,11 @@ export interface AgentRuntime {
   /** El mensaje de la persona que empezó este turno (punto de restauración). */
   turnId: string
   /** El perfil activo (plan_exit lo cambia a mitad del turno). */
-  profile: { current: ProfileId }
+  profile: {
+    current: ProfileId
+    /** Un agente propio (subagente): manda sobre `current`. */
+    custom?: Profile
+  }
   /** Permiso del modo de la conversación. */
   mode: "manual" | "auto"
   /** Herramientas con "Sí, siempre". */

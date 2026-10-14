@@ -1,10 +1,15 @@
 import type { UIMessage } from "ai"
 import { Box, Static, Text, useApp, useInput } from "ink"
 import { stat } from "node:fs/promises"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { previewUndo, sendToRecycleBin, undoLast } from "@may-o/agent"
 import type { AgentEvent } from "@may-o/agent/protocol"
-import { helpText, isEngineCommand, parseCommand } from "../commands"
+import {
+  customCommands,
+  helpText,
+  isEngineCommand,
+  parseCommand
+} from "../commands"
 import { type CliConfig, type PermissionMode, writeConfig } from "../config"
 import { formatChecks, runDoctor } from "../doctor"
 import { attachmentText, listFiles } from "../mentions"
@@ -90,6 +95,10 @@ export function App({
   const files = useCallback(
     () => (fileCache.current ??= listFiles(session.folder)),
     [session.folder]
+  )
+  const custom = useMemo(
+    () => customCommands(session.store.dataDir, session.folder),
+    [session.store.dataDir, session.folder]
   )
   const say = (text: string, tone?: "error" | "info") =>
     setItems((all) => [...all, notice(text, tone)])
@@ -197,7 +206,7 @@ export function App({
   const runCommand = async (name: string, args: string) => {
     switch (name) {
       case "help":
-        return say(helpText())
+        return say(helpText(custom))
       case "exit":
         return exit()
       case "new": {
@@ -404,6 +413,7 @@ export function App({
           busy={busy}
           files={files}
           history={history}
+          custom={custom}
           onSubmit={submit}
         />
       </Box>

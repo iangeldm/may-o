@@ -112,7 +112,7 @@ function toolGuide(names: string[]): string {
     names.includes("clarify") &&
       "- clarify: pregunta con opciones cuando la ambigüedad cambia el resultado; decide tú lo de poco impacto.",
     names.includes("task") &&
-      "- task: delega una búsqueda o investigación a un subagente (explorar, investigar, organizar) y recibe solo su informe; mantiene limpio tu contexto. Hasta 3 a la vez.",
+      "- task: delega una búsqueda o investigación a un subagente (explorar, investigar, organizar o un agente propio de la lista de task) y recibe solo su informe; mantiene limpio tu contexto. Hasta 3 a la vez.",
     names.includes("memory") &&
       "- memory: guarda hechos que valgan para TODA sesión futura (hechos declarativos, no órdenes, ni progreso de tareas).",
     names.includes("session_search") &&

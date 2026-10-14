@@ -53,6 +53,13 @@ export interface AgentHost {
   auxModel: () => LanguageModelV4
   /** El de los subagentes (explorar, investigar…); sin él, el de la conversación. */
   subagentModel?: { model: LanguageModelV4; id: string }
+  /**
+   * "proveedor:modelo" → el modelo, si la cara lo sabe llamar (el `model:` de
+   * un agente propio). Sin ella, o si falla, el de los subagentes.
+   */
+  resolveModel?: (
+    id: string
+  ) => Promise<{ model: LanguageModelV4; id: string } | null>
   /** Pasos máximos por turno (Configuración → Agente); sin él, `AGENT_CONFIG.maxSteps`. */
   maxSteps?: number
   /** Herramientas de esta cara (pc_*, browser_*, web, MCP, artifact). */
