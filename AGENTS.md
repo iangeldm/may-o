@@ -31,6 +31,7 @@ Ships **TypeScript source** (`exports` → `src/*.ts`); each face compiles it. E
 7. Secrets never reach a client; on a self-hosted server they are encrypted on disk.
 8. `src/protocol` imports only `zod` and never the rest of the engine (it runs in the browser); `src/commands.ts` and the `command-*.ts` it uses import nothing.
 9. On a shared server (`mayo serve`) a guest's host sets `jail`: `path-policy.ts` blocks every path outside it (written and real path), except the spill in `dataDir`.
+10. `sh_*` run through `AgentHost.shell` (`tools/shell/backend.ts`: `localShell()` by default, or `dockerShell()` in `tools/shell/docker.ts`: one container per key, only `root` mounted as `/workspace`, non-root, `--cap-drop ALL`, `no-new-privileges`, read-only root + tmpfs, CPU/memory/pids limits, network `none` by default, each command in its own process group killed on timeout). Real-Docker tests only with `MAYO_TEST_DOCKER=1`.
 
 ## Engine
 

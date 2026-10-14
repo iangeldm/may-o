@@ -51,6 +51,20 @@ export { ShadowGit, isGitRepo } from "./snapshot/git-snapshot"
 export { createCheckpoint, previewUndo, undoLast } from "./snapshot/checkpoints"
 export { sendToRecycleBin } from "./tools/shell/system"
 export {
+  localShell,
+  type ShellBackend,
+  type ShellKind
+} from "./tools/shell/backend"
+export {
+  DOCKER_DEFAULTS,
+  WORKSPACE as SANDBOX_WORKSPACE,
+  dockerShell,
+  dockerStatus,
+  pruneSandboxes,
+  type DockerShellOptions,
+  type DockerStatus
+} from "./tools/shell/docker"
+export {
   currentPlatform,
   detectPlatform,
   platformFor,
@@ -60,5 +74,5 @@ export {
 export { listJobs, updateJob, type AgentJob, SILENT } from "./jobs/jobs"
 export { runDueJobs, type JobOutcome } from "./jobs/runner"
 export { INVALID_TOOL } from "./session/repair"
-export { partsTouchedExternal } from "./tools/external"
+export { partsTouchedExternal, wrapExternal } from "./tools/external"
 export { default as INIT_PROMPT } from "./prompt/text/init.md"

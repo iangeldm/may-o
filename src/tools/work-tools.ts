@@ -14,13 +14,7 @@ import { nestedInstructions } from "../prompt/instructions"
 import type { Checkpoint } from "../snapshot/checkpoints"
 import * as files from "./fs/fs-ops"
 import { ReadTracker } from "./fs/read-tracker"
-import {
-  listBackground,
-  readBackground,
-  runCommand,
-  startBackground,
-  stopBackground
-} from "./shell/shell"
+import { type ShellBackend, localShell } from "./shell/backend"
 import {
   killProcess,
   listProcesses,
@@ -69,12 +63,15 @@ export interface WorkToolsInput {
   record?: (kind: string, detail: string, undoable: boolean) => void
   /** Revisor smart de comandos (solo modo Auto). */
   review?: CommandReviewer
+  /** Dónde corren sh_* (`AgentHost.shell`); sin ella, en este equipo. */
+  shell?: ShellBackend
 }
 
 export function workTools(input: WorkToolsInput): ToolSet {
   const context = createWorkContext(input)
   const { checkpoint } = input
   const tracker = input.tracker ?? new ReadTracker()
+  const shell = input.shell ?? localShell()
   const record = input.record ?? (() => {})
   const gate: GateContext = {
     rules: [
@@ -129,7 +126,7 @@ export function workTools(input: WorkToolsInput): ToolSet {
       const risky =
         input.review &&
         context.mode === "auto" &&
-        classifyCommand(command) === "normal"
+        classifyCommand(command, shell.dialect) === "normal"
       if (!risky || !input.review) return false
       const verdict = input.review(command)
       reviewed.set(command, verdict)
@@ -151,11 +148,17 @@ export function workTools(input: WorkToolsInput): ToolSet {
     const target = where(raw)
     return [{ kind: "write", targets: [target] }, target.path]
   }
+  /** La carpeta de un comando (en el contenedor, `/workspace/…` es la suya). */
+  const shellCwd = (raw = ".") => where(shell.hostPath?.(raw) ?? raw)
   const commandAction = (
     command: string,
     cwd?: string
   ): [WorkAction, string] => [
-    { kind: "command", risk: classifyCommand(command), cwd: where(cwd ?? ".") },
+    {
+      kind: "command",
+      risk: classifyCommand(command, shell.dialect),
+      cwd: shellCwd(cwd)
+    },
     command
   ]
 
@@ -445,7 +448,9 @@ export function workTools(input: WorkToolsInput): ToolSet {
     }),
     sh_run: tool({
       description:
-        "Ejecuta un comando de PowerShell y devuelve su salida y código de salida. `cwd` por defecto es la carpeta de trabajo. Para servidores o procesos que no terminan usa sh_start. Los comandos no se pueden deshacer.",
+        shell.kind === "docker"
+          ? `Ejecuta un comando con ${shell.name()} y devuelve su salida y código de salida. Ahí solo existe la carpeta de la persona (/workspace), nada más del equipo. \`cwd\` por defecto es la carpeta de trabajo. Para servidores o procesos que no terminan usa sh_start. Los comandos no se pueden deshacer.`
+          : "Ejecuta un comando de PowerShell y devuelve su salida y código de salida. `cwd` por defecto es la carpeta de trabajo. Para servidores o procesos que no terminan usa sh_start. Los comandos no se pueden deshacer.",
       inputSchema: z.object({
         command: z.string().min(1).max(8000),
         cwd: pathArg.optional(),
@@ -461,13 +466,13 @@ export function workTools(input: WorkToolsInput): ToolSet {
               "El revisor de seguridad no aprobó este comando. Busca otra forma o pídele a la persona que lo corra."
             )
           }
-          if (classifyCommand(command) !== "readOnly") {
+          if (classifyCommand(command, shell.dialect) !== "readOnly") {
             await checkpoint?.command(command)
             record("command", command, false)
           }
-          return runCommand(
+          return shell.run(
             command,
-            where(cwd ?? ".").path,
+            shellCwd(cwd).path,
             timeoutSeconds ? timeoutSeconds * 1000 : undefined
           )
         })
@@ -489,11 +494,11 @@ export function workTools(input: WorkToolsInput): ToolSet {
               "El revisor de seguridad no aprobó este comando. Busca otra forma o pídele a la persona que lo corra."
             )
           }
-          if (classifyCommand(command) !== "readOnly") {
+          if (classifyCommand(command, shell.dialect) !== "readOnly") {
             await checkpoint?.command(command)
             record("command", command, false)
           }
-          return startBackground(command, where(cwd ?? ".").path)
+          return shell.start(command, shellCwd(cwd).path)
         })
     }),
     sh_read: tool({
@@ -505,13 +510,13 @@ export function workTools(input: WorkToolsInput): ToolSet {
       }),
       execute: ({ id, waitSeconds }) =>
         run(async () =>
-          id ? readBackground(id, waitSeconds * 1000) : listBackground()
+          id ? shell.read(id, waitSeconds * 1000) : shell.list()
         )
     }),
     sh_stop: tool({
       description: "Detiene un proceso arrancado con sh_start.",
       inputSchema: z.object({ id: z.string().max(20) }),
-      execute: ({ id }) => run(async () => stopBackground(id))
+      execute: ({ id }) => run(() => shell.stop(id))
     }),
     sys_info: tool({
       description:

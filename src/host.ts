@@ -3,6 +3,7 @@ import type { ToolSet } from "ai"
 import type { PermissionRule } from "./permissions/rules"
 import type { PlatformId } from "./platform/types"
 import type { AgentEvent } from "./protocol"
+import type { ShellBackend } from "./tools/shell/backend"
 
 /*
  * La frontera del motor: todo lo que depende de la cara (ventana, voz,
@@ -25,6 +26,11 @@ export interface AgentHost {
    * entero con la política de siempre.
    */
   jail?: string
+  /**
+   * Dónde corren sh_* (`localShell()` o `dockerShell()`); sin ella, en este
+   * equipo. Con un contenedor, los comandos solo ven la carpeta montada.
+   */
+  shell?: ShellBackend
   /** Datos locales de esta persona: SQLite, memoria, spill, snapshots. */
   dataDir: string
   /** <userData>/AGENTS.md (instrucciones para todo), si existe. */

@@ -53,6 +53,7 @@ export function buildTools(runtime: AgentRuntime): ToolSet {
       checkpoint: runtime.checkpoint,
       tracker: runtime.tracker,
       review: host.smartReview ? createReviewer(host.auxModel) : undefined,
+      shell: host.shell,
       gate: {
         rules: host.rules,
         interactive: host.interactive,

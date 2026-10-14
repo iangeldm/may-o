@@ -19,7 +19,7 @@ export function shellName(): string {
   return shell.name()
 }
 
-interface CommandResult {
+export interface CommandResult {
   command: string
   cwd: string
   exitCode: number | null
@@ -29,7 +29,32 @@ interface CommandResult {
   ms: number
 }
 
-export function runCommand(
+/**
+ * Cómo se arranca y se mata un comando: la consola de este equipo o un
+ * contenedor (`docker.ts`). Lo demás (salida, recorte, tiempo, segundo
+ * plano) es igual para los dos.
+ */
+export interface Launcher {
+  spawn(command: string, cwd: string): ChildProcess
+  /** Mata el comando y todo lo que arrancó. */
+  kill(child: ChildProcess): void
+}
+
+/** La consola de este equipo, sin claves en el entorno. */
+export const localLauncher: Launcher = {
+  spawn: (command, cwd) =>
+    spawn(/*turbopackIgnore: true*/ shell.program(), shell.args(command), {
+      cwd,
+      windowsHide: true,
+      detached: shell.detached,
+      env: { ...cleanEnv(), FORCE_COLOR: "0", NO_COLOR: "1" }
+    }),
+  kill: (child) => PLATFORM.killTree(child)
+}
+
+/** Corre un comando hasta que termina o se le acaba el tiempo (y se mata). */
+export function runWith(
+  launcher: Launcher,
   command: string,
   cwd: string,
   timeoutMs: number = LIMITS.shellTimeoutMs
@@ -39,26 +64,17 @@ export function runCommand(
   return new Promise((resolve) => {
     let output = ""
     let timedOut = false
-    const child = spawn(
-      /*turbopackIgnore: true*/ shell.program(),
-      shell.args(command),
-      {
-        cwd,
-        windowsHide: true,
-        detached: shell.detached,
-        env: { ...cleanEnv(), FORCE_COLOR: "0", NO_COLOR: "1" }
-      }
-    )
+    const child = launcher.spawn(command, cwd)
     const add = (chunk: Buffer) => {
       // Se guarda un poco más del tope para poder avisar que se recortó.
       if (output.length < LIMITS.maxOutputChars * 2)
         output += chunk.toString("utf8")
     }
-    child.stdout.on("data", add)
-    child.stderr.on("data", add)
+    child.stdout?.on("data", add)
+    child.stderr?.on("data", add)
     const timer = setTimeout(() => {
       timedOut = true
-      killTree(child)
+      launcher.kill(child)
     }, limit)
     child.on("close", (code) => {
       clearTimeout(timer)
@@ -88,6 +104,14 @@ export function runCommand(
   })
 }
 
+export function runCommand(
+  command: string,
+  cwd: string,
+  timeoutMs: number = LIMITS.shellTimeoutMs
+): Promise<CommandResult> {
+  return runWith(localLauncher, command, cwd, timeoutMs)
+}
+
 // --- Procesos en segundo plano ------------------------------------------------
 
 interface Background {
@@ -101,99 +125,122 @@ interface Background {
   running: boolean
 }
 
-const background = new Map<string, Background>()
-let nextId = 1
+/** Los procesos largos de una consola (un servidor de desarrollo), por id. */
+export class BackgroundPool {
+  private readonly items = new Map<string, Background>()
+  private nextId = 1
+  private readonly launcher: Launcher
 
-export function startBackground(command: string, cwd: string) {
-  const running = [...background.values()].filter((item) => item.running)
-  if (running.length >= LIMITS.maxBackground) {
-    throw new Error(
-      `Ya hay ${running.length} procesos corriendo: detén alguno (sh_stop).`
-    )
+  constructor(launcher: Launcher) {
+    this.launcher = launcher
   }
-  const id = `bg${nextId++}`
-  const child = spawn(
-    /*turbopackIgnore: true*/ shell.program(),
-    shell.args(command),
-    {
+
+  start(command: string, cwd: string) {
+    const running = [...this.items.values()].filter((item) => item.running)
+    if (running.length >= LIMITS.maxBackground) {
+      throw new Error(
+        `Ya hay ${running.length} procesos corriendo: detén alguno (sh_stop).`
+      )
+    }
+    const id = `bg${this.nextId++}`
+    const child = this.launcher.spawn(command, cwd)
+    const entry: Background = {
+      id,
+      command,
       cwd,
-      windowsHide: true,
-      detached: shell.detached,
-      env: { ...cleanEnv(), FORCE_COLOR: "0", NO_COLOR: "1" }
+      child,
+      output: "",
+      read: 0,
+      exitCode: null,
+      running: true
     }
-  )
-  const entry: Background = {
-    id,
-    command,
-    cwd,
-    child,
-    output: "",
-    read: 0,
-    exitCode: null,
-    running: true
+    const add = (chunk: Buffer) => {
+      entry.output += stripAnsi(chunk.toString("utf8"))
+      // Solo lo último: un servidor escribe sin parar.
+      const keep = LIMITS.maxOutputChars * 2
+      if (entry.output.length > keep) {
+        const cut = entry.output.length - keep
+        entry.output = entry.output.slice(cut)
+        entry.read = Math.max(0, entry.read - cut)
+      }
+    }
+    child.stdout?.on("data", add)
+    child.stderr?.on("data", add)
+    child.on("close", (code) => {
+      entry.running = false
+      entry.exitCode = code
+    })
+    child.on("error", (error) => {
+      entry.output += error.message
+      entry.running = false
+    })
+    this.items.set(id, entry)
+    return { id, command, cwd }
   }
-  const add = (chunk: Buffer) => {
-    entry.output += stripAnsi(chunk.toString("utf8"))
-    // Solo lo último: un servidor escribe sin parar.
-    const keep = LIMITS.maxOutputChars * 2
-    if (entry.output.length > keep) {
-      const cut = entry.output.length - keep
-      entry.output = entry.output.slice(cut)
-      entry.read = Math.max(0, entry.read - cut)
+
+  /** Lo nuevo que escribió desde la última lectura (y si sigue corriendo). */
+  async read(id: string, waitMs = 1500) {
+    const entry = this.get(id)
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(waitMs, 15_000))
+    )
+    const fresh = entry.output.slice(entry.read)
+    entry.read = entry.output.length
+    const { text, truncated } = trim(fresh)
+    return {
+      id,
+      command: entry.command,
+      running: entry.running,
+      exitCode: entry.exitCode,
+      output: text,
+      truncated
     }
   }
-  child.stdout?.on("data", add)
-  child.stderr?.on("data", add)
-  child.on("close", (code) => {
-    entry.running = false
-    entry.exitCode = code
-  })
-  background.set(id, entry)
-  return { id, command, cwd }
-}
 
-/** Lo nuevo que escribió desde la última lectura (y si sigue corriendo). */
-export async function readBackground(id: string, waitMs = 1500) {
-  const entry = background.get(id)
-  if (!entry) throw new Error(`No hay un proceso «${id}».`)
-  await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs, 15_000)))
-  const fresh = entry.output.slice(entry.read)
-  entry.read = entry.output.length
-  const { text, truncated } = trim(fresh)
-  return {
-    id,
-    command: entry.command,
-    running: entry.running,
-    exitCode: entry.exitCode,
-    output: text,
-    truncated
+  stop(id: string) {
+    const entry = this.get(id)
+    if (entry.running) this.launcher.kill(entry.child)
+    return { id, stopped: true }
+  }
+
+  list() {
+    return [...this.items.values()].map((item) => ({
+      id: item.id,
+      command: item.command,
+      running: item.running,
+      exitCode: item.exitCode
+    }))
+  }
+
+  /** ¿Queda alguno corriendo? */
+  busy() {
+    return [...this.items.values()].some((item) => item.running)
+  }
+
+  stopAll() {
+    for (const item of this.items.values()) {
+      if (item.running) this.launcher.kill(item.child)
+    }
+  }
+
+  private get(id: string) {
+    const entry = this.items.get(id)
+    if (!entry) throw new Error(`No hay un proceso «${id}».`)
+    return entry
   }
 }
 
-export function stopBackground(id: string) {
-  const entry = background.get(id)
-  if (!entry) throw new Error(`No hay un proceso «${id}».`)
-  if (entry.running) killTree(entry.child)
-  return { id, stopped: true }
-}
+const local = new BackgroundPool(localLauncher)
 
-export function listBackground() {
-  return [...background.values()].map((item) => ({
-    id: item.id,
-    command: item.command,
-    running: item.running,
-    exitCode: item.exitCode
-  }))
-}
+export const startBackground = (command: string, cwd: string) =>
+  local.start(command, cwd)
+export const readBackground = (id: string, waitMs = 1500) =>
+  local.read(id, waitMs)
+export const stopBackground = (id: string) => local.stop(id)
+export const listBackground = () => local.list()
 
 // Al cerrar May-O no quedan procesos huérfanos.
-process.once("exit", () => {
-  for (const item of background.values()) if (item.running) killTree(item.child)
-})
-
-function killTree(child: ChildProcess) {
-  PLATFORM.killTree(child)
-}
+process.once("exit", () => local.stopAll())
 
 /** Lo primero y lo último de una salida larga (el medio casi nunca importa). */
 export function trim(text: string, max: number = LIMITS.maxOutputChars) {
@@ -206,7 +253,7 @@ export function trim(text: string, max: number = LIMITS.maxOutputChars) {
   }
 }
 
-function stripAnsi(text: string) {
+export function stripAnsi(text: string) {
   // eslint-disable-next-line no-control-regex -- los códigos ANSI empiezan con ESC
   return text.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "")
 }
