@@ -427,6 +427,16 @@
   background: transparent;
 }
 
+/*
+ * Con un diálogo abierto el fondo vuelve a ser opaco: el desenfoque del velo
+ * no alcanza a Mica (lo pinta Windows) y mezclaba el sidebar transparente con
+ * el contenido en un borde sucio.
+ */
+[data-material="mica"]:has([data-slot="dialog-overlay"]),
+[data-material="mica"] body:has([data-slot="dialog-overlay"]) {
+  background: var(--sidebar);
+}
+
 /* El invocador rápido flota sobre el escritorio: su ventana es transparente. */
 html:has(.quick-window),
 body:has(.quick-window) {

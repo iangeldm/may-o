@@ -15,10 +15,19 @@ import type {
  * está en src/features/desktop/types.ts; el proceso principal valida todo.
  */
 
+// La ventana principal pregunta el de ahora: sin Mica si el tema no es el de Windows.
 const material =
+  ipcRenderer.sendSync("material:get") ??
   process.argv
     .find((arg) => arg.startsWith("--mayo-material="))
-    ?.split("=")[1] ?? "none"
+    ?.split("=")[1] ??
+  "none"
+
+// Cambia al elegir otro tema; los estilos de Mica cuelgan de data-material.
+ipcRenderer.on("material", (_event, value: unknown) => {
+  if (value === "mica" || value === "none")
+    document.documentElement.dataset.material = value
+})
 
 /** Escucha un mensaje de la ventana; devuelve cómo dejar de escucharlo. */
 function on<T>(channel: string, callback: (value: T) => void) {

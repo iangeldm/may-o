@@ -91,7 +91,7 @@ export function ChatSidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-sidebar transition-transform duration-200 ease-out md:static md:translate-x-0 mica:md:bg-sidebar/65 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-sidebar transition-transform duration-200 ease-out md:static md:translate-x-0 mica:md:dark:bg-sidebar/65 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >

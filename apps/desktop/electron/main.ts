@@ -78,6 +78,8 @@ const MATERIAL =
     : "none"
 
 let window: BrowserWindow | null = null
+// El material que tiene la ventana ahora (applyMaterial lo cambia con el tema).
+let appliedMaterial: "mica" | "none" = MATERIAL
 let server: UtilityProcess | null = null
 // Con qué código terminó el servidor local (null = sigue o nunca arrancó).
 let serverExit: number | null = null
@@ -444,12 +446,22 @@ async function createWindow(ready: boolean) {
 
 /** Lo que la página le pide a la ventana (ver preload.ts). */
 function listenToPage() {
+  // El tema de Windows: se lee mientras themeSource sigue en "system".
+  let systemDark: boolean | undefined
   ipcMain.on("theme", (_event, theme: unknown) => {
     if (theme !== "light" && theme !== "dark" && theme !== "system") return
-    // Mica, los botones de la ventana y los menús del sistema siguen el tema.
+    systemDark ??= nativeTheme.shouldUseDarkColors
+    // Los botones de la ventana y los menús del sistema siguen el tema.
     nativeTheme.themeSource = theme
+    applyMaterial(systemDark)
+  })
+  ipcMain.on("material:get", (event) => {
+    event.returnValue =
+      event.sender === window?.webContents ? appliedMaterial : MATERIAL
   })
   nativeTheme.on("updated", () => {
+    if (nativeTheme.themeSource === "system")
+      systemDark = nativeTheme.shouldUseDarkColors
     if (process.platform !== "darwin")
       window?.setTitleBarOverlay(titleBarOverlay())
   })
@@ -770,6 +782,35 @@ function limitPermissions() {
   defaultSession.setPermissionCheckHandler((_contents, _permission, origin) =>
     isAppPage(origin)
   )
+}
+
+/**
+ * Mica toma el tono de Windows, no el de la app (la ventana sin marco no
+ * recibe themeSource): con la app clara y Windows oscuro el sidebar quedaba
+ * gris. Si los temas no coinciden, la ventana va sin Mica.
+ */
+function windowMaterial(systemDark: boolean) {
+  if (MATERIAL !== "mica") return "none"
+  const source = nativeTheme.themeSource
+  const matches = source === "system" || (source === "dark") === systemDark
+  return matches ? "mica" : "none"
+}
+
+/** Pone o quita Mica y avisa a la página (data-material en <html>). */
+function applyMaterial(systemDark: boolean) {
+  if (!window || MATERIAL !== "mica") return
+  const material = windowMaterial(systemDark)
+  if (material === appliedMaterial) return
+  appliedMaterial = material
+  window.setBackgroundMaterial(material)
+  window.setBackgroundColor(
+    material === "mica"
+      ? "#00000000"
+      : nativeTheme.shouldUseDarkColors
+        ? "#0b0b0b"
+        : "#ffffff"
+  )
+  window.webContents.send("material", material)
 }
 
 /** Botones de la ventana transparentes sobre la barra de May-O, con la tinta del tema. */

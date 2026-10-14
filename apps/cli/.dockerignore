@@ -1,9 +1,0 @@
-node_modules
-dist
-coverage
-test-results
-.git
-.github
-.claude
-.env*
-*.tsbuildinfo
