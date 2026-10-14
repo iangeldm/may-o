@@ -53,6 +53,12 @@ export function describeWorkTool(name: string, input: Input): WorkLabel | null {
         `Editando ${short(text("path"))}…`,
         `editar ${short(text("path"))}`
       )
+    case "apply_patch": {
+      const files = patchFiles(text("patch"))
+      const what =
+        files.length === 1 ? short(files[0] ?? "") : `${files.length} archivos`
+      return trio(`Cambió ${what}`, `Cambiando ${what}…`, `cambiar ${what}`)
+    }
     case "fs_mkdir":
       return trio(
         `Creó la carpeta ${short(text("path"))}`,
@@ -141,6 +147,13 @@ export function describeWorkTool(name: string, input: Input): WorkLabel | null {
     default:
       return trio(`Usó ${name}`, `Usando ${name}…`, `usar ${name}`)
   }
+}
+
+/** Las rutas que toca un parche de apply_patch. */
+function patchFiles(patch: string): string[] {
+  return [...patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map(
+    (match) => (match[1] ?? "").trim()
+  )
 }
 
 /** Por qué pide permiso, para la tarjeta (sin saber la carpeta de trabajo). */

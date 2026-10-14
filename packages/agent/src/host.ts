@@ -31,6 +31,12 @@ export interface AgentHost {
    * equipo. Con un contenedor, los comandos solo ven la carpeta montada.
    */
   shell?: ShellBackend
+  /**
+   * Tras fs_write / fs_edit, el formateador del proyecto (Biome, Prettier,
+   * Ruff, Black, gofmt). Encendido salvo `false`; nunca con `jail` ni con la
+   * consola en un contenedor (correría código del proyecto en este equipo).
+   */
+  format?: boolean
   /** Datos locales de esta persona: SQLite, memoria, spill, snapshots. */
   dataDir: string
   /** <userData>/AGENTS.md (instrucciones para todo), si existe. */

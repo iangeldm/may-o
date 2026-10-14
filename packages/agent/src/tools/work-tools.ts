@@ -1,6 +1,6 @@
 import { type ToolSet, tool } from "ai"
 import { existsSync } from "node:fs"
-import { readFile, stat } from "node:fs/promises"
+import { readFile, rm, stat } from "node:fs/promises"
 import path from "node:path"
 import { z } from "zod"
 import { createWorkContext } from "../context"
@@ -12,7 +12,9 @@ import type { RuleAction } from "../permissions/rules"
 import type { CommandReviewer } from "../permissions/smart-review"
 import { nestedInstructions } from "../prompt/instructions"
 import type { Checkpoint } from "../snapshot/checkpoints"
+import { formatFile } from "./fs/format"
 import * as files from "./fs/fs-ops"
+import { applyHunks, parsePatch } from "./fs/patch"
 import { ReadTracker } from "./fs/read-tracker"
 import { type ShellBackend, localShell } from "./shell/backend"
 import {
@@ -37,6 +39,34 @@ const IMAGE_TYPES: Record<string, string> = {
   ".webp": "image/webp"
 }
 const MAX_IMAGE_BYTES = 5_000_000
+
+/** Lo que pasó con cada archivo de un parche. */
+interface PatchFile {
+  path: string
+  action: "add" | "update" | "delete"
+  movedFrom?: string
+  formatter?: string
+  formatError?: string
+  diff: string
+  additions: number
+  deletions: number
+}
+
+const PATCH_DESCRIPTION = `Crea, cambia, renombra o borra archivos con un parche. Lee antes con fs_read lo que vas a cambiar. Rutas relativas a la carpeta de trabajo. Formato:
+*** Begin Patch
+*** Add File: ruta/nuevo.ts
++cada línea del archivo nuevo empieza con «+»
+*** Update File: ruta/existente.ts
+*** Move to: ruta/renombrado.ts   (opcional)
+@@ una línea única cerca del cambio (opcional, p. ej. la firma de la función)
+ tres líneas de contexto, con un espacio delante
+-línea que sale
++línea que entra
+ contexto después
+*** Delete File: ruta/viejo.ts   (va a la Papelera)
+*** End Patch
+Varios bloques «@@» por archivo, en orden. Si algo no encaja no se aplica nada.`
+const BOM = String.fromCharCode(0xfeff)
 
 const pathArg = z
   .string()
@@ -65,6 +95,8 @@ export interface WorkToolsInput {
   review?: CommandReviewer
   /** Dónde corren sh_* (`AgentHost.shell`); sin ella, en este equipo. */
   shell?: ShellBackend
+  /** Formatear con el formateador del proyecto tras escribir (`AgentHost.format`). */
+  format?: boolean
 }
 
 export function workTools(input: WorkToolsInput): ToolSet {
@@ -93,6 +125,53 @@ export function workTools(input: WorkToolsInput): ToolSet {
   const save = (target: string) =>
     checkpoint?.before(target) ?? Promise.resolve()
   const where = (raw: string) => files.target(raw, context.paths)
+  /*
+   * Tras escribir: el formateador del proyecto (solo con una carpeta de
+   * trabajo elegida y dentro de ella). El diff pasa a ser el de lo que quedó,
+   * y el archivo se vuelve a anotar como visto para que la próxima edición
+   * no lo tome por cambiado.
+   */
+  const formatAfter = async (target: string, before: string) => {
+    const root = context.paths.workspace
+    if (!input.format || !input.workspace || !where(target).inside) return {}
+    const result = await formatFile(target, root)
+    if (!result) return {}
+    const after = await readFile(target, "utf8")
+    await tracker.remember(target)
+    return {
+      formatter: result.formatter,
+      ...(result.error && { formatError: result.error }),
+      ...files.fileDiff(target, plainText(before), plainText(after))
+    }
+  }
+
+  /*
+   * Cada operación de un parche con su permiso: crear y cambiar van como
+   * `apply_patch` (grupo `edit`), borrar como `fs_delete` (siempre pregunta).
+   */
+  const patchSteps = (patch: string) =>
+    parsePatch(patch).map((op) => {
+      const target = where(op.path)
+      const destination =
+        op.kind === "update" && op.moveTo ? where(op.moveTo) : undefined
+      const action: WorkAction =
+        op.kind === "delete"
+          ? { kind: "delete", target }
+          : op.kind === "add" && !existsSync(target.path)
+            ? { kind: "create", target }
+            : {
+                kind: "write",
+                targets: [target, ...(destination ? [destination] : [])]
+              }
+      return {
+        op,
+        target,
+        destination,
+        name: op.kind === "delete" ? "fs_delete" : "apply_patch",
+        action,
+        subject: (destination ?? target).path
+      }
+    })
 
   /** `needsApproval` a partir de la acción y lo que se compara con las reglas. */
   const ask =
@@ -245,7 +324,8 @@ export function workTools(input: WorkToolsInput): ToolSet {
           record(existed ? "file.write" : "file.create", target.path, true)
           return {
             ...result,
-            ...files.fileDiff(target.path, before, content)
+            ...files.fileDiff(target.path, before, content),
+            ...(await formatAfter(target.path, before))
           }
         })
     }),
@@ -266,6 +346,7 @@ export function workTools(input: WorkToolsInput): ToolSet {
           const [action, subject] = writeAction(raw)
           allow("fs_edit", action, subject)
           await tracker.assertFresh(subject)
+          const before = await readFile(subject, "utf8")
           await save(subject)
           const result = await files.editText(
             subject,
@@ -275,7 +356,7 @@ export function workTools(input: WorkToolsInput): ToolSet {
           )
           await tracker.remember(subject)
           record("file.edit", subject, true)
-          return result
+          return { ...result, ...(await formatAfter(subject, before)) }
         })
     }),
     fs_multi_edit: tool({
@@ -302,11 +383,159 @@ export function workTools(input: WorkToolsInput): ToolSet {
           const [action, subject] = writeAction(raw)
           allow("fs_multi_edit", action, subject)
           await tracker.assertFresh(subject)
+          const before = await readFile(subject, "utf8")
           await save(subject)
           const result = await files.multiEditText(subject, edits)
           await tracker.remember(subject)
           record("file.edit", subject, true)
-          return result
+          return { ...result, ...(await formatAfter(subject, before)) }
+        })
+    }),
+    apply_patch: tool({
+      description: PATCH_DESCRIPTION,
+      inputSchema: z.object({
+        patch: z
+          .string()
+          .min(1)
+          .max(2_000_000)
+          .describe(
+            "El parche completo, de «*** Begin Patch» a «*** End Patch»"
+          )
+      }),
+      needsApproval: (args: unknown) => {
+        try {
+          return patchSteps((args as { patch: string }).patch).some(
+            (step) =>
+              decide(step.name, step.action, step.subject, gate).action ===
+              "ask"
+          )
+        } catch {
+          // Un parche mal escrito o una ruta bloqueada: la herramienta lo dice.
+          return false
+        }
+      },
+      execute: ({ patch }) =>
+        run(async () => {
+          const steps = patchSteps(patch)
+          for (const step of steps) allow(step.name, step.action, step.subject)
+          const touched = steps.flatMap((step) => [
+            step.target.path,
+            ...(step.destination ? [step.destination.path] : [])
+          ])
+          if (
+            new Set(touched.map((item) => item.toLowerCase())).size <
+            touched.length
+          ) {
+            throw new files.WorkError(
+              "El parche toca el mismo archivo dos veces: junta sus cambios en un solo «Update File»."
+            )
+          }
+
+          // Primero se calcula todo: si algo no encaja, no se escribe nada.
+          const planned = await Promise.all(
+            steps.map(async ({ op, target, destination }) => {
+              if (op.kind === "add") {
+                if (existsSync(target.path)) {
+                  throw new files.WorkError(
+                    `«${op.path}» ya existe: cámbialo con «*** Update File».`
+                  )
+                }
+                return {
+                  op,
+                  target,
+                  destination,
+                  before: "",
+                  after: op.content
+                }
+              }
+              if (op.kind === "delete") {
+                if (
+                  target.path === context.paths.workspace ||
+                  target.path === context.paths.home
+                ) {
+                  throw new files.WorkError(
+                    "No borro la carpeta de trabajo ni tu carpeta personal."
+                  )
+                }
+                const info = await stat(target.path).catch(() => null)
+                if (!info?.isFile()) {
+                  throw new files.WorkError(
+                    `«${op.path}» no es un archivo que exista.`
+                  )
+                }
+                return { op, target, destination, before: "", after: "" }
+              }
+              await tracker.assertFresh(target.path)
+              if (destination && existsSync(destination.path)) {
+                throw new files.WorkError(
+                  `Ya existe «${op.moveTo}»: no lo sobrescribo.`
+                )
+              }
+              const raw = await readFile(target.path, "utf8")
+              const after = applyHunks(plainText(raw), op.hunks, op.path)
+              return { op, target, destination, before: raw, after }
+            })
+          )
+
+          const results: PatchFile[] = []
+          for (const { op, target, destination, before, after } of planned) {
+            if (op.kind === "delete") {
+              await save(target.path)
+              await sendToRecycleBin(target.path, false)
+              record("file.delete", target.path, true)
+              results.push({
+                path: target.path,
+                action: "delete",
+                diff: "",
+                additions: 0,
+                deletions: 0
+              })
+              continue
+            }
+            const final = destination?.path ?? target.path
+            await save(target.path)
+            if (destination) await save(destination.path)
+            // Conserva el BOM y los finales CRLF del archivo que cambia.
+            const crlf = before.includes("\r\n")
+            const output = crlf ? after.replaceAll("\n", "\r\n") : after
+            await files.writeText(
+              final,
+              before.startsWith(BOM) ? BOM + output : output
+            )
+            if (destination) await rm(target.path)
+            await tracker.remember(final)
+            record(
+              op.kind === "add"
+                ? "file.create"
+                : destination
+                  ? "file.move"
+                  : "file.edit",
+              destination ? `${target.path} → ${final}` : final,
+              true
+            )
+            const diff = files.fileDiff(final, plainText(before), after)
+            const formatted = await formatAfter(final, before)
+            results.push({
+              path: final,
+              action: op.kind === "add" ? "add" : "update",
+              ...(destination && { movedFrom: target.path }),
+              ...diff,
+              ...formatted
+            })
+          }
+          const total = (key: "additions" | "deletions") =>
+            results.reduce((sum, item) => sum + item[key], 0)
+          return {
+            // Los diffs van juntos abajo (la UI los muestra; el modelo, el resumen).
+            files: results.map(({ diff: _diff, ...item }) => item),
+            additions: total("additions"),
+            deletions: total("deletions"),
+            diff: results
+              .map((item) => item.diff)
+              .filter(Boolean)
+              .join("\n")
+              .slice(0, 20_000)
+          }
         })
     }),
     fs_mkdir: tool({
@@ -551,6 +780,11 @@ export function workTools(input: WorkToolsInput): ToolSet {
         })
     })
   }
+}
+
+/** Sin BOM y con finales LF, para que el diff no marque cada línea. */
+function plainText(text: string) {
+  return (text.startsWith(BOM) ? text.slice(1) : text).replaceAll("\r\n", "\n")
 }
 
 async function readImage(file: string, mediaType: string) {

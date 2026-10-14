@@ -36,8 +36,8 @@ export type PermissionConfig = z.infer<typeof permissionConfigSchema>
 const GROUPS: Record<string, string[]> = {
   bash: ["sh_run", "sh_start"],
   shell: ["sh_run", "sh_start"],
-  edit: ["fs_edit", "fs_multi_edit", "fs_write"],
-  write: ["fs_write", "fs_mkdir", "fs_copy", "fs_move"],
+  edit: ["fs_edit", "fs_multi_edit", "fs_write", "apply_patch"],
+  write: ["fs_write", "fs_mkdir", "fs_copy", "fs_move", "apply_patch"],
   read: ["fs_read", "fs_list", "fs_find", "fs_grep", "fs_info"],
   delete: ["fs_delete"]
 }

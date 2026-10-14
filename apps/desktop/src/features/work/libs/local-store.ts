@@ -75,6 +75,8 @@ export function readDesktopSettings(): Promise<{
   fallbackModel?: string
   maxSteps?: number
   smartReview?: boolean
+  /** `false`: no formatear tras editar. */
+  format?: boolean
   jobs?: boolean
   assistantWorkspace?: string
 }> {

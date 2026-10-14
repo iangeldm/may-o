@@ -7,6 +7,20 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **Formateador tras editar** (`tools/fs/format.ts`): después de `fs_write`,
+  `fs_edit` y `fs_multi_edit`, el del proyecto según sus señales (Biome con
+  `biome.json`, Prettier con su configuración o dependencia, Ruff o Black con
+  su sección en `pyproject.toml`, gofmt en Go). El resultado trae `formatter`
+  (y `formatError` si falló) y el diff de lo que quedó. Solo dentro de la
+  carpeta de trabajo elegida; `AgentHost.format: false` lo apaga, y nunca
+  corre con `jail` ni con la consola en Docker.
+- **`apply_patch`** (`tools/fs/patch.ts`): el formato de parche de Codex
+  (crear, cambiar con bloques `@@`, renombrar y borrar a la Papelera, varios
+  archivos a la vez; todo o nada). Búsqueda tolerante a espacios y comillas
+  tipográficas, conserva CRLF y BOM, pide leer antes de cambiar, permisos por
+  archivo (borrar va como `fs_delete`) y el diff de cada archivo. Los modelos
+  GPT-5 y Codex la ven en vez de `fs_edit`/`fs_multi_edit`/`fs_write`
+  (`usesApplyPatch`); los demás no. Entra en los grupos `edit` y `write`.
 - **`@may-o/agent`:** el motor que vivía en `may-o-desktop/src/agent`, sin
   cambios de comportamiento. Los topes que estaban en `SITE.ai.agent` y
   `SITE.ai.work` del escritorio ahora son `AGENT_CONFIG`. Subrutas

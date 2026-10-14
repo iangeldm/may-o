@@ -7,6 +7,10 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- Formatea con el formateador del proyecto tras cada edición (Prettier,
+  Biome, Ruff, Black, gofmt); `"format": false` en `config.json` lo apaga.
+- `apply_patch` (los modelos GPT-5 y Codex): la línea dice qué archivos toca
+  y el permiso muestra el parche.
 - **`mayo`**, la TUI con Ink: la conversación con cada herramienta y su
   estado, diffs en color, la lista de tareas, permisos («Sí», «Sí, siempre»
   para un tipo de comando, «No») con la vista previa del cambio, preguntas

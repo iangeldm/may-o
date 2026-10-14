@@ -54,6 +54,10 @@ export function buildTools(runtime: AgentRuntime): ToolSet {
       tracker: runtime.tracker,
       review: host.smartReview ? createReviewer(host.auxModel) : undefined,
       shell: host.shell,
+      format:
+        host.format !== false &&
+        !host.jail &&
+        (host.shell?.kind ?? "local") === "local",
       gate: {
         rules: host.rules,
         interactive: host.interactive,
@@ -77,13 +81,30 @@ export function buildTools(runtime: AgentRuntime): ToolSet {
   }
 
   const deniedCalls = new Map<string, string>()
+  const editToolsOff = new Set(
+    usesApplyPatch(host.modelId)
+      ? ["fs_edit", "fs_multi_edit", "fs_write"]
+      : ["apply_patch"]
+  )
   return Object.fromEntries(
     Object.entries(raw)
       .filter(([name]) => !isHidden(name, host.rules))
       .filter(([name]) => !host.hiddenTools.includes(name))
+      .filter(([name]) => !editToolsOff.has(name))
       .filter(([name]) => main || !SUBAGENT_BLOCKED.has(name))
       .map(([name, item]) => [name, wrap(name, item, runtime, deniedCalls)])
   )
+}
+
+/**
+ * GPT-5 y Codex están entrenados para editar con `apply_patch` (como en
+ * OpenCode): ven esa en vez de fs_edit / fs_multi_edit / fs_write. GPT-4 y
+ * gpt-oss siguen con las de siempre.
+ */
+export function usesApplyPatch(modelId: string): boolean {
+  const id = modelId.toLowerCase()
+  if (id.includes("codex")) return true
+  return id.includes("gpt-") && !id.includes("gpt-4") && !id.includes("oss")
 }
 
 /** Las herramientas que ve el perfil activo en este paso. */

@@ -56,7 +56,7 @@ const WEB = (tool: string) =>
   )
 // Lo que cambia el equipo o sale de él.
 const CHANGES = (tool: string) =>
-  /^(fs_(write|edit|multi_edit|mkdir|move|copy|delete)|sh_|sys_kill|pc_(power|empty_recycle_bin|close_window|type_text|press_keys)|browser_(click|type)|skill_manage|job_manage)/.test(
+  /^(fs_(write|edit|multi_edit|mkdir|move|copy|delete)|apply_patch|sh_|sys_kill|pc_(power|empty_recycle_bin|close_window|type_text|press_keys)|browser_(click|type)|skill_manage|job_manage)/.test(
     tool
   )
 

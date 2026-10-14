@@ -104,6 +104,7 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
       extraPrompt: { stable: face.stable, volatile: face.volatile },
       rules: [...localRules(input.userId), ...projectRules(input.folder)],
       smartReview: settings.smartReview === true,
+      format: settings.format !== false,
       emit: input.emit ?? (() => {})
     },
     accountSkills: face.accountSkills,

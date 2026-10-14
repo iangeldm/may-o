@@ -24,6 +24,8 @@ export interface CliConfig {
   mode?: PermissionMode
   maxSteps?: number
   smartReview?: boolean
+  /** `false`: no formatear tras editar (Prettier, Ruff, gofmt…). */
+  format?: boolean
   /** May-O Server (para entrar con tu cuenta). */
   apiUrl?: string
   /** Dirección de cada servidor local que no está en la de siempre. */
