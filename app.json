@@ -56,7 +56,8 @@
           "microphonePermission": "May-O usa el micrófono para que le hables (dictado y llamada).",
           "speechRecognitionPermission": "May-O convierte tu voz en texto para entenderte."
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": false,

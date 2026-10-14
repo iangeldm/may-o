@@ -6,6 +6,7 @@ export const SETTINGS_TABS = [
   "models",
   "usage",
   "data",
+  "remote",
   "skills",
   "connectors",
   "extensions"

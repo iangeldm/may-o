@@ -8,6 +8,7 @@ import {
   type LucideIcon,
   PlugIcon,
   PuzzleIcon,
+  ServerIcon,
   SlidersHorizontalIcon,
   UserIcon
 } from "lucide-react-native"
@@ -16,6 +17,7 @@ import { Icon } from "@/components/ui/icon"
 import { Text } from "@/components/ui/text"
 import { ExtensionsBrowser } from "@/features/plugins/components/extensions-browser"
 import type { ExtensionsKind } from "@/features/plugins/types"
+import { RemoteSettings } from "@/features/remote"
 import type { ModelInfo } from "@/libs/ai/models"
 import { LAYOUT, RADIUS, useCompact, useTheme } from "@/theme"
 import type { Profile } from "@/types/profile"
@@ -69,6 +71,14 @@ export const TABS: Tab[] = [
     label: "Control de datos",
     icon: DatabaseIcon,
     description: "Exporta, importa, archiva o borra tus conversaciones."
+  },
+  // Solo en la app (la web no tiene instancia remota).
+  {
+    value: "remote",
+    label: "Instancia remota",
+    icon: ServerIcon,
+    description:
+      "Tu propio servidor de May-O: agrégalo, habla con su agente y conecta Telegram."
   }
 ]
 
@@ -278,6 +288,8 @@ export function SettingsContent({
         <UsageTab models={models} />
       ) : tab === "data" ? (
         <DataTab onChatsChanged={onChatsChange} />
+      ) : tab === "remote" ? (
+        <RemoteSettings onNavigate={() => onTabChange(null)} />
       ) : (
         <ExtensionsBrowser
           key={tab}

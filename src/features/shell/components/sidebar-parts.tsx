@@ -9,6 +9,7 @@ import {
   PlusIcon,
   PuzzleIcon,
   SearchIcon,
+  ServerIcon,
   SquarePenIcon,
   SwordsIcon
 } from "lucide-react-native"
@@ -16,6 +17,7 @@ import { Icon } from "@/components/ui/icon"
 import { LinkButton } from "@/components/ui/link-button"
 import { Text } from "@/components/ui/text"
 import { SITE } from "@/config/site"
+import { REMOTE_ROUTE } from "@/features/remote/routes"
 import { IS_PHONE_OS, RADIUS, TOUCH, alpha, useTheme } from "@/theme"
 import type {
   ChatActions,
@@ -35,7 +37,8 @@ import { ProjectMenu } from "./project-menu"
 const SECTIONS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: SITE.routes.projects, label: "Proyectos", icon: FolderIcon },
   { href: SITE.routes.extensions, label: "Extensiones", icon: PuzzleIcon },
-  { href: SITE.routes.battle, label: "Batalla de modelos", icon: SwordsIcon }
+  { href: SITE.routes.battle, label: "Batalla de modelos", icon: SwordsIcon },
+  { href: REMOTE_ROUTE, label: "Tu servidor", icon: ServerIcon }
 ]
 
 /** Arriba del sidebar: nueva conversación, buscar y las secciones de la app. */

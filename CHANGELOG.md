@@ -9,6 +9,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- **Instancia remota:** Configuración → «Instancia remota» agrega tu propio servidor de May-O (`mayo serve`) con su dirección y tu token (en el llavero del teléfono con `expo-secure-store`), prueba la conexión, elige el modelo de allá y «Conectar Telegram» abre el bot con tu código (y muestra su QR). «Tu servidor» en el menú lista sus conversaciones y habla con su agente (permisos y detener). Necesita un development build nuevo (módulo nativo).
 - El editor de extensiones conserva los archivos de apoyo de las skills (formato v2) al editar en el formulario y dice cuáles trae; se editan en la vista de código.
 
 ## [0.3.3] - 2026-10-08
