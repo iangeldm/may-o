@@ -1,3 +1,15 @@
+import {
+  type Buttons,
+  type Channel,
+  type ChannelHandlers,
+  type Inbound,
+  type Press,
+  logError,
+  split as splitText
+} from "./channel"
+import { COMMANDS } from "./core"
+import { setMeta } from "./links"
+
 /*
  * Lo poco que usamos de la API de bots de Telegram, con fetch (sin
  * librerías): long polling con getUpdates (no hace falta HTTPS ni IP
@@ -41,7 +53,7 @@ export interface TgUpdate {
   callback_query?: TgCallback
 }
 
-export type Buttons = { text: string; data: string }[][]
+export type { Buttons } from "./channel"
 
 /** El tope de Telegram es 4096; dejamos margen. */
 export const MAX_TEXT = 4000
@@ -160,14 +172,120 @@ function keyboard(buttons: Buttons) {
 
 /** Corta en trozos de hasta MAX_TEXT, mejor en un salto de línea. */
 export function split(text: string, max = MAX_TEXT): string[] {
-  const pieces: string[] = []
-  let rest = text
-  while (rest.length > max) {
-    const cut = rest.lastIndexOf("\n", max)
-    const at = cut > max / 2 ? cut : max
-    pieces.push(rest.slice(0, at))
-    rest = rest.slice(at).replace(/^\n/, "")
+  return splitText(text, max)
+}
+
+/**
+ * Telegram como canal del gateway: long polling con getUpdates (sin URL
+ * pública), botones en línea, ediciones (progreso) y archivos.
+ */
+export class TelegramChannel implements Channel {
+  readonly id = "telegram" as const
+  readonly label = "Telegram"
+  readonly maxButtons = 100
+  readonly pairHint = "/start CODIGO"
+  readonly replyToStrangers = true
+  private offset = 0
+  private stopped = false
+
+  constructor(readonly bot: TelegramBot) {}
+
+  async start(handlers: ChannelHandlers) {
+    const me = await this.bot.getMe()
+    setMeta("telegramBot", me.username)
+    await this.bot.setCommands(COMMANDS)
+    void this.poll(handlers)
+    return { name: `@${me.username}` }
   }
-  pieces.push(rest)
-  return pieces
+
+  stop() {
+    this.stopped = true
+  }
+
+  private async poll(handlers: ChannelHandlers) {
+    while (!this.stopped) {
+      try {
+        const updates = await this.bot.getUpdates(this.offset)
+        for (const update of updates) {
+          this.offset = update.update_id + 1
+          // Cada actualización por su lado: un turno largo no frena a los demás.
+          void this.dispatch(
+            handlers,
+            update.message,
+            update.callback_query
+          ).catch((error) => logError("telegram", error))
+        }
+      } catch (error) {
+        if (this.stopped) return
+        logError("telegram", error)
+        await new Promise((resolve) => setTimeout(resolve, 3000))
+      }
+    }
+  }
+
+  /** Una actualización de Telegram, traducida. */
+  async dispatch(
+    handlers: ChannelHandlers,
+    message?: TgMessage,
+    callback?: TgCallback
+  ) {
+    if (callback) {
+      const press = this.toPress(callback)
+      if (!press) return this.bot.answer(callback.id)
+      return handlers.press(press)
+    }
+    if (message?.from) return handlers.message(this.toInbound(message))
+  }
+
+  toInbound(message: TgMessage): Inbound {
+    const from = message.from!
+    const voice = message.voice ?? message.audio
+    const attachment = message.document ?? message.photo?.at(-1)
+    return {
+      senderId: String(from.id),
+      chatId: String(message.chat.id),
+      senderName: from.username ? `@${from.username}` : from.first_name,
+      private: message.chat.type === "private",
+      text: message.text ?? message.caption ?? "",
+      voice: voice
+        ? {
+            name: "nota.ogg",
+            download: async () => (await this.bot.download(voice.file_id)).data
+          }
+        : undefined,
+      files: attachment
+        ? [
+            {
+              name: message.document?.file_name ?? "",
+              download: async () =>
+                (await this.bot.download(attachment.file_id)).data
+            }
+          ]
+        : undefined
+    }
+  }
+
+  private toPress(callback: TgCallback): Press | null {
+    const chatId = callback.message?.chat.id
+    if (!chatId || !callback.data) return null
+    return {
+      senderId: String(callback.from.id),
+      chatId: String(chatId),
+      messageId: String(callback.message!.message_id),
+      data: callback.data,
+      ack: (text) => this.bot.answer(callback.id, text)
+    }
+  }
+
+  async send(chatId: string, text: string, buttons?: Buttons) {
+    return String(await this.bot.send(Number(chatId), text, buttons))
+  }
+
+  edit(chatId: string, messageId: string, text: string) {
+    return this.bot.edit(Number(chatId), Number(messageId), text)
+  }
+
+  typing(chatId: string) {
+    return this.bot.typing(Number(chatId))
+  }
 }

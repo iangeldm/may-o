@@ -6,30 +6,34 @@ import type { HostLimits } from "../host"
 import { type ModelResolver, type ModelSources, resolveModel } from "../models"
 import { providerKey } from "../secrets"
 import type { CliSession } from "../session"
+import { guestShell } from "./sandbox"
 import { type ServerUser, userData, userFiles, userRoot } from "./users"
 import { userKey } from "./vault"
 
 /*
  * Lo de cada persona en el servidor: su SQLite, sus ajustes, sus modelos
  * (solo sus claves; nunca las de la dueña ni su cuenta de May-O) y sus
- * límites. Quien no es dueña trabaja encerrada en su carpeta y sin terminal
- * (los comandos llegan con el sandbox de Docker, fase D8).
+ * límites. Quien no es dueña trabaja encerrada en su carpeta; su terminal
+ * corre en un contenedor de Docker que solo ve esa carpeta (sandbox.ts, D8)
+ * y, si no hay Docker, no tiene terminal.
  */
 
-/** Sin sandbox, una persona invitada no corre comandos en el equipo. */
-export const GUEST_HIDDEN_TOOLS = [
-  "sh_run",
-  "sh_start",
-  "sh_read",
-  "sh_stop",
+/** Lo del equipo que una invitada nunca ve (procesos, trabajos programados). */
+const GUEST_ALWAYS_HIDDEN = [
   "sys_info",
   "sys_processes",
   "sys_kill",
   "job_manage"
 ]
+const SHELL_TOOLS = ["sh_run", "sh_start", "sh_read", "sh_stop"]
+
+/** Sin sandbox, una persona invitada no corre comandos en el equipo. */
+export const GUEST_HIDDEN_TOOLS = [...SHELL_TOOLS, ...GUEST_ALWAYS_HIDDEN]
 
 const GUEST_NOTE =
   "Trabajas en un servidor compartido: solo puedes tocar los archivos de la carpeta de esta persona y no tienes terminal. Si algo necesita un comando, dilo y propón cómo hacerlo de otra forma."
+const SANDBOX_NOTE =
+  "Trabajas en un servidor compartido: solo puedes tocar los archivos de la carpeta de esta persona. Tu terminal (sh_*) es bash en un contenedor Linux aislado donde esa carpeta es /workspace; no ve nada más del equipo y por defecto no tiene red (no instales paquetes de internet salvo que funcione)."
 
 export interface UserSettings {
   model?: string
@@ -59,6 +63,8 @@ export function userSpace(user: ServerUser): UserSpace {
   const files = userFiles(user.id)
   mkdirSync(files, { recursive: true })
   const store = openStore(userData(user.id))
+  // Su terminal aislada (solo si es invitada y hay Docker).
+  const shell = isAdmin ? null : guestShell(user.id, files)
 
   const settings = (): UserSettings => {
     try {
@@ -115,8 +121,13 @@ export function userSpace(user: ServerUser): UserSpace {
       : {
           surface: "server",
           jail: files,
-          hiddenTools: GUEST_HIDDEN_TOOLS,
-          extraPrompt: [GUEST_NOTE]
+          ...(shell
+            ? {
+                shell,
+                hiddenTools: GUEST_ALWAYS_HIDDEN,
+                extraPrompt: [SANDBOX_NOTE]
+              }
+            : { hiddenTools: GUEST_HIDDEN_TOOLS, extraPrompt: [GUEST_NOTE] })
         },
     folderFor,
     session
@@ -129,6 +140,8 @@ const spaces = new Map<string, UserSpace>()
 export function spaceFor(user: ServerUser): UserSpace {
   let space = spaces.get(user.id)
   if (!space || space.user.tokenHash !== user.tokenHash) {
+    // Su contenedor anterior (si tenía) se borra; el nuevo se crea al primer comando.
+    void space?.limits.shell?.dispose()
     space = userSpace(user)
     spaces.set(user.id, space)
   }

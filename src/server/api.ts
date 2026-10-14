@@ -16,6 +16,7 @@ import {
   pendingOf,
   startTurn
 } from "../turn"
+import { createExtras } from "./extras"
 import { type UserSpace, spaceFor } from "./space"
 import { type ServerUser, userByToken } from "./users"
 import { removeUserKey, setUserKey, userKeySummaries } from "./vault"
@@ -69,6 +70,8 @@ export interface ApiOptions {
 export function createApi(version: string, options: ApiOptions = {}) {
   const resolverOf = (space: UserSpace) =>
     options.resolver?.(space) ?? space.resolve
+  // D9: API compatible con OpenAI, webhooks entrantes, canales (extras.ts).
+  const extras = createExtras(options)
   const running = new Map<string, Running>()
   const hits = new Map<string, { count: number; since: number }>()
 
@@ -114,7 +117,9 @@ export function createApi(version: string, options: ApiOptions = {}) {
       return json(res, 200, { ok: true, version })
     }
     if (parts[0] !== "v1") throw new HttpError(404, "No existe.")
+    if (await extras.publicRoute(req, res, url, method)) return
     const space = authenticate(req)
+    if (await extras.personRoute(req, res, url, method, space)) return
 
     // --- Persona, ajustes y claves --------------------------------------------
     if (method === "GET" && url.pathname === "/v1/me") {
@@ -388,7 +393,9 @@ function me(space: UserSpace) {
     role: space.user.role,
     settings: space.settings(),
     keys: userKeySummaries(space.user.id),
-    shell: space.isAdmin,
+    shell: space.isAdmin || Boolean(space.limits.shell),
+    /** Dónde corren sus comandos: este equipo, un contenedor o ninguno. */
+    shellBackend: space.isAdmin ? "local" : (space.limits.shell?.kind ?? null),
     localModels: space.isAdmin || readConfig().serve?.shareLocalModels === true
   }
 }

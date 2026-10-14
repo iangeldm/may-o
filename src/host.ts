@@ -27,8 +27,10 @@ const HEADLESS_NOTE =
 export interface HostLimits {
   /** Su carpeta: fuera de ella nada (AgentHost.jail). */
   jail?: string
-  /** Herramientas que no ve (la terminal, mientras no haya sandbox). */
+  /** Herramientas que no ve (sys_*, y sh_* si no hay sandbox). */
   hiddenTools?: string[]
+  /** Dónde corren sus sh_* (el contenedor de Docker de las invitadas). */
+  shell?: AgentHost["shell"]
   surface?: AgentHost["surface"]
   extraPrompt?: string[]
 }
@@ -61,6 +63,7 @@ export async function createCliHost(input: {
     platform: detectPlatform(),
     workspace: input.folder,
     jail: limits.jail,
+    shell: limits.shell,
     dataDir: input.store.dataDir,
     // Las instrucciones globales son de la dueña del equipo, no de quien entra al servidor.
     globalInstructions:

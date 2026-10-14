@@ -42,7 +42,7 @@ services:
 
   gateway:
     <<: *mayo
-    profiles: [telegram]
+    profiles: [telegram, gateway]
     command: [gateway]
     environment:
       MAYO_SERVER_KEY: ${MAYO_SERVER_KEY:-}

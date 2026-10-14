@@ -13,6 +13,8 @@ import {
 import { listLocalModels, localBaseUrl, resolveModel } from "./models"
 import { findProvider, parseModelId } from "./providers"
 import { keyringProblem, providerKeySource } from "./secrets"
+import { checkSandbox, describeSandbox } from "./server/sandbox"
+import { listUsers } from "./server/users"
 
 /*
  * `mayo doctor`: qué está bien y qué falta, con qué hacer en cada caso.
@@ -192,7 +194,20 @@ export async function runDoctor(): Promise<Check[]> {
     )
   }
 
-  // 7. Instrucciones para todo.
+  // 7. Los comandos de las invitadas de `mayo serve` (los tuyos usan la consola de arriba).
+  const sandbox = await checkSandbox(config)
+  const hasGuests = listUsers().some((user) => user.role !== "admin")
+  add(
+    "Sandbox",
+    sandbox.backend === "docker" || sandbox.backend === "off" || !hasGuests
+      ? "ok"
+      : "warn",
+    sandbox.backend === "unavailable" && !hasGuests
+      ? `${describeSandbox(sandbox)} (solo importa con invitadas en \`mayo serve\`)`
+      : describeSandbox(sandbox)
+  )
+
+  // 8. Instrucciones para todo.
   add(
     "Instrucciones",
     "ok",

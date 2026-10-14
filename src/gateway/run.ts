@@ -1,50 +1,156 @@
+import { prepareSandbox } from "../server/sandbox"
 import { listUsers } from "../server/users"
-import { open, seal } from "../server/vault"
+import {
+  CHANNEL_IDS,
+  CHANNEL_LABELS,
+  type Channel,
+  type ChannelId
+} from "./channel"
+import { DiscordChannel } from "./discord"
+import { EmailChannel, ImapSmtpMailbox } from "./email"
 import { Gateway } from "./gateway"
-import { getMeta, setMeta } from "./links"
+import {
+  channelConfig,
+  channelSecret,
+  isStarted,
+  missingFor,
+  saveChannelSecret
+} from "./settings"
+import { SlackChannel } from "./slack"
 import { TelegramBot } from "./telegram"
+import { WhatsAppChannel } from "./whatsapp"
 
 /*
- * `mayo gateway`: arranca el bot de Telegram del servidor. El token sale de
- * TELEGRAM_BOT_TOKEN o del que guardaste con `mayo gateway token` (cifrado
- * con la llave maestra del servidor, como las claves de las personas).
+ * `mayo gateway`: arranca todos los canales configurados del servidor en un
+ * solo proceso (como `hermes gateway`). Los secretos salen del entorno o de
+ * lo guardado con `mayo gateway <canal> token` (sellado con la llave
+ * maestra); el resto, de `mayo gateway <canal> config`.
  */
 
+/** `mayo gateway token`: el de Telegram (la forma de antes). */
 export function saveBotToken(token: string) {
-  if (!/^\d+:[\w-]{30,}$/.test(token)) {
-    throw new Error("Ese no parece un token de @BotFather (123456:ABC…).")
+  saveChannelSecret("telegram", token)
+}
+
+const text = (value: unknown) => (value === undefined ? "" : String(value))
+
+/** Los canales listos para arrancar (y lo que le falta a los empezados). */
+export function configuredChannels(only?: ChannelId[]) {
+  let telegram: TelegramBot | null = null
+  const channels: Channel[] = []
+  const incomplete: string[] = []
+  for (const id of CHANNEL_IDS) {
+    if (only && !only.includes(id)) continue
+    const missing = missingFor(id)
+    if (missing.length) {
+      if (isStarted(id) || only) {
+        incomplete.push(`${CHANNEL_LABELS[id]}: falta ${missing.join(", ")}`)
+      }
+      continue
+    }
+    const config = channelConfig(id)
+    const secret = (name: string) => channelSecret(id, name)!
+    switch (id) {
+      case "telegram":
+        telegram = new TelegramBot(
+          secret("token"),
+          text(config.apiUrl) || undefined
+        )
+        break
+      case "whatsapp":
+        channels.push(
+          new WhatsAppChannel({
+            token: secret("token"),
+            phoneNumberId: text(config.phoneNumberId),
+            apiUrl: text(config.apiUrl),
+            number: text(config.number) || undefined
+          })
+        )
+        break
+      case "discord":
+        channels.push(
+          new DiscordChannel({
+            token: secret("token"),
+            apiUrl: text(config.apiUrl)
+          })
+        )
+        break
+      case "slack":
+        channels.push(
+          new SlackChannel({
+            token: secret("token"),
+            appToken: secret("appToken"),
+            apiUrl: text(config.apiUrl)
+          })
+        )
+        break
+      case "email": {
+        const address = text(config.address)
+        channels.push(
+          new EmailChannel({
+            address,
+            pollSeconds: Number(config.pollSeconds ?? 60),
+            authServId: text(config.authServId) || undefined,
+            trustUnauthenticated: config.trustUnauthenticated === true,
+            mailbox: new ImapSmtpMailbox({
+              address,
+              user: text(config.user) || address,
+              password: secret("password"),
+              imapHost: text(config.imapHost),
+              imapPort: Number(config.imapPort ?? 993),
+              imapSecure: config.imapSecure !== false,
+              smtpHost: text(config.smtpHost),
+              smtpPort: Number(config.smtpPort ?? 465),
+              smtpSecure: config.smtpSecure !== false
+            })
+          })
+        )
+        break
+      }
+    }
   }
-  setMeta("telegramToken", JSON.stringify(seal(token)))
+  return { telegram, channels, incomplete }
 }
 
-function botToken(): string | null {
-  if (process.env.TELEGRAM_BOT_TOKEN) return process.env.TELEGRAM_BOT_TOKEN
-  const sealed = getMeta("telegramToken")
-  return sealed ? open(JSON.parse(sealed)) : null
-}
-
-export async function runGateway(options: { unknown?: "reply" | "ignore" }) {
+export async function runGateway(options: {
+  unknown?: "reply" | "ignore"
+  only?: ChannelId[]
+}) {
   if (listUsers().length === 0) {
     throw new Error(
       "No hay nadie en este servidor: mayo users add <nombre> --admin"
     )
   }
-  const token = botToken()
-  if (!token) {
+  const { telegram, channels, incomplete } = configuredChannels(options.only)
+  for (const line of incomplete) process.stderr.write(`mayo gateway: ${line}\n`)
+  if (!telegram && channels.length === 0) {
     throw new Error(
-      "Falta el token del bot: habla con @BotFather (/newbot) y guárdalo con `mayo gateway token` (o TELEGRAM_BOT_TOKEN)."
+      [
+        "No hay ningún canal configurado. Por ejemplo:",
+        "  echo TOKEN | mayo gateway token            (Telegram, de @BotFather)",
+        "  echo TOKEN | mayo gateway discord token",
+        "  mayo gateway status                       (qué falta de cada uno)"
+      ].join("\n")
     )
   }
+  // La terminal de las invitadas (Docker) también desde el chat; `serve` limpia los viejos.
+  await prepareSandbox()
   const gateway = new Gateway({
-    // TELEGRAM_API_URL: un servidor propio de la Bot API (archivos de más de 20 MB).
-    bot: new TelegramBot(token, process.env.TELEGRAM_API_URL || undefined),
+    bot: telegram ?? undefined,
+    channels,
     unknown: options.unknown
   })
-  const me = await gateway.start()
+  const { started, failed } = await gateway.start()
+  for (const item of failed) {
+    process.stderr.write(
+      `mayo gateway: ${item.channel.label} no arrancó: ${item.error}\n`
+    )
+  }
+  if (started.length === 0) throw new Error("Ningún canal pudo arrancar.")
   process.stdout.write(
     [
-      `mayo gateway: @${me.username} escuchando (Telegram).`,
-      "Cada persona pide su código (POST /v1/telegram/pair) y le escribe /start CODIGO al bot.",
+      `mayo gateway escuchando: ${started.map((item) => `${item.channel.label} (${item.name})`).join(", ")}.`,
+      "Cada persona pide su código (POST /v1/channels/<canal>/pair) y se lo manda al bot.",
       ""
     ].join("\n")
   )

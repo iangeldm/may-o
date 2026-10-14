@@ -38,6 +38,25 @@ export interface CliConfig {
     corsOrigins?: string[]
     /** Hay un proxy propio delante (HTTPS): la IP de quien pide sale de X-Forwarded-For. */
     trustProxy?: boolean
+    /**
+     * La terminal de las invitadas (D8): `docker` (por defecto, si Docker
+     * responde) u `off`. Ver docs/VPS.md.
+     */
+    sandbox?: {
+      backend?: "docker" | "off"
+      /** Imagen (por defecto node:22-bookworm-slim). */
+      image?: string
+      /** `none` (por defecto), `bridge` o una red propia (nunca `host`). */
+      network?: string
+      cpus?: number
+      /** `512m`, `1g`… */
+      memory?: string
+      pids?: number
+      /** Minutos sin comandos antes de borrar el contenedor (15). */
+      idleMinutes?: number
+      /** El programa (`docker` o `podman`). */
+      program?: string
+    }
   }
 }
 

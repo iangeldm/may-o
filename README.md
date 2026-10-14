@@ -74,21 +74,94 @@ docker compose run --rm mayo users add yo --admin
 docker compose --profile https up -d   # + Caddy con HTTPS
 ```
 
-Guía completa (VPS, Telegram, modelos locales, respaldo): [`docs/VPS.md`](docs/VPS.md).
+Guía completa (VPS, mensajería, modelos locales, respaldo): [`docs/VPS.md`](docs/VPS.md).
 
-## Telegram (`mayo gateway`)
+## Mensajería (`mayo gateway`)
 
-Un bot por servidor; cada persona une su Telegram con un código.
+Un proceso para todos los canales del servidor: **Telegram, WhatsApp,
+Discord, Slack y correo** (los que configures). Cada persona une su cuenta
+con un código: lo pide con su token (`POST /v1/channels/<canal>/pair`, o
+`/v1/<canal>/pair`; la respuesta trae `code`, `link` para un QR y `howTo`) y
+se lo manda al bot. 8 caracteres, vence en 1 hora, 5 fallos = 1 hora
+bloqueada.
 
-1. En Telegram, [@BotFather](https://t.me/BotFather) → `/newbot` → copia el token.
-2. `echo TOKEN | mayo gateway token` (queda cifrado) y `mayo gateway`.
-3. Cada persona pide su código (`POST /v1/telegram/pair`, con su token) y le
-   escribe `/start CODIGO` al bot (o abre el enlace que viene con el código).
+```bash
+mayo gateway status                       # qué tiene y qué le falta a cada canal
+echo SECRETO | mayo gateway <canal> token [nombre]   # secretos, cifrados con la llave maestra
+mayo gateway <canal> config clave=valor   # lo que no es secreto (clave= lo borra)
+mayo gateway                              # arranca todos los listos (o: mayo gateway slack email)
+```
+
+Cada secreto también puede venir del entorno (gana el entorno).
+
+| Canal                        | Qué necesita                                                                                                                                                                                                                      | Cómo se une la persona               |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Telegram                     | `echo TOKEN \| mayo gateway token` (de [@BotFather](https://t.me/BotFather)) · `TELEGRAM_BOT_TOKEN`                                                                                                                               | `/start CODIGO` al bot               |
+| WhatsApp (Cloud API de Meta) | `token` (`WHATSAPP_TOKEN`), `app-secret` (`WHATSAPP_APP_SECRET`), `verify-token` (`WHATSAPP_VERIFY_TOKEN`) y `config phoneNumberId=…` (`number=` para el enlace wa.me). Webhook en Meta: `https://TU_DOMINIO/v1/whatsapp/webhook` | el código por WhatsApp               |
+| Discord                      | `echo TOKEN \| mayo gateway discord token` (`DISCORD_BOT_TOKEN`)                                                                                                                                                                  | el código por DM al bot              |
+| Slack (Socket Mode)          | `token` (xoxb-, `SLACK_BOT_TOKEN`) y `app-token` (xapp-, `SLACK_APP_TOKEN`)                                                                                                                                                       | el código por DM a la app            |
+| Correo (IMAP + SMTP)         | `password` (`EMAIL_PASSWORD`) y `config address=… imapHost=… smtpHost=…`                                                                                                                                                          | un correo con el código en el asunto |
 
 En el chat: texto, notas de voz (con una clave de Groq u OpenAI), fotos y
-archivos (quedan en tu carpeta); permisos y preguntas con botones; `/new`,
-`/model`, `/mode`, `/undo`, `/stop`, `/sethome` (aquí llegan los trabajos
-programados), `/status`, `/unlink`.
+archivos (quedan en tu carpeta, en `<canal>/`); permisos, preguntas y el plan
+con botones (WhatsApp: hasta 3; el correo no tiene: se responde «sí»,
+«siempre», «no» o el número); `/new`, `/model`, `/mode`, `/undo`, `/stop`,
+`/sethome` (aquí llegan los trabajos programados y los webhooks), `/status`,
+`/unlink`. En Slack (y en todos) los comandos también van con `!` (`!new`):
+Slack se queda con los que empiezan con `/`.
+
+Detalles de cada plataforma (permisos del bot, scopes, la ventana de 24 h de
+WhatsApp, DKIM/DMARC del correo): [`docs/VPS.md`](docs/VPS.md#7-mensajería-opcional).
+
+## API compatible con OpenAI
+
+`mayo serve` también habla «chat completions»: Open WebUI, LibreChat, el SDK
+`openai` o curl usan al agente de la persona del token (sus herramientas, su
+memoria, su carpeta, su modelo).
+
+```bash
+curl https://TU_DOMINIO/v1/chat/completions -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"mayo","messages":[{"role":"user","content":"¿qué hay en mi carpeta?"}],"stream":true}'
+```
+
+- `GET /v1/models`: `mayo` (el modelo que elegiste) y tus modelos; también
+  sirve `"model": "proveedor:modelo"`.
+- Cada pedido es una conversación nueva (los mensajes anteriores entran como
+  historia; los de `system` como instrucciones). Con la cabecera
+  `X-Mayo-Thread-Id` sigue una conversación y solo cuenta el último mensaje;
+  la respuesta siempre trae `X-Mayo-Thread-Id`.
+- **Permisos:** aquí nadie aprueba a mitad de la respuesta. Por defecto
+  (`deny`) lo que pediría permiso **se niega** (como en los trabajos
+  programados) y la respuesta lo dice. Con `X-Mayo-Approvals: pause` (o
+  `MAYO_OPENAI_APPROVALS=pause` en el servidor) el turno queda esperando: lo
+  apruebas con `POST /v1/threads/:id/messages { approvals }` o desde la app.
+  Con el modo `auto` (`PUT /v1/settings { "mode": "auto" }`) se pide permiso
+  solo para lo peligroso.
+
+## Webhooks entrantes
+
+Cada persona crea los suyos; otro servicio (GitHub, un formulario, un
+monitor) los llama y el agente responde en tu chat de `/sethome`.
+
+```bash
+curl -X POST https://TU_DOMINIO/v1/hooks -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"github","prompt":"Resume este evento en una línea:\n{{body}}"}'
+# → { id, url: "/v1/hooks/hk_…", secret: "whsec_…" (solo esta vez) }
+```
+
+- Cada `POST /v1/hooks/:id` va firmado: `X-Mayo-Signature` (o
+  `X-Hub-Signature-256`, el de GitHub) = `sha256=` + HMAC-SHA256 hex del
+  cuerpo con el secreto. Sin firma válida: 401. `X-Mayo-Delivery` (o
+  `X-GitHub-Delivery`) evita correr dos veces el mismo envío.
+- Responde 202 enseguida; el turno corre aparte, de a uno por webhook (hasta 5
+  en cola, 30 por minuto) y queda en la conversación «Webhook · nombre».
+- Lo que llega es **contenido externo**: entra marcado como datos (no
+  instrucciones) y el turno arranca «contaminado»; además no hay nadie
+  presente: lo que pediría permiso **se niega**.
+- `"deliver": "none"` = sin aviso al chat. `GET /v1/hooks` y
+  `DELETE /v1/hooks/:id` para verlos y borrarlos.
 
 ## Permisos
 

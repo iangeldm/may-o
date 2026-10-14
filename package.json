@@ -46,13 +46,17 @@
     "@napi-rs/keyring": "2.1.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "ai": "^7.0.108",
+    "imapflow": "2.1.2",
     "ink": "~7.1.1",
+    "mailparser": "3.9.31",
+    "nodemailer": "10.0.12",
     "react": "~19.2.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
     "@eslint/js": "^9",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
+    "@types/mailparser": "3.9.0",
     "@types/node": "^24.19.1",
     "@types/react": "~19.2.0",
     "esbuild": "^0.28.2",

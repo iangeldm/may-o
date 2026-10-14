@@ -78,6 +78,11 @@ export interface TurnInput {
   resolve?: ModelResolver
   /** Lo que el servidor limita (jaula, herramientas). */
   limits?: HostLimits
+  /**
+   * El pedido trae contenido de afuera (un webhook): el turno arranca
+   * «contaminado» y escribir o ejecutar pide permiso (sin nadie, se niega).
+   */
+  tainted?: boolean
 }
 
 export interface StartedTurn {
@@ -233,7 +238,9 @@ export async function startTurn(input: TurnInput): Promise<StartedTurn> {
         allowed: new Set(),
         messages: toModelMessages,
         denials,
-        tainted: partsTouchedExternal(lastAnswer?.parts ?? []),
+        tainted:
+          input.tainted === true ||
+          partsTouchedExternal(lastAnswer?.parts ?? []),
         checkpoint: createCheckpoint(checkpointDir(session), turnId),
         abortSignal: input.abortSignal
       })
