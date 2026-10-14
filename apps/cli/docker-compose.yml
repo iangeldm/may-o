@@ -1,0 +1,77 @@
+# Tu May-O en un servidor. Guía completa: docs/VPS.md
+#
+#   cp .env.example .env                     # y complétalo
+#   docker compose build
+#   docker compose run --rm mayo users add <tu-nombre> --admin
+#   docker compose up -d                     # solo la API, en 127.0.0.1:4747
+#   docker compose --profile https up -d     # + Caddy con HTTPS en tu dominio
+#   docker compose --profile telegram up -d  # + el bot de Telegram
+
+x-mayo: &mayo
+  image: mayo:latest
+  build:
+    context: .
+    additional_contexts:
+      # El motor: la carpeta de al lado o el repo (MAYO_AGENT en .env).
+      agent: ${MAYO_AGENT:-../may-o-agent}
+  restart: unless-stopped
+  init: false # tini ya va en la imagen
+  volumes:
+    - mayo-data:/data
+  environment:
+    # 32 bytes en base64 (openssl rand -base64 32). Guárdala aparte: sin ella
+    # las claves cifradas de cada persona no se pueden abrir.
+    MAYO_SERVER_KEY: ${MAYO_SERVER_KEY:-}
+    MAYO_TRUST_PROXY: ${MAYO_TRUST_PROXY:-0}
+  extra_hosts:
+    # Ollama o LM Studio en el mismo servidor: http://host.docker.internal:11434
+    - host.docker.internal:host-gateway
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  mayo:
+    <<: *mayo
+    ports:
+      # Solo este equipo. A la red, únicamente por Caddy (perfil https).
+      - 127.0.0.1:${MAYO_PORT:-4747}:4747
+
+  gateway:
+    <<: *mayo
+    profiles: [telegram, gateway]
+    command: [gateway]
+    environment:
+      MAYO_SERVER_KEY: ${MAYO_SERVER_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    healthcheck:
+      disable: true
+    depends_on:
+      mayo:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    profiles: [https]
+    restart: unless-stopped
+    ports:
+      - 80:80
+      - 443:443
+      - 443:443/udp
+    environment:
+      MAYO_DOMAIN: ${MAYO_DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      mayo:
+        condition: service_healthy
+
+volumes:
+  mayo-data:
+  caddy-data:
+  caddy-config:

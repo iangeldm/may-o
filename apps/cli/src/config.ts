@@ -1,0 +1,116 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { detectPlatform } from "@may-o/agent"
+
+/*
+ * Dónde guarda `mayo` lo suyo y qué eligió la persona. Nada secreto aquí:
+ * las claves y la sesión van al llavero del sistema (secrets.ts).
+ *
+ *   <home>/config.json   modelo, modo, direcciones de los locales
+ *   <home>/AGENTS.md     instrucciones para todo (opcional)
+ *   <home>/data/         SQLite del motor, memoria, deshacer, spill
+ */
+
+export type PermissionMode = "manual" | "auto" | "plan"
+
+export interface CliConfig {
+  /** "proveedor:modelo" (p. ej. "anthropic:claude-sonnet-5-5", "ollama:qwen3"). */
+  model?: string
+  /** El barato: compactar, repasar, elegir perfil (sin él, el de arriba). */
+  auxModel?: string
+  subagentModel?: string
+  fallbackModel?: string
+  mode?: PermissionMode
+  maxSteps?: number
+  smartReview?: boolean
+  /** May-O Server (para entrar con tu cuenta). */
+  apiUrl?: string
+  /** Dirección de cada servidor local que no está en la de siempre. */
+  local?: Record<string, { baseUrl: string }>
+  /** `mayo serve` (lo decide la dueña del equipo). */
+  serve?: {
+    host?: string
+    port?: number
+    /** ¿Las personas invitadas pueden usar los modelos locales de este equipo? */
+    shareLocalModels?: boolean
+    /** Orígenes web que pueden llamar a la API desde un navegador. */
+    corsOrigins?: string[]
+    /** Hay un proxy propio delante (HTTPS): la IP de quien pide sale de X-Forwarded-For. */
+    trustProxy?: boolean
+    /**
+     * La terminal de las invitadas (D8): `docker` (por defecto, si Docker
+     * responde) u `off`. Ver docs/VPS.md.
+     */
+    sandbox?: {
+      backend?: "docker" | "off"
+      /** Imagen (por defecto node:22-bookworm-slim). */
+      image?: string
+      /** `none` (por defecto), `bridge` o una red propia (nunca `host`). */
+      network?: string
+      cpus?: number
+      /** `512m`, `1g`… */
+      memory?: string
+      pids?: number
+      /** Minutos sin comandos antes de borrar el contenedor (15). */
+      idleMinutes?: number
+      /** El programa (`docker` o `podman`). */
+      program?: string
+    }
+  }
+}
+
+export const DEFAULT_API_URL = "https://may-o-server.vercel.app"
+
+/** La carpeta de `mayo` (o `MAYO_HOME`). */
+export function mayoHome(): string {
+  if (process.env.MAYO_HOME) return process.env.MAYO_HOME
+  const home = os.homedir()
+  switch (detectPlatform()) {
+    case "windows":
+      return path.join(
+        process.env.APPDATA ?? path.join(home, "AppData", "Roaming"),
+        "mayo"
+      )
+    case "macos":
+      return path.join(home, "Library", "Application Support", "mayo")
+    default:
+      return path.join(
+        process.env.XDG_DATA_HOME || path.join(home, ".local", "share"),
+        "mayo"
+      )
+  }
+}
+
+export const dataDir = () => path.join(mayoHome(), "data")
+const configFile = () => path.join(mayoHome(), "config.json")
+export const globalInstructionsFile = () => path.join(mayoHome(), "AGENTS.md")
+
+export function readConfig(): CliConfig {
+  try {
+    const file = configFile()
+    return existsSync(file)
+      ? (JSON.parse(readFileSync(file, "utf8")) as CliConfig)
+      : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Mezcla `changes` con lo guardado (`undefined` borra la clave). */
+export function writeConfig(changes: Partial<CliConfig>): CliConfig {
+  const next = { ...readConfig(), ...changes }
+  for (const key of Object.keys(next) as (keyof CliConfig)[]) {
+    if (next[key] === undefined) delete next[key]
+  }
+  mkdirSync(mayoHome(), { recursive: true })
+  writeFileSync(configFile(), `${JSON.stringify(next, null, 2)}\n`)
+  return next
+}
+
+export function apiUrl(config: CliConfig = readConfig()): string {
+  return (process.env.MAYO_API_URL || config.apiUrl || DEFAULT_API_URL).replace(
+    /\/+$/,
+    ""
+  )
+}
