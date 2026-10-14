@@ -37,6 +37,12 @@ export interface AgentHost {
    * consola en un contenedor (correría código del proyecto en este equipo).
    */
   format?: boolean
+  /**
+   * Servidores de lenguaje (TypeScript, Pyright, gopls, rust-analyzer): los
+   * errores tras cada edición y la herramienta `lsp`. Encendido salvo
+   * `false`; nunca con `jail` ni con la consola en un contenedor.
+   */
+  lsp?: boolean
   /** Datos locales de esta persona: SQLite, memoria, spill, snapshots. */
   dataDir: string
   /** <userData>/AGENTS.md (instrucciones para todo), si existe. */

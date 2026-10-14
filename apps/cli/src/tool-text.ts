@@ -38,6 +38,8 @@ export function describeTool(name: string, raw: unknown): string {
         ? `parche en ${str(files[0])}`
         : `parche en ${files.length} archivos`
     }
+    case "lsp":
+      return `lsp ${str(input.operation)} ${str(input.query ?? input.path)}${input.line ? `:${String(input.line)}` : ""}`
     case "fs_delete":
       return `borrar ${str(input.path)} (a la Papelera)`
     case "fs_move":

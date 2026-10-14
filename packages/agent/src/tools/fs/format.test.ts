@@ -29,8 +29,18 @@ const hasPrettier = existsSync(
 writeFileSync(at(".prettierrc"), JSON.stringify({ semi: false }))
 
 afterAll(() => {
-  rmSync(project, { recursive: true, force: true })
-  rmSync(bare, { recursive: true, force: true })
+  rmSync(project, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 200
+  })
+  rmSync(bare, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 200
+  })
 })
 
 const call = (

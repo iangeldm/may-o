@@ -58,6 +58,11 @@ export function buildTools(runtime: AgentRuntime): ToolSet {
         host.format !== false &&
         !host.jail &&
         (host.shell?.kind ?? "local") === "local",
+      // Igual que el formato: corre programas del proyecto en este equipo.
+      lsp:
+        host.lsp !== false &&
+        !host.jail &&
+        (host.shell?.kind ?? "local") === "local",
       gate: {
         rules: host.rules,
         interactive: host.interactive,

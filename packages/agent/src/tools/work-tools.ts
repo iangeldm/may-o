@@ -5,6 +5,8 @@ import path from "node:path"
 import { z } from "zod"
 import { createWorkContext } from "../context"
 import { ToolError } from "../errors"
+import { diagnoseFile } from "../lsp/manager"
+import { type LspOperation, runLspQuery } from "../lsp/queries"
 import type { WorkAction } from "../permissions/approval"
 import { classifyCommand } from "../permissions/command-policy"
 import { type GateContext, decide } from "../permissions/gate"
@@ -47,6 +49,7 @@ interface PatchFile {
   movedFrom?: string
   formatter?: string
   formatError?: string
+  diagnostics?: string[]
   diff: string
   additions: number
   deletions: number
@@ -97,6 +100,8 @@ export interface WorkToolsInput {
   shell?: ShellBackend
   /** Formatear con el formateador del proyecto tras escribir (`AgentHost.format`). */
   format?: boolean
+  /** Diagnósticos del servidor de lenguaje tras escribir y la herramienta `lsp` (`AgentHost.lsp`). */
+  lsp?: boolean
 }
 
 export function workTools(input: WorkToolsInput): ToolSet {
@@ -133,15 +138,21 @@ export function workTools(input: WorkToolsInput): ToolSet {
    */
   const formatAfter = async (target: string, before: string) => {
     const root = context.paths.workspace
-    if (!input.format || !input.workspace || !where(target).inside) return {}
-    const result = await formatFile(target, root)
-    if (!result) return {}
-    const after = await readFile(target, "utf8")
-    await tracker.remember(target)
+    if (!input.workspace || !where(target).inside) return {}
+    const result = input.format ? await formatFile(target, root) : null
+    if (result) await tracker.remember(target)
+    const after = result ? await readFile(target, "utf8") : null
+    // Los errores que ve el servidor de lenguaje (TypeScript, Pyright…).
+    const diagnostics = input.lsp
+      ? await diagnoseFile(target, root).catch(() => null)
+      : null
     return {
-      formatter: result.formatter,
-      ...(result.error && { formatError: result.error }),
-      ...files.fileDiff(target, plainText(before), plainText(after))
+      ...(result && {
+        formatter: result.formatter,
+        ...(result.error && { formatError: result.error }),
+        ...files.fileDiff(target, plainText(before), plainText(after ?? ""))
+      }),
+      ...(diagnostics && { diagnostics })
     }
   }
 
@@ -639,6 +650,50 @@ export function workTools(input: WorkToolsInput): ToolSet {
           record("file.delete", target.path, true)
           return { deleted: target.path, toRecycleBin: true }
         })
+    }),
+    ...(input.lsp && {
+      lsp: tool({
+        description:
+          "Pregunta al servidor de lenguaje del proyecto (TypeScript, Python, Go, Rust): `definition` (dónde se define lo que hay en `line`/`character`), `references` (dónde se usa), `hover` (su tipo y documentación), `symbols` (lo que define el archivo) o `workspace_symbols` (busca `query` en todo el proyecto). Líneas y columnas desde 1, como fs_read; sin `character`, el primer texto de la línea. Más preciso que fs_grep para seguir código.",
+        inputSchema: z.object({
+          operation: z.enum([
+            "definition",
+            "references",
+            "hover",
+            "symbols",
+            "workspace_symbols"
+          ]),
+          path: pathArg.describe(
+            "El archivo (en workspace_symbols, uno del proyecto para elegir el lenguaje)"
+          ),
+          line: z.number().int().min(1).optional(),
+          character: z.number().int().min(1).optional(),
+          query: z.string().min(1).max(200).optional()
+        }),
+        needsApproval: ask("lsp", ({ path }: { path: string }) =>
+          readAction(path)
+        ),
+        execute: ({ operation, path: raw, line, character, query }) =>
+          run(async () => {
+            const [action, subject] = readAction(raw)
+            allow("lsp", action, subject)
+            if (!where(raw).inside) {
+              throw new files.WorkError(
+                "lsp solo trabaja con archivos de la carpeta de trabajo."
+              )
+            }
+            return runLspQuery(
+              {
+                operation: operation as LspOperation,
+                file: subject,
+                line,
+                character,
+                query
+              },
+              context.paths.workspace
+            )
+          })
+      })
     }),
     fs_find: tool({
       description:

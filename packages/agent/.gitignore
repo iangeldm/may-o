@@ -16,3 +16,4 @@
 
 # carpetas temporales de format.test.ts (si una prueba se corta)
 /.format-test-*
+/.lsp-test-*

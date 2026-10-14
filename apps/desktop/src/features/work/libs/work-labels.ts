@@ -18,6 +18,14 @@ interface WorkLabel {
 
 type Input = Record<string, unknown>
 
+const LSP_LABELS: Record<string, string> = {
+  definition: "dónde se define algo de",
+  references: "dónde se usa algo de",
+  hover: "el tipo de algo en",
+  symbols: "los símbolos de",
+  workspace_symbols: "los símbolos del proyecto desde"
+}
+
 export function describeWorkTool(name: string, input: Input): WorkLabel | null {
   if (!isWorkTool(name)) return null
   const text = (key: string) =>
@@ -58,6 +66,14 @@ export function describeWorkTool(name: string, input: Input): WorkLabel | null {
       const what =
         files.length === 1 ? short(files[0] ?? "") : `${files.length} archivos`
       return trio(`Cambió ${what}`, `Cambiando ${what}…`, `cambiar ${what}`)
+    }
+    case "lsp": {
+      const what = `${LSP_LABELS[text("operation")] ?? "el código de"} ${short(text("path"))}`
+      return trio(
+        `Consultó ${what}`,
+        `Consultando ${what}…`,
+        `consultar ${what}`
+      )
     }
     case "fs_mkdir":
       return trio(

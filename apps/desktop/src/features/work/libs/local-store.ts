@@ -77,6 +77,8 @@ export function readDesktopSettings(): Promise<{
   smartReview?: boolean
   /** `false`: no formatear tras editar. */
   format?: boolean
+  /** `false`: sin servidores de lenguaje en Work. */
+  lsp?: boolean
   jobs?: boolean
   assistantWorkspace?: string
 }> {

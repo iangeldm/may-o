@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
-import { currentPlatform } from "../../platform"
+import { NODE_ENV, onPath, packageBin, pythonTool } from "../bins"
 import { cleanEnv } from "../shell/shell"
 
 /*
@@ -30,7 +30,6 @@ export interface Formatter {
 }
 
 const TIMEOUT_MS = 10_000
-const WINDOWS = currentPlatform().id === "windows"
 
 const JS_EXTENSIONS = [
   ".js",
@@ -187,10 +186,9 @@ function runFormatter(
         timeout: TIMEOUT_MS,
         windowsHide: true,
         maxBuffer: 1_000_000,
-        // En el escritorio, process.execPath es Electron: así se porta como Node.
         env: {
           ...cleanEnv(),
-          ...(node && { ELECTRON_RUN_AS_NODE: "1" }),
+          ...(node && NODE_ENV),
           FORCE_COLOR: "0",
           NO_COLOR: "1"
         }
@@ -249,54 +247,4 @@ function packageMentions(file: string, name: string) {
   } catch {
     return false
   }
-}
-
-/**
- * El script de un paquete instalado (como lo resuelve Node: node_modules de
- * la carpeta y de las de arriba). Se corre con `node` para no depender de
- * los .cmd de Windows.
- */
-function packageBin(from: string, name: string, binName: string) {
-  let dir = path.resolve(from)
-  for (;;) {
-    const folder = path.join(dir, "node_modules", name)
-    const manifest = readText(path.join(folder, "package.json"))
-    if (manifest) {
-      try {
-        const { bin } = JSON.parse(manifest) as {
-          bin?: string | Record<string, string>
-        }
-        const relative = typeof bin === "string" ? bin : bin?.[binName]
-        if (relative && existsSync(path.join(folder, relative)))
-          return path.join(folder, relative)
-      } catch {
-        // Un package.json roto: como si no estuviera.
-      }
-      return null
-    }
-    const parent = path.dirname(dir)
-    if (parent === dir) return null
-    dir = parent
-  }
-}
-
-/** Ruff o Black del entorno virtual del proyecto, o del PATH. */
-function pythonTool(root: string, name: string) {
-  const exe = WINDOWS ? `${name}.exe` : name
-  for (const venv of [".venv", "venv"]) {
-    const bin = path.join(root, venv, WINDOWS ? "Scripts" : "bin", exe)
-    if (existsSync(bin)) return bin
-  }
-  return onPath(name)
-}
-
-/** Un ejecutable del PATH (en Windows, solo .exe: sin consola no corren los .cmd). */
-function onPath(name: string) {
-  const exe = WINDOWS ? `${name}.exe` : name
-  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
-    if (!dir) continue
-    const candidate = path.join(dir, exe)
-    if (existsSync(candidate)) return candidate
-  }
-  return null
 }

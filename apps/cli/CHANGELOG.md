@@ -15,6 +15,9 @@ versiones con [SemVer](https://semver.org/lang/es/).
   `/nombre argumentos` en la TUI, `mayo -p`, `mayo serve` y el gateway; Tab
   los completa y `/help` los lista. Agentes propios de `.mayo/agents/*.md`
   para `task`, con su `model:`.
+- Servidores de lenguaje: errores de tipos tras cada edición y la
+  herramienta `lsp` (TypeScript incluido; Pyright, gopls o rust-analyzer si
+  están instalados). `"lsp": false` en `config.json` lo apaga.
 - **`mayo`**, la TUI con Ink: la conversación con cada herramienta y su
   estado, diffs en color, la lista de tareas, permisos («Sí», «Sí, siempre»
   para un tipo de comando, «No») con la vista previa del cambio, preguntas

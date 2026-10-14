@@ -42,7 +42,14 @@ export interface Profile {
   subagent: boolean
 }
 
-const READ = new Set(["fs_list", "fs_read", "fs_find", "fs_grep", "fs_info"])
+const READ = new Set([
+  "fs_list",
+  "fs_read",
+  "fs_find",
+  "fs_grep",
+  "fs_info",
+  "lsp"
+])
 const PLAN_TOOLS = new Set(["todo", "clarify", "plan_exit", "task"])
 const MEMORY_TOOLS = new Set([
   "memory",

@@ -89,6 +89,7 @@ export async function createCliHost(input: {
     rules: [...localRules(input.store), ...projectRules(input.folder)],
     smartReview: config.smartReview === true,
     format: config.format !== false,
+    lsp: config.lsp !== false,
     emit: input.emit ?? (() => {})
   }
 }

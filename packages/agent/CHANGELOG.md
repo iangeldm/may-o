@@ -31,6 +31,16 @@ versiones con [SemVer](https://semver.org/lang/es/).
   `$ARGUMENTS`, `$1`…`$9`, `@archivo` dentro de la carpeta (nunca sensibles).
   `listCustomAgents`, `listCustomCommands`, `RESERVED_COMMANDS`. El modelo
   guionado ahora también responde a `generateText` (subagentes).
+- **LSP** (`src/lsp/`): cliente JSON-RPC propio sobre stdio, servidores por
+  lenguaje que arrancan solos (uno por servidor y raíz, se reusan, se cierran
+  tras 10 min sin uso): TypeScript/JavaScript (`typescript-language-server`,
+  nueva dependencia, con el `typescript` del proyecto), Python (basedpyright,
+  pyright o pylsp), Go (gopls) y Rust (rust-analyzer); nada se descarga.
+  Tras `fs_write`, `fs_edit`, `fs_multi_edit` y `apply_patch` el resultado
+  trae `diagnostics` (solo errores, máx. 20). Herramienta `lsp`:
+  `definition`, `references`, `hover`, `symbols`, `workspace_symbols` (grupo
+  `read`). `AgentHost.lsp: false` lo apaga; nunca con `jail` ni con Docker.
+  `tools/bins.ts` junta la búsqueda de programas (formateador y LSP).
 - **`@may-o/agent`:** el motor que vivía en `may-o-desktop/src/agent`, sin
   cambios de comportamiento. Los topes que estaban en `SITE.ai.agent` y
   `SITE.ai.work` del escritorio ahora son `AGENT_CONFIG`. Subrutas

@@ -107,6 +107,7 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
       rules: [...localRules(input.userId), ...projectRules(input.folder)],
       smartReview: settings.smartReview === true,
       format: settings.format !== false,
+      lsp: settings.lsp !== false,
       emit: input.emit ?? (() => {})
     },
     accountSkills: face.accountSkills,
