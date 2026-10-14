@@ -1,9 +1,16 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { FolderOpenIcon, MenuIcon, MicIcon } from "lucide-react"
+import {
+  FolderOpenIcon,
+  MenuIcon,
+  MicIcon,
+  SquareTerminalIcon
+} from "lucide-react"
 import { ContextMeter, type ConversationInfo } from "@/features/chat"
 import { getDesktop } from "@/features/desktop"
+import { SHORTCUTS, shortcutKeys } from "@/libs/shortcuts"
+import { cn } from "@/libs/utils"
 import type { WorkProject } from "../types"
 import { ClearVoiceButton } from "./clear-voice-button"
 import { OpenInMenu } from "./open-in-menu"
@@ -23,6 +30,12 @@ interface WorkHeaderProps {
   onOpenSidebar: () => void
   /** Solo en «Mayo · voz»: tras borrar la conversación. */
   onCleared?: () => void
+  /** La terminal integrada (sin ella, no hay botón). */
+  terminal?: { open: boolean; onToggle: () => void }
+}
+
+function isMac() {
+  return typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent)
 }
 
 /**
@@ -37,7 +50,8 @@ export function WorkHeader({
   info,
   projectPicker,
   onOpenSidebar,
-  onCleared
+  onCleared,
+  terminal
 }: WorkHeaderProps) {
   return (
     <header className="window-drag window-inset-end flex h-14 shrink-0 items-center justify-between gap-2 px-3 md:px-6">
@@ -93,6 +107,23 @@ export function WorkHeader({
             messages={info.messages}
             maxTokens={info.maxTokens}
           />
+        )}
+        {terminal && (
+          <button
+            type="button"
+            onClick={terminal.onToggle}
+            aria-pressed={terminal.open}
+            aria-label={
+              terminal.open ? "Ocultar la terminal" : "Mostrar la terminal"
+            }
+            title={`Terminal (${shortcutKeys(SHORTCUTS.terminal, isMac()).join(" ")})`}
+            className={cn(
+              "rounded-[9px] p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+              terminal.open && "bg-muted text-foreground"
+            )}
+          >
+            <SquareTerminalIcon className="size-4" />
+          </button>
         )}
         {project && <OpenInMenu folder={project.folder} />}
       </div>

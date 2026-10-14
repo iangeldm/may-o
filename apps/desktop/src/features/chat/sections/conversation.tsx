@@ -254,6 +254,7 @@ export function Conversation({
             </div>
           </>
         )}
+        {space?.bottom}
       </div>
 
       {artifacts.open && (

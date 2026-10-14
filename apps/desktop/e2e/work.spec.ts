@@ -178,6 +178,42 @@ async function send(page: Page, text: string) {
 }
 
 /** Un proyecto nuevo en `folder` (el diálogo del sistema responde solo). */
+test("la terminal integrada corre comandos en la carpeta del proyecto", async ({
+  app,
+  page,
+  workspace
+}) => {
+  await newProject(app, page, workspace)
+  await page.getByRole("button", { name: "Mostrar la terminal" }).click()
+  const terminal = page.getByRole("region", { name: "Terminal" })
+  await expect(terminal.getByRole("tab")).toHaveCount(1)
+  await terminal.locator(".xterm").click()
+  await page.keyboard.type("Set-Content -Path desde-terminal.txt -Value hola")
+  await page.keyboard.press("Enter")
+  await expect
+    .poll(() => existsSync(path.join(workspace, "desde-terminal.txt")), {
+      timeout: 20_000
+    })
+    .toBe(true)
+
+  // Otra pestaña; cerrarla deja la primera.
+  await terminal.getByRole("button", { name: "Nueva consola" }).click()
+  await expect(terminal.getByRole("tab")).toHaveCount(2)
+  await terminal.getByRole("button", { name: /^Cerrar .* 2$/ }).click()
+  await expect(terminal.getByRole("tab")).toHaveCount(1)
+
+  // Ctrl+J la esconde aunque el foco esté en la consola, y sigue viva.
+  await terminal.locator(".xterm").click()
+  await page.keyboard.press("Control+j")
+  await expect(terminal).toBeHidden()
+  await page.getByRole("button", { name: "Mostrar la terminal" }).click()
+  await expect(
+    page
+      .getByRole("region", { name: "Terminal" })
+      .getByText("desde-terminal.txt")
+  ).toBeVisible()
+})
+
 async function newProject(
   app: ElectronApplication,
   page: Page,

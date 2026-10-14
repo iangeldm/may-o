@@ -71,6 +71,8 @@ export interface ConversationSpace {
   header: (info: ConversationInfo) => ReactNode
   /** Encima del cuadro de texto (p. ej. la carpeta, la rama y los cambios). */
   composerTop?: (info: ConversationInfo) => ReactNode
+  /** Debajo de todo, a lo ancho de la conversación (la terminal de Work). */
+  bottom?: ReactNode
   savePermissionMode: (mode: PermissionMode) => Promise<{ error?: string }>
   /** Terminó una respuesta (para subirla en su sidebar). */
   onFinished: (chatId: string, title: string) => void

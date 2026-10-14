@@ -13,6 +13,8 @@ allowBuilds:
   protobufjs: false
   sharp: false
   unrs-resolver: false
+  # La terminal de Work: en Linux se compila (no trae binario precompilado).
+  node-pty: true
 
 minimumReleaseAgeExclude:
   - "@ai-sdk/gateway@4.0.88"

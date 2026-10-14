@@ -18,7 +18,12 @@ export const SHORTCUTS = {
   },
   stop: { key: "Escape", label: "Detener la respuesta" },
   help: { key: "/", mod: true, label: "Ver los atajos de teclado" },
-  compact: { key: "m", mod: true, shift: true, label: "Modo compacto" }
+  compact: { key: "m", mod: true, shift: true, label: "Modo compacto" },
+  terminal: {
+    key: "j",
+    mod: true,
+    label: "Mostrar u ocultar la terminal (Work)"
+  }
 } satisfies Record<string, Shortcut>
 
 // Los del escritorio que funcionan desde cualquier app (los registra Electron).

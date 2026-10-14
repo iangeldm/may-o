@@ -313,6 +313,38 @@ export interface MayoDesktop {
   openBrowser: (
     url?: string
   ) => Promise<{ ok: true; url: string } | { ok: false; error: string }>
+  /** La terminal integrada de Work (solo la ventana principal). */
+  terminal: TerminalBridge
+}
+
+/** Una consola abierta en la terminal integrada de Work. */
+export interface TerminalInfo {
+  id: string
+  /** pwsh, powershell, zsh, bash… */
+  name: string
+  cwd: string
+  exited: boolean
+}
+
+export interface TerminalBridge {
+  create: (input: {
+    cwd: string
+    cols: number
+    rows: number
+  }) => Promise<TerminalInfo | { error: string }>
+  write: (id: string, data: string) => void
+  resize: (id: string, cols: number, rows: number) => void
+  kill: (id: string) => Promise<void>
+  /** Las abiertas en esa carpeta (siguen vivas al cambiar de conversación). */
+  list: (cwd: string) => Promise<TerminalInfo[]>
+  /** Lo que escribió hasta ahora, para mostrarlo al volver. */
+  output: (id: string) => Promise<string>
+  onData: (
+    callback: (event: { id: string; data: string }) => void
+  ) => () => void
+  onExit: (
+    callback: (event: { id: string; exitCode: number }) => void
+  ) => () => void
 }
 
 declare global {

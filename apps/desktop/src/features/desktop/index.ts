@@ -22,5 +22,6 @@ export type {
   LocalKeySummary,
   OpenInApp,
   SttStatus,
+  TerminalInfo,
   WhisperModel
 } from "./types"

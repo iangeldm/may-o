@@ -18,8 +18,10 @@ import { ProjectPicker } from "../components/project-picker"
 import { WorkHeader } from "../components/work-header"
 import { newThreadHref } from "../components/work-sidebar"
 import { WorkStatusBar } from "../components/work-status-bar"
+import { useTerminalPanel } from "../hooks/use-terminals"
 import { useWorkListContext } from "../hooks/use-work-list"
 import { VOICE_THREAD_ID } from "../types"
+import { TerminalPanel } from "./terminal-panel"
 
 interface WorkConversationProps {
   threadId: string
@@ -97,6 +99,7 @@ export function WorkConversation({
   )
   const custom = useActionData(loadCommands).data ?? []
   const project = list.projects.find((item) => item.id === projectId) ?? null
+  const terminal = useTerminalPanel(voice ? null : (project?.folder ?? null))
   const title =
     list.threads.find((item) => item.id === threadId)?.title ??
     (voice ? "Mayo · voz" : "")
@@ -119,6 +122,11 @@ export function WorkConversation({
         started={started}
         info={info}
         onOpenSidebar={frame.openSidebar}
+        terminal={
+          terminal.available
+            ? { open: terminal.open, onToggle: () => terminal.toggle() }
+            : undefined
+        }
         onCleared={
           voice
             ? () => {
@@ -152,6 +160,13 @@ export function WorkConversation({
     savePermissionMode: (mode) => setWorkPermission(threadId, mode),
     steer: SITE.routes.api.workSteer,
     commands: [...WORK_COMMANDS, ...custom],
+    bottom:
+      terminal.open && project ? (
+        <TerminalPanel
+          folder={project.folder}
+          onHide={() => terminal.toggle(false)}
+        />
+      ) : undefined,
     planMode: !voice,
     onFinished: (id, fallback) => {
       setStarted(true)

@@ -34,4 +34,47 @@ exports.default = async function afterPack(context) {
     dereference: true,
     filter: (file) => !/^\.(git|env)/.test(path.basename(file))
   })
+
+  copyNodePty(context, resources)
+}
+
+/*
+ * La terminal de Work (electron/terminals.ts) usa node-pty, que es nativo y
+ * no va dentro de main.js. Va a resources/node_modules (fuera del asar: Node
+ * lo encuentra subiendo desde app.asar) con solo lo de este sistema: lib/,
+ * build/ (en Linux, lo compilado; en Windows, OpenConsole de ConPTY) y su
+ * carpeta de prebuilds, sin los .pdb.
+ */
+function copyNodePty(context, resources) {
+  const source = path.dirname(
+    require.resolve("node-pty/package.json", {
+      paths: [context.packager.projectDir]
+    })
+  )
+  const target = path.join(resources, "node_modules", "node-pty")
+  const platform = context.electronPlatformName
+  const arch = { 0: "ia32", 1: "x64", 2: "armv7l", 3: "arm64" }[context.arch]
+  rmSync(target, { recursive: true, force: true })
+  for (const part of [
+    "package.json",
+    "lib",
+    "build",
+    path.join("prebuilds", `${platform}-${arch}`)
+  ]) {
+    const from = path.join(source, part)
+    if (!existsSync(from)) continue
+    cpSync(from, path.join(target, part), {
+      recursive: true,
+      dereference: true,
+      filter: (file) => !/\.(pdb|map)$/.test(file)
+    })
+  }
+  const native = ["build", "prebuilds"].some((dir) =>
+    existsSync(path.join(target, dir))
+  )
+  if (!native) {
+    throw new Error(
+      `node-pty no tiene binario para ${platform}-${arch}: corre pnpm install (en Linux necesita compilarse).`
+    )
+  }
 }
