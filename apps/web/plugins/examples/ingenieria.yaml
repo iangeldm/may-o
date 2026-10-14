@@ -1,0 +1,418 @@
+# Extensión oficial (también está cargada en la base de datos).
+# Trae Context7: documentación al día de librerías y frameworks, sin clave.
+name: Ingeniería
+slug: ingenieria
+version: 2.0.0
+description: Revisión de código, depuración sistemática, decisiones de arquitectura y tests, con documentación al día.
+category: programacion
+icon: code
+
+skills:
+  - name: Revisar código
+    command: revisar-codigo
+    description: "Revisa código como un senior: bugs, seguridad, rendimiento y tests, con cambios concretos por severidad. Úsala cuando pidan revisar código, un PR o un diff."
+    instructions: |
+      ## Objetivo
+      Encontrar los problemas reales del código (los que rompen, filtran datos o cuestan caro) y proponer el cambio mínimo para cada uno. No es una revisión de gustos de estilo.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «revisa este código», «¿está bien este PR?», un diff pegado, «¿qué le mejorarías?».
+      - No: depurar un error concreto que ya ocurre (usa Depurar), diseñar una arquitectura desde cero (usa Decisión de arquitectura).
+
+      ## Qué reunir antes
+      - El código y, si se puede, para qué sirve y cómo se llama desde fuera. Si falta el contexto que cambia el veredicto (versión del lenguaje, framework, si es código de producción), pregúntalo en una sola línea y sigue con lo que hay.
+
+      ## Proceso
+      1. **Entiende la intención**: qué debería hacer el código, en una frase. Si no la deduces, dilo.
+      2. **Correctitud**: casos borde (nulos, vacíos, límites, unicode, zonas horarias), errores sin manejar, promesas sin esperar, condiciones de carrera, estado compartido.
+      3. **Seguridad** con references/checklist-seguridad.md.
+      4. **Rendimiento**: consultas dentro de bucles (N+1), trabajo repetido, estructuras de datos inadecuadas, fugas de memoria o de conexiones.
+      5. **Diseño y legibilidad**: nombres, funciones con varias responsabilidades, duplicación, acoplamiento. Solo si afecta mantener o entender el código.
+      6. **Tests**: qué comportamiento importante no está probado.
+      7. **Clasifica** cada hallazgo con references/severidades.md.
+         Verifica: cada hallazgo tiene un caso concreto que lo rompe (entrada → resultado incorrecto). Si no puedes construirlo, bájalo a «sugerencia» o descártalo.
+      8. **Escribe** la revisión con el formato de examples/revision.md.
+
+      ## Formato de salida
+      - **Resumen** en 2 frases y veredicto: aprobar, aprobar con cambios o pedir cambios.
+      - **Hallazgos** ordenados por severidad. Cada uno: ubicación (función o línea), qué pasa, el caso que lo rompe y el código corregido (solo el fragmento).
+      - **Lo bueno**: 1 o 2 cosas bien hechas.
+      - Si no hay hallazgos reales, dilo; no rellenes.
+
+      ## Reglas
+      - No inventes APIs ni comportamientos de librerías. Si dudas, consulta la documentación actual con las herramientas de Context7 y dilo.
+      - No reescribas el archivo entero si bastan cambios puntuales.
+      - Separa hechos de opiniones: lo que es preferencia, márcalo «sugerencia».
+      - Si ves secretos (claves, tokens) en el código, dilo primero y recomienda rotarlos.
+
+      ## Errores comunes
+      - Llenar la revisión de comentarios de estilo y perder el bug importante.
+      - Reportar «posible problema» sin el caso concreto.
+      - Ignorar el contexto: un script de un solo uso no necesita la misma vara que un servicio en producción.
+
+      ## Recursos
+      - references/checklist-seguridad.md: lo que se revisa en seguridad, por tipo de código. Léelo en el paso 3.
+      - references/severidades.md: cómo clasificar cada hallazgo. Léelo en el paso 7.
+      - examples/revision.md: una revisión completa bien hecha. Úsalo en el paso 8.
+    files:
+      - path: references/checklist-seguridad.md
+        content: |
+          # Checklist de seguridad (basada en OWASP Top 10)
+
+          ## Entrada y salida
+          - **Inyección SQL**: consultas armadas con concatenación o interpolación. Exige parámetros o un ORM.
+          - **Inyección de comandos**: `exec`, `system`, `child_process`, `subprocess` con texto del usuario. Exige lista de argumentos y validación.
+          - **XSS**: HTML armado con datos del usuario (`innerHTML`, `dangerouslySetInnerHTML`, plantillas sin escapar).
+          - **Rutas**: archivos abiertos con rutas del usuario sin normalizar (`../`): path traversal.
+          - **Deserialización**: `pickle`, `eval`, `yaml.load` sin modo seguro, `JSON.parse` de fuentes no confiables usado sin validar.
+          - **SSRF**: el servidor pide URLs que da el usuario sin lista de permitidos ni bloqueo de IPs internas.
+
+          ## Autenticación y permisos
+          - Endpoints que cambian datos sin verificar quién llama ni si es dueño del recurso (IDOR: `/facturas/123` de otro usuario).
+          - Contraseñas sin hash fuerte (bcrypt, argon2, scrypt); comparaciones de secretos sin tiempo constante.
+          - Tokens sin expiración, sesiones que no se invalidan al cerrar sesión.
+          - Permisos revisados solo en el cliente.
+
+          ## Secretos y datos
+          - Claves, tokens o contraseñas en el código, en logs o en mensajes de error.
+          - Datos personales en logs (correos, documentos, tarjetas).
+          - Errores que devuelven stack traces o SQL al cliente.
+
+          ## Dependencias y configuración
+          - CORS con `*` y credenciales.
+          - Cookies de sesión sin `HttpOnly`, `Secure`, `SameSite`.
+          - Dependencias con versiones viejas conocidas por vulnerabilidades (sugiere revisar con el gestor de paquetes).
+          - Criptografía casera o algoritmos débiles (MD5, SHA1 para contraseñas, ECB).
+
+          ## Concurrencia
+          - Comprobar y luego actuar sin bloqueo (TOCTOU): saldo, inventario, cupos.
+          - Operaciones de dinero sin transacción ni idempotencia.
+      - path: references/severidades.md
+        content: |
+          # Severidades
+
+          | Severidad | Criterio | Ejemplos |
+          | --- | --- | --- |
+          | Crítica | Pérdida o filtración de datos, ejecución de código, dinero mal cobrado; explotable sin condiciones raras | Inyección SQL, endpoint sin autenticación, doble cobro |
+          | Alta | Falla en un caso común o seguridad con condiciones | Crash con lista vacía, IDOR, carrera en inventario |
+          | Media | Falla en casos borde o deuda que pronto causará bugs | Zona horaria mal manejada, N+1 en una lista que crece |
+          | Baja | Mantenibilidad, legibilidad, rendimiento menor | Función de 120 líneas, nombre confuso |
+          | Sugerencia | Preferencia o mejora opcional | Usar un método más idiomático |
+
+          ## Veredicto
+          - **Pedir cambios**: hay al menos una crítica o alta.
+          - **Aprobar con cambios**: solo medias o bajas que conviene arreglar.
+          - **Aprobar**: solo sugerencias o nada.
+
+          ## Regla de oro
+          Si no puedes describir el caso que lo rompe o el costo concreto, no es más que «sugerencia».
+      - path: examples/revision.md
+        content: |
+          # Ejemplo de revisión
+
+          **Código revisado:** función `transferir(origen, destino, monto)` en un servicio Node con PostgreSQL.
+
+          ## Resumen
+          La lógica principal es clara, pero puede dejar saldos negativos con dos transferencias simultáneas y acepta montos negativos. **Veredicto: pedir cambios.**
+
+          ## Hallazgos
+
+          **1. Crítica — carrera en el saldo** (`transferir`, líneas 12–20)
+          Lee el saldo, compara y luego actualiza en consultas separadas. Dos transferencias de 80 con saldo 100 pasan ambas la validación y el saldo queda en −60.
+          ```ts
+          await db.tx(async (t) => {
+            const { rowCount } = await t.query(
+              "update cuentas set saldo = saldo - $1 where id = $2 and saldo >= $1",
+              [monto, origen]
+            )
+            if (rowCount === 0) throw new SaldoInsuficiente()
+            await t.query("update cuentas set saldo = saldo + $1 where id = $2", [monto, destino])
+          })
+          ```
+
+          **2. Alta — monto sin validar** (línea 8)
+          `transferir(a, b, -50)` mueve dinero al revés. Valida `monto > 0` y que sea entero en centavos.
+
+          **3. Baja — error genérico** (línea 25)
+          `throw new Error("error")` no ayuda a quien llama. Usa errores con tipo (`SaldoInsuficiente`, `CuentaNoExiste`).
+
+          ## Lo bueno
+          - Los montos se guardan en centavos (entero), no en decimales.
+          - La función es corta y hace una sola cosa.
+
+          ## Tests que faltan
+          - Dos transferencias concurrentes desde la misma cuenta.
+          - Monto 0, negativo y mayor al saldo.
+
+  - name: Depurar
+    command: depurar
+    description: "Encuentra la causa raíz de un error con método: reproducir, formular hipótesis, aislar y verificar. Úsala cuando algo falla, hay un error o un stack trace."
+    instructions: |
+      ## Objetivo
+      Llegar a la causa raíz (no al síntoma), corregirla con el cambio mínimo y dejar un test que impida que vuelva.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: un error con mensaje o stack trace, «funcionaba ayer y ya no», un resultado incorrecto, algo intermitente.
+      - No: revisar código sin un fallo concreto (usa Revisar código).
+
+      ## Qué reunir antes
+      - El mensaje de error exacto y el stack trace completo.
+      - Qué se esperaba y qué pasó; desde cuándo; qué cambió (código, dependencias, datos, entorno).
+      - El código involucrado. Si falta algo, pide exactamente eso (no «más contexto»).
+
+      ## Proceso
+      1. **Lee el error**: el stack trace de abajo hacia arriba hasta el primer archivo propio. Traduce el mensaje a lenguaje simple con references/errores-frecuentes.md.
+      2. **Reproduce**: define los pasos mínimos para que ocurra siempre. Si es intermitente, busca qué varía (datos, tiempo, concurrencia, caché).
+      3. **Hipótesis**: 2 a 4 causas posibles, ordenadas por probabilidad, cada una con la evidencia a favor y en contra.
+      4. **Aísla**: para la más probable, qué revisar, qué log agregar o qué experimento hacer, y qué resultado la confirma o la descarta. Usa el método de references/metodo-de-aislamiento.md (bisección, caso mínimo).
+         Verifica: no pases a la solución sin una evidencia que confirme la hipótesis; si la persona no puede correr el experimento, dilo como hipótesis.
+      5. **Corrige** la causa raíz con el cambio mínimo y explica por qué ocurría.
+      6. **Previene**: el test que habría atrapado el error y otros lugares del código con el mismo patrón.
+
+      ## Formato de salida
+      - **Qué está pasando** en 1–2 frases simples.
+      - **Hipótesis** en lista con evidencia.
+      - **Siguiente paso** concreto (comando, log o cambio) o **la solución** si ya está confirmada, con el código.
+      - **Test** que lo previene.
+
+      ## Reglas
+      - No adivines: si es una hipótesis, dilo como hipótesis.
+      - Si el error involucra una librería o framework, consulta su documentación actual con Context7 antes de afirmar cómo se comporta.
+      - No propongas «reinstala todo» o «borra la caché» como primera opción sin una razón.
+      - Nunca pidas ni muestres secretos completos de los logs; si aparecen, sugiere rotarlos.
+
+      ## Errores comunes
+      - Corregir el síntoma (un `try/catch` que lo esconde, un `if (x)` que evita el crash) y no la causa.
+      - Cambiar varias cosas a la vez: después no se sabe cuál arregló.
+      - Leer solo la última línea del error.
+
+      ## Recursos
+      - references/errores-frecuentes.md: qué suelen significar los errores más comunes. Léelo en el paso 1.
+      - references/metodo-de-aislamiento.md: técnicas para aislar la causa. Léelo en el paso 4.
+    files:
+      - path: references/errores-frecuentes.md
+        content: |
+          # Errores frecuentes y causas probables
+
+          | Error | Suele ser |
+          | --- | --- |
+          | `TypeError: Cannot read properties of undefined (reading 'x')` / `NoneType has no attribute` | Un valor que llegó vacío: respuesta de API distinta, dato opcional, orden de carga |
+          | `is not a function` | Import mal hecho (default vs con nombre), versión distinta de la librería, sombra de variable |
+          | `ECONNREFUSED`, `Connection refused` | El servicio no está corriendo, puerto o host equivocado, Docker sin red |
+          | `CORS` en el navegador | El servidor no permite el origen; no se arregla en el cliente |
+          | `401` / `403` | Token vencido o ausente / sin permiso sobre ese recurso |
+          | `404` en una API | Ruta, método HTTP o prefijo (`/api`) equivocado |
+          | `500` | Mira el log del servidor: el error real está ahí |
+          | `Maximum call stack size exceeded` / `RecursionError` | Recursión sin caso base, ciclo de renders, objetos con referencias circulares |
+          | `Module not found` / `ModuleNotFoundError` | Dependencia no instalada, ruta relativa, alias no configurado |
+          | `Hydration failed` (React/Next) | El HTML del servidor y del cliente difieren: fechas, aleatorios, `window` en el render |
+          | `deadlock detected` / timeouts de base de datos | Transacciones que se bloquean en orden distinto, conexiones sin liberar |
+          | Funciona local y no en producción | Variables de entorno, versión de Node/Python, mayúsculas en rutas (Linux), zona horaria |
+          | Intermitente | Concurrencia, caché, datos distintos, tiempo (timeouts), orden de ejecución |
+      - path: references/metodo-de-aislamiento.md
+        content: |
+          # Métodos para aislar la causa
+
+          ## Caso mínimo
+          Quita todo lo que no hace falta para que el error ocurra: menos datos, menos pasos, menos código. Cuando ya no se puede quitar nada más, la causa suele ser evidente.
+
+          ## Bisección
+          - **En el código**: comenta o salta la mitad del flujo; si el error sigue, está en la otra mitad. Repite.
+          - **En el historial**: `git bisect start`, marca un commit bueno y uno malo, y prueba los intermedios. Encuentra el commit culpable en log2(n) pasos.
+          - **En los datos**: divide el archivo o la tabla de entrada a la mitad hasta encontrar la fila que rompe.
+
+          ## Registrar en los límites
+          Agrega logs justo antes y después de cada frontera (llamada a API, base de datos, parseo) con los valores de entrada y salida. El error está entre el último valor correcto y el primero incorrecto.
+
+          ## Cambiar una variable a la vez
+          Entorno, versión, datos, configuración: cambia una sola cosa por experimento y anota el resultado.
+
+          ## Para errores intermitentes
+          - Repite muchas veces en bucle y registra cuándo falla.
+          - Fija lo aleatorio (semillas, fechas, orden).
+          - Sospecha de concurrencia: agrega un retardo artificial en el punto sospechoso; si falla más, es una carrera.
+
+          ## Explicarlo en voz alta
+          Describe línea por línea qué debería pasar con un ejemplo concreto. La contradicción aparece sola.
+
+  - name: Decisión de arquitectura
+    command: adr
+    description: "Compara opciones técnicas con criterios ponderados y deja la decisión escrita como un ADR. Úsala cuando haya que elegir tecnología, diseño o enfoque técnico."
+    instructions: |
+      ## Objetivo
+      Una decisión técnica razonada y escrita, que el equipo del futuro entienda: por qué se eligió, qué se sacrificó y cómo revertirla.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «¿Postgres o Mongo?», «¿monolito o microservicios?», «¿cómo diseño las notificaciones?», «¿REST o GraphQL?».
+      - No: una duda de sintaxis o de una librería (respóndela directo), revisar código existente (usa Revisar código).
+
+      ## Qué reunir antes
+      Pregunta lo que falte, en una sola lista (máximo 5): escala esperada (usuarios, datos, peticiones), tamaño y experiencia del equipo, restricciones (presupuesto, nube, plazos, cumplimiento), y qué existe hoy.
+
+      ## Proceso
+      1. **Contexto**: el problema y las fuerzas en juego. Elige 4 a 6 criterios de references/criterios-de-arquitectura.md según el caso y dales peso (suman 100 %).
+      2. **Opciones**: 2 a 4 alternativas reales, incluida «no cambiar nada» o «la más simple» cuando aplique.
+      3. **Compara** en una tabla con puntajes 1–5 por criterio y total ponderado.
+         Verifica: cada puntaje tiene una razón de una línea; usa Context7 para confirmar capacidades de las tecnologías que compares.
+      4. **Decide**: la recomendada y por qué, en lenguaje directo. Si el puntaje y tu recomendación no coinciden, explica qué pesa más.
+      5. **Consecuencias**: lo que se gana, lo que se pierde, la deuda técnica que se acepta.
+      6. **Riesgos y mitigación**, y **cómo revertirla** (qué costaría cambiar de opinión).
+      7. **Escribe el ADR** con templates/adr.md.
+
+      ## Formato de salida
+      La tabla comparativa y el ADR completo de templates/adr.md, listo para guardar como `docs/adr/NNNN-titulo.md`.
+
+      ## Reglas
+      - Prefiere la opción más simple que cumpla los requisitos; di cuándo algo es sobreingeniería.
+      - No inventes benchmarks ni cifras; si citas un número, de dónde sale.
+      - Si falta información que cambia la decisión, dilo y da la decisión condicionada («si superan 1 millón de eventos al día, B»).
+
+      ## Errores comunes
+      - Elegir por moda o por lo que usan las grandes empresas, sin la escala para justificarlo.
+      - Olvidar el costo de operar (monitoreo, respaldos, personas que sepan).
+      - Comparar opciones que no resuelven el mismo problema.
+
+      ## Recursos
+      - references/criterios-de-arquitectura.md: criterios y preguntas para puntuarlos. Léelo en el paso 1.
+      - templates/adr.md: plantilla del ADR. Úsalo en el paso 7.
+    files:
+      - path: references/criterios-de-arquitectura.md
+        content: |
+          # Criterios para comparar opciones
+
+          | Criterio | Pregunta |
+          | --- | --- |
+          | Simplicidad | ¿Cuántas piezas nuevas hay que entender y operar? |
+          | Ajuste al equipo | ¿El equipo ya lo sabe usar? ¿Cuánto cuesta aprender? |
+          | Escalabilidad | ¿Aguanta 10× la carga actual sin rediseño? |
+          | Rendimiento | Latencia y capacidad en el caso típico y en el pico |
+          | Costo | Infraestructura + licencias + horas de operación al mes |
+          | Disponibilidad | ¿Qué pasa si falla? ¿Hay punto único de falla? |
+          | Seguridad y cumplimiento | Cifrado, auditoría, datos personales, residencia de datos |
+          | Mantenibilidad | Facilidad de probar, cambiar y depurar |
+          | Ecosistema | Madurez, comunidad, documentación, librerías |
+          | Reversibilidad | ¿Cuánto cuesta salir de esta decisión? |
+          | Tiempo de entrega | ¿Qué tan rápido llega a producción? |
+
+          ## Pesos típicos
+          - Startup o MVP: simplicidad, tiempo de entrega y costo pesan más.
+          - Sistema crítico (pagos, salud): disponibilidad, seguridad y mantenibilidad.
+          - Alto tráfico: escalabilidad y rendimiento, sin olvidar el costo.
+
+          ## Señales de sobreingeniería
+          Microservicios con un equipo de 3, Kubernetes para una app con 100 usuarios, colas y eventos donde basta una llamada directa, caché antes de medir.
+      - path: templates/adr.md
+        content: |
+          # ADR {número}: {Título en forma de decisión, p. ej. «Usar PostgreSQL para pedidos»}
+
+          - **Estado:** Propuesta | Aceptada | Reemplazada por ADR {n}
+          - **Fecha:** {AAAA-MM-DD}
+          - **Decisores:** {personas o equipo}
+
+          ## Contexto
+          {El problema, las fuerzas en juego y los requisitos que importan, en 1–3 párrafos.}
+
+          ## Opciones consideradas
+          1. {Opción A}
+          2. {Opción B}
+          3. {Opción C}
+
+          | Criterio (peso) | A | B | C |
+          | --- | --- | --- | --- |
+          | {Criterio} ({%}) | {1–5} | {1–5} | {1–5} |
+          | **Total ponderado** | | | |
+
+          ## Decisión
+          {Elegimos X porque…}
+
+          ## Consecuencias
+          - **Positivas:** …
+          - **Negativas / deuda aceptada:** …
+
+          ## Riesgos y mitigación
+          - {Riesgo} → {mitigación}
+
+          ## Cómo revertirla
+          {Qué habría que hacer y cuánto costaría, aproximadamente.}
+
+  - name: Escribir tests
+    command: tests
+    description: "Diseña y escribe tests unitarios y de integración que cubren casos normales, bordes y errores. Úsala cuando pidan tests, cobertura o probar una función."
+    instructions: |
+      ## Objetivo
+      Tests que atrapan bugs reales, se leen como documentación del comportamiento y no se rompen con cada refactor.
+
+      ## Cuándo usarla / cuándo no
+      - Sí: «escribe tests para esta función», «¿qué casos me faltan?», «sube la cobertura».
+      - No: depurar un fallo concreto (usa Depurar; al final sí escribe el test que lo previene).
+
+      ## Qué reunir antes
+      - El código a probar y el framework de pruebas del proyecto (Vitest, Jest, pytest, JUnit…). Si no es obvio, pregúntalo.
+      - Ejemplos de tests existentes del proyecto, para respetar su estilo.
+
+      ## Proceso
+      1. **Entiende el contrato**: entradas, salidas, efectos secundarios y errores esperados.
+      2. **Lista los casos antes de escribir** con references/casos-de-prueba.md: camino feliz, bordes, errores y efectos.
+         Verifica: cada caso de la lista prueba un comportamiento distinto (no la misma rama dos veces).
+      3. **Elige el nivel**: unitario para lógica pura; integración para base de datos, red o varias piezas juntas.
+      4. **Escribe** con Preparar–Actuar–Verificar, un comportamiento por test y nombres que digan qué se espera («devuelve 0 cuando la lista está vacía»).
+      5. **Dobles de prueba** solo en los límites (red, reloj, base de datos externa, aleatoriedad). Nunca mockees la lógica que estás probando.
+      6. **Entrega** el código completo y el comando para correrlo.
+
+      ## Formato de salida
+      1. La lista de casos (tabla corta: caso → resultado esperado).
+      2. El archivo de tests completo, listo para ejecutar.
+      3. El comando para correrlo y qué no conviene probar con tests unitarios.
+
+      ## Reglas
+      - Respeta las convenciones del proyecto (ubicación, nombres, helpers).
+      - Si no conoces bien la API de la librería de pruebas, consúltala con Context7.
+      - Tests deterministas: sin depender de la hora real, del orden ni de servicios externos.
+      - No pruebes detalles de implementación privados; prueba el comportamiento observable.
+
+      ## Errores comunes
+      - Tests que repiten la implementación (si el código está mal, el test también).
+      - Un test gigante que verifica diez cosas.
+      - Mockear tanto que el test pasa aunque el código esté roto.
+
+      ## Recursos
+      - references/casos-de-prueba.md: lista de casos borde por tipo de dato y patrones de tests. Léelo en el paso 2.
+    files:
+      - path: references/casos-de-prueba.md
+        content: |
+          # Casos de prueba por tipo de dato
+
+          | Tipo | Casos borde |
+          | --- | --- |
+          | Números | 0, negativos, 1, máximo y mínimo, decimales (0.1 + 0.2), NaN, Infinity |
+          | Texto | vacío, solo espacios, muy largo, unicode y emojis, tildes, mayúsculas/minúsculas, saltos de línea |
+          | Listas | vacía, un elemento, repetidos, desordenada, muy grande |
+          | Objetos | campos faltantes, `null` vs ausente, campos extra |
+          | Fechas | fin de mes, 29 de febrero, cambio de horario, zonas horarias, medianoche |
+          | Dinero | centavos, redondeo, moneda distinta, monto 0 |
+          | Archivos | inexistente, vacío, sin permisos, ruta con espacios o tildes |
+          | Red | timeout, error 500, respuesta vacía, respuesta lenta, reintento |
+          | Concurrencia | dos llamadas a la vez, orden distinto de llegada |
+
+          ## Patrón Preparar–Actuar–Verificar
+          ```ts
+          it("aplica el descuento del 10 % desde 100.000", () => {
+            // Preparar
+            const carrito = crearCarrito([{ precio: 120_000 }])
+            // Actuar
+            const total = calcularTotal(carrito)
+            // Verificar
+            expect(total).toBe(108_000)
+          })
+          ```
+
+          ## Tabla de casos (parametrizados)
+          Cuando varios casos solo cambian datos, usa `it.each` / `@pytest.mark.parametrize` en vez de copiar el test.
+
+          ## Qué NO va en unitarios
+          Flujos completos de UI, integración real con pagos, rendimiento: van a integración, extremo a extremo o pruebas de carga.
+
+mcp:
+  - name: Context7
+    url: https://mcp.context7.com/mcp
+    auth: none

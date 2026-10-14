@@ -1,0 +1,86 @@
+import { SITE } from "@/config/site"
+
+// Textos de la landing y guiones de las demos (ilustrativos: sin testimonios ni cifras).
+
+export const NAV_LINKS = [
+  // Con "/" delante: también llevan a la landing desde las páginas legales.
+  { href: "/#como-funciona", label: "Cómo funciona" },
+  { href: "/#modelos", label: "Modelos" },
+  { href: "/#tu-dia", label: "Tu día" },
+  { href: "/#lo-que-viene", label: "Lo que viene" }
+] as const
+
+// La misma petición por chat y por voz (la hablada es más corta).
+export const DEMO = {
+  request:
+    "Escríbeme un mensaje corto para mover la reunión del viernes al lunes, a la misma hora.",
+  chatAnswer:
+    "Claro, aquí tienes:\n\n«Hola, equipo. ¿Podemos pasar la reunión del viernes al lunes, a la misma hora? Me surgió un cruce. ¡Gracias por la flexibilidad!»\n\n¿Quieres que suene más formal?",
+  voiceAnswer:
+    "Listo. Podrías decir: «Hola, equipo, ¿podemos pasar la reunión del viernes al lunes, a la misma hora?». ¿Te lo dejo más formal?"
+}
+
+// Tramos del scroll (0 a 1) de cada parte de la demo.
+export const DEMO_TIMELINE = {
+  ask: [0.12, 0.36],
+  think: [0.36, 0.46],
+  answer: [0.46, 0.86]
+} as const
+
+export const MOMENTS = [
+  {
+    title: "Pregúntale lo que sea",
+    text: "Una duda rápida antes de salir, explicada en simple y sin rodeos."
+  },
+  {
+    title: "Dale un PDF o una imagen",
+    text: "Adjunta el documento y pídele un resumen, los puntos clave o lo que se te pasó."
+  },
+  {
+    title: "Que piense más cuando hace falta",
+    text: "En los modelos que razonan eliges el esfuerzo, y ves cómo llegó a la respuesta."
+  },
+  {
+    title: "Háblale mientras haces otra cosa",
+    text: "Una llamada en la que puedes interrumpirla; te responde en voz alta."
+  },
+  {
+    title: "Mira cuánto usaste",
+    text: "Tokens y costo de cada conversación y de cada modelo, sin sorpresas."
+  }
+] as const
+
+export const ROADMAP = [
+  {
+    title: "Generación de imágenes",
+    text: "Pídele una imagen y créala con el modelo que elijas."
+  },
+  {
+    title: "Comandos de voz",
+    text: "Pídele acciones hablando, sin tocar el teclado."
+  },
+  {
+    title: "App de escritorio",
+    text: "Se activa con tu voz y controla tu computador, siempre pidiendo confirmación."
+  },
+  {
+    title: "App móvil",
+    text: "Tu asistente en el bolsillo, con las mismas conversaciones."
+  }
+] as const
+
+// Comandos reales de las extensiones oficiales (se instalan en Extensiones).
+export const SLASH_COMMANDS = [
+  { command: "/corregir", hint: "Corrige ortografía y claridad" },
+  { command: "/tono", hint: "Reescribe en el tono que pidas" },
+  { command: "/practicar", hint: "Practica otro idioma" },
+  { command: "/repo", hint: "Explica un repositorio de GitHub" }
+] as const
+
+export const DESKTOP_CONCEPT = {
+  heard: `Oye ${SITE.brand.name}, pon mi lista de enfoque y silencia las notificaciones por una hora.`,
+  actions: [
+    "Abrir Spotify y reproducir «Enfoque»",
+    "Activar No molestar durante 1 hora"
+  ]
+}

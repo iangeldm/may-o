@@ -1,0 +1,261 @@
+"use client"
+
+import { useEffect, useMemo, useRef, useState } from "react"
+import { ExperimentalPhaseMessage } from "@/components/experimental-phase-message"
+import type { ChatProject, Shell } from "@/features/shell"
+import { ReadAloudBar, VoiceCall, useReadAloud } from "@/features/voice"
+import type { Effort } from "@/libs/ai/efforts"
+import { messageText } from "@/libs/ai/messages"
+import { DEFAULT_MODEL } from "@/libs/ai/models"
+import { setPermissionMode } from "../actions/set-permission-mode"
+import { ArtifactPanel } from "../components/artifacts/artifact-panel"
+import { ChatForm } from "../components/composer/chat-form"
+import { EmptyState } from "../components/empty-state"
+import { ConversationHeader } from "../components/header/conversation-header"
+import { MessageList } from "../components/messages/message-list"
+import { useConversation } from "../hooks/use-conversation"
+import { chatArtifacts, withoutArtifacts } from "../libs/artifacts"
+import { type PendingStart, clearPendingStart } from "../libs/pending-start"
+import { streamTitle } from "../libs/stream-title"
+import type { ChatMessage, PermissionMode } from "../types"
+
+interface ConversationProps {
+  chatId: string
+  /** El marco: modelos, proyectos, sidebar, Configuración y la lista de chats. */
+  frame: Shell
+  /** El proyecto de la conversación (o donde nace la nueva). */
+  project: ChatProject | null
+  initialMessages: ChatMessage[]
+  /** El primer mensaje, si se empezó fuera del chat (se envía al abrir). */
+  initialStart: PendingStart | null
+  modelId: string
+  onModelChange: (modelId: string) => void
+  effort: Effort
+  onEffortChange: (effort: Effort) => void
+  hasProvider: boolean
+  onNewChat: () => void
+  /** El modo de permisos guardado de la conversación (una nueva: "manual"). */
+  initialPermissionMode: PermissionMode
+}
+
+export function Conversation({
+  chatId,
+  frame,
+  project,
+  initialMessages,
+  initialStart,
+  modelId,
+  onModelChange,
+  effort,
+  onEffortChange,
+  hasProvider,
+  onNewChat,
+  initialPermissionMode
+}: ConversationProps) {
+  const { models, chatModels, modelsLoading, failedProviders } = frame
+  const onNeedKey = () => frame.openSettings("providers")
+  const [listening, setListening] = useState(false)
+  const [inCall, setInCall] = useState(false)
+  const readAloud = useReadAloud()
+  const [permissionMode, setMode] = useState(initialPermissionMode)
+
+  // Si el modelo elegido quedó oculto en Configuración → Modelos, el automático.
+  const model = chatModels.find((item) => item.id === modelId) ?? DEFAULT_MODEL
+  // Un modelo del navegador responde sin clave.
+  const ready = hasProvider || model.source === "browser"
+  const {
+    messages,
+    status,
+    error,
+    isBusy,
+    queue,
+    send,
+    sendFromCall,
+    stop,
+    edit,
+    regenerate,
+    answerApproval
+  } = useConversation({
+    chatId,
+    initialMessages,
+    model,
+    effort,
+    projectId: project?.id,
+    permissionMode,
+    hasProvider: ready,
+    onNeedKey,
+    onFinished: (id, title) => frame.moveToTop(id, title, project),
+    // El nombre llega en streaming; si falla, el inicio del primer mensaje.
+    onFirstAnswer: async (fallbackTitle) => {
+      const show = (title: string) => frame.showChatTitle(chatId, title)
+      // Un modelo del navegador no corre en el servidor: queda el inicio del mensaje.
+      if (model.source === "browser") return show(fallbackTitle)
+      const title = await streamTitle(chatId, model.id, show)
+      if (!title) show(fallbackTitle)
+    }
+  })
+
+  useInitialPrompt(initialStart, !modelsLoading, send)
+  const artifacts = useArtifactPanel(messages, status === "streaming")
+
+  const lastAnswer = messages.findLast((item) => item.role === "assistant")
+
+  // Se ve al instante; si la conversación ya existe, queda guardado en ella.
+  async function changePermissionMode(mode: PermissionMode) {
+    const previous = permissionMode
+    setMode(mode)
+    const result = await setPermissionMode(chatId, mode)
+    if (result.error) setMode(previous)
+  }
+
+  const composer = inCall ? (
+    <VoiceCall
+      busy={isBusy}
+      answer={
+        lastAnswer && {
+          id: lastAnswer.id,
+          text: withoutArtifacts(messageText(lastAnswer))
+        }
+      }
+      error={error?.message}
+      onSend={sendFromCall}
+      onStop={stop}
+      onEnd={() => setInCall(false)}
+    />
+  ) : (
+    <ChatForm
+      status={status}
+      choice={{
+        models: chatModels,
+        failedProviders,
+        model,
+        onModelChange,
+        effort,
+        onEffortChange
+      }}
+      queue={queue}
+      needsKey={!ready}
+      onNeedKey={onNeedKey}
+      onSend={send}
+      onStop={stop}
+      onListeningChange={(isListening) => {
+        setListening(isListening)
+        if (isListening) readAloud.stop()
+      }}
+      onStartCall={() => {
+        readAloud.stop()
+        setInCall(true)
+      }}
+      onOpenSettings={frame.openSettings}
+      permission={{ mode: permissionMode, onChange: changePermissionMode }}
+    />
+  )
+
+  return (
+    <main className="flex min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ExperimentalPhaseMessage />
+        <ConversationHeader
+          chatId={chatId}
+          frame={frame}
+          project={project}
+          messages={messages}
+          maxTokens={model.contextLength}
+          onNewChat={onNewChat}
+        />
+
+        {messages.length === 0 ? (
+          <EmptyState
+            model={model}
+            hasProvider={ready}
+            listening={listening}
+            showOrb={!inCall}
+            onNeedKey={onNeedKey}
+            onSuggestion={send}
+          >
+            {composer}
+          </EmptyState>
+        ) : (
+          <>
+            <MessageList
+              messages={messages}
+              models={models}
+              pickableModels={chatModels}
+              modelId={modelId}
+              status={status}
+              error={error}
+              onRegenerate={regenerate}
+              onEdit={edit}
+              onToolApproval={answerApproval}
+              readAloud={readAloud}
+              openArtifactId={artifacts.openId}
+              onOpenArtifact={artifacts.show}
+            />
+            <div className="mx-auto w-full max-w-3xl px-4 pb-4">
+              {!inCall && <ReadAloudBar readAloud={readAloud} />}
+              {composer}
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Los modelos gratuitos pueden equivocarse. Verifica la
+                información importante.
+              </p>
+            </div>
+          </>
+        )}
+      </div>
+
+      {artifacts.open && (
+        <ArtifactPanel
+          key={artifacts.open.id}
+          artifact={artifacts.open}
+          onClose={artifacts.close}
+        />
+      )}
+    </main>
+  )
+}
+
+/**
+ * Envía una vez el mensaje empezado en un proyecto, cuando cargan los modelos.
+ * El ref evita el doble envío de Strict Mode.
+ */
+function useInitialPrompt(
+  start: PendingStart | null,
+  ready: boolean,
+  send: (text: string, files: PendingStart["files"], skillId?: string) => void
+) {
+  const sent = useRef(false)
+
+  useEffect(() => {
+    if (!start || !ready || sent.current) return
+    sent.current = true
+    clearPendingStart()
+    send(start.text, start.files, start.skillId)
+  }, [start, ready, send])
+}
+
+/**
+ * Qué artefacto está abierto en el panel. Se abre solo cuando la IA empieza a
+ * escribir uno (una vez: si lo cierras, no vuelve a abrirse).
+ */
+function useArtifactPanel(messages: ChatMessage[], isWriting: boolean) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [autoOpenedId, setAutoOpenedId] = useState<string | null>(null)
+
+  const artifacts = useMemo(() => chatArtifacts(messages), [messages])
+
+  // Se ajusta al renderizar (sin efecto), como `useChatList` con la lista nueva.
+  const writing = isWriting
+    ? artifacts.findLast((artifact) => !artifact.complete)
+    : undefined
+  if (writing && writing.id !== autoOpenedId) {
+    setAutoOpenedId(writing.id)
+    setOpenId(writing.id)
+  }
+
+  return {
+    open: artifacts.find((artifact) => artifact.id === openId) ?? null,
+    openId,
+    show: setOpenId,
+    close: () => setOpenId(null)
+  }
+}
