@@ -55,9 +55,14 @@ siempre (`pnpm dev`, `pnpm test`, `pnpm dist`…).
   extiende `@may-o/config/tsconfig/{next,node}.json` y conserva sus `paths`.
   ESLint es propio de cada app (reglas de frontera distintas).
 - **Instrucciones para agentes:** solo `AGENTS.md` (Claude Code lo lee solo
-  desde la v2.1.277; no agregues `CLAUDE.md`, que lo taparía). Si hace falta,
-  cada carpeta tiene su `.claude/` (impeccable en web y escritorio, el plugin
-  de Expo en el teléfono).
+  desde la v2.1.277; no agregues `CLAUDE.md`, que lo taparía). Cada app y
+  paquete tiene su `AGENTS.md`; todo lo demás (skills, agentes, hooks, MCP,
+  comandos, plugins) vive solo en el `.claude/` de la raíz. Impeccable no se
+  versiona: se instala con `npx impeccable install --providers=claude
+  --project` desde la raíz.
+- **Diseño y producto:** `DESIGN.md` y `PRODUCT.md` viven en la raíz y valen
+  para web, escritorio y teléfono (impeccable los busca hacia arriba). El
+  teléfono solo agrega `apps/mobile/PRODUCT.md` para lo propio del móvil.
 - **Archivos del monorepo:** `LICENSE`, `CODE_OF_CONDUCT.md`, `SECURITY.md`,
   `SUPPORT.md` y `CONTRIBUTING.md` viven en la raíz y valen para todo. Cada
   app conserva su `README.md`, su `CHANGELOG.md` (versiones propias) y, si

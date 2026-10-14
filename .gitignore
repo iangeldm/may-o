@@ -6,4 +6,9 @@ node_modules/
 *.tsbuildinfo
 .DS_Store
 .claude/settings.local.json
+.claude/scheduled_tasks.lock
+# impeccable se instala en cada equipo (npx impeccable install)
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
+.impeccable/
 docs/**

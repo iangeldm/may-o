@@ -35,7 +35,7 @@ pnpm prettier:check   # CI format check
 
 Tests use **Vitest** (`vitest.config.mts`): `*.test.ts` next to the pure logic they test, in Node; `server-only` is aliased to an empty module (`src/libs/testing/server-only.ts`). `src/libs/architecture.test.ts` enforces the import rule (also through relative paths) and the battle isolation (battle may only use `shell`). Components are not tested yet.
 
-CI (`.github/workflows/ci.yml`) runs on `main`: `check`, `lint`, `test`, `prettier:check`, then `build` with a placeholder `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_API_URL` (repo variable `vars.NEXT_PUBLIC_API_URL`, falling back to `https://may-o-server.vercel.app`) — keep CI and `package.json` scripts in sync. `.agents`, `.claude` and `.impeccable` are excluded from Prettier; `.impeccable` is gitignored.
+CI (`.github/workflows/ci.yml`) runs on `main`: `check`, `lint`, `test`, `prettier:check`, then `build` with a placeholder `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_API_URL` (repo variable `vars.NEXT_PUBLIC_API_URL`, falling back to `https://may-o-server.vercel.app`) — keep CI and `package.json` scripts in sync. `.claude` and `.impeccable` are excluded from Prettier; `.impeccable` is gitignored.
 
 ## Architecture
 
@@ -93,7 +93,7 @@ The web never talks to Supabase; May-O Server does, with each user's token. The 
 - **Comments**: `/** */` above functions, components, types and props only when the name doesn't say it all (max ~2 lines). Inside code, `//` for one line and `/* */` for several, only to explain a **why**.
 - **Single source of truth**: `src/config/site.ts` (`SITE`) holds brand, routes, AI settings, storage, limits, voice and SEO. Never hardcode the brand name, a route or a limit. Not in `SITE`: UI copy, feature catalogs, model prompts, design tokens. `export const maxDuration` in route handlers must be a literal.
 - **API keys**: no project-wide AI key and no provider env vars. Keys live in `provider_keys`, are read only by May-O Server (`src/utils/credentials.ts` there) and never reach the browser. Local providers stay off unless `NEXT_PUBLIC_ENABLE_LOCAL_MODELS="true"` (SSRF risk). To add a provider: a `PROVIDERS` entry here (`src/libs/ai/providers.ts`) and in May-O Server (`src/libs/ai/providers.ts`); there, a `listX` in `provider-models.ts` if not OpenAI-compatible, a case in `createLanguageModel` and, if it reasons, in `reasoningOptions` (`language-model.ts`). Document new env vars in `.env.example` and the README table.
-- **Design**: see `DESIGN.md` (tokens and rules) and `PRODUCT.md`. Black, dark gray and white; surfaces separated by tint, overlays by shadow; Funnel Sans / Funnel Display; state colors `destructive` / `warning` / `success` / `info`; `--series-1…8` only for battle data. Theme via `next-themes` (`.dark` class).
+- **Design**: see `../../DESIGN.md` (tokens and rules) and `../../PRODUCT.md` (shared by web and desktop; the phone adds `../mobile/PRODUCT.md`). Black, dark gray and white; surfaces separated by tint, overlays by shadow; Funnel Sans / Funnel Display; state colors `destructive` / `warning` / `success` / `info`; `--series-1…8` only for battle data. Theme via `next-themes` (`.dark` class).
 - **SEO**: `src/libs/seo.ts` (`buildMetadata`, JSON-LD) derives everything from `SITE`; `app/manifest.ts`, `robots.ts`, `sitemap.ts`, brand images in `app/icon.tsx`, `apple-icon.tsx`, `opengraph-image.tsx`.
 - **Styling**: Tailwind CSS v4; global stylesheet `src/styles/globals.css`. `next.config.ts` uses `typedRoutes: true`.
 
