@@ -33,10 +33,13 @@ const CHIP =
  */
 export function WorkStatusBar({
   project,
-  busy
+  busy,
+  onReview
 }: {
   project: WorkProject
   busy: boolean
+  /** Abre la revisión de los cambios. */
+  onReview?: () => void
 }) {
   const list = useWorkListContext()
   const openIn = useOpenIn()
@@ -115,16 +118,18 @@ export function WorkStatusBar({
           </span>
 
           {git.files > 0 ? (
-            <span
-              className="flex h-7 shrink-0 items-center gap-1.5 px-1.5 text-xs font-medium tabular-nums"
-              title={`${plural(git.files, "archivo cambiado", "archivos cambiados")} sin commit`}
+            <button
+              type="button"
+              onClick={onReview}
+              className={`${CHIP} tabular-nums`}
+              title={`${plural(git.files, "archivo cambiado", "archivos cambiados")} sin commit · Revisar`}
             >
               <span className="text-success">+{git.added}</span>
               <span className="text-destructive">−{git.removed}</span>
               <span className="text-muted-foreground">
                 · {plural(git.files, "archivo", "archivos")}
               </span>
-            </span>
+            </button>
           ) : (
             <span className="flex h-7 shrink-0 items-center px-1.5 text-xs text-muted-foreground">
               Sin cambios

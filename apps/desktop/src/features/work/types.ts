@@ -18,6 +18,50 @@ export interface WorkProject {
   createdAt: string
 }
 
+/** Un archivo con cambios sin commit (panel de revisión). */
+export interface ReviewFile {
+  /** Relativa a la carpeta, con `/`. */
+  path: string
+  status:
+    "modified" | "added" | "deleted" | "renamed" | "untracked" | "conflict"
+  /** De dónde viene (renombrado). */
+  from?: string
+  /** `null`: binario o sin dato. */
+  additions: number | null
+  deletions: number | null
+}
+
+export interface ReviewList {
+  files: ReviewFile[]
+  /** Hay más de los que se muestran. */
+  truncated: boolean
+  /** El repo no tiene commits: todo es nuevo. */
+  initial: boolean
+}
+
+/** Un bloque del diff; `id` cambia si el bloque cambia. */
+export interface ReviewHunk {
+  id: string
+  header: string
+  /** Con su prefijo: " ", "+", "-" o "\". */
+  lines: string[]
+}
+
+export interface ReviewDiff {
+  path: string
+  status: ReviewFile["status"]
+  binary: boolean
+  hunks: ReviewHunk[]
+}
+
+/** Una entrada del árbol del proyecto. */
+export interface TreeEntry {
+  name: string
+  /** Relativa a la carpeta, con `/`. */
+  path: string
+  dir: boolean
+}
+
 /** La rama y los cambios sin commit de la carpeta de un proyecto. */
 export interface WorkGitStatus {
   /** `null`: HEAD suelta (se muestra `commit`). */

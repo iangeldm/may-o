@@ -257,6 +257,7 @@ export function Conversation({
         {space?.bottom}
       </div>
 
+      {space?.side?.(info)}
       {artifacts.open && (
         <ArtifactPanel
           key={artifacts.open.id}

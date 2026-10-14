@@ -21,6 +21,7 @@ import { WorkStatusBar } from "../components/work-status-bar"
 import { useTerminalPanel } from "../hooks/use-terminals"
 import { useWorkListContext } from "../hooks/use-work-list"
 import { VOICE_THREAD_ID } from "../types"
+import { ReviewPanel } from "./review-panel"
 import { TerminalPanel } from "./terminal-panel"
 
 interface WorkConversationProps {
@@ -99,6 +100,7 @@ export function WorkConversation({
   )
   const custom = useActionData(loadCommands).data ?? []
   const project = list.projects.find((item) => item.id === projectId) ?? null
+  const [reviewOpen, setReviewOpen] = useState(false)
   const terminal = useTerminalPanel(voice ? null : (project?.folder ?? null))
   const title =
     list.threads.find((item) => item.id === threadId)?.title ??
@@ -122,6 +124,11 @@ export function WorkConversation({
         started={started}
         info={info}
         onOpenSidebar={frame.openSidebar}
+        review={
+          project
+            ? { open: reviewOpen, onToggle: () => setReviewOpen((v) => !v) }
+            : undefined
+        }
         terminal={
           terminal.available
             ? { open: terminal.open, onToggle: () => terminal.toggle() }
@@ -154,12 +161,23 @@ export function WorkConversation({
           <WorkStatusBar
             project={project}
             busy={busy}
+            onReview={() => setReviewOpen(true)}
           />
         )
       : undefined,
     savePermissionMode: (mode) => setWorkPermission(threadId, mode),
     steer: SITE.routes.api.workSteer,
     commands: [...WORK_COMMANDS, ...custom],
+    side:
+      reviewOpen && project
+        ? ({ busy }) => (
+            <ReviewPanel
+              projectId={project.id}
+              busy={busy}
+              onClose={() => setReviewOpen(false)}
+            />
+          )
+        : undefined,
     bottom:
       terminal.open && project ? (
         <TerminalPanel

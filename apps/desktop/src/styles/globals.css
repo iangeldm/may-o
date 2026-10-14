@@ -384,10 +384,10 @@
   padding-right: calc(var(--caption-inset) + 0.75rem);
 }
 
-/* Con un artefacto abierto, su panel queda a la derecha y es el que deja lugar. */
+/* Con un artefacto (o la revisión de Work) abierto, su panel queda a la derecha y es el que deja lugar. */
 @media (width >= 64rem) {
   [data-desktop]
-    main:has([data-artifact-panel])
+    main:has([data-artifact-panel], [data-review-panel])
     .window-inset-end[data-conversation-header] {
     padding-right: 1.5rem;
   }

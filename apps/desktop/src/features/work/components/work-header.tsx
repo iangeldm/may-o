@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import {
   FolderOpenIcon,
+  GitCompareArrowsIcon,
   MenuIcon,
   MicIcon,
   SquareTerminalIcon
@@ -32,6 +33,8 @@ interface WorkHeaderProps {
   onCleared?: () => void
   /** La terminal integrada (sin ella, no hay botón). */
   terminal?: { open: boolean; onToggle: () => void }
+  /** El panel de revisión (sin él, no hay botón). */
+  review?: { open: boolean; onToggle: () => void }
 }
 
 function isMac() {
@@ -51,10 +54,14 @@ export function WorkHeader({
   projectPicker,
   onOpenSidebar,
   onCleared,
-  terminal
+  terminal,
+  review
 }: WorkHeaderProps) {
   return (
-    <header className="window-drag window-inset-end flex h-14 shrink-0 items-center justify-between gap-2 px-3 md:px-6">
+    <header
+      data-conversation-header
+      className="window-drag window-inset-end flex h-14 shrink-0 items-center justify-between gap-2 px-3 md:px-6"
+    >
       <button
         type="button"
         onClick={onOpenSidebar}
@@ -75,7 +82,7 @@ export function WorkHeader({
                 })
               }
               title={`Abrir ${project.folder}`}
-              className="flex max-w-56 min-w-0 shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex max-w-56 min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <FolderOpenIcon className="size-4 shrink-0" />
               <span className="truncate">{project.name}</span>
@@ -107,6 +114,23 @@ export function WorkHeader({
             messages={info.messages}
             maxTokens={info.maxTokens}
           />
+        )}
+        {review && (
+          <button
+            type="button"
+            onClick={review.onToggle}
+            aria-pressed={review.open}
+            aria-label={
+              review.open ? "Cerrar la revisión" : "Revisar los cambios"
+            }
+            title="Revisión: cambios y archivos del proyecto"
+            className={cn(
+              "rounded-[9px] p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+              review.open && "bg-muted text-foreground"
+            )}
+          >
+            <GitCompareArrowsIcon className="size-4" />
+          </button>
         )}
         {terminal && (
           <button

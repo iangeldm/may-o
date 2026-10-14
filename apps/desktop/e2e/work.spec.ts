@@ -1,5 +1,6 @@
 import type { ElectronApplication, Page } from "@playwright/test"
-import { existsSync, readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { FAKE_MODEL } from "./fake-model"
 import { expect, open, test } from "./fixtures"
@@ -212,6 +213,41 @@ test("la terminal integrada corre comandos en la carpeta del proyecto", async ({
       .getByRole("region", { name: "Terminal" })
       .getByText("desde-terminal.txt")
   ).toBeVisible()
+})
+
+test("revisión: ver el diff de un archivo y revertir un bloque", async ({
+  app,
+  page,
+  workspace
+}) => {
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: workspace, encoding: "utf8" })
+  git("init", "-q")
+  git("config", "user.email", "e2e@mayo.test")
+  git("config", "user.name", "Prueba")
+  git("config", "core.autocrlf", "false")
+  const file = path.join(workspace, "notas.txt")
+  writeFileSync(file, "uno\ndos\ntres\n")
+  git("add", ".")
+  git("commit", "-q", "-m", "inicio")
+  writeFileSync(file, "uno\nDOS\ntres\n")
+
+  await newProject(app, page, workspace)
+  await page.getByRole("button", { name: "Revisar los cambios" }).click()
+  const panel = page.getByRole("complementary", { name: "Revisión" })
+  await panel
+    .getByRole("button", { name: /notas\.txt/ })
+    .first()
+    .click()
+  await expect(panel.getByText("DOS", { exact: true })).toBeVisible()
+  await panel.getByRole("button", { name: "Revertir", exact: true }).click()
+  await expect.poll(() => readFileSync(file, "utf8")).toBe("uno\ndos\ntres\n")
+  await expect(panel.getByText("Sin cambios")).toBeVisible()
+
+  // El árbol muestra el archivo y lo abre (ya sin cambios: solo lectura).
+  await panel.getByRole("tab", { name: "Archivos" }).click()
+  await panel.getByRole("button", { name: "notas.txt" }).click()
+  await expect(panel.getByText("tres").first()).toBeVisible()
 })
 
 async function newProject(
