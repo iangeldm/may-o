@@ -60,7 +60,10 @@ export const SITE = {
     timezone: "America/Bogota",
     currency: "COP",
     /** El código fuente (enlaces a la guía de plugins). */
-    repository: "https://github.com/iangelmanuel/may-o"
+    repository: "https://github.com/iangelmanuel/may-o",
+    /** Los instaladores de la app de escritorio (la última versión). */
+    desktopDownload:
+      "https://github.com/iangelmanuel/may-o-desktop-releases/releases/latest"
   },
 
   location: {
