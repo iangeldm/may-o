@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync, type SQLInputValue } from "node:sqlite"
+import type { Worktree } from "../snapshot/worktree"
 import { migrateJson } from "./migrate"
 
 /*
@@ -36,9 +37,15 @@ export interface ThreadRow {
   pinned: boolean
   /** Perfil activo del agente (codigo, asistente, estudio, plan). */
   profile: string | null
+  /** Trabaja en un git worktree propio en vez de la carpeta del proyecto. */
+  worktree: Worktree | null
   createdAt: string
   updatedAt: string
 }
+
+/** Para crear una conversación (sin worktree si no se dice). */
+export type NewThread = Omit<ThreadRow, "worktree"> &
+  Partial<Pick<ThreadRow, "worktree">>
 
 /** Algo que hizo el agente (archivo cambiado, comando corrido…). */
 export interface AgentEventRow {
@@ -125,11 +132,20 @@ export class AgentStore {
     this.db = new DatabaseSync(file)
     this.db.exec("pragma journal_mode = wal; pragma busy_timeout = 3000;")
     this.db.exec(SCHEMA)
+    this.addColumn("threads", "worktree", "text")
     if (fresh) migrateJson(this)
   }
 
   close() {
     this.db.close()
+  }
+
+  /** Columnas nuevas en bases de antes (`create table if not exists` no las agrega). */
+  private addColumn(table: string, column: string, type: string) {
+    const columns = this.all<{ name: string }>(`pragma table_info(${table})`)
+    if (!columns.some((item) => item.name === column)) {
+      this.db.exec(`alter table ${table} add column ${column} ${type}`)
+    }
   }
 
   /** Varias escrituras como una sola (o ninguna). Dentro de otra, es parte de ella. */
@@ -232,16 +248,17 @@ export class AgentStore {
     return this.get<{ n: number }>("select count(*) as n from threads")?.n ?? 0
   }
 
-  insertThread(thread: ThreadRow) {
+  insertThread(thread: NewThread) {
     this.run(
-      `insert into threads(id, project_id, title, permission_mode, pinned, profile, created_at, updated_at)
-       values (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `insert into threads(id, project_id, title, permission_mode, pinned, profile, worktree, created_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       thread.id,
       thread.projectId,
       thread.title,
       thread.permissionMode,
       thread.pinned ? 1 : 0,
       thread.profile,
+      thread.worktree ? JSON.stringify(thread.worktree) : null,
       thread.createdAt,
       thread.updatedAt
     )
@@ -250,18 +267,22 @@ export class AgentStore {
   updateThread(
     id: string,
     patch: Partial<
-      Pick<ThreadRow, "title" | "permissionMode" | "pinned" | "profile">
+      Pick<
+        ThreadRow,
+        "title" | "permissionMode" | "pinned" | "profile" | "worktree"
+      >
     >
   ): boolean {
     const current = this.thread(id)
     if (!current) return false
     const next = { ...current, ...patch }
     this.run(
-      "update threads set title = ?, permission_mode = ?, pinned = ?, profile = ? where id = ?",
+      "update threads set title = ?, permission_mode = ?, pinned = ?, profile = ?, worktree = ? where id = ?",
       next.title,
       next.permissionMode,
       next.pinned ? 1 : 0,
       next.profile,
+      next.worktree ? JSON.stringify(next.worktree) : null,
       id
     )
     return true
@@ -369,7 +390,7 @@ export class AgentStore {
   forkThread(
     sourceId: string,
     uptoMessageId: string,
-    thread: ThreadRow
+    thread: NewThread
   ): number {
     return this.transaction(() => {
       const upto = this.get<{ seq: number }>(
@@ -699,6 +720,7 @@ interface ThreadRecord {
   permission_mode: string
   pinned: number
   profile: string | null
+  worktree: string | null
   created_at: string
   updated_at: string
 }
@@ -723,8 +745,21 @@ function toThread(row: ThreadRecord): ThreadRow {
         : "manual",
     pinned: row.pinned === 1,
     profile: row.profile,
+    worktree: parseWorktree(row.worktree),
     createdAt: row.created_at,
     updatedAt: row.updated_at
+  }
+}
+
+function parseWorktree(json: string | null): Worktree | null {
+  if (!json) return null
+  try {
+    const value = JSON.parse(json) as Partial<Worktree>
+    return value.folder && value.branch && value.base && value.repo
+      ? (value as Worktree)
+      : null
+  } catch {
+    return null
   }
 }
 

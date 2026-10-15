@@ -57,6 +57,7 @@ export default async function WorkPage({
           initialMessages={[]}
           permissionMode={permissionMode}
           projectId={project.id}
+          worktree={null}
           defaultModel={profile.defaultModel}
           defaultEffort={profile.defaultEffort}
           hasProvider={profile.providers.length > 0}

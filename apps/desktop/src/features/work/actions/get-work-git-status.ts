@@ -1,17 +1,16 @@
 "use server"
 
 import { readGitStatus } from "../libs/git-status"
-import { getProject, isValidId } from "../libs/local-store"
-import { workUser } from "../libs/work-user"
-import type { WorkGitStatus } from "../types"
+import { reviewFolder } from "../libs/review-folder"
+import type { WorkGitStatus, WorkPlace } from "../types"
 
-/** La rama y los cambios de la carpeta del proyecto (`null`: no es un repo). */
+/**
+ * La rama y los cambios de la carpeta del proyecto, o de la del worktree de
+ * la conversación (`null`: no es un repo).
+ */
 export async function getWorkGitStatus(
-  projectId: string
+  place: WorkPlace
 ): Promise<WorkGitStatus | null> {
-  if (!isValidId(projectId)) return null
-  const userId = await workUser()
-  if (!userId) return null
-  const project = await getProject(userId, projectId)
-  return project ? readGitStatus(project.folder) : null
+  const folder = await reviewFolder(place)
+  return folder ? readGitStatus(folder) : null
 }

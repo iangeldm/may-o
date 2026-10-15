@@ -49,6 +49,14 @@ export { scanText } from "./prompt/scan"
 export { redact } from "./permissions/redact"
 export { ShadowGit, isGitRepo } from "./snapshot/git-snapshot"
 export {
+  applyWorktree,
+  createWorktree,
+  defaultWorktreeRoot,
+  removeWorktree,
+  worktreeChanges,
+  type Worktree
+} from "./snapshot/worktree"
+export {
   createCheckpoint,
   previewTurns,
   previewUndo,

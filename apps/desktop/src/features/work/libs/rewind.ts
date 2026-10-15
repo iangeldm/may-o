@@ -11,7 +11,8 @@ import "server-only"
 import { SITE } from "@/config/site"
 import type { RewindPreview } from "../types"
 import { VOICE_THREAD_ID } from "../types"
-import { getProject, getThread, userDir, workStore } from "./local-store"
+import { getThread, userDir, workStore } from "./local-store"
+import { threadFolder } from "./worktrees"
 
 /*
  * Volver a un mensaje y bifurcar (como Claude Code y OpenCode). Volver quita
@@ -140,6 +141,8 @@ export async function forkThread(
     permissionMode: thread.permissionMode,
     pinned: false,
     profile: thread.profile,
+    // Sigue en la misma carpeta (los archivos no cambian al bifurcar).
+    worktree: thread.worktree,
     createdAt: now,
     updatedAt: now
   })
@@ -178,9 +181,7 @@ async function locate(
   if (!message || message.role !== "user") {
     return { error: "Solo se puede volver a un mensaje tuyo." }
   }
-  const folder = thread.projectId
-    ? ((await getProject(userId, thread.projectId))?.folder ?? null)
-    : null
+  const folder = await threadFolder(userId, threadId)
   const text = (message.parts as { type: string; text?: string }[])
     .filter((part) => part.type === "text")
     .map((part) => part.text ?? "")

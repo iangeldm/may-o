@@ -45,6 +45,15 @@ versiones con [SemVer](https://semver.org/lang/es/).
   hasta un mensaje, con sus resúmenes) y, en `snapshot/checkpoints.ts`,
   `previewTurns` / `undoTurns` (deshacer varios turnos de una vez, del más
   nuevo al más viejo). `transaction` del store ahora admite anidarse.
+- **Worktrees** (`snapshot/worktree.ts`): `createWorktree` (rama
+  `mayo/<nombre>` desde el HEAD, en `defaultWorktreeRoot()` =
+  `~/.mayo/worktrees`), `worktreeChanges`, `applyWorktree` (trae commits y
+  cambios sin commit al repo como cambios sin commit; todo o nada) y
+  `removeWorktree` (respeta lo sin commit salvo `force`; borra la rama solo
+  si no tiene commits). `ThreadRow.worktree` (columna nueva, agregada sola en
+  bases de antes; `NewThread` para crear sin ella). `stopLspIn(carpeta)`
+  cierra los servidores de lenguaje de una carpeta. `ShadowGit` reusa los
+  objetos del repo también desde un worktree (`.git` archivo).
 - **`@may-o/agent`:** el motor que vivía en `may-o-desktop/src/agent`, sin
   cambios de comportamiento. Los topes que estaban en `SITE.ai.agent` y
   `SITE.ai.work` del escritorio ahora son `AGENT_CONFIG`. Subrutas

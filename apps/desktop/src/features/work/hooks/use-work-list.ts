@@ -14,7 +14,8 @@ import {
   VOICE_THREAD_ID,
   type WorkIndex,
   type WorkProject,
-  type WorkThread
+  type WorkThread,
+  type WorkWorktree
 } from "../types"
 
 /**
@@ -68,12 +69,21 @@ export function useWorkList(initial: WorkIndex) {
   }
 
   /** Terminó una respuesta: la conversación sube (o aparece, si es nueva). */
-  function moveToTop(id: string, title: string, projectId: string | null) {
+  function moveToTop(
+    id: string,
+    title: string,
+    projectId: string | null,
+    worktree: WorkWorktree | null = null
+  ) {
     setThreads((current) => {
       const existing = current.find((item) => item.id === id)
       const now = new Date().toISOString()
       const thread: WorkThread = existing
-        ? { ...existing, updatedAt: now }
+        ? {
+            ...existing,
+            updatedAt: now,
+            worktree: worktree ?? existing.worktree
+          }
         : {
             id,
             projectId: id === VOICE_THREAD_ID ? null : projectId,
@@ -81,6 +91,7 @@ export function useWorkList(initial: WorkIndex) {
             permissionMode: "manual",
             pinned: false,
             profile: null,
+            worktree,
             createdAt: now,
             updatedAt: now
           }
@@ -92,6 +103,15 @@ export function useWorkList(initial: WorkIndex) {
   function showTitle(id: string, title: string) {
     setThreads((current) =>
       current.map((item) => (item.id === id ? { ...item, title } : item))
+    )
+  }
+
+  /** Se quitó un worktree: sus conversaciones vuelven a la carpeta del proyecto. */
+  function forgetWorktree(folder: string) {
+    setThreads((current) =>
+      current.map((item) =>
+        item.worktree?.folder === folder ? { ...item, worktree: null } : item
+      )
     )
   }
 
@@ -128,6 +148,7 @@ export function useWorkList(initial: WorkIndex) {
     removeProject,
     moveToTop,
     showTitle,
+    forgetWorktree,
     renameThread,
     removeThread,
     pinThread

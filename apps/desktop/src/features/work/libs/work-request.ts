@@ -30,7 +30,8 @@ const workRequestSchema = z.object({
   skillId: z.string().max(200).nullish(),
   tools: z.boolean().optional(),
   permissionMode: z.enum(["manual", "auto", "plan"]).optional(),
-  edit: z.boolean().optional()
+  edit: z.boolean().optional(),
+  worktree: z.boolean().optional()
 })
 
 export interface WorkRequest {
@@ -51,6 +52,8 @@ export interface WorkRequest {
   tools?: boolean
   permissionMode?: PermissionMode
   edit?: boolean
+  /** Solo al crear la conversación: trabajar en un git worktree propio. */
+  worktree?: boolean
 }
 
 /** El cuerpo ya leído y validado, o el motivo para un 400. */

@@ -10,9 +10,11 @@ export { getWorkProfile } from "./libs/work-profile"
 export { readWorkRequest, type WorkRequest } from "./libs/work-request"
 export { readActivity } from "./libs/activity"
 export { turnIdOf } from "./libs/rewind"
+export { startWorktree } from "./libs/worktrees"
 export {
   appendVoiceTurn,
   defaultWorkPermission,
+  deleteThread,
   ensureThread,
   getProject,
   getThread,

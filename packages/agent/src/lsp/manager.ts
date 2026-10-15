@@ -131,6 +131,26 @@ export async function stopAllLsp() {
   await Promise.all(all.map((client) => client?.stop()))
 }
 
+/**
+ * Cierra los que corren dentro de `folder` (antes de borrarla: en Windows una
+ * carpeta que es el directorio de trabajo de un proceso no se puede borrar).
+ */
+export async function stopLspIn(folder: string) {
+  const inside = (root: string) => {
+    const relative = path.relative(folder, root)
+    return !relative.startsWith("..") && !path.isAbsolute(relative)
+  }
+  const stopping: Promise<unknown>[] = []
+  for (const [key, pending] of clients) {
+    const root = key.split("\u0000")[1] ?? ""
+    if (!inside(root)) continue
+    clients.delete(key)
+    failed.delete(key)
+    stopping.push(pending.then((client) => client?.stop()))
+  }
+  await Promise.all(stopping)
+}
+
 /** Cada minuto, cierra los que llevan rato sin uso. */
 function sweep() {
   if (sweeper) return

@@ -88,6 +88,36 @@ export interface WorkGitStatus {
   removed: number
 }
 
+/**
+ * El git worktree de una conversación: el agente trabaja en una carpeta
+ * aparte con su propia rama, no en la del proyecto.
+ */
+export interface WorkWorktree {
+  folder: string
+  /** `mayo/<nombre>`. */
+  branch: string
+  /** El commit del que salió. */
+  base: string
+  /** La carpeta del proyecto. */
+  repo: string
+}
+
+/**
+ * Dónde mira la UI de una conversación (revisión, rama): el proyecto y la
+ * conversación, que puede tener su worktree (`null`: una nueva).
+ */
+export interface WorkPlace {
+  projectId: string
+  threadId: string | null
+}
+
+/** Lo que traería un worktree a la carpeta del proyecto. */
+export interface WorktreeChanges {
+  files: string[]
+  /** Commits hechos en su rama. */
+  commits: number
+}
+
 /** Una conversación de Work (o la de la voz, sin proyecto). */
 export interface WorkThread {
   id: string
@@ -98,6 +128,8 @@ export interface WorkThread {
   pinned: boolean
   /** Perfil del agente elegido (codigo, asistente, estudio, plan); `null` = automático. */
   profile: string | null
+  /** `null`: trabaja en la carpeta del proyecto. */
+  worktree: WorkWorktree | null
   createdAt: string
   updatedAt: string
 }

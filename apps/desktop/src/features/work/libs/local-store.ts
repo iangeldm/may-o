@@ -9,7 +9,8 @@ import {
   VOICE_THREAD_ID,
   type WorkIndex,
   type WorkProject,
-  type WorkThread
+  type WorkThread,
+  type WorkWorktree
 } from "../types"
 
 /*
@@ -152,12 +153,25 @@ export async function updateProject(
   return workStore(userId).updateProject(id, patch)
 }
 
-/** Borra el proyecto y sus conversaciones (la carpeta del equipo no se toca). */
-export async function deleteProject(userId: string, id: string) {
-  const removed = workStore(userId).deleteProject(id)
+/**
+ * Borra el proyecto y sus conversaciones (la carpeta del equipo no se toca).
+ * Devuelve los worktrees que tenían, para soltarlos.
+ */
+export async function deleteProject(
+  userId: string,
+  id: string
+): Promise<WorkWorktree[]> {
+  const store = workStore(userId)
+  const worktrees = store
+    .threads()
+    .flatMap((thread) =>
+      thread.projectId === id && thread.worktree ? [thread.worktree] : []
+    )
+  const removed = store.deleteProject(id)
   await Promise.all(
     removed.map((threadId) => removeThreadFiles(userId, threadId))
   )
+  return worktrees
 }
 
 export async function getThread(
@@ -180,6 +194,7 @@ function voiceThread(): WorkThread {
     permissionMode: "manual",
     pinned: false,
     profile: null,
+    worktree: null,
     createdAt: now,
     updatedAt: now
   }
@@ -222,15 +237,25 @@ export async function updateThread(
   userId: string,
   id: string,
   patch: Partial<
-    Pick<WorkThread, "title" | "permissionMode" | "pinned" | "profile">
+    Pick<
+      WorkThread,
+      "title" | "permissionMode" | "pinned" | "profile" | "worktree"
+    >
   >
 ): Promise<boolean> {
   return workStore(userId).updateThread(id, patch)
 }
 
-export async function deleteThread(userId: string, id: string) {
-  workStore(userId).deleteThread(id)
+/** Borra la conversación; devuelve su worktree (si tenía), para soltarlo. */
+export async function deleteThread(
+  userId: string,
+  id: string
+): Promise<WorkWorktree | null> {
+  const store = workStore(userId)
+  const worktree = store.thread(id)?.worktree ?? null
+  store.deleteThread(id)
   await removeThreadFiles(userId, id)
+  return worktree
 }
 
 async function removeThreadFiles(userId: string, id: string) {

@@ -21,6 +21,8 @@ interface WorkHeaderProps {
   threadId: string
   /** `null`: la conversación de la voz. */
   project: WorkProject | null
+  /** Donde trabaja el agente: la del proyecto o la de su worktree. */
+  folder: string | null
   title: string
   /** Ya hay algo que deshacer posible (la conversación existe). */
   started: boolean
@@ -48,6 +50,7 @@ function isMac() {
 export function WorkHeader({
   threadId,
   project,
+  folder,
   title,
   started,
   info,
@@ -78,10 +81,10 @@ export function WorkHeader({
               type="button"
               onClick={() =>
                 void getDesktop()?.runAction("pc_open_path", {
-                  path: project.folder
+                  path: folder ?? project.folder
                 })
               }
-              title={`Abrir ${project.folder}`}
+              title={`Abrir ${folder ?? project.folder}`}
               className="flex max-w-56 min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <FolderOpenIcon className="size-4 shrink-0" />
@@ -149,7 +152,7 @@ export function WorkHeader({
             <SquareTerminalIcon className="size-4" />
           </button>
         )}
-        {project && <OpenInMenu folder={project.folder} />}
+        {folder && <OpenInMenu folder={folder} />}
       </div>
     </header>
   )

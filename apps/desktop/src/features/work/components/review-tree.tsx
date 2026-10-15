@@ -11,11 +11,11 @@ import { CodeView } from "@/components/markdown"
 import { cn } from "@/libs/utils"
 import { getWorkFilePreview } from "../actions/get-work-file-preview"
 import { getWorkTree } from "../actions/get-work-tree"
-import type { ReviewFile, TreeEntry } from "../types"
+import type { ReviewFile, TreeEntry, WorkPlace } from "../types"
 import { STATUS_MARKS } from "./review-file"
 
 interface ReviewTreeProps {
-  projectId: string
+  place: WorkPlace
   /** Los cambiados: se marcan, y abrirlos lleva a su diff. */
   changes: ReviewFile[]
   onOpenChange: (file: string) => void
@@ -26,11 +26,7 @@ interface ReviewTreeProps {
  * archivos cambiados llevan su marca y abren su diff; los demás se ven aquí
  * mismo, solo lectura.
  */
-export function ReviewTree({
-  projectId,
-  changes,
-  onOpenChange
-}: ReviewTreeProps) {
+export function ReviewTree({ place, changes, onOpenChange }: ReviewTreeProps) {
   const [preview, setPreview] = useState<string | null>(null)
   const byPath = new Map(changes.map((item) => [item.path, item]))
   // Una carpeta con algo cambiado adentro lleva un punto.
@@ -46,7 +42,7 @@ export function ReviewTree({
   if (preview) {
     return (
       <FilePreview
-        projectId={projectId}
+        place={place}
         file={preview}
         onBack={() => setPreview(null)}
       />
@@ -59,7 +55,7 @@ export function ReviewTree({
       className="p-2"
     >
       <Folder
-        projectId={projectId}
+        place={place}
         dir=""
         depth={0}
         byPath={byPath}
@@ -73,7 +69,7 @@ export function ReviewTree({
 }
 
 interface FolderProps {
-  projectId: string
+  place: WorkPlace
   dir: string
   depth: number
   byPath: Map<string, ReviewFile>
@@ -82,7 +78,7 @@ interface FolderProps {
 }
 
 function Folder({
-  projectId,
+  place,
   dir,
   depth,
   byPath,
@@ -94,11 +90,11 @@ function Folder({
 
   useEffect(() => {
     let alive = true
-    void getWorkTree(projectId, dir).then((found) => alive && setEntries(found))
+    void getWorkTree(place, dir).then((found) => alive && setEntries(found))
     return () => {
       alive = false
     }
-  }, [projectId, dir])
+  }, [place, dir])
 
   if (!entries) {
     return (
@@ -180,7 +176,7 @@ function Folder({
         {entry.dir && expanded && (
           <ul>
             <Folder
-              projectId={projectId}
+              place={place}
               dir={entry.path}
               depth={depth + 1}
               byPath={byPath}
@@ -195,11 +191,11 @@ function Folder({
 }
 
 function FilePreview({
-  projectId,
+  place,
   file,
   onBack
 }: {
-  projectId: string
+  place: WorkPlace
   file: string
   onBack: () => void
 }) {
@@ -210,13 +206,13 @@ function FilePreview({
 
   useEffect(() => {
     let alive = true
-    void getWorkFilePreview(projectId, file).then(
+    void getWorkFilePreview(place, file).then(
       (found) => alive && setData(found)
     )
     return () => {
       alive = false
     }
-  }, [projectId, file])
+  }, [place, file])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

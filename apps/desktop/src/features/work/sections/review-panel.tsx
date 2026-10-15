@@ -7,9 +7,10 @@ import { cn } from "@/libs/utils"
 import { ReviewFile } from "../components/review-file"
 import { ReviewTree } from "../components/review-tree"
 import { useReview } from "../hooks/use-review"
+import type { WorkPlace } from "../types"
 
 interface ReviewPanelProps {
-  projectId: string
+  place: WorkPlace
   /** El agente está trabajando: al terminar, se actualiza solo. */
   busy: boolean
   onClose: () => void
@@ -20,8 +21,8 @@ interface ReviewPanelProps {
  * sin commit del proyecto (diff por archivo, revertir un bloque o el archivo)
  * y el árbol del proyecto.
  */
-export function ReviewPanel({ projectId, busy, onClose }: ReviewPanelProps) {
-  const review = useReview(projectId, busy)
+export function ReviewPanel({ place, busy, onClose }: ReviewPanelProps) {
+  const review = useReview(place, busy)
   const [tab, setTab] = useState<"changes" | "tree">("changes")
   const [open, setOpen] = useState<Set<string>>(new Set())
   const files = review.list?.files ?? []
@@ -122,7 +123,7 @@ export function ReviewPanel({ projectId, busy, onClose }: ReviewPanelProps) {
           />
         ) : tab === "tree" ? (
           <ReviewTree
-            projectId={projectId}
+            place={place}
             changes={files}
             onOpenChange={(file) => {
               setOpen((current) => new Set(current).add(file))
@@ -149,7 +150,7 @@ export function ReviewPanel({ projectId, busy, onClose }: ReviewPanelProps) {
               {files.map((file) => (
                 <ReviewFile
                   key={file.path}
-                  projectId={projectId}
+                  place={place}
                   file={file}
                   open={open.has(file.path)}
                   onToggle={() => toggle(file.path)}

@@ -5,10 +5,14 @@ import { ChevronRightIcon, Undo2Icon } from "lucide-react"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { cn } from "@/libs/utils"
 import { getWorkFileDiff } from "../actions/get-work-file-diff"
-import type { ReviewDiff, ReviewFile as ReviewFileData } from "../types"
+import type {
+  ReviewDiff,
+  ReviewFile as ReviewFileData,
+  WorkPlace
+} from "../types"
 
 interface ReviewFileProps {
-  projectId: string
+  place: WorkPlace
   file: ReviewFileData
   open: boolean
   onToggle: () => void
@@ -35,7 +39,7 @@ export const STATUS_MARKS: Record<
  * abrirlo, su diff por bloques con números de línea y «Revertir» en cada uno.
  */
 export function ReviewFile({
-  projectId,
+  place,
   file,
   open,
   onToggle,
@@ -54,13 +58,13 @@ export function ReviewFile({
   useEffect(() => {
     if (!open) return
     let alive = true
-    void getWorkFileDiff(projectId, file.path).then(
+    void getWorkFileDiff(place, file.path).then(
       (next) => alive && setDiff(next)
     )
     return () => {
       alive = false
     }
-  }, [open, projectId, file.path, version])
+  }, [open, place, file.path, version])
 
   return (
     <li>

@@ -9,6 +9,7 @@ import {
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  GitForkIcon,
   HistoryIcon,
   MicIcon,
   PlusIcon,
@@ -345,6 +346,12 @@ function ThreadRow({
             : "text-muted-foreground hover:bg-muted hover:text-foreground"
         }`}
       >
+        {thread.worktree && (
+          <GitForkIcon
+            className="size-3.5 shrink-0"
+            aria-label="En un worktree"
+          />
+        )}
         <span className="truncate">{thread.title}</span>
       </Link>
       <div className="absolute top-1/2 right-1.5 -translate-y-1/2 transition-opacity focus-within:opacity-100 has-aria-expanded:opacity-100 md:opacity-0 md:group-hover:opacity-100">

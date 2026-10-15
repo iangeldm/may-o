@@ -7,8 +7,9 @@ import {
 } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { afterAll, describe, expect, it } from "vitest"
-import { type ThreadRow, closeStores, openStore } from "./store"
+import { type NewThread, closeStores, openStore } from "./store"
 
 /* El SQLite del agente, de verdad, en una carpeta temporal. */
 
@@ -116,10 +117,41 @@ describe("store", () => {
   })
 })
 
+describe("worktree de una conversación", () => {
+  it("agrega la columna a una base de antes y guarda el worktree", () => {
+    const dir = path.join(root, "vieja")
+    mkdirSync(dir, { recursive: true })
+    // Una base creada antes de los worktrees (sin la columna).
+    const old = new DatabaseSync(path.join(dir, "mayo.db"))
+    old.exec(
+      `create table threads(id text primary key, project_id text, title text not null,
+        permission_mode text not null default 'manual', pinned integer not null default 0,
+        profile text, system_snapshot text, created_at text not null, updated_at text not null);
+       insert into threads(id, title, created_at, updated_at) values ('h', 'Hola', 'a', 'a');`
+    )
+    old.close()
+
+    const store = openStore(dir)
+    expect(store.thread("h")?.worktree).toBeNull()
+    const worktree = {
+      folder: "/home/ana/.mayo/worktrees/repo/x-1a2b",
+      branch: "mayo/x-1a2b",
+      base: "abc",
+      repo: "/home/ana/repo"
+    }
+    store.updateThread("h", { worktree })
+    expect(store.thread("h")?.worktree).toEqual(worktree)
+    store.updateThread("h", { title: "Otro" })
+    expect(store.thread("h")?.worktree).toEqual(worktree)
+    store.updateThread("h", { worktree: null })
+    expect(store.thread("h")?.worktree).toBeNull()
+  })
+})
+
 describe("bifurcar", () => {
   it("copia los mensajes hasta uno y los resúmenes que caben", () => {
     const store = openStore(path.join(root, "bifurcar"))
-    const thread = (id: string): ThreadRow => ({
+    const thread = (id: string): NewThread => ({
       id,
       projectId: null,
       title: id,

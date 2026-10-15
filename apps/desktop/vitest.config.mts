@@ -28,6 +28,8 @@ export default defineConfig({
     env: { NEXT_PUBLIC_API_URL: "http://127.0.0.1:4000" },
     // El motor llega como TypeScript con .md: que Vite lo transforme.
     server: { deps: { inline: [/@may-o\//] } },
-    include: ["src/**/*.test.ts"]
+    include: ["src/**/*.test.ts"],
+    // Hay pruebas con git de verdad: con todo corriendo a la vez (pnpm verify) pasan de 5 s.
+    testTimeout: 20_000
   }
 })

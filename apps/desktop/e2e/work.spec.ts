@@ -249,6 +249,66 @@ test("revisión: ver el diff de un archivo y revertir un bloque", async ({
   await expect(panel.getByText("tres").first()).toBeVisible()
 })
 
+test("worktree: trabajar aparte, traer los cambios y quitarlo", async ({
+  app,
+  page,
+  model,
+  workspace,
+  userData
+}) => {
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: workspace, encoding: "utf8" })
+  git("init", "-q")
+  git("config", "user.email", "e2e@mayo.test")
+  git("config", "user.name", "Prueba")
+  writeFileSync(path.join(workspace, "README.md"), "Tienda\n")
+  git("add", ".")
+  git("commit", "-q", "-m", "inicio")
+
+  await newProject(app, page, workspace)
+  await page.getByRole("button", { name: "En la carpeta" }).click()
+  await page.getByRole("menuitem", { name: /Worktree aparte/ }).click()
+  await expect(
+    page.getByRole("button", { name: "Worktree aparte" })
+  ).toBeVisible()
+
+  model.script([
+    {
+      tools: [
+        { name: "fs_write", input: { path: "precios.txt", content: "café 2" } }
+      ]
+    },
+    { text: "Agregué los precios." }
+  ])
+  await send(page, "agrega los precios")
+  await expect(page.getByText("Agregué los precios.")).toBeVisible()
+
+  // Escribió en el worktree (con su rama), no en la carpeta del proyecto.
+  const chip = page.getByRole("button", { name: "Worktree", exact: true })
+  await expect(chip).toBeVisible()
+  expect(existsSync(path.join(workspace, "precios.txt"))).toBe(false)
+  await expect(page.getByText(/^mayo\/agrega-los-precios-/)).toBeVisible()
+  const worktrees = path.join(userData, "worktrees")
+  expect(existsSync(worktrees)).toBe(true)
+
+  // Traer los cambios: llegan sin commit a la carpeta del proyecto.
+  await chip.click()
+  await page.getByRole("menuitem", { name: /Traer los cambios/ }).click()
+  await expect(page.getByText(/1 archivo en .*sin commit/)).toBeVisible()
+  expect(readFileSync(path.join(workspace, "precios.txt"), "utf8")).toBe(
+    "café 2"
+  )
+
+  // Quitarlo: la conversación sigue en la carpeta del proyecto.
+  await chip.click()
+  await page.getByRole("menuitem", { name: /Quitar el worktree/ }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByRole("button", { name: "Quitar" }).click()
+  await expect(dialog).toBeHidden()
+  await expect(chip).toBeHidden()
+  await expect(page.getByText("Worktree quitado.")).toBeVisible()
+})
+
 test("volver a un mensaje con los archivos y bifurcar", async ({
   app,
   page,

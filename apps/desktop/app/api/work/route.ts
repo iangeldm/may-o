@@ -22,6 +22,7 @@ import {
   createUIMessageStream,
   createUIMessageStreamResponse
 } from "ai"
+import { existsSync } from "node:fs"
 import path from "node:path"
 import { SITE } from "@/config/site"
 import type { ChatMessage } from "@/features/chat"
@@ -30,6 +31,7 @@ import { VOICE_THREAD_ID } from "@/features/work"
 import {
   createCheckpoint,
   createWorkHost,
+  deleteThread,
   ensureThread,
   getProject,
   getWorkProfile,
@@ -40,6 +42,7 @@ import {
   removeLastAnswer,
   rewindMessages,
   saveMessage,
+  startWorktree,
   turnIdOf,
   updateThread,
   userDir,
@@ -106,7 +109,31 @@ export async function POST(request: Request) {
   if (!thread || (id !== VOICE_THREAD_ID && !project)) {
     return new Response("No encontramos esta conversación.", { status: 404 })
   }
+  // Un worktree propio, si se pidió al empezar (solo con el primer mensaje).
+  if (
+    body.worktree &&
+    project &&
+    !thread.worktree &&
+    (await readMessages(userId, id)).length === 0
+  ) {
+    try {
+      thread.worktree = await startWorktree(userId, thread, project.folder)
+    } catch (error) {
+      await deleteThread(userId, id)
+      const reason = error instanceof Error ? error.message : ""
+      return new Response(`No pude crear el worktree. ${reason}`.trim(), {
+        status: 400
+      })
+    }
+  }
+  if (thread.worktree && !existsSync(thread.worktree.folder)) {
+    return new Response(
+      `El worktree de esta conversación ya no existe (${thread.worktree.folder}). Quítalo desde la barra de la carpeta para seguir en el proyecto.`,
+      { status: 409 }
+    )
+  }
   const folder =
+    thread.worktree?.folder ??
     project?.folder ??
     (typeof body.workspace === "string" && body.workspace.trim()
       ? body.workspace.trim().slice(0, 1000)

@@ -116,6 +116,7 @@ function startServer(userData: string): ChildProcess {
     env: {
       ...process.env,
       MAYO_USER_DATA: userData,
+      MAYO_WORKTREES: path.join(userData, "worktrees"),
       NODE_ENV: "production",
       HOSTNAME: "127.0.0.1",
       PORT: "47831"

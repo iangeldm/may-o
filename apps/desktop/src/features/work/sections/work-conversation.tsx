@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { SITE } from "@/config/site"
 import {
@@ -14,6 +14,7 @@ import { useActionData } from "@/hooks/use-action-data"
 import type { Effort } from "@/libs/ai/efforts"
 import { forkWorkThread } from "../actions/fork-work-thread"
 import { getWorkCommands } from "../actions/get-work-commands"
+import { getWorkWorktree } from "../actions/get-work-worktree"
 import { previewWorkRewind } from "../actions/preview-work-rewind"
 import { rewindWorkThread } from "../actions/rewind-work-thread"
 import { setWorkPermission } from "../actions/set-work-permission"
@@ -23,7 +24,7 @@ import { newThreadHref } from "../components/work-sidebar"
 import { WorkStatusBar } from "../components/work-status-bar"
 import { useTerminalPanel } from "../hooks/use-terminals"
 import { useWorkListContext } from "../hooks/use-work-list"
-import { VOICE_THREAD_ID } from "../types"
+import { VOICE_THREAD_ID, type WorkPlace, type WorkWorktree } from "../types"
 import { ReviewPanel } from "./review-panel"
 import { TerminalPanel } from "./terminal-panel"
 
@@ -34,6 +35,8 @@ interface WorkConversationProps {
   permissionMode: PermissionMode
   /** El proyecto (en una nueva, el elegido; `null` en la de la voz). */
   projectId: string | null
+  /** Su git worktree, si trabaja en uno (`null`: en la carpeta del proyecto). */
+  worktree: WorkWorktree | null
   defaultModel: string
   defaultEffort: Effort
   hasProvider: boolean
@@ -83,6 +86,7 @@ export function WorkConversation({
   initialMessages,
   permissionMode,
   projectId,
+  worktree: initialWorktree,
   defaultModel,
   defaultEffort,
   hasProvider
@@ -96,15 +100,20 @@ export function WorkConversation({
   // «Borrar conversación» (voz): la conversación vuelve a empezar vacía.
   const [cleared, setCleared] = useState(0)
   const voice = threadId === VOICE_THREAD_ID
-  // Los de .mayo/commands/ del proyecto y los personales.
-  const loadCommands = useCallback(
-    () => getWorkCommands(voice ? null : projectId),
-    [voice, projectId]
-  )
-  const custom = useActionData(loadCommands).data ?? []
   const project = list.projects.find((item) => item.id === projectId) ?? null
+  // Git worktree: el que tiene o, en una nueva, si se pide uno al enviar.
+  const [worktree, setWorktree] = useState(initialWorktree)
+  const [isolated, setIsolated] = useState(false)
+  const folder = worktree?.folder ?? project?.folder ?? null
+  const place = useMemo<WorkPlace | null>(
+    () => (projectId && !voice ? { projectId, threadId } : null),
+    [projectId, threadId, voice]
+  )
+  // Los de .mayo/commands/ del proyecto (o su worktree) y los personales.
+  const loadCommands = useCallback(() => getWorkCommands(place), [place])
+  const custom = useActionData(loadCommands).data ?? []
   const [reviewOpen, setReviewOpen] = useState(false)
-  const terminal = useTerminalPanel(voice ? null : (project?.folder ?? null))
+  const terminal = useTerminalPanel(voice ? null : folder)
   const title =
     list.threads.find((item) => item.id === threadId)?.title ??
     (voice ? "Mayo · voz" : "")
@@ -118,11 +127,14 @@ export function WorkConversation({
     api: SITE.routes.api.work,
     path: SITE.routes.work,
     // La de la voz lleva las instrucciones del escritorio; una nueva, su proyecto.
-    body: voice ? { desktop: true } : { projectId },
+    body: voice
+      ? { desktop: true }
+      : { projectId, ...(isolated && !worktree && { worktree: true }) },
     header: (info) => (
       <WorkHeader
         threadId={threadId}
         project={project}
+        folder={folder}
         title={title}
         started={started}
         info={info}
@@ -159,23 +171,37 @@ export function WorkConversation({
         }
       />
     ),
-    composerTop: project
-      ? ({ busy }) => (
-          <WorkStatusBar
-            project={project}
-            busy={busy}
-            onReview={() => setReviewOpen(true)}
-          />
-        )
-      : undefined,
+    composerTop:
+      project && place && folder
+        ? ({ busy }) => (
+            <WorkStatusBar
+              project={project}
+              place={place}
+              folder={folder}
+              busy={busy}
+              onReview={() => setReviewOpen(true)}
+              worktree={{
+                current: worktree,
+                isolated,
+                choosable: !started,
+                onIsolate: setIsolated,
+                onRemoved: () => {
+                  if (worktree) list.forgetWorktree(worktree.folder)
+                  setWorktree(null)
+                  setIsolated(false)
+                }
+              }}
+            />
+          )
+        : undefined,
     savePermissionMode: (mode) => setWorkPermission(threadId, mode),
     steer: SITE.routes.api.workSteer,
     commands: [...WORK_COMMANDS, ...custom],
     side:
-      reviewOpen && project
+      reviewOpen && place
         ? ({ busy }) => (
             <ReviewPanel
-              projectId={project.id}
+              place={place}
               busy={busy}
               onClose={() => setReviewOpen(false)}
             />
@@ -201,15 +227,24 @@ export function WorkConversation({
           }
         : undefined,
     bottom:
-      terminal.open && project ? (
+      terminal.open && folder && !voice ? (
         <TerminalPanel
-          folder={project.folder}
+          folder={folder}
           onHide={() => terminal.toggle(false)}
         />
       ) : undefined,
     planMode: !voice,
     onFinished: (id, fallback) => {
       setStarted(true)
+      // El worktree nace con el primer mensaje: ahora ya tiene carpeta.
+      if (isolated && !worktree) {
+        void getWorkWorktree(id).then((found) => {
+          setWorktree(found?.worktree ?? null)
+          if (!found) setIsolated(false)
+          list.moveToTop(id, fallback, projectId, found?.worktree ?? null)
+        })
+        return
+      }
       list.moveToTop(id, fallback, projectId)
     },
     showTitle: list.showTitle,
@@ -223,7 +258,7 @@ export function WorkConversation({
       : {
           title: project ? `¿Qué hacemos en ${project.name}?` : "Work",
           detail: project
-            ? `El agente trabaja en ${project.folder}: ahí crea y edita sin preguntar; borrar, los comandos y lo de afuera piden permiso. Todo queda solo en este equipo.`
+            ? `El agente trabaja en ${isolated ? `un worktree aparte de ${project.folder} (otra carpeta con su propia rama)` : project.folder}: ahí crea y edita sin preguntar; borrar, los comandos y lo de afuera piden permiso. Todo queda solo en este equipo.`
             : "Elige un proyecto.",
           suggestions: WORK_SUGGESTIONS
         }

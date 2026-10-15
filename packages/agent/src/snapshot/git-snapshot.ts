@@ -1,7 +1,14 @@
 // Idea de opencode (snapshot/index.ts) y hermes-agent (tools/checkpoint_manager.py), ambos MIT.
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
 
@@ -46,8 +53,8 @@ export class ShadowGit {
     await this.git(["init", "--quiet"])
     await this.git(["config", "core.autocrlf", "false"])
     await this.git(["config", "core.longpaths", "true"])
-    const objects = path.join(this.workspace, ".git", "objects")
-    if (existsSync(objects)) {
+    const objects = objectsDir(this.workspace)
+    if (objects) {
       mkdirSync(path.join(this.gitDir, "objects", "info"), { recursive: true })
       writeFileSync(
         path.join(this.gitDir, "objects", "info", "alternates"),
@@ -121,5 +128,30 @@ export class ShadowGit {
         timeout: 60_000
       }
     )
+  }
+}
+
+/**
+ * Los objetos del repo de la carpeta. En un worktree `.git` es un archivo
+ * (`gitdir: …/.git/worktrees/<nombre>`) y los objetos están en el repo común.
+ */
+function objectsDir(workspace: string): string | null {
+  const dotGit = path.join(workspace, ".git")
+  try {
+    if (statSync(dotGit).isDirectory()) {
+      const objects = path.join(dotGit, "objects")
+      return existsSync(objects) ? objects : null
+    }
+    const pointer = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotGit, "utf8"))
+    if (!pointer) return null
+    const gitDir = path.resolve(workspace, pointer[1].trim())
+    const common = path.join(gitDir, "commondir")
+    const root = existsSync(common)
+      ? path.resolve(gitDir, readFileSync(common, "utf8").trim())
+      : gitDir
+    const objects = path.join(root, "objects")
+    return existsSync(objects) ? objects : null
+  } catch {
+    return null
   }
 }
