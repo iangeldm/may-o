@@ -11,6 +11,7 @@ import {
 import { BROWSER_MODELS, type BrowserModel } from "@/libs/ai/browser/catalog"
 import { download, hasWebGPU, remove } from "@/libs/ai/browser/engine"
 import { formatBytes } from "@/libs/format"
+import { SettingsCard } from "./setting-rows"
 import { TabSection } from "./tab-section"
 import { TabEmpty } from "./tab-status"
 
@@ -61,14 +62,14 @@ export function BrowserModels() {
   return (
     <TabSection
       title="En tu navegador"
-      description="Modelos abiertos que se descargan una vez y corren en tu equipo: sin clave, gratis y sin mandar tus mensajes a otro servicio. Responden más lento y sin herramientas ni archivos."
+      description="Se descargan una vez y corren en tu equipo: sin clave, gratis y sin mandar tus mensajes a otro servicio. Más lentos, sin herramientas ni archivos."
     >
       {!supported ? (
         <TabEmpty>
           Tu navegador no tiene WebGPU. Usa Chrome o Edge en un computador.
         </TabEmpty>
       ) : (
-        <ul className="flex flex-col gap-1">
+        <SettingsCard as="ul">
           {BROWSER_MODELS.map((model) => {
             const isDownloaded = downloaded.includes(model.id)
             const current = progress?.id === model.id ? progress : null
@@ -76,7 +77,7 @@ export function BrowserModels() {
             return (
               <li
                 key={model.id}
-                className="flex flex-col gap-3 rounded-xl bg-sidebar p-3"
+                className="flex flex-col gap-3 bg-sidebar px-4 py-3"
               >
                 <div className="flex items-center gap-3">
                   <span className="flex min-w-0 flex-1 flex-col">
@@ -141,7 +142,7 @@ export function BrowserModels() {
               </li>
             )
           })}
-        </ul>
+        </SettingsCard>
       )}
       <FormMessage result={{ error }} />
     </TabSection>

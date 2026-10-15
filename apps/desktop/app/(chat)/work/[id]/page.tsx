@@ -49,6 +49,7 @@ export default async function WorkThreadPage({
         initialMessages={messages}
         permissionMode={thread.permissionMode}
         projectId={id === VOICE_THREAD_ID ? null : thread.projectId}
+        worktree={thread.worktree}
         defaultModel={profile.defaultModel}
         defaultEffort={profile.defaultEffort}
         hasProvider={profile.providers.length > 0}

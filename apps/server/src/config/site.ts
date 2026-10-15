@@ -137,6 +137,16 @@ export const SITE = {
       /** Desde qué parte del límite (0 a 1) se avisa bajo la respuesta. */
       warnAt: 0.8,
       maxAmount: 100_000
+    },
+    /** La copia de una conversación de Work compartida por enlace. */
+    workShare: {
+      titleLength: 200,
+      messages: 1000,
+      partsPerMessage: 400,
+      partChars: 200_000,
+      labelLength: 300,
+      /** La copia entera, en caracteres de JSON (Vercel corta en 4,5 MB). */
+      totalChars: 4_000_000
     }
   },
 

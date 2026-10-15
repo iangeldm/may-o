@@ -19,6 +19,8 @@ export default defineConfig({
     server: { deps: { inline: [/@may-o\//] } },
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     // Nada de lo que prueban toca tu configuración real.
-    env: { MAYO_HOME: "", MAYO_NO_KEYRING: "1" }
+    env: { MAYO_HOME: "", MAYO_NO_KEYRING: "1" },
+    // Hay pruebas que corren comandos de verdad: con todo a la vez (pnpm verify) pasan de 5 s.
+    testTimeout: 20_000
   }
 })

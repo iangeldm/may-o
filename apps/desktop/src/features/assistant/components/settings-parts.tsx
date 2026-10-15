@@ -5,6 +5,7 @@ import { Switch } from "@/components/switch"
 
 /* Las piezas de Configuración → Escritorio y → Asistente. */
 
+/** Un grupo: título, para qué sirve y sus ajustes juntos en una tarjeta. */
 export function Section({
   title,
   description,
@@ -15,14 +16,18 @@ export function Section({
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-4">
-      <div>
+    <section className="flex flex-col gap-3">
+      <div className="px-1">
         <h3 className="text-sm font-semibold">{title}</h3>
         {description && (
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">
+            {description}
+          </p>
         )}
       </div>
-      {children}
+      <div className="flex flex-col gap-4 rounded-2xl bg-sidebar p-4">
+        {children}
+      </div>
     </section>
   )
 }
@@ -43,11 +48,15 @@ export function Toggle({
 }) {
   return (
     <label
-      className={`flex items-center justify-between gap-4 text-sm ${disabled ? "opacity-40" : ""}`}
+      className={`flex cursor-pointer items-center justify-between gap-4 text-sm font-medium ${disabled ? "opacity-40" : ""}`}
     >
       <span className="flex flex-col gap-0.5">
         {label}
-        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+        {hint && (
+          <span className="text-xs leading-relaxed font-normal text-muted-foreground">
+            {hint}
+          </span>
+        )}
       </span>
       <Switch
         checked={checked}
@@ -79,7 +88,7 @@ export function Choice<T extends string>({
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value as T)}
-        className="h-9 rounded-lg bg-muted/60 px-3 disabled:opacity-40"
+        className="h-9 cursor-pointer rounded-lg bg-background px-3 outline-none focus:bg-muted disabled:opacity-40"
       >
         {options.map((option) => (
           <option

@@ -15,6 +15,7 @@ import { pluginsRoutes } from "./plugins.routes"
 import { profileRoutes } from "./profile.routes"
 import { projectsRoutes } from "./projects.routes"
 import { skillsRoutes } from "./skills.routes"
+import { workSharesRoutes } from "./work-shares.routes"
 
 /*
  * Todas las rutas del API: el backend de la web, el escritorio y la app.
@@ -42,6 +43,7 @@ routes.use("/projects", projectsRoutes)
 routes.use("/chats", chatsRoutes)
 routes.use("/skills", skillsRoutes)
 routes.use("/plugins", pluginsRoutes)
+routes.use("/work-shares", workSharesRoutes)
 routes.use("/", connectionsRoutes)
 routes.use("/", accountRoutes)
 routes.use("/", aiRoutes)

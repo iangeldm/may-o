@@ -1,8 +1,10 @@
 /*
  * Los /comandos de la TUI. Unos los resuelve la terminal (/new, /model,
  * /undo…); otros van al motor como mensaje (/init, /compact, /code, /study,
- * /assistant: los entiende `runTurn`).
+ * /assistant: los entiende `runTurn`). Los propios de `.mayo/commands/` (y
+ * de <home>/data/commands/) también van al motor: `runTurn` los expande.
  */
+import { listCustomCommands } from "@may-o/agent"
 
 export interface CommandInfo {
   name: string
@@ -38,6 +40,12 @@ export const COMMANDS: CommandInfo[] = [
     engine: true
   },
   {
+    name: "pr",
+    args: "[notas]",
+    description: "Subir la rama y abrir un pull request en GitHub",
+    engine: true
+  },
+  {
     name: "compact",
     description: "Resumir la conversación para liberar contexto",
     engine: true
@@ -68,28 +76,42 @@ export function isEngineCommand(name: string) {
   return COMMANDS.some((command) => command.name === name && command.engine)
 }
 
-/** Los comandos que empiezan con lo escrito (Tab). */
-export function suggestCommands(text: string, limit = 6): CommandInfo[] {
-  const match = /^\/([a-z]*)$/i.exec(text)
-  if (!match) return []
-  const needle = match[1].toLowerCase()
-  return COMMANDS.filter((command) => command.name.startsWith(needle)).slice(
-    0,
-    limit
-  )
+/** Los comandos propios de esta carpeta y de la persona (van al motor). */
+export function customCommands(dataDir: string, folder: string): CommandInfo[] {
+  return listCustomCommands(dataDir, folder).map((command) => ({
+    name: command.name,
+    args: command.argumentHint,
+    description: command.description,
+    engine: true
+  }))
 }
 
-export function helpText(): string {
+/** Los comandos que empiezan con lo escrito (Tab). */
+export function suggestCommands(
+  text: string,
+  limit = 6,
+  custom: CommandInfo[] = []
+): CommandInfo[] {
+  const match = /^\/([a-z0-9-]*)$/i.exec(text)
+  if (!match) return []
+  const needle = match[1].toLowerCase()
+  return [...COMMANDS, ...custom]
+    .filter((command) => command.name.startsWith(needle))
+    .slice(0, limit)
+}
+
+export function helpText(custom: CommandInfo[] = []): string {
+  const all = [...COMMANDS, ...custom]
   const width = Math.max(
-    ...COMMANDS.map(
-      (command) => `/${command.name} ${command.args ?? ""}`.length
-    )
+    ...all.map((command) => `/${command.name} ${command.args ?? ""}`.length)
   )
+  const line = (command: CommandInfo) =>
+    `${`/${command.name} ${command.args ?? ""}`.padEnd(width)}  ${command.description}`
   return [
-    ...COMMANDS.map(
-      (command) =>
-        `${`/${command.name} ${command.args ?? ""}`.padEnd(width)}  ${command.description}`
-    ),
+    ...COMMANDS.map(line),
+    ...(custom.length
+      ? ["", "Tus comandos (.mayo/commands):", ...custom.map(line)]
+      : []),
     "",
     "@archivo     adjunta un archivo (Tab completa)",
     "Esc          detiene la respuesta · Ctrl+C dos veces sale",

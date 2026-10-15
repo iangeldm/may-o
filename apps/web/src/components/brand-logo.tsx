@@ -46,7 +46,14 @@ const LOGOS: Record<string, string> = {
   ai21: "ai21",
   tencent: "tencent-color",
   stepfun: "stepfun-color",
-  stepfunai: "stepfun-color"
+  stepfunai: "stepfun-color",
+  // Canales de mensajería (de simple-icons, en un color).
+  telegram: "telegram",
+  whatsapp: "whatsapp",
+  discord: "discord",
+  slack: "slack",
+  // La red social X (no confundir con xAI).
+  x: "x"
 }
 
 /** "Meta Llama" → "metallama", "Z.ai" → "zai". */

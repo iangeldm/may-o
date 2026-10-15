@@ -1,7 +1,6 @@
-import Link from "next/link"
-import { SITE } from "@/config/site"
 import { ChatCta } from "./chat-cta"
 import { ClosingOrb } from "./closing-orb"
+import { DownloadCta } from "./download-cta"
 
 export function Closing() {
   return (
@@ -18,17 +17,12 @@ export function Closing() {
           Pruébalo hoy. Empezar es gratis.
         </h2>
         <p className="mt-5 max-w-md text-balance text-muted-foreground md:text-lg">
-          Crea tu cuenta, conecta OpenRouter y conversa. Por escrito o en voz
-          alta.
+          Crea tu cuenta y conversa en la web. Cuando quieras que también actúe,
+          llévalo a tu computador.
         </p>
         <div className="mt-9 flex flex-col items-center gap-3 sm:flex-row">
           <ChatCta />
-          <Link
-            href={SITE.routes.signUp}
-            className="inline-flex h-12 items-center rounded-full px-6 text-base font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            Crear cuenta
-          </Link>
+          <DownloadCta />
         </div>
       </div>
     </section>

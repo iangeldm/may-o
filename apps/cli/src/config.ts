@@ -24,6 +24,12 @@ export interface CliConfig {
   mode?: PermissionMode
   maxSteps?: number
   smartReview?: boolean
+  /** `false`: no formatear tras editar (Prettier, Ruff, gofmt…). */
+  format?: boolean
+  /** `false`: sin servidores de lenguaje (errores tras editar y la herramienta `lsp`). */
+  lsp?: boolean
+  /** `false`: sin las herramientas de GitHub (usan tu `gh`). */
+  github?: boolean
   /** May-O Server (para entrar con tu cuenta). */
   apiUrl?: string
   /** Dirección de cada servidor local que no está en la de siempre. */

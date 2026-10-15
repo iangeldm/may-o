@@ -3,3 +3,5 @@ coverage
 pnpm-lock.yaml
 .claude
 src/evals/recordings
+.format-test-*
+.lsp-test-*

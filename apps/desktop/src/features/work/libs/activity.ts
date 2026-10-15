@@ -1,7 +1,8 @@
 import { ShadowGit, listJobs } from "@may-o/agent"
 import "server-only"
 import type { WorkActivity } from "../types"
-import { getProject, getThread, workStore } from "./local-store"
+import { workStore } from "./local-store"
+import { threadFolder } from "./worktrees"
 
 /*
  * La página Actividad: lo que hizo el agente (archivos, comandos, fotos del
@@ -104,12 +105,6 @@ export async function unrevertSnapshot(userId: string, eventId: number) {
     undoable: false
   })
   return { files }
-}
-
-async function threadFolder(userId: string, threadId: string) {
-  const thread = await getThread(userId, threadId)
-  if (!thread?.projectId) return null
-  return (await getProject(userId, thread.projectId))?.folder ?? null
 }
 
 function parseRevert(detail: string) {

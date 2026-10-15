@@ -1,5 +1,6 @@
 import type { ElectronApplication, Page } from "@playwright/test"
-import { existsSync, readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { FAKE_MODEL } from "./fake-model"
 import { expect, open, test } from "./fixtures"
@@ -177,6 +178,176 @@ async function send(page: Page, text: string) {
   await page.getByLabel("Mensaje").press("Enter")
 }
 
+test("la terminal integrada corre comandos en la carpeta del proyecto", async ({
+  app,
+  page,
+  workspace
+}) => {
+  await newProject(app, page, workspace)
+  await page.getByRole("button", { name: "Mostrar la terminal" }).click()
+  const terminal = page.getByRole("region", { name: "Terminal" })
+  await expect(terminal.getByRole("tab")).toHaveCount(1)
+  await terminal.locator(".xterm").click()
+  await page.keyboard.type("Set-Content -Path desde-terminal.txt -Value hola")
+  await page.keyboard.press("Enter")
+  await expect
+    .poll(() => existsSync(path.join(workspace, "desde-terminal.txt")), {
+      timeout: 20_000
+    })
+    .toBe(true)
+
+  // Otra pestaña; cerrarla deja la primera.
+  await terminal.getByRole("button", { name: "Nueva consola" }).click()
+  await expect(terminal.getByRole("tab")).toHaveCount(2)
+  await terminal.getByRole("button", { name: /^Cerrar .* 2$/ }).click()
+  await expect(terminal.getByRole("tab")).toHaveCount(1)
+
+  // Ctrl+J la esconde aunque el foco esté en la consola, y sigue viva.
+  await terminal.locator(".xterm").click()
+  await page.keyboard.press("Control+j")
+  await expect(terminal).toBeHidden()
+  await page.getByRole("button", { name: "Mostrar la terminal" }).click()
+  await expect(
+    page
+      .getByRole("region", { name: "Terminal" })
+      .getByText("desde-terminal.txt")
+  ).toBeVisible()
+})
+
+test("revisión: ver el diff de un archivo y revertir un bloque", async ({
+  app,
+  page,
+  workspace
+}) => {
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: workspace, encoding: "utf8" })
+  git("init", "-q")
+  git("config", "user.email", "e2e@mayo.test")
+  git("config", "user.name", "Prueba")
+  git("config", "core.autocrlf", "false")
+  const file = path.join(workspace, "notas.txt")
+  writeFileSync(file, "uno\ndos\ntres\n")
+  git("add", ".")
+  git("commit", "-q", "-m", "inicio")
+  writeFileSync(file, "uno\nDOS\ntres\n")
+
+  await newProject(app, page, workspace)
+  await page.getByRole("button", { name: "Revisar los cambios" }).click()
+  const panel = page.getByRole("complementary", { name: "Revisión" })
+  await panel
+    .getByRole("button", { name: /notas\.txt/ })
+    .first()
+    .click()
+  await expect(panel.getByText("DOS", { exact: true })).toBeVisible()
+  await panel.getByRole("button", { name: "Revertir", exact: true }).click()
+  await expect.poll(() => readFileSync(file, "utf8")).toBe("uno\ndos\ntres\n")
+  await expect(panel.getByText("Sin cambios")).toBeVisible()
+
+  // El árbol muestra el archivo y lo abre (ya sin cambios: solo lectura).
+  await panel.getByRole("tab", { name: "Archivos" }).click()
+  await panel.getByRole("button", { name: "notas.txt" }).click()
+  await expect(panel.getByText("tres").first()).toBeVisible()
+})
+
+test("worktree: trabajar aparte, traer los cambios y quitarlo", async ({
+  app,
+  page,
+  model,
+  workspace,
+  userData
+}) => {
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: workspace, encoding: "utf8" })
+  git("init", "-q")
+  git("config", "user.email", "e2e@mayo.test")
+  git("config", "user.name", "Prueba")
+  writeFileSync(path.join(workspace, "README.md"), "Tienda\n")
+  git("add", ".")
+  git("commit", "-q", "-m", "inicio")
+
+  await newProject(app, page, workspace)
+  await page.getByRole("button", { name: "En la carpeta" }).click()
+  await page.getByRole("menuitem", { name: /Worktree aparte/ }).click()
+  await expect(
+    page.getByRole("button", { name: "Worktree aparte" })
+  ).toBeVisible()
+
+  model.script([
+    {
+      tools: [
+        { name: "fs_write", input: { path: "precios.txt", content: "café 2" } }
+      ]
+    },
+    { text: "Agregué los precios." }
+  ])
+  await send(page, "agrega los precios")
+  await expect(page.getByText("Agregué los precios.")).toBeVisible()
+
+  // Escribió en el worktree (con su rama), no en la carpeta del proyecto.
+  const chip = page.getByRole("button", { name: "Worktree", exact: true })
+  await expect(chip).toBeVisible()
+  expect(existsSync(path.join(workspace, "precios.txt"))).toBe(false)
+  await expect(page.getByText(/^mayo\/agrega-los-precios-/)).toBeVisible()
+  const worktrees = path.join(userData, "worktrees")
+  expect(existsSync(worktrees)).toBe(true)
+
+  // Traer los cambios: llegan sin commit a la carpeta del proyecto.
+  await chip.click()
+  await page.getByRole("menuitem", { name: /Traer los cambios/ }).click()
+  await expect(page.getByText(/1 archivo en .*sin commit/)).toBeVisible()
+  expect(readFileSync(path.join(workspace, "precios.txt"), "utf8")).toBe(
+    "café 2"
+  )
+
+  // Quitarlo: la conversación sigue en la carpeta del proyecto.
+  await chip.click()
+  await page.getByRole("menuitem", { name: /Quitar el worktree/ }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByRole("button", { name: "Quitar" }).click()
+  await expect(dialog).toBeHidden()
+  await expect(chip).toBeHidden()
+  await expect(page.getByText("Worktree quitado.")).toBeVisible()
+})
+
+test("volver a un mensaje con los archivos y bifurcar", async ({
+  app,
+  page,
+  model,
+  workspace
+}) => {
+  execFileSync("git", ["init", "-q"], { cwd: workspace })
+  await newProject(app, page, workspace)
+  model.script([
+    { tools: [{ name: "fs_write", input: { path: "uno.txt", content: "1" } }] },
+    { text: "Creé uno.txt." },
+    { tools: [{ name: "fs_write", input: { path: "dos.txt", content: "2" } }] },
+    { text: "Creé dos.txt." }
+  ])
+  await send(page, "crea uno")
+  await expect(page.getByText("Creé uno.txt.")).toBeVisible()
+  await send(page, "crea dos")
+  await expect(page.getByText("Creé dos.txt.")).toBeVisible()
+  expect(existsSync(path.join(workspace, "dos.txt"))).toBe(true)
+
+  // Volver al segundo mensaje: se va dos.txt, uno.txt queda.
+  await page.getByRole("button", { name: "Volver aquí" }).last().click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByText(/dos\.txt/)).toBeVisible()
+  await dialog.getByRole("button", { name: "Volver con los archivos" }).click()
+  await expect(dialog).toBeHidden()
+  expect(existsSync(path.join(workspace, "dos.txt"))).toBe(false)
+  expect(existsSync(path.join(workspace, "uno.txt"))).toBe(true)
+  await expect(page.getByText("Creé dos.txt.")).toBeHidden()
+  await expect(page.getByLabel("Mensaje")).toHaveValue("crea dos")
+
+  // Bifurcar desde la primera respuesta: otra conversación con ella.
+  const before = page.url()
+  await page.getByRole("button", { name: "Bifurcar desde aquí" }).click()
+  await expect.poll(() => page.url()).not.toBe(before)
+  await expect(page.getByText("Creé uno.txt.")).toBeVisible()
+  await expect(page.getByText(/· bifurcación/).first()).toBeVisible()
+})
+
 /** Un proyecto nuevo en `folder` (el diálogo del sistema responde solo). */
 async function newProject(
   app: ElectronApplication,
@@ -193,8 +364,9 @@ async function newProject(
   await page
     .getByRole("button", { name: "Nuevo proyecto (elegir carpeta)" })
     .click()
+  // Al cambiar de página, el saludo puede estar dos veces un instante.
   await expect(
-    page.getByText(`¿Qué hacemos en ${path.basename(folder)}?`)
+    page.getByText(`¿Qué hacemos en ${path.basename(folder)}?`).first()
   ).toBeVisible()
 }
 

@@ -338,3 +338,52 @@ describe("bucle del agente", () => {
     ).toBe(true)
   })
 })
+
+describe("agentes propios", () => {
+  it("task corre un agente de .mayo/agents con su modelo, prompt y herramientas", async () => {
+    const child = scriptedModel([
+      { tools: [{ name: "fs_list", input: { path: "." } }] },
+      { text: "Informe: todo en orden." }
+    ])
+    const { host, workspace, events } = setup(
+      [
+        {
+          tools: [
+            {
+              name: "task",
+              input: {
+                agent: "revisor",
+                description: "revisar la carpeta",
+                prompt: "Revisa lo que hay en la carpeta de trabajo."
+              }
+            }
+          ]
+        },
+        { text: "El revisor dice que todo está en orden." }
+      ],
+      {
+        resolveModel: async (id) =>
+          id === "guion:hijo" ? { model: child, id } : null
+      }
+    )
+    mkdirSync(path.join(workspace, ".mayo", "agents"), { recursive: true })
+    writeFileSync(
+      path.join(workspace, ".mayo", "agents", "revisor.md"),
+      "---\ndescription: Revisa carpetas\nmodel: guion:hijo\ntools: [fs_list, fs_read]\n---\nEres un revisor minucioso."
+    )
+    const { text } = await run(host, "revisa la carpeta")
+    expect(text).toContain("todo está en orden")
+    const system = JSON.stringify(child.calls[0]?.prompt)
+    expect(system).toContain("Eres un revisor minucioso.")
+    expect(child.calls[0]?.tools?.map((tool) => tool.name).sort()).toEqual([
+      "fs_list",
+      "fs_read",
+      "invalid"
+    ])
+    expect(events).toContainEqual({
+      type: "subagent.finished",
+      profile: "revisor",
+      summary: "Informe: todo en orden."
+    })
+  })
+})

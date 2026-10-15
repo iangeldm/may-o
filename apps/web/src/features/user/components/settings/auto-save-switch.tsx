@@ -4,10 +4,9 @@ import { useActionState } from "react"
 import { FormMessage } from "@/components/form/form-message"
 import { Switch } from "@/components/switch"
 import type { ActionResult } from "@/types/action-result"
-import { TabSection } from "./tab-section"
+import { SettingRow } from "./setting-rows"
 
 interface AutoSaveSwitchProps {
-  title: string
   label: string
   hint: string
   /** El campo del formulario: la action lo lee como "on" si está prendido. */
@@ -16,9 +15,8 @@ interface AutoSaveSwitchProps {
   action: (previous: ActionResult, formData: FormData) => Promise<ActionResult>
 }
 
-/** Una sección con un solo switch que se guarda al tocarlo. */
+/** Una fila con un solo switch que se guarda al tocarlo (va en una `SettingsCard`). */
 export function AutoSaveSwitch({
-  title,
   label,
   hint,
   name,
@@ -28,26 +26,25 @@ export function AutoSaveSwitch({
   const [result, formAction] = useActionState(action, {})
 
   return (
-    <TabSection title={title}>
-      <form
-        action={formAction}
-        className="flex flex-col gap-3"
+    <form
+      action={formAction}
+      className="bg-sidebar"
+    >
+      <SettingRow
+        asLabel
+        title={label}
+        hint={hint}
       >
-        <label className="flex cursor-pointer items-center gap-4 rounded-xl bg-sidebar p-4">
-          <span className="flex flex-1 flex-col gap-0.5">
-            <span className="text-sm font-medium">{label}</span>
-            <span className="text-xs leading-relaxed text-muted-foreground">
-              {hint}
-            </span>
-          </span>
-          <Switch
-            name={name}
-            defaultChecked={defaultChecked}
-            onChange={(event) => event.currentTarget.form?.requestSubmit()}
-          />
-        </label>
-        <FormMessage result={result} />
-      </form>
-    </TabSection>
+        <Switch
+          name={name}
+          defaultChecked={defaultChecked}
+          onChange={(event) => event.currentTarget.form?.requestSubmit()}
+        />
+      </SettingRow>
+      <FormMessage
+        result={result}
+        className="mx-4 mb-3"
+      />
+    </form>
   )
 }

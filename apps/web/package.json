@@ -3,8 +3,6 @@
   "version": "0.14.3",
   "private": true,
   "description": "May-O: asistente personal de IA por texto y por voz, con modelos gratuitos o tus propias claves",
-  "license": "MIT",
-  "homepage": "https://github.com/iangelmanuel/may-o",
   "keywords": [
     "nextjs",
     "react",
@@ -18,6 +16,11 @@
     "webllm",
     "supabase"
   ],
+  "homepage": "https://github.com/iangelmanuel/may-o/tree/main/apps/web#readme",
+  "bugs": {
+    "url": "https://github.com/iangelmanuel/may-o/issues"
+  },
+  "license": "MIT",
   "author": {
     "name": "Angel DM",
     "email": "iangelmanuel02@gmail.com",
@@ -27,9 +30,6 @@
     "type": "git",
     "url": "https://github.com/iangelmanuel/may-o.git",
     "directory": "apps/web"
-  },
-  "bugs": {
-    "url": "https://github.com/iangelmanuel/may-o/issues"
   },
   "engines": {
     "node": ">=20.9.0",

@@ -94,7 +94,7 @@ export function AgentSettings({
               if (maxSteps !== settings.maxSteps) update({ maxSteps })
               else event.target.value = String(maxSteps)
             }}
-            className="h-10 w-32 rounded-lg bg-sidebar px-3 text-sm outline-none focus:bg-muted"
+            className="h-10 w-32 rounded-lg bg-background px-3 text-sm outline-none focus:bg-muted"
           />
           <span className="text-xs text-muted-foreground">
             Cuántas acciones (leer, editar, correr pruebas…) puede encadenar en
@@ -127,7 +127,7 @@ export function AgentSettings({
           rows={6}
           maxLength={40_000}
           placeholder="Ej.: Uso pnpm. Mis facturas van en Documentos/Facturas por año."
-          className="w-full rounded-lg bg-sidebar p-3 text-sm outline-none focus:bg-muted"
+          className="w-full rounded-lg bg-background p-3 text-sm outline-none focus:bg-muted"
         />
         <button
           type="button"
@@ -166,7 +166,7 @@ export function AgentSettings({
                   {entries.map((entry) => (
                     <li
                       key={entry}
-                      className="flex items-start gap-2 rounded-lg bg-sidebar px-3 py-2 text-sm"
+                      className="flex items-start gap-2 rounded-lg bg-background px-3 py-2 text-sm"
                     >
                       <span className="min-w-0 flex-1">{entry}</span>
                       <button
@@ -203,7 +203,7 @@ export function AgentSettings({
             {data?.skills.map((skill) => (
               <li
                 key={skill.name}
-                className="flex items-start gap-2 rounded-lg bg-sidebar px-3 py-2 text-sm"
+                className="flex items-start gap-2 rounded-lg bg-background px-3 py-2 text-sm"
               >
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{skill.name}</span>
@@ -274,7 +274,7 @@ function ModelSelect({
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-10 w-full cursor-pointer rounded-lg bg-sidebar px-3 text-sm outline-none focus:bg-muted"
+        className="h-10 w-full cursor-pointer rounded-lg bg-background px-3 text-sm outline-none focus:bg-muted"
       >
         <option value="">{empty}</option>
         {models.map((model) => (

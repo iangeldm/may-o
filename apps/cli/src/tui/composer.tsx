@@ -1,6 +1,6 @@
 import { Box, Text, useInput, usePaste } from "ink"
 import { useMemo, useRef, useState } from "react"
-import { suggestCommands } from "../commands"
+import { type CommandInfo, suggestCommands } from "../commands"
 import { mentionAtEnd, suggestFiles } from "../mentions"
 
 /*
@@ -13,17 +13,26 @@ interface Props {
   busy: boolean
   files: () => string[]
   history: string[]
+  /** Los comandos propios (`.mayo/commands/`). */
+  custom: CommandInfo[]
   onSubmit: (text: string) => void
 }
 
-export function Composer({ active, busy, files, history, onSubmit }: Props) {
+export function Composer({
+  active,
+  busy,
+  files,
+  history,
+  custom,
+  onSubmit
+}: Props) {
   const [value, setValue] = useState("")
   const [cursor, setCursor] = useState(0)
   const [pick, setPick] = useState(0)
   const browsing = useRef<number | null>(null)
 
   const suggestions = useMemo(() => {
-    const commands = suggestCommands(value)
+    const commands = suggestCommands(value, 6, custom)
     if (commands.length > 0) {
       return commands.map((command) => ({
         label: `/${command.name}`,
@@ -38,7 +47,7 @@ export function Composer({ active, busy, files, history, onSubmit }: Props) {
       hint: "",
       apply: () => `${value.slice(0, value.length - partial.length)}${file} `
     }))
-  }, [value, files])
+  }, [value, files, custom])
 
   const set = (next: string, at = next.length) => {
     setValue(next)

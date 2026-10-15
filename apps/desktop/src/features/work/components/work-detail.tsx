@@ -16,7 +16,9 @@ export function hasWorkDetail(name: string): boolean {
     "sh_start",
     "fs_edit",
     "fs_multi_edit",
-    "fs_write"
+    "fs_write",
+    "apply_patch",
+    "github_publish"
   ].includes(name)
 }
 
@@ -60,12 +62,24 @@ export function WorkDetail({ name, input, output }: WorkDetailProps) {
       />
     )
   }
+  if (name === "apply_patch") {
+    return <UnifiedDiff patch={String(input.patch ?? "")} />
+  }
   if (name === "fs_write") {
     return (
       <FileDiff
         before=""
         after={String(input.content ?? "")}
         maxLines={14}
+      />
+    )
+  }
+  if (name === "github_publish") {
+    return (
+      <Publication
+        title={typeof input.title === "string" ? input.title : null}
+        body={String(input.body ?? "")}
+        url={typeof result.url === "string" ? result.url : null}
       />
     )
   }
@@ -169,19 +183,31 @@ function FileDiff({
 
 /** Un diff unificado: contexto, líneas que salen (−) y que entran (+). */
 function UnifiedDiff({ patch }: { patch: string }) {
+  // Con varios archivos (apply_patch), el nombre de cada uno como título.
+  const several = (patch.match(/^\+\+\+ /gm) ?? []).length > 1
   const lines = patch
     .split(/\r?\n/)
     .filter(
       (line) =>
         !line.startsWith("===") &&
         !line.startsWith("---") &&
-        !line.startsWith("+++") &&
+        (several || !line.startsWith("+++")) &&
         !line.startsWith("Index:") &&
         !line.startsWith("\\")
     )
   return (
     <div className="max-h-80 overflow-auto rounded-lg bg-sidebar py-2 font-mono text-xs">
       {lines.map((line, index) => {
+        if (line.startsWith("+++ ")) {
+          return (
+            <div
+              key={index}
+              className="px-3 pt-2 pb-1 font-medium text-foreground first:pt-0"
+            >
+              {line.slice(4).trim()}
+            </div>
+          )
+        }
         const hunk = line.startsWith("@@")
         const tone = hunk
           ? "text-muted-foreground"
@@ -201,6 +227,38 @@ function UnifiedDiff({ patch }: { patch: string }) {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/** Lo que se publica en GitHub (título y texto) y, ya publicado, su enlace. */
+function Publication({
+  title,
+  body,
+  url
+}: {
+  title: string | null
+  body: string
+  url: string | null
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 rounded-lg bg-sidebar px-3 py-2 text-xs">
+      {title && <p className="font-medium text-foreground">{title}</p>}
+      {body.trim() && (
+        <pre className="max-h-60 overflow-auto font-sans break-words whitespace-pre-wrap text-muted-foreground">
+          {body.trim()}
+        </pre>
+      )}
+      {url && (
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="truncate font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          {url}
+        </a>
+      )}
     </div>
   )
 }

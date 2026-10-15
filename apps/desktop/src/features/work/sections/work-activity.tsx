@@ -36,7 +36,9 @@ const KIND_LABELS: Record<string, string> = {
   "process.kill": "Cerró",
   snapshot: "Foto del proyecto antes del turno",
   revert: "Volviste a antes de este turno",
-  unrevert: "Regresaste lo revertido"
+  unrevert: "Regresaste lo revertido",
+  rewind: "Volviste a un mensaje",
+  fork: "Bifurcaste la conversación"
 }
 
 const DELIVER_LABELS = {

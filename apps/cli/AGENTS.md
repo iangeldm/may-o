@@ -20,6 +20,14 @@ src/secrets.ts      keys + session in the OS keyring (@napi-rs/keyring); env var
 src/account.ts      sign in with email/password, refresh, api()
 src/config.ts       <home>/config.json (model, mode, local base URLs; never secrets), mayoHome()
 src/headless.ts     mayo -p: stdout text, tool lines on stderr, --json, stdin pipe
+src/acp/            mayo acp (Agent Client Protocol for Zed/JetBrains, @agentclientprotocol/sdk over
+                    stdio; stdout is protocol only): agent.ts (session = CLI thread of that cwd:
+                    new/load (replays history)/list/set_mode/prompt/cancel; prompt = runTurn, then
+                    pending approvals → session/request_permission (yes / always for normal
+                    commands / no), clarify questions and plan_exit as permission options, runTurn
+                    again; commands announced once per session), updates.ts (UpdateTracker: UI
+                    message snapshots → text/thought chunks, tool_call + tool_call_update with
+                    kind/locations/diff, data-todo → plan). Test: SDK client connected in memory.
 src/doctor.ts       checks (Node+SQLite, data dir, keyring, model, account, server, shell, git, trash)
 src/commands.ts     /commands; mentions.ts @files; tool-text.ts one-line tool text + diffs
 src/tui/            Ink components only (app, composer, message-view, prompts, setup)

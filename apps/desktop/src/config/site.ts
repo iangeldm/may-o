@@ -54,6 +54,13 @@ export const SITE = {
   /** Dirección pública, idioma y moneda. */
   site: {
     url: SITE_URL,
+    /**
+     * La web pública: los enlaces para compartir apuntan aquí (`url` es el
+     * Next local del equipo, que nadie más puede abrir).
+     */
+    webUrl:
+      process.env.NEXT_PUBLIC_WEB_URL?.trim().replace(/\/+$/, "") ||
+      "https://may-o.vercel.app",
     locale: "es-CO",
     lang: "es",
     timezone: "America/Bogota",
@@ -295,6 +302,15 @@ export const SITE = {
       /** Desde qué parte del límite avisa el chat (0.8 = 80%). */
       warnAt: 0.8,
       maxAmount: 100_000
+    },
+    /** La copia de una conversación de Work compartida (May-O Server valida lo mismo). */
+    workShare: {
+      titleLength: 200,
+      labelLength: 300,
+      /** La copia entera, en caracteres de JSON (Vercel corta en 4,5 MB). */
+      totalChars: 4_000_000,
+      /** Cuánto espera el borrado de una conversación a que se corte su enlace. */
+      forgetTimeoutMs: 3000
     }
   },
 

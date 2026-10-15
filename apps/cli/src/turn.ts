@@ -12,10 +12,13 @@ import {
 import { randomUUID } from "node:crypto"
 import path from "node:path"
 import {
+  type AgentHost,
   INIT_PROMPT,
   type MainProfileId,
+  PR_PROMPT,
   ShadowGit,
   createCheckpoint,
+  expandCustomCommand,
   forcedProfile,
   isContextOverflow,
   isGitRepo,
@@ -179,7 +182,7 @@ export async function startTurn(input: TurnInput): Promise<StartedTurn> {
   if (history.compacted && history.summary) {
     host.emit({ type: "session.compacted", summary: history.summary })
   }
-  const forModel = expandCommands(history.messages, lastQuestion?.id)
+  const forModel = expandCommands(history.messages, lastQuestion?.id, host)
   const toModelMessages = async (tools: ToolSet) => {
     const converted = await convertToModelMessages(forModel, {
       tools,
@@ -457,7 +460,11 @@ export function withoutPendingTools(messages: UIMessage[]): UIMessage[] {
  * pide escribir el AGENTS.md; /compact ya se hizo; /code, /study y
  * /assistant solo cambian el perfil.
  */
-function expandCommands(messages: UIMessage[], questionId?: string) {
+function expandCommands(
+  messages: UIMessage[],
+  questionId: string | undefined,
+  host: AgentHost
+) {
   return messages.map((message) => {
     if (message.id !== questionId || message.role !== "user") return message
     return {
@@ -466,6 +473,16 @@ function expandCommands(messages: UIMessage[], questionId?: string) {
         if (part.type !== "text") return part
         const text = part.text.trim()
         if (/^\/init\b/i.test(text)) return { ...part, text: INIT_PROMPT }
+        // /pr con notas: van al final («contra develop», «en borrador»).
+        if (/^\/pr\b/i.test(text)) {
+          const notes = text.replace(/^\/pr\b/i, "").trim()
+          return {
+            ...part,
+            text: notes
+              ? `${PR_PROMPT}\nNotas de la persona: ${notes}`
+              : PR_PROMPT
+          }
+        }
         if (/^\/compact\b/i.test(text)) {
           return {
             ...part,
@@ -474,6 +491,12 @@ function expandCommands(messages: UIMessage[], questionId?: string) {
               "Compacté la conversación. Resume en una frase dónde quedamos."
           }
         }
+        // Los propios (.mayo/commands/): su texto con los argumentos.
+        const custom = expandCustomCommand(text, {
+          dataDir: host.dataDir,
+          workspace: host.workspace
+        })
+        if (custom) return { ...part, text: custom.text }
         const stripped = text.replace(/^\/(code|assistant|study)\b/i, "")
         return stripped !== text
           ? { ...part, text: stripped.trim() || "Hola" }

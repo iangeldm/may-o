@@ -48,7 +48,21 @@ export { isBlocked } from "./permissions/path-policy"
 export { scanText } from "./prompt/scan"
 export { redact } from "./permissions/redact"
 export { ShadowGit, isGitRepo } from "./snapshot/git-snapshot"
-export { createCheckpoint, previewUndo, undoLast } from "./snapshot/checkpoints"
+export {
+  applyWorktree,
+  createWorktree,
+  defaultWorktreeRoot,
+  removeWorktree,
+  worktreeChanges,
+  type Worktree
+} from "./snapshot/worktree"
+export {
+  createCheckpoint,
+  previewTurns,
+  previewUndo,
+  undoLast,
+  undoTurns
+} from "./snapshot/checkpoints"
 export { sendToRecycleBin } from "./tools/shell/system"
 export {
   localShell,
@@ -76,3 +90,11 @@ export { runDueJobs, type JobOutcome } from "./jobs/runner"
 export { INVALID_TOOL } from "./session/repair"
 export { partsTouchedExternal, wrapExternal } from "./tools/external"
 export { default as INIT_PROMPT } from "./prompt/text/init.md"
+export { default as PR_PROMPT } from "./prompt/text/pr.md"
+export { listCustomAgents, type CustomAgent } from "./custom/agents"
+export {
+  RESERVED_COMMANDS,
+  expandCustomCommand,
+  listCustomCommands,
+  type CustomCommand
+} from "./custom/commands"

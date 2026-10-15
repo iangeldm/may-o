@@ -30,6 +30,7 @@ import { type QuickLauncher, createQuickLauncher } from "./quick"
 import { type RemoteInstance, createRemoteInstance } from "./remote-instance"
 import { startScheduler } from "./scheduler"
 import { type SettingsStore, createSettings } from "./settings"
+import { Terminals } from "./terminals"
 import { type AppTray, createTray } from "./tray"
 import { type Whisper, createWhisper } from "./whisper"
 import { handleZoomKeys } from "./zoom"
@@ -97,6 +98,8 @@ let localKeys: ReturnType<typeof createLocalKeys> | null = null
 let remote: RemoteInstance | null = null
 // «Abrir en…» de Work: busca las apps instaladas la primera vez que se piden.
 const openIn = createOpenIn()
+// La terminal integrada de Work: sus consolas escriben a la ventana principal.
+const terminals = new Terminals(() => window?.webContents ?? null)
 // Abierta al iniciar sesión: arranca escondida en la bandeja.
 const startHidden = process.argv.includes("--hidden")
 // Un mayo:// que llegó antes de que la ventana existiera.
@@ -138,6 +141,7 @@ if (!app.requestSingleInstanceLock()) {
     whisper?.stop()
     spotter?.stop()
     localKeys?.stopBridge()
+    terminals.killAll()
   })
   app.on("will-quit", () => globalShortcut.unregisterAll())
   listenToPage()
@@ -678,8 +682,31 @@ function listenToPage() {
     return seen ? { from: seen, to: version } : null
   })
   // Solo la ventana principal (Configuración) maneja las claves; nunca las lee.
-  const isMainPage = (event: Electron.IpcMainInvokeEvent) =>
-    event.sender === window?.webContents && isAppPage(event.sender.getURL())
+  const isMainPage = (
+    event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
+  ) => event.sender === window?.webContents && isAppPage(event.sender.getURL())
+  // La terminal de Work: solo la ventana principal (ni el HUD ni el navegador).
+  ipcMain.handle("terminal:create", (event, input: unknown) =>
+    isMainPage(event) ? terminals.create(input) : { error: "No permitido" }
+  )
+  ipcMain.on("terminal:write", (event, id: unknown, data: unknown) => {
+    if (isMainPage(event)) terminals.write(id, data)
+  })
+  ipcMain.on(
+    "terminal:resize",
+    (event, id: unknown, cols: unknown, rows: unknown) => {
+      if (isMainPage(event)) terminals.resize(id, cols, rows)
+    }
+  )
+  ipcMain.handle("terminal:kill", (event, id: unknown) => {
+    if (isMainPage(event)) terminals.kill(id)
+  })
+  ipcMain.handle("terminal:list", (event, cwd: unknown) =>
+    isMainPage(event) ? terminals.list(cwd) : []
+  )
+  ipcMain.handle("terminal:output", (event, id: unknown) =>
+    isMainPage(event) ? terminals.output(id) : ""
+  )
   ipcMain.handle("localkeys:list", (event) =>
     isMainPage(event) ? (localKeys?.list() ?? []) : []
   )

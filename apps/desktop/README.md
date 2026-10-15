@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/iangelmanuel/may-o-desktop-releases?include_prereleases)](https://github.com/iangelmanuel/may-o-desktop-releases/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white)](https://www.electronjs.org)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -128,6 +128,7 @@ pnpm dev               # Next en 127.0.0.1:47831 + la ventana de Electron
 | `NEXT_PUBLIC_API_URL`             | **Obligatoria.** May-O Server: `https://may-o-server.vercel.app` (o `http://127.0.0.1:4000` en local) |
 | `NEXT_PUBLIC_SITE_URL`            | `http://127.0.0.1:47831` (puerto fijo, también en `pnpm dev`)                                         |
 | `NEXT_PUBLIC_ENABLE_LOCAL_MODELS` | `true`: Ollama, LM Studio… corren en tu equipo                                                        |
+| `NEXT_PUBLIC_WEB_URL`             | Opcional. La web de los enlaces para compartir (por defecto `https://may-o.vercel.app`)               |
 
 En May-O Server, `ALLOWED_ORIGINS` (CORS) debe incluir
 `http://127.0.0.1:47831` (también es la vuelta permitida de los conectores);
@@ -200,12 +201,12 @@ puede ser distinto. Un arreglo o una función nueva de la web se trae a mano
 | [`docs/arquitectura.md`](./docs/arquitectura.md) | Cómo está organizado el código y por dónde empezar    |
 | [`docs/extensiones.md`](./docs/extensiones.md)   | Crear, publicar e instalar extensiones                |
 | [`docs/conexiones.md`](./docs/conexiones.md)     | Herramientas, conectores MCP y permisos               |
-| [`DESIGN.md`](./DESIGN.md)                       | El sistema de diseño y la capa de escritorio          |
-| [`SECURITY.md`](./SECURITY.md)                   | Cómo reportar una vulnerabilidad sin hacerla pública  |
+| [`DESIGN.md`](../../DESIGN.md)                   | El sistema de diseño y la capa de escritorio          |
+| [`SECURITY.md`](../../SECURITY.md)               | Cómo reportar una vulnerabilidad sin hacerla pública  |
 
 ## Licencias
 
-- **Código:** MIT, en [`LICENSE`](./LICENSE).
+- **Código:** MIT, en [`LICENSE`](../../LICENSE).
 - **whisper.cpp** (MIT) y **onnxruntime-web** (MIT) se descargan al compilar;
   los modelos de voz vienen de [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp).
 - **Logos de proveedores** (`public/logos`): de

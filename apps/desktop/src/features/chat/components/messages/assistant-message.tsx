@@ -5,6 +5,7 @@ import { type FileUIPart, isToolUIPart } from "ai"
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  GitBranchPlusIcon,
   SquareIcon,
   Volume2Icon
 } from "lucide-react"
@@ -75,6 +76,8 @@ interface AssistantMessageProps {
   artifacts: { openId: string | null; onOpen: (id: string) => void }
   /** Si se regeneró: cuál de las respuestas se ve ("‹ 2/3 ›"). */
   versions?: { index: number; total: number; onChange: (index: number) => void }
+  /** «Bifurcar» (Work): una conversación nueva hasta esta respuesta. */
+  onFork?: () => void
 }
 
 /** Respuesta de la IA: firma, hilo de trabajo, texto, artefactos, fuentes y botones. */
@@ -89,7 +92,8 @@ export function AssistantMessage({
   onPlan,
   readAloud,
   artifacts,
-  versions
+  versions,
+  onFork
 }: AssistantMessageProps) {
   const speaking = readAloud?.speakingId === message.id
 
@@ -297,6 +301,14 @@ export function AssistantMessage({
               ) : (
                 <Volume2Icon className="size-4" />
               )}
+            </ActionButton>
+          )}
+          {onFork && (
+            <ActionButton
+              label="Bifurcar desde aquí"
+              onClick={onFork}
+            >
+              <GitBranchPlusIcon className="size-4" />
             </ActionButton>
           )}
           {regenerate && (

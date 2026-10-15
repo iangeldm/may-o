@@ -1,7 +1,7 @@
 "use client"
 
 import { useActionState, useState, useTransition } from "react"
-import { XIcon } from "lucide-react"
+import { GaugeIcon, XIcon } from "lucide-react"
 import { FormMessage } from "@/components/form/form-message"
 import { SubmitButton } from "@/components/form/submit-button"
 import { SITE } from "@/config/site"
@@ -19,6 +19,7 @@ import type { ActionResult } from "@/types/action-result"
 import { getSpendLimits } from "../../actions/get-spend-limits"
 import { removeSpendLimit } from "../../actions/remove-spend-limit"
 import { saveSpendLimit } from "../../actions/save-spend-limit"
+import { SettingDisclosure, SettingsCard } from "./setting-rows"
 import { TabSection } from "./tab-section"
 import { TabLoading } from "./tab-status"
 
@@ -72,7 +73,7 @@ export function SpendLimits() {
       {!data && !failed && <TabLoading>Cargando tu gasto…</TabLoading>}
 
       {data && (
-        <div className="flex flex-col gap-4 rounded-xl bg-sidebar p-4">
+        <div className="flex flex-col gap-4 rounded-2xl bg-sidebar p-4">
           <div className="flex items-end justify-between gap-3">
             <p className="flex flex-col gap-0.5">
               <span className="text-xs text-muted-foreground">Llevas</span>
@@ -122,63 +123,68 @@ export function SpendLimits() {
       )}
       <FormMessage result={removeResult} />
 
-      <form
-        action={formAction}
-        className="flex flex-col gap-3"
-      >
-        <div>
-          <h4 className="text-sm font-medium">Poner un límite</h4>
-          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-            Al {WARN_PERCENT}% te avisamos en el chat; al 100% se pausan los
-            modelos de pago de ese límite. Si ya tiene uno, se reemplaza.
-          </p>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-[1fr_9rem_auto]">
-          <label className="flex flex-col gap-1.5">
-            <span className="sr-only">Aplica a</span>
-            <select
-              name="scope"
-              defaultValue={result.fields?.scope ?? ALL_SCOPE}
-              className="h-10 w-full cursor-pointer rounded-lg bg-sidebar px-3 text-sm outline-none focus:bg-muted"
-            >
-              <option value={ALL_SCOPE}>Todo lo del mes</option>
-              <optgroup label="Solo un proveedor">
-                {PAID_PROVIDERS.map((provider) => (
-                  <option
-                    key={provider.id}
-                    value={provider.id}
-                  >
-                    {provider.name}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          </label>
-          <label className="flex h-10 items-center rounded-lg bg-sidebar px-3 text-sm transition-colors focus-within:bg-muted">
-            <span className="sr-only">Monto en dólares</span>
-            <span
-              aria-hidden
-              className="text-muted-foreground"
-            >
-              $
-            </span>
-            <input
-              name="amount"
-              type="number"
-              inputMode="decimal"
-              min="0.01"
-              max={SITE.limits.spend.maxAmount}
-              step="0.01"
-              required
-              placeholder="10.00"
-              defaultValue={result.fields?.amount}
-              className="h-full w-full min-w-0 bg-transparent pl-1 tabular-nums outline-none placeholder:text-muted-foreground"
-            />
-          </label>
-          <SubmitButton>Guardar</SubmitButton>
-        </div>
-        <FormMessage result={result} />
-      </form>
+      <SettingsCard>
+        <SettingDisclosure
+          title="Poner un límite"
+          hint={`Al ${WARN_PERCENT}% te avisamos en el chat; al 100% se pausan los modelos de pago de ese límite.`}
+          icon={<GaugeIcon className="size-4" />}
+          defaultOpen={Boolean(result.error)}
+        >
+          <form
+            action={formAction}
+            className="flex flex-col gap-3"
+          >
+            <div className="grid gap-2 sm:grid-cols-[1fr_9rem_auto]">
+              <label className="flex flex-col gap-1.5">
+                <span className="sr-only">Aplica a</span>
+                <select
+                  name="scope"
+                  defaultValue={result.fields?.scope ?? ALL_SCOPE}
+                  className="h-10 w-full cursor-pointer rounded-lg bg-background px-3 text-sm outline-none focus:bg-muted"
+                >
+                  <option value={ALL_SCOPE}>Todo lo del mes</option>
+                  <optgroup label="Solo un proveedor">
+                    {PAID_PROVIDERS.map((provider) => (
+                      <option
+                        key={provider.id}
+                        value={provider.id}
+                      >
+                        {provider.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </label>
+              <label className="flex h-10 items-center rounded-lg bg-background px-3 text-sm transition-colors focus-within:bg-muted">
+                <span className="sr-only">Monto en dólares</span>
+                <span
+                  aria-hidden
+                  className="text-muted-foreground"
+                >
+                  $
+                </span>
+                <input
+                  name="amount"
+                  type="number"
+                  inputMode="decimal"
+                  min="0.01"
+                  max={SITE.limits.spend.maxAmount}
+                  step="0.01"
+                  required
+                  placeholder="10.00"
+                  defaultValue={result.fields?.amount}
+                  className="h-full w-full min-w-0 bg-transparent pl-1 tabular-nums outline-none placeholder:text-muted-foreground"
+                />
+              </label>
+              <SubmitButton>Guardar</SubmitButton>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Si ya tiene uno, se reemplaza.
+            </p>
+            <FormMessage result={result} />
+          </form>
+        </SettingDisclosure>
+      </SettingsCard>
     </TabSection>
   )
 }

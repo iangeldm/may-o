@@ -22,6 +22,8 @@ import { personPrompt } from "./system-prompt"
 const VOICE_HIDDEN = [
   "fs_edit",
   "fs_multi_edit",
+  "apply_patch",
+  "lsp",
   "fs_grep",
   "fs_find",
   "sh_start",

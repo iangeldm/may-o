@@ -95,10 +95,12 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-4">
-      <div>
+    <section className="flex flex-col gap-3">
+      <div className="px-1">
         <h3 className="text-sm font-semibold">{title}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-pretty text-muted-foreground">
+          {description}
+        </p>
       </div>
       {children}
     </section>
@@ -116,7 +118,7 @@ function InstanceCard({ saved, remote, onEdit }: InstanceCardProps) {
   const { status, testing } = remote
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-sidebar p-3">
+    <div className="flex flex-col gap-3 rounded-2xl bg-sidebar p-4">
       <div className="flex items-center gap-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background">
           <ServerIcon className="size-4" />

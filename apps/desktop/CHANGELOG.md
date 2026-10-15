@@ -9,6 +9,16 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- **Compartir una conversación de Work** («⋯» → Compartir…): sube una copia a tu cuenta y da un enlace público de solo lectura en la web. Se ven los mensajes, el razonamiento, los artefactos y cada paso del agente («Editó login.tsx», «Ejecutó `pnpm test`»), nunca lo que leyó o devolvió; las claves que aparezcan se tapan. La copia se actualiza a mano y se borra al dejar de compartir o al eliminar la conversación o su proyecto. `NEXT_PUBLIC_WEB_URL` (opcional) cambia la web de los enlaces.
+- **Formato tras editar en Work:** cada archivo que escribe o edita el agente pasa por el formateador del proyecto (Prettier, Biome, Ruff, Black o gofmt, si el proyecto lo usa). Se apaga con `"format": false` en `desktop.json`.
+- **`apply_patch` en Work:** con modelos GPT-5 y Codex, el agente edita con parches de varios archivos; Work muestra el parche al pedir permiso y el diff de cada archivo, con su nombre, al terminar.
+- **Agentes y comandos propios en Work:** los `.md` de `.mayo/agents/` y `.mayo/commands/` del proyecto (o de tu carpeta de datos de Work) se vuelven subagentes del agente y comandos del menú «/» (`$ARGUMENTS`, `$1`…, `@archivo`).
+- **Servidores de lenguaje en Work:** tras cada edición el agente ve los errores de tipos del proyecto y puede ir a la definición, buscar referencias y símbolos. TypeScript viene incluido (con el `typescript` del proyecto); Python, Go y Rust si tienes Pyright/pylsp, gopls o rust-analyzer. `"lsp": false` en `desktop.json` lo apaga.
+- **Terminal integrada en Work:** un panel abajo de la conversación con pestañas de consolas reales (PowerShell 7 o Windows PowerShell; tu zsh o bash en macOS y Linux) en la carpeta del proyecto. Se abre con el botón del encabezado o Ctrl+J (⌘J), se arrastra su borde para cambiar el alto, y las consolas siguen vivas al cambiar de conversación (al volver se ve lo que escribieron). Es tu terminal: el agente no la ve.
+- **Revisión en Work:** un panel a la derecha (botón del encabezado o los «+N −M» de la barra de estado) con los cambios sin commit del proyecto: el diff de cada archivo con números de línea, «Revertir» por bloque y por archivo (con confirmación; un archivo nuevo va a la Papelera), y la pestaña Archivos con el árbol del proyecto (lo cambiado, marcado) para ver cualquier archivo. Se actualiza al terminar el agente y al volver a la ventana. Necesita git en la carpeta.
+- **Volver a un mensaje y bifurcar en Work:** en tus mensajes, «Volver aquí» quita ese mensaje y lo que siguió y, si quieres, deja los archivos como estaban antes (con la foto del turno en repos de git o los puntos de restauración sin git); el diálogo muestra qué archivos vuelven, tu texto regresa al cuadro para cambiarlo y en Actividad queda para rehacerlo. En las respuestas, «Bifurcar desde aquí» abre una conversación nueva con la historia hasta ahí (los archivos no cambian).
+- **GitHub en Work:** con GitHub CLI (`gh`) instalado y con sesión, el agente lee PR, issues, checks y diffs del repo, y con tu permiso (también en Automático) sube la rama y abre un PR o comenta; la tarjeta de permiso muestra el título y el texto que se publican. `/pr` le pide todo el camino. `"github": false` en `desktop.json` lo apaga.
+- **Worktrees en Work:** antes del primer mensaje, la barra de la carpeta deja elegir «Worktree aparte»: el agente trabaja en otra carpeta (`~/.mayo/worktrees/…`) con su propia rama `mayo/…` salida de tu último commit, sin tocar la del proyecto; la terminal, la revisión, la rama y «Abrir en…» la siguen. El chip «Worktree» trae sus cambios a la carpeta del proyecto (sin commit; si algo choca no cambia nada) o quita el worktree. Las conversaciones en un worktree llevan su icono en la barra lateral.
 - **Instancia remota:** Configuración → «Instancia remota» agrega tu propio servidor de May-O (`mayo serve`) con su dirección y tu token (cifrado con el almacén del sistema en `remote-instance.json`), prueba la conexión, elige el modelo de allá y «Conectar Telegram» muestra el QR del enlace del bot con tu código. En Work → «Tu servidor» hablas con su agente (permisos, preguntas, plan, encaminar y detener); todo queda guardado en el servidor.
 - **Modelos locales en Work y en la voz:** Ollama y LM Studio se detectan solos; llama.cpp, vLLM, LocalAI o cualquier servidor compatible con OpenAI («Otro compatible con OpenAI»), con su dirección. Configuración → Proveedores → «En tu equipo». Work y «Mayo» los llaman directo desde el PC.
 - **Claves solo en este equipo:** OpenRouter, OpenAI, Anthropic, Google, Groq, DeepSeek, Mistral y xAI, cifradas con el almacén del sistema (DPAPI, Llavero, libsecret) en `provider-keys.json`. Work y la voz llaman al proveedor directo, sin pasar por May-O Server ni contar para los límites de la cuenta; el chat sigue con las claves de la cuenta.
@@ -25,6 +35,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Changed
 
+- **Switch Chat | Work** redondo, con una pastilla que se desliza al espacio elegido. **Sidebar más compacto** (filas de 32px) y **Configuración reorganizada** en tarjetas con filas y acordeones que guardan los formularios (también Escritorio, Asistente, Instancia remota y las claves de este equipo). La memoria se prende y apaga al tocar el switch.
 - **El motor del agente sale a su propio repo** ([`may-o-agent`](https://github.com/iangelmanuel/may-o-agent)): `src/agent` ahora es `@may-o/agent` y el contrato con la interfaz (eventos, esquemas, `skill-lint`) es su subruta `@may-o/agent/protocol`. Se instala desde `../may-o-agent` (clona los dos repos en la misma carpeta) y `scripts/sync-agent.mjs` lo copia antes de `dev`, `build`, `check` y `test`. Sin cambios para quien usa la app. Las evals y sus grabaciones se mudaron allá.
 
 ### Security
@@ -34,6 +45,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Fixed
 
+- El enlace para compartir un chat apuntaba al Next del equipo (`127.0.0.1`); ahora apunta a la web pública.
 - Work exigía una clave de la cuenta aunque el modelo elegido fuera local.
 - Si la primera carga de la ventana se interrumpía, no se creaban el lanzador rápido, el asistente de voz ni la bandeja.
 - Envolver un modelo con reintentos perdía su proveedor (fallaba con «reading 'split'» en modelos que son clases del AI SDK).

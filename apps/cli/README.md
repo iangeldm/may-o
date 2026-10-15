@@ -32,9 +32,40 @@ mayo doctor                  # qué está bien y qué falta
 ```
 
 En la TUI: `/help`, `/model`, `/mode manual|auto|plan`, `/undo`,
-`/sessions`, `/resume`, `/init`, `/compact`; `@archivo` adjunta un archivo
+`/sessions`, `/resume`, `/init`, `/pr`, `/compact`; `@archivo` adjunta un archivo
 (Tab completa); Esc detiene; lo que escribas mientras trabaja le llega al
 agente.
+
+## En tu editor (ACP)
+
+`mayo acp` habla [Agent Client Protocol](https://agentclientprotocol.com)
+por stdin/stdout: el editor lo arranca y May-O trabaja en la carpeta que
+abriste, con tu modelo de `mayo setup`. Los permisos, las preguntas y el plan
+salen como botones del editor; los modos Manual, Automático y Plan, los
+comandos `/init`, `/pr`, `/compact` (y los de `.mayo/commands/`) y las
+conversaciones anteriores (las mismas de `mayo -c`) también.
+
+Zed (`settings.json`):
+
+```json
+{
+  "agent_servers": {
+    "May-O": { "type": "custom", "command": "mayo", "args": ["acp"] }
+  }
+}
+```
+
+JetBrains (AI Assistant → agentes ACP, `acp.json`) y otros editores con ACP:
+el mismo comando, `mayo` con el argumento `acp`.
+
+## GitHub
+
+Con [GitHub CLI](https://cli.github.com) instalado y `gh auth login` hecho, el
+agente lee PR, issues, checks y diffs (`github`) y, siempre con tu permiso,
+sube la rama y abre un PR o comenta (`github_publish`). `/pr [notas]` le pide
+que haga todo el camino: commit si falta, título y descripción, y el PR. Usa
+tu sesión de `gh`: May-O no ve ni guarda tu token. `"github": false` en
+`config.json` lo apaga; en `mayo serve` los invitados no lo tienen.
 
 ## Modelos
 

@@ -99,7 +99,7 @@ export function AssistantSettings({ models }: { models: ModelInfo[] }) {
           aria-label="Modelo del asistente"
           value={settings.assistantModel}
           onChange={(event) => update({ assistantModel: event.target.value })}
-          className="h-10 w-full cursor-pointer rounded-lg bg-sidebar px-3 text-sm outline-none focus:bg-muted"
+          className="h-10 w-full cursor-pointer rounded-lg bg-background px-3 text-sm outline-none focus:bg-muted"
         >
           <option value="">El predeterminado de tu cuenta</option>
           {brains.map((model) => (
@@ -187,7 +187,7 @@ export function AssistantSettings({ models }: { models: ModelInfo[] }) {
             rows={3}
             maxLength={2000}
             placeholder="Facturas Acme, Figma, Notion, María Fernanda"
-            className="resize-y rounded-xl bg-muted/60 px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="resize-y rounded-xl bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       </Section>

@@ -32,6 +32,20 @@ export function describeTool(name: string, raw: unknown): string {
     case "fs_edit":
     case "fs_multi_edit":
       return `editar ${str(input.path)}`
+    case "apply_patch": {
+      const files = patchFiles(input.patch)
+      return files.length === 1
+        ? `parche en ${str(files[0])}`
+        : `parche en ${files.length} archivos`
+    }
+    case "lsp":
+      return `lsp ${str(input.operation)} ${str(input.query ?? input.path)}${input.line ? `:${String(input.line)}` : ""}`
+    case "github":
+      return `github ${str(input.action)}${input.number ? ` #${String(input.number)}` : ""}`
+    case "github_publish":
+      return input.action === "comment"
+        ? `comentar en #${String(input.number ?? "?")} de GitHub`
+        : `subir la rama y abrir el PR «${str(input.title, 80)}»`
     case "fs_delete":
       return `borrar ${str(input.path)} (a la Papelera)`
     case "fs_move":
@@ -68,6 +82,15 @@ export function describeTool(name: string, raw: unknown): string {
       return text && text !== "{}" ? `${name} ${text}` : name
     }
   }
+}
+
+/** Las rutas que toca un parche de apply_patch. */
+function patchFiles(patch: unknown): string[] {
+  return [
+    ...String(patch ?? "").matchAll(
+      /^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm
+    )
+  ].map((match) => (match[1] ?? "").trim())
 }
 
 export type DiffLine = { kind: "add" | "del" | "hunk" | "ctx"; text: string }
@@ -114,5 +137,10 @@ export function previewOf(name: string, raw: unknown): DiffLine[] {
       ])
   }
   if (name === "fs_write") return block(input.content, "add")
+  if (name === "apply_patch") {
+    return diffLines(String(input.patch ?? ""), 40).filter(
+      (line) => line.kind !== "ctx" || !line.text.startsWith("***")
+    )
+  }
   return []
 }

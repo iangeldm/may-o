@@ -3,6 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "description": "mayo: el agente de May-O en la terminal (TUI con Ink, `mayo -p` sin interfaz, `mayo doctor`, `mayo setup`)",
+  "keywords": [
+    "may-o",
+    "cli",
+    "tui",
+    "ink",
+    "ai",
+    "agent",
+    "coding-agent",
+    "typescript"
+  ],
+  "homepage": "https://github.com/iangelmanuel/may-o/tree/main/apps/cli#readme",
+  "bugs": {
+    "url": "https://github.com/iangelmanuel/may-o/issues"
+  },
   "license": "MIT",
   "author": {
     "name": "Angel DM",
@@ -36,6 +50,7 @@
     "prettier:check": "prettier . --check"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "1.5.1",
     "@ai-sdk/anthropic": "^4.0.78",
     "@ai-sdk/google": "^4.0.93",
     "@ai-sdk/openai": "^4.0.91",

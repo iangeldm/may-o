@@ -13,6 +13,8 @@ export const markdownAsText = {
 export default defineConfig({
   plugins: [markdownAsText],
   test: {
-    include: ["src/**/*.test.ts", "*.test.ts"]
+    include: ["src/**/*.test.ts", "*.test.ts"],
+    // Hay pruebas con git de verdad: con todo corriendo a la vez (pnpm verify) pasan de 5 s.
+    testTimeout: 20_000
   }
 })

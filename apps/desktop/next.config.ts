@@ -46,6 +46,11 @@ const nextConfig: NextConfig = {
       "pnpm-workspace.yaml"
     ]
   },
+  // El servidor de TypeScript que trae el motor (lsp/servers.ts): se arranca
+  // como proceso aparte, así que Next no lo ve al rastrear.
+  outputFileTracingIncludes: {
+    "*": ["../../node_modules/typescript-language-server/**"]
+  },
   images: {
     formats: ["image/avif", "image/webp"]
   }

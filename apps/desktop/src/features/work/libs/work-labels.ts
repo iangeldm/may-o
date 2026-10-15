@@ -18,6 +18,22 @@ interface WorkLabel {
 
 type Input = Record<string, unknown>
 
+const GITHUB_LABELS: Record<string, string> = {
+  status: "el repo en GitHub",
+  pr_list: "los pull requests",
+  pr_checks: "los checks del PR",
+  pr_diff: "el diff del PR",
+  issue_list: "los issues"
+}
+
+const LSP_LABELS: Record<string, string> = {
+  definition: "dónde se define algo de",
+  references: "dónde se usa algo de",
+  hover: "el tipo de algo en",
+  symbols: "los símbolos de",
+  workspace_symbols: "los símbolos del proyecto desde"
+}
+
 export function describeWorkTool(name: string, input: Input): WorkLabel | null {
   if (!isWorkTool(name)) return null
   const text = (key: string) =>
@@ -53,6 +69,46 @@ export function describeWorkTool(name: string, input: Input): WorkLabel | null {
         `Editando ${short(text("path"))}…`,
         `editar ${short(text("path"))}`
       )
+    case "apply_patch": {
+      const files = patchFiles(text("patch"))
+      const what =
+        files.length === 1 ? short(files[0] ?? "") : `${files.length} archivos`
+      return trio(`Cambió ${what}`, `Cambiando ${what}…`, `cambiar ${what}`)
+    }
+    case "lsp": {
+      const what = `${LSP_LABELS[text("operation")] ?? "el código de"} ${short(text("path"))}`
+      return trio(
+        `Consultó ${what}`,
+        `Consultando ${what}…`,
+        `consultar ${what}`
+      )
+    }
+    case "github": {
+      const number = typeof input.number === "number" ? ` #${input.number}` : ""
+      const what =
+        text("action") === "pr_view"
+          ? `el PR${number}`
+          : text("action") === "issue_view"
+            ? `el issue${number}`
+            : `${GITHUB_LABELS[text("action")] ?? "GitHub"}${number}`
+      return trio(`Revisó ${what}`, `Revisando ${what}…`, `revisar ${what}`)
+    }
+    case "github_publish": {
+      if (text("action") === "comment") {
+        const where = `#${String(input.number ?? "?")}`
+        return trio(
+          `Comentó en ${where}`,
+          `Comentando en ${where}…`,
+          `comentar en ${where} de GitHub`
+        )
+      }
+      const title = `«${clip(text("title"), 60)}»`
+      return trio(
+        `Abrió el PR ${title}`,
+        `Abriendo el PR ${title}…`,
+        `subir la rama y abrir el PR ${title}`
+      )
+    }
     case "fs_mkdir":
       return trio(
         `Creó la carpeta ${short(text("path"))}`,
@@ -143,9 +199,19 @@ export function describeWorkTool(name: string, input: Input): WorkLabel | null {
   }
 }
 
+/** Las rutas que toca un parche de apply_patch. */
+function patchFiles(patch: string): string[] {
+  return [...patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map(
+    (match) => (match[1] ?? "").trim()
+  )
+}
+
 /** Por qué pide permiso, para la tarjeta (sin saber la carpeta de trabajo). */
 export function workApprovalHint(name: string, input: Input): string {
   if (name === "fs_delete") return "Va a la Papelera (se puede recuperar)."
+  if (name === "github_publish") {
+    return "Se publica en GitHub con tu cuenta: otras personas lo verán."
+  }
   if (name === "sys_kill")
     return "Cierra un programa: lo que no esté guardado se pierde."
   if (name === "sh_run" || name === "sh_start") {

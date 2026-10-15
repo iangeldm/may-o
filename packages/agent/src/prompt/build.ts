@@ -97,7 +97,9 @@ function toolGuide(names: string[]): string {
   const has = (pattern: RegExp) => names.some((name) => pattern.test(name))
   const lines = [
     has(/^fs_/) &&
-      "- Archivos y carpetas: fs_list / fs_find / fs_grep / fs_read para mirar (nunca inventes rutas ni contenidos); fs_edit para cambiar una parte (léelo antes), fs_write para archivos nuevos, fs_mkdir / fs_move / fs_copy, y fs_delete (va a la Papelera). Se pueden deshacer desde la app. Dentro de la carpeta de trabajo creas y editas sin pedir permiso; en las carpetas de la persona (Escritorio, Documentos, Descargas…) crear algo nuevo tampoco lo pide; cambiar lo que ya existe fuera de la carpeta y borrar sí (el permiso lo pide la app: tú solo explica en una frase qué vas a hacer). Las rutas relativas parten de la carpeta de trabajo.",
+      `- Archivos y carpetas: fs_list / fs_find / fs_grep / fs_read para mirar (nunca inventes rutas ni contenidos); ${names.includes("apply_patch") ? "apply_patch para crear, cambiar, renombrar o borrar archivos (léelos antes de cambiarlos)" : "fs_edit para cambiar una parte (léelo antes), fs_write para archivos nuevos"}, fs_mkdir / fs_move / fs_copy, y fs_delete (va a la Papelera). Se pueden deshacer desde la app. Dentro de la carpeta de trabajo creas y editas sin pedir permiso; en las carpetas de la persona (Escritorio, Documentos, Descargas…) crear algo nuevo tampoco lo pide; cambiar lo que ya existe fuera de la carpeta y borrar sí (el permiso lo pide la app: tú solo explica en una frase qué vas a hacer). Las rutas relativas parten de la carpeta de trabajo.`,
+    names.includes("lsp") &&
+      "- lsp: definición, referencias, tipos y símbolos del código (TypeScript, Python, Go, Rust); para seguir código es más preciso que fs_grep. Si al editar el resultado trae `diagnostics`, son errores reales del proyecto: corrígelos antes de seguir.",
     has(/^sh_/) &&
       "- Terminal: sh_run para comandos (PowerShell en Windows, zsh o bash en macOS y Linux; los comandos no se pueden deshacer); sh_start / sh_read / sh_stop para lo que no termina (servidores).",
     has(/^sys_/) && "- Equipo: sys_info, sys_processes, sys_kill.",
@@ -112,7 +114,7 @@ function toolGuide(names: string[]): string {
     names.includes("clarify") &&
       "- clarify: pregunta con opciones cuando la ambigüedad cambia el resultado; decide tú lo de poco impacto.",
     names.includes("task") &&
-      "- task: delega una búsqueda o investigación a un subagente (explorar, investigar, organizar) y recibe solo su informe; mantiene limpio tu contexto. Hasta 3 a la vez.",
+      "- task: delega una búsqueda o investigación a un subagente (explorar, investigar, organizar o un agente propio de la lista de task) y recibe solo su informe; mantiene limpio tu contexto. Hasta 3 a la vez.",
     names.includes("memory") &&
       "- memory: guarda hechos que valgan para TODA sesión futura (hechos declarativos, no órdenes, ni progreso de tareas).",
     names.includes("session_search") &&

@@ -18,6 +18,60 @@ export interface WorkProject {
   createdAt: string
 }
 
+/** Qué pasaría al volver a un mensaje tuyo. */
+export interface RewindPreview {
+  /** Mensajes que se quitan (ese y los que siguen). */
+  messages: number
+  /** Cómo vuelven los archivos: foto de git, puntos de restauración o nada. */
+  mode: "git" | "checkpoints" | "none"
+  changes: string[]
+  notes: string[]
+}
+
+/** Un archivo con cambios sin commit (panel de revisión). */
+export interface ReviewFile {
+  /** Relativa a la carpeta, con `/`. */
+  path: string
+  status:
+    "modified" | "added" | "deleted" | "renamed" | "untracked" | "conflict"
+  /** De dónde viene (renombrado). */
+  from?: string
+  /** `null`: binario o sin dato. */
+  additions: number | null
+  deletions: number | null
+}
+
+export interface ReviewList {
+  files: ReviewFile[]
+  /** Hay más de los que se muestran. */
+  truncated: boolean
+  /** El repo no tiene commits: todo es nuevo. */
+  initial: boolean
+}
+
+/** Un bloque del diff; `id` cambia si el bloque cambia. */
+export interface ReviewHunk {
+  id: string
+  header: string
+  /** Con su prefijo: " ", "+", "-" o "\". */
+  lines: string[]
+}
+
+export interface ReviewDiff {
+  path: string
+  status: ReviewFile["status"]
+  binary: boolean
+  hunks: ReviewHunk[]
+}
+
+/** Una entrada del árbol del proyecto. */
+export interface TreeEntry {
+  name: string
+  /** Relativa a la carpeta, con `/`. */
+  path: string
+  dir: boolean
+}
+
 /** La rama y los cambios sin commit de la carpeta de un proyecto. */
 export interface WorkGitStatus {
   /** `null`: HEAD suelta (se muestra `commit`). */
@@ -34,6 +88,36 @@ export interface WorkGitStatus {
   removed: number
 }
 
+/**
+ * El git worktree de una conversación: el agente trabaja en una carpeta
+ * aparte con su propia rama, no en la del proyecto.
+ */
+export interface WorkWorktree {
+  folder: string
+  /** `mayo/<nombre>`. */
+  branch: string
+  /** El commit del que salió. */
+  base: string
+  /** La carpeta del proyecto. */
+  repo: string
+}
+
+/**
+ * Dónde mira la UI de una conversación (revisión, rama): el proyecto y la
+ * conversación, que puede tener su worktree (`null`: una nueva).
+ */
+export interface WorkPlace {
+  projectId: string
+  threadId: string | null
+}
+
+/** Lo que traería un worktree a la carpeta del proyecto. */
+export interface WorktreeChanges {
+  files: string[]
+  /** Commits hechos en su rama. */
+  commits: number
+}
+
 /** Una conversación de Work (o la de la voz, sin proyecto). */
 export interface WorkThread {
   id: string
@@ -44,11 +128,19 @@ export interface WorkThread {
   pinned: boolean
   /** Perfil del agente elegido (codigo, asistente, estudio, plan); `null` = automático. */
   profile: string | null
+  /** `null`: trabaja en la carpeta del proyecto. */
+  worktree: WorkWorktree | null
   createdAt: string
   updatedAt: string
 }
 
 /** Lo que dibuja el sidebar de Work. */
+/** El enlace público de una conversación de Work y cuándo se subió su copia. */
+export interface WorkShareLink {
+  shareId: string
+  updatedAt: string
+}
+
 export interface WorkIndex {
   projects: WorkProject[]
   threads: WorkThread[]

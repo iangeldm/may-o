@@ -1,7 +1,10 @@
 import {
+  type AgentHost,
   INIT_PROMPT,
   type MainProfileId,
+  PR_PROMPT,
   ShadowGit,
+  expandCustomCommand,
   forcedProfile,
   isContextOverflow,
   isGitRepo,
@@ -20,6 +23,7 @@ import {
   createUIMessageStream,
   createUIMessageStreamResponse
 } from "ai"
+import { existsSync } from "node:fs"
 import path from "node:path"
 import { SITE } from "@/config/site"
 import type { ChatMessage } from "@/features/chat"
@@ -28,6 +32,7 @@ import { VOICE_THREAD_ID } from "@/features/work"
 import {
   createCheckpoint,
   createWorkHost,
+  deleteThread,
   ensureThread,
   getProject,
   getWorkProfile,
@@ -38,6 +43,8 @@ import {
   removeLastAnswer,
   rewindMessages,
   saveMessage,
+  startWorktree,
+  turnIdOf,
   updateThread,
   userDir,
   workStore
@@ -103,7 +110,31 @@ export async function POST(request: Request) {
   if (!thread || (id !== VOICE_THREAD_ID && !project)) {
     return new Response("No encontramos esta conversación.", { status: 404 })
   }
+  // Un worktree propio, si se pidió al empezar (solo con el primer mensaje).
+  if (
+    body.worktree &&
+    project &&
+    !thread.worktree &&
+    (await readMessages(userId, id)).length === 0
+  ) {
+    try {
+      thread.worktree = await startWorktree(userId, thread, project.folder)
+    } catch (error) {
+      await deleteThread(userId, id)
+      const reason = error instanceof Error ? error.message : ""
+      return new Response(`No pude crear el worktree. ${reason}`.trim(), {
+        status: 400
+      })
+    }
+  }
+  if (thread.worktree && !existsSync(thread.worktree.folder)) {
+    return new Response(
+      `El worktree de esta conversación ya no existe (${thread.worktree.folder}). Quítalo desde la barra de la carpeta para seguir en el proyecto.`,
+      { status: 409 }
+    )
+  }
   const folder =
+    thread.worktree?.folder ??
     project?.folder ??
     (typeof body.workspace === "string" && body.workspace.trim()
       ? body.workspace.trim().slice(0, 1000)
@@ -132,7 +163,7 @@ export async function POST(request: Request) {
 
   // 5. El turno: el mensaje de la persona que lo empezó es su punto de restauración.
   const lastQuestion = stored.findLast((item) => item.role === "user")
-  const turnId = (lastQuestion?.id ?? "turno").replace(/[^a-z0-9-]/gi, "-")
+  const turnId = turnIdOf(lastQuestion?.id ?? "turno")
   const questionText = textOf(lastQuestion)
   const store = workStore(userId)
   const surface = voice ? "voice" : "work"
@@ -199,7 +230,7 @@ export async function POST(request: Request) {
   if (history.compacted && history.summary) {
     host.emit({ type: "session.compacted", summary: history.summary })
   }
-  const forModel = expandCommands(history.messages, lastQuestion?.id)
+  const forModel = expandCommands(history.messages, lastQuestion?.id, host)
   // Con las herramientas del turno: toModelOutput (imágenes, contenido externo) corre sobre el historial.
   const toModelMessages = async (tools: ToolSet) => {
     const converted = await convertToModelMessages(forModel, {
@@ -355,7 +386,11 @@ function textOf(message: ChatMessage | undefined) {
  * queda igual): /init pide escribir el AGENTS.md; /compact ya se hizo;
  * /code, /study y /assistant solo cambian el perfil.
  */
-function expandCommands(messages: ChatMessage[], questionId?: string) {
+function expandCommands(
+  messages: ChatMessage[],
+  questionId: string | undefined,
+  host: AgentHost
+) {
   return messages.map((message) => {
     if (message.id !== questionId || message.role !== "user") return message
     return {
@@ -364,6 +399,16 @@ function expandCommands(messages: ChatMessage[], questionId?: string) {
         if (part.type !== "text") return part
         const text = part.text.trim()
         if (/^\/init\b/i.test(text)) return { ...part, text: INIT_PROMPT }
+        // /pr con notas: van al final («contra develop», «en borrador»).
+        if (/^\/pr\b/i.test(text)) {
+          const notes = text.replace(/^\/pr\b/i, "").trim()
+          return {
+            ...part,
+            text: notes
+              ? `${PR_PROMPT}\nNotas de la persona: ${notes}`
+              : PR_PROMPT
+          }
+        }
         if (/^\/compact\b/i.test(text)) {
           return {
             ...part,
@@ -372,6 +417,12 @@ function expandCommands(messages: ChatMessage[], questionId?: string) {
               "Compacté la conversación. Resume en una frase dónde quedamos."
           }
         }
+        // Los propios (.mayo/commands/): su texto con los argumentos.
+        const custom = expandCustomCommand(text, {
+          dataDir: host.dataDir,
+          workspace: host.workspace
+        })
+        if (custom) return { ...part, text: custom.text }
         const stripped = text.replace(/^\/(code|assistant|study)\b/i, "")
         return stripped !== text
           ? { ...part, text: stripped.trim() || "Hola" }

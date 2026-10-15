@@ -7,6 +7,61 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **Formateador tras editar** (`tools/fs/format.ts`): después de `fs_write`,
+  `fs_edit` y `fs_multi_edit`, el del proyecto según sus señales (Biome con
+  `biome.json`, Prettier con su configuración o dependencia, Ruff o Black con
+  su sección en `pyproject.toml`, gofmt en Go). El resultado trae `formatter`
+  (y `formatError` si falló) y el diff de lo que quedó. Solo dentro de la
+  carpeta de trabajo elegida; `AgentHost.format: false` lo apaga, y nunca
+  corre con `jail` ni con la consola en Docker.
+- **`apply_patch`** (`tools/fs/patch.ts`): el formato de parche de Codex
+  (crear, cambiar con bloques `@@`, renombrar y borrar a la Papelera, varios
+  archivos a la vez; todo o nada). Búsqueda tolerante a espacios y comillas
+  tipográficas, conserva CRLF y BOM, pide leer antes de cambiar, permisos por
+  archivo (borrar va como `fs_delete`) y el diff de cada archivo. Los modelos
+  GPT-5 y Codex la ven en vez de `fs_edit`/`fs_multi_edit`/`fs_write`
+  (`usesApplyPatch`); los demás no. Entra en los grupos `edit` y `write`.
+- **Agentes y comandos propios** (`src/custom/`): un `.md` por cada uno en
+  `<dataDir>/agents|commands/` (personales) y `.mayo/agents|commands/` del
+  proyecto (gana el proyecto; lo del proyecto pasa por el escáner de
+  inyección). Los agentes (`description`, `tools` con patrones y `!`,
+  `model`, `steps`) son subagentes de `task`; su `model:` lo resuelve la
+  cara con el nuevo `AgentHost.resolveModel`. Los comandos (`description`,
+  `argument-hint`, `agent`) se expanden con `expandCustomCommand`:
+  `$ARGUMENTS`, `$1`…`$9`, `@archivo` dentro de la carpeta (nunca sensibles).
+  `listCustomAgents`, `listCustomCommands`, `RESERVED_COMMANDS`. El modelo
+  guionado ahora también responde a `generateText` (subagentes).
+- **LSP** (`src/lsp/`): cliente JSON-RPC propio sobre stdio, servidores por
+  lenguaje que arrancan solos (uno por servidor y raíz, se reusan, se cierran
+  tras 10 min sin uso): TypeScript/JavaScript (`typescript-language-server`,
+  nueva dependencia, con el `typescript` del proyecto), Python (basedpyright,
+  pyright o pylsp), Go (gopls) y Rust (rust-analyzer); nada se descarga.
+  Tras `fs_write`, `fs_edit`, `fs_multi_edit` y `apply_patch` el resultado
+  trae `diagnostics` (solo errores, máx. 20). Herramienta `lsp`:
+  `definition`, `references`, `hover`, `symbols`, `workspace_symbols` (grupo
+  `read`). `AgentHost.lsp: false` lo apaga; nunca con `jail` ni con Docker.
+  `tools/bins.ts` junta la búsqueda de programas (formateador y LSP).
+- **Volver y bifurcar:** `AgentStore.forkThread` (copia una conversación
+  hasta un mensaje, con sus resúmenes) y, en `snapshot/checkpoints.ts`,
+  `previewTurns` / `undoTurns` (deshacer varios turnos de una vez, del más
+  nuevo al más viejo). `transaction` del store ahora admite anidarse.
+- **GitHub** (`tools/github/gh.ts`): `github` (leer: `status`, `pr_view`,
+  `pr_list`, `pr_checks`, `pr_diff`, `issue_view`, `issue_list`; contenido de
+  afuera, vale en Plan e Investigar) y `github_publish` (`pr_create`: sube la
+  rama y abre el PR contra la principal; `comment` en un PR o issue) con el
+  `gh` de la persona (su sesión; el agente no ve el token). Acción de permiso
+  nueva `publish`: pregunta también en Automático, solo una regla la deja ir
+  sola y tras contenido de afuera vuelve a preguntar. `AgentHost.github`
+  (encendida si `gh` está instalado; nunca con `jail`). `PR_PROMPT` para `/pr`.
+- **Worktrees** (`snapshot/worktree.ts`): `createWorktree` (rama
+  `mayo/<nombre>` desde el HEAD, en `defaultWorktreeRoot()` =
+  `~/.mayo/worktrees`), `worktreeChanges`, `applyWorktree` (trae commits y
+  cambios sin commit al repo como cambios sin commit; todo o nada) y
+  `removeWorktree` (respeta lo sin commit salvo `force`; borra la rama solo
+  si no tiene commits). `ThreadRow.worktree` (columna nueva, agregada sola en
+  bases de antes; `NewThread` para crear sin ella). `stopLspIn(carpeta)`
+  cierra los servidores de lenguaje de una carpeta. `ShadowGit` reusa los
+  objetos del repo también desde un worktree (`.git` archivo).
 - **`@may-o/agent`:** el motor que vivía en `may-o-desktop/src/agent`, sin
   cambios de comportamiento. Los topes que estaban en `SITE.ai.agent` y
   `SITE.ai.work` del escritorio ahora son `AGENT_CONFIG`. Subrutas

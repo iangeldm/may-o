@@ -100,7 +100,19 @@ const desktop: MayoDesktop = {
   pickFolder: (start) => ipcRenderer.invoke("dialog:pickFolder", start),
   openInApps: () => ipcRenderer.invoke("openin:list"),
   openIn: (appId, folder) => ipcRenderer.invoke("openin:open", appId, folder),
-  openBrowser: (url) => ipcRenderer.invoke("browser:open", url)
+  openBrowser: (url) => ipcRenderer.invoke("browser:open", url),
+
+  terminal: {
+    create: (input) => ipcRenderer.invoke("terminal:create", input),
+    write: (id, data) => ipcRenderer.send("terminal:write", id, data),
+    resize: (id, cols, rows) =>
+      ipcRenderer.send("terminal:resize", id, cols, rows),
+    kill: (id) => ipcRenderer.invoke("terminal:kill", id),
+    list: (cwd) => ipcRenderer.invoke("terminal:list", cwd),
+    output: (id) => ipcRenderer.invoke("terminal:output", id),
+    onData: (callback) => on("terminal:data", callback),
+    onExit: (callback) => on("terminal:exit", callback)
+  }
 }
 
 contextBridge.exposeInMainWorld("mayoDesktop", desktop)

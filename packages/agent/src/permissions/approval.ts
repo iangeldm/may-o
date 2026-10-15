@@ -27,6 +27,8 @@ export type WorkAction =
   | { kind: "delete"; target: ResolvedPath }
   | { kind: "command"; risk: CommandRisk; cwd: ResolvedPath }
   | { kind: "kill" }
+  /** Lo que otras personas van a ver (subir una rama, abrir un PR, comentar). */
+  | { kind: "publish" }
 
 interface ApprovalContext {
   mode: PermissionMode
@@ -50,6 +52,8 @@ export function needsApproval(
       )
     case "delete":
     case "kill":
+    case "publish":
+      // También en Automático (publicar: solo una regla de la persona lo deja ir solo).
       return true
     case "command":
       if (action.risk === "dangerous") return true

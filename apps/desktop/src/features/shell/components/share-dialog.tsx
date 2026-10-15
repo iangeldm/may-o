@@ -39,8 +39,9 @@ export function ShareDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const { copied, copy } = useCopy()
+  // La web pública: el Next del escritorio (127.0.0.1) solo lo abre este equipo.
   const link = shareId
-    ? `${window.location.origin}${SITE.routes.share}/${shareId}`
+    ? `${SITE.site.webUrl}${SITE.routes.share}/${shareId}`
     : ""
 
   async function create() {

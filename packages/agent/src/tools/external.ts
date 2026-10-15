@@ -37,7 +37,7 @@ export const PERSISTENT = /^(memory|skill_manage|job_manage)$/
 /** ¿Esta herramienta trae contenido de afuera? */
 export function isExternalTool(name: string): boolean {
   return (
-    /^(web_|browser_|read_url|search_web)/.test(name) ||
+    /^(web_|browser_|read_url|search_web|github$)/.test(name) ||
     BRIDGE.has(name) ||
     // Conectores: `servidor__herramienta` y locales `local_servidor__herramienta`.
     name.includes("__")

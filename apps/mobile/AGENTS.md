@@ -23,7 +23,7 @@ la app por `mayo://` (o `exp://` en Expo Go).
 
 ## Reglas del proyecto
 
-- **La web manda.** El diseño sale de `../web/DESIGN.md` y
+- **La web manda.** El diseño sale de `../../DESIGN.md` y
   `../web/src/styles/globals.css`; sus tokens están transcritos en
   `src/theme/`. Si cambia algo allá, se cambia aquí.
 - **Código compartido = copia sincronizada.** `scripts/sync-shared.mjs` copia

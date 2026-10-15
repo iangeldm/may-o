@@ -20,7 +20,7 @@ export function SidebarSection({
 
   return (
     <section aria-label={title}>
-      <div className="group/section flex h-8 items-center justify-between pr-1">
+      <div className="group/section flex h-7 items-center justify-between pr-1">
         <button
           type="button"
           onClick={() => setOpen(!open)}
@@ -38,7 +38,7 @@ export function SidebarSection({
           </div>
         )}
       </div>
-      {open && <div className="mt-0.5">{children}</div>}
+      {open && <div className="mt-px">{children}</div>}
     </section>
   )
 }

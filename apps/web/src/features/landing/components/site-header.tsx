@@ -21,7 +21,7 @@ export function SiteHeader() {
           {SITE.brand.name}
         </Link>
 
-        <ul className="hidden items-center gap-1 md:flex">
+        <ul className="hidden items-center gap-0.5 lg:flex">
           {NAV_LINKS.map((link) => (
             <li key={link.href}>
               <a

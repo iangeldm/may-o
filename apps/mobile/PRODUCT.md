@@ -8,7 +8,7 @@ adaptive
 
 ## Users
 
-Las mismas personas de la web (`../web/PRODUCT.md`): profesionales que trabajan con IA a diario (escribir, programar, investigar) y quieren una herramienta sobria y seria. En la app, el uso es en el teléfono, en vertical y muchas veces con una sola mano, de pie o en movimiento; también en tabletas y en horizontal.
+Las mismas personas de la web (`../../PRODUCT.md`): profesionales que trabajan con IA a diario (escribir, programar, investigar) y quieren una herramienta sobria y seria. En la app, el uso es en el teléfono, en vertical y muchas veces con una sola mano, de pie o en movimiento; también en tabletas y en horizontal.
 
 ## Product Purpose
 
@@ -36,7 +36,7 @@ Muchos modelos, una interfaz, ahora en el bolsillo. La app no copia la web: es e
 ## Brand Commitments
 
 - Nombre "May-O", interfaz en español (`es-CO`).
-- Misma identidad que la web (`../web/DESIGN.md`): Funnel Display y Funnel Sans, paleta neutra, el orbe. La app puede verse distinta a la web; la identidad no cambia.
+- Misma identidad que la web (`../../DESIGN.md`): Funnel Display y Funnel Sans, paleta neutra, el orbe. La app puede verse distinta a la web; la identidad no cambia.
 - Estructura de chat convencional, al nivel de ChatGPT o Claude.
 
 ## Evidence on Hand

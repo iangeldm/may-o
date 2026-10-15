@@ -14,9 +14,18 @@ export function TabLoading({
   )
 }
 
-export function TabEmpty({ children }: { children: ReactNode }) {
+/** Nada que mostrar. Dentro de una fila abierta va sin fondo (`bare`). */
+export function TabEmpty({
+  bare = false,
+  children
+}: {
+  bare?: boolean
+  children: ReactNode
+}) {
   return (
-    <p className="rounded-xl bg-sidebar p-4 text-sm text-muted-foreground">
+    <p
+      className={`text-sm text-muted-foreground ${bare ? "" : "rounded-2xl bg-sidebar p-4"}`}
+    >
       {children}
     </p>
   )

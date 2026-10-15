@@ -28,8 +28,11 @@ export type MainProfileId = (typeof MAIN_PROFILES)[number]
 export const SUBAGENTS = ["explorar", "investigar", "organizar"] as const
 export type SubagentId = (typeof SUBAGENTS)[number]
 
+/** Un agente propio (`.mayo/agents/<nombre>.md`) corriendo como subagente. */
+export type CustomProfileId = `agente:${string}`
+
 export interface Profile {
-  id: ProfileId
+  id: ProfileId | CustomProfileId
   /** Cómo se ve en la UI. */
   label: string
   prompt: string
@@ -39,7 +42,14 @@ export interface Profile {
   subagent: boolean
 }
 
-const READ = new Set(["fs_list", "fs_read", "fs_find", "fs_grep", "fs_info"])
+const READ = new Set([
+  "fs_list",
+  "fs_read",
+  "fs_find",
+  "fs_grep",
+  "fs_info",
+  "lsp"
+])
 const PLAN_TOOLS = new Set(["todo", "clarify", "plan_exit", "task"])
 const MEMORY_TOOLS = new Set([
   "memory",
@@ -51,12 +61,12 @@ const MEMORY_TOOLS = new Set([
 // Los subagentes que leen pueden seguir una skill (no crearlas).
 const SKILL_READ = new Set(["load_skill", "read_skill_file", "skill_search"])
 const WEB = (tool: string) =>
-  /^(web_|read_url|browser_snapshot|browser_navigate|browser_screenshot)/.test(
+  /^(web_|read_url|browser_snapshot|browser_navigate|browser_screenshot|github$)/.test(
     tool
   )
 // Lo que cambia el equipo o sale de él.
 const CHANGES = (tool: string) =>
-  /^(fs_(write|edit|multi_edit|mkdir|move|copy|delete)|sh_|sys_kill|pc_(power|empty_recycle_bin|close_window|type_text|press_keys)|browser_(click|type)|skill_manage|job_manage)/.test(
+  /^(fs_(write|edit|multi_edit|mkdir|move|copy|delete)|apply_patch|github_publish|sh_|sys_kill|pc_(power|empty_recycle_bin|close_window|type_text|press_keys)|browser_(click|type)|skill_manage|job_manage)/.test(
     tool
   )
 

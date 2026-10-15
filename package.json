@@ -2,7 +2,30 @@
   "name": "may-o",
   "private": true,
   "description": "May-O: web, escritorio, teléfono, servidor, CLI y el motor del agente",
+  "keywords": [
+    "may-o",
+    "monorepo",
+    "ai",
+    "assistant",
+    "voice-assistant",
+    "agent",
+    "turborepo",
+    "pnpm"
+  ],
+  "homepage": "https://github.com/iangelmanuel/may-o#readme",
+  "bugs": {
+    "url": "https://github.com/iangelmanuel/may-o/issues"
+  },
   "license": "MIT",
+  "author": {
+    "name": "Angel DM",
+    "email": "iangelmanuel02@gmail.com",
+    "url": "https://github.com/iangelmanuel"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iangelmanuel/may-o.git"
+  },
   "packageManager": "pnpm@11.17.0",
   "engines": {
     "node": ">=22.13.0",

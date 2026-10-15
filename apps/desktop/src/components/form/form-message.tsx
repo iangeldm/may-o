@@ -17,18 +17,24 @@ const TONES = {
 }
 
 /** Muestra el resultado de una action con su color: error, advertencia, éxito o info. */
-export function FormMessage({ result }: { result: ActionResult }) {
+export function FormMessage({
+  result,
+  className = ""
+}: {
+  result: ActionResult
+  className?: string
+}) {
   const tone = (["error", "warning", "message", "info"] as const).find(
     (key) => result[key]
   )
   if (!tone) return null
 
-  const { icon: Icon, className } = TONES[tone]
+  const { icon: Icon, className: toneClass } = TONES[tone]
 
   return (
     <p
       role={tone === "error" ? "alert" : "status"}
-      className={`flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm font-medium ${className}`}
+      className={`flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm font-medium ${toneClass} ${className}`}
     >
       <Icon className="mt-0.5 size-4 shrink-0" />
       {result[tone]}

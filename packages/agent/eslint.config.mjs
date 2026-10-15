@@ -54,5 +54,11 @@ export default defineConfig([
       ]
     }
   },
-  globalIgnores(["node_modules/**", "coverage/**"])
+  globalIgnores([
+    "node_modules/**",
+    "coverage/**",
+    // Carpetas temporales de format.test.ts y lsp.test.ts.
+    ".format-test-*/**",
+    ".lsp-test-*/**"
+  ])
 ])

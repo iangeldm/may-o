@@ -43,7 +43,7 @@ export function ArchivedChats() {
   if (chats === null) return <TabLoading />
   if (chats.length === 0) {
     return (
-      <TabEmpty>
+      <TabEmpty bare>
         No tienes conversaciones archivadas. Archiva una desde su menú “⋯”.
       </TabEmpty>
     )
@@ -51,11 +51,11 @@ export function ArchivedChats() {
 
   return (
     <>
-      <ul className="flex flex-col gap-1 rounded-xl bg-sidebar p-1.5">
+      <ul className="-mx-2 flex flex-col">
         {chats.map((chat) => (
           <li
             key={chat.id}
-            className="flex items-center gap-2 rounded-lg py-1 pr-1 pl-3 hover:bg-muted"
+            className="flex items-center gap-2 rounded-lg py-1 pr-1 pl-2 transition-colors hover:bg-muted"
           >
             <Link
               href={`${SITE.routes.chat}/${chat.id}`}

@@ -24,7 +24,8 @@ const shared = {
   platform: "node",
   format: "cjs",
   target: "node22",
-  external: ["electron"],
+  // node-pty es nativo: queda afuera y scripts/after-pack.cjs lo copia.
+  external: ["electron", "node-pty"],
   sourcemap: !production,
   minify: production,
   define,

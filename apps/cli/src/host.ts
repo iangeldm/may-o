@@ -74,6 +74,8 @@ export async function createCliHost(input: {
     fallbackModels: fallback ? [fallback] : undefined,
     auxModel: () => aux?.model ?? resolved.model,
     subagentModel: subagent ?? undefined,
+    // El `model:` de un agente propio (.mayo/agents/).
+    resolveModel: (id) => optionalModel(resolve, id),
     maxSteps: config.maxSteps,
     extraTools: {},
     hiddenTools: limits.hiddenTools ?? [],
@@ -86,6 +88,9 @@ export async function createCliHost(input: {
     },
     rules: [...localRules(input.store), ...projectRules(input.folder)],
     smartReview: config.smartReview === true,
+    format: config.format !== false,
+    lsp: config.lsp !== false,
+    github: config.github !== false,
     emit: input.emit ?? (() => {})
   }
 }

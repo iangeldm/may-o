@@ -97,6 +97,8 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
       fallbackModels: fallback ? [fallback] : undefined,
       auxModel: () => auxModel,
       subagentModel: subagentModel ?? undefined,
+      // El `model:` de un agente propio (.mayo/agents/).
+      resolveModel,
       maxSteps:
         typeof settings.maxSteps === "number" ? settings.maxSteps : undefined,
       extraTools: face.extraTools,
@@ -104,6 +106,9 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
       extraPrompt: { stable: face.stable, volatile: face.volatile },
       rules: [...localRules(input.userId), ...projectRules(input.folder)],
       smartReview: settings.smartReview === true,
+      format: settings.format !== false,
+      lsp: settings.lsp !== false,
+      github: settings.github !== false,
       emit: input.emit ?? (() => {})
     },
     accountSkills: face.accountSkills,

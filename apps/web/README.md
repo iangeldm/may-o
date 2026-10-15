@@ -5,7 +5,7 @@
 ### Asistente personal de IA por texto y por voz, con modelos gratuitos o las claves de 8 proveedores
 
 [![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -120,11 +120,11 @@ completo en [`docs/plugins.md`](./docs/plugins.md).
 | [`docs/skills.md`](./docs/skills.md)             | Cómo se escribe una skill y los comandos `/`         |
 | [`docs/conexiones.md`](./docs/conexiones.md)     | Herramientas, conectores MCP y permisos              |
 | [`docs/plugins.md`](./docs/plugins.md)           | El formato del manifiesto de una extensión           |
-| [`SECURITY.md`](./SECURITY.md)                   | Cómo reportar una vulnerabilidad sin hacerla pública |
+| [`SECURITY.md`](../../SECURITY.md)               | Cómo reportar una vulnerabilidad sin hacerla pública |
 
 ## Licencias
 
-- **Código:** MIT, en [`LICENSE`](./LICENSE).
+- **Código:** MIT, en [`LICENSE`](../../LICENSE).
 - **Logos de proveedores** (`public/logos`): de
   [@lobehub/icons-static-svg](https://www.npmjs.com/package/@lobehub/icons-static-svg);
   cada marca es de su dueño.
