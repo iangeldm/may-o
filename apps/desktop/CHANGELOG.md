@@ -7,6 +7,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-10-14
+
+Work se vuelve un entorno de código completo (terminal, revisión, worktrees, volver atrás, GitHub, servidores de lenguaje), con modelos locales y claves propias, y se puede compartir una conversación.
+
 ### Added
 
 - **Compartir una conversación de Work** («⋯» → Compartir…): sube una copia a tu cuenta y da un enlace público de solo lectura en la web. Se ven los mensajes, el razonamiento, los artefactos y cada paso del agente («Editó login.tsx», «Ejecutó `pnpm test`»), nunca lo que leyó o devolvió; las claves que aparezcan se tapan. La copia se actualiza a mano y se borra al dejar de compartir o al eliminar la conversación o su proyecto. `NEXT_PUBLIC_WEB_URL` (opcional) cambia la web de los enlaces.
@@ -36,7 +40,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Changed
 
 - **Switch Chat | Work** redondo, con una pastilla que se desliza al espacio elegido. **Sidebar más compacto** (filas de 32px) y **Configuración reorganizada** en tarjetas con filas y acordeones que guardan los formularios (también Escritorio, Asistente, Instancia remota y las claves de este equipo). La memoria se prende y apaga al tocar el switch.
-- **El motor del agente sale a su propio repo** ([`may-o-agent`](https://github.com/iangelmanuel/may-o-agent)): `src/agent` ahora es `@may-o/agent` y el contrato con la interfaz (eventos, esquemas, `skill-lint`) es su subruta `@may-o/agent/protocol`. Se instala desde `../may-o-agent` (clona los dos repos en la misma carpeta) y `scripts/sync-agent.mjs` lo copia antes de `dev`, `build`, `check` y `test`. Sin cambios para quien usa la app. Las evals y sus grabaciones se mudaron allá.
+- **El motor del agente es su propio paquete** (`@may-o/agent`, en `packages/agent` del monorepo `may-o`): `src/agent` sale de la app y el contrato con la interfaz (eventos, esquemas, `skill-lint`) es su subruta `@may-o/agent/protocol`. El escritorio vive ahora en `apps/desktop` del monorepo y se publica con la etiqueta `desktop-vX.Y.Z`. Sin cambios para quien usa la app. Las evals y sus grabaciones se mudaron al paquete.
 
 ### Security
 
@@ -232,7 +236,8 @@ Primera versión: la web de May-O (v0.13.0) dentro de Electron para Windows.
 - La página no tiene acceso a Node ni a Electron (`contextIsolation`, `sandbox`); solo ve `window.mayoDesktop`.
 - El instalador no lleva secretos: los conectores de Google y Slack no están hasta que pasen por la web desplegada.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/desktop-v0.5.0...HEAD
+[0.5.0]: https://github.com/iangelmanuel/may-o-desktop-releases/releases/tag/v0.5.0
 [0.4.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.3...v0.4.0
 [0.3.3]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.1...v0.3.2
