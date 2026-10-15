@@ -178,7 +178,6 @@ async function send(page: Page, text: string) {
   await page.getByLabel("Mensaje").press("Enter")
 }
 
-/** Un proyecto nuevo en `folder` (el diálogo del sistema responde solo). */
 test("la terminal integrada corre comandos en la carpeta del proyecto", async ({
   app,
   page,
@@ -250,6 +249,46 @@ test("revisión: ver el diff de un archivo y revertir un bloque", async ({
   await expect(panel.getByText("tres").first()).toBeVisible()
 })
 
+test("volver a un mensaje con los archivos y bifurcar", async ({
+  app,
+  page,
+  model,
+  workspace
+}) => {
+  execFileSync("git", ["init", "-q"], { cwd: workspace })
+  await newProject(app, page, workspace)
+  model.script([
+    { tools: [{ name: "fs_write", input: { path: "uno.txt", content: "1" } }] },
+    { text: "Creé uno.txt." },
+    { tools: [{ name: "fs_write", input: { path: "dos.txt", content: "2" } }] },
+    { text: "Creé dos.txt." }
+  ])
+  await send(page, "crea uno")
+  await expect(page.getByText("Creé uno.txt.")).toBeVisible()
+  await send(page, "crea dos")
+  await expect(page.getByText("Creé dos.txt.")).toBeVisible()
+  expect(existsSync(path.join(workspace, "dos.txt"))).toBe(true)
+
+  // Volver al segundo mensaje: se va dos.txt, uno.txt queda.
+  await page.getByRole("button", { name: "Volver aquí" }).last().click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByText(/dos\.txt/)).toBeVisible()
+  await dialog.getByRole("button", { name: "Volver con los archivos" }).click()
+  await expect(dialog).toBeHidden()
+  expect(existsSync(path.join(workspace, "dos.txt"))).toBe(false)
+  expect(existsSync(path.join(workspace, "uno.txt"))).toBe(true)
+  await expect(page.getByText("Creé dos.txt.")).toBeHidden()
+  await expect(page.getByLabel("Mensaje")).toHaveValue("crea dos")
+
+  // Bifurcar desde la primera respuesta: otra conversación con ella.
+  const before = page.url()
+  await page.getByRole("button", { name: "Bifurcar desde aquí" }).click()
+  await expect.poll(() => page.url()).not.toBe(before)
+  await expect(page.getByText("Creé uno.txt.")).toBeVisible()
+  await expect(page.getByText(/· bifurcación/).first()).toBeVisible()
+})
+
+/** Un proyecto nuevo en `folder` (el diálogo del sistema responde solo). */
 async function newProject(
   app: ElectronApplication,
   page: Page,
@@ -265,8 +304,9 @@ async function newProject(
   await page
     .getByRole("button", { name: "Nuevo proyecto (elegir carpeta)" })
     .click()
+  // Al cambiar de página, el saludo puede estar dos veces un instante.
   await expect(
-    page.getByText(`¿Qué hacemos en ${path.basename(folder)}?`)
+    page.getByText(`¿Qué hacemos en ${path.basename(folder)}?`).first()
   ).toBeVisible()
 }
 

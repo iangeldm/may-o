@@ -75,6 +75,10 @@ export interface ConversationSpace {
   bottom?: ReactNode
   /** A la derecha de la conversación (la revisión de Work). */
   side?: (info: ConversationInfo) => ReactNode
+  /** «Volver aquí» en tus mensajes (Work: historia y archivos). */
+  rewind?: ConversationRewind
+  /** «Bifurcar» en las respuestas: una conversación nueva hasta ahí. */
+  fork?: (messageId: string) => Promise<{ error?: string }>
   savePermissionMode: (mode: PermissionMode) => Promise<{ error?: string }>
   /** Terminó una respuesta (para subirla en su sidebar). */
   onFinished: (chatId: string, title: string) => void
@@ -95,6 +99,23 @@ export interface ConversationSpace {
   models?: ModelInfo[]
   /** El nombre es el inicio del primer mensaje (sin pedírselo a un modelo de aquí). */
   titleFromMessage?: boolean
+}
+
+/** Qué pasaría al volver a un mensaje tuyo. */
+export interface RewindInfo {
+  messages: number
+  /** Cómo vuelven los archivos (`none`: no hay nada que volver). */
+  mode: "git" | "checkpoints" | "none"
+  changes: string[]
+  notes: string[]
+}
+
+export interface ConversationRewind {
+  preview: (messageId: string) => Promise<RewindInfo | { error: string }>
+  apply: (
+    messageId: string,
+    withFiles: boolean
+  ) => Promise<{ text: string } | { error: string }>
 }
 
 /** El modelo elegido y cómo cambiarlo: lo comparten el cuadro de texto y su selector. */

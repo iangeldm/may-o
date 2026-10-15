@@ -264,8 +264,17 @@ export function useConversation({
     })
   }
 
+  /** Quita ese mensaje y lo que sigue de la vista (ya se quitó del guardado). */
+  function truncate(messageId: string) {
+    chat.setMessages((all) => {
+      const index = all.findIndex((item) => item.id === messageId)
+      return index < 0 ? all : all.slice(0, index)
+    })
+  }
+
   return {
     messages: chat.messages,
+    truncate,
     status: chat.status,
     error: chat.error,
     isBusy,

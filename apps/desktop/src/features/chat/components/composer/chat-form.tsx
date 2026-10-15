@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { ChatStatus, FileUIPart } from "ai"
 import { ArrowUpIcon, BookOpenIcon } from "lucide-react"
 import {
@@ -67,6 +67,8 @@ interface ChatFormProps {
   }
   /** Comandos "/" del espacio (Work: /init, /compactar, /plan…), además de las skills. */
   extraCommands?: { command: string; description: string }[]
+  /** Un texto para poner en el cuadro (al volver a un mensaje); `nonce` lo repite. */
+  draft?: { text: string; nonce: number }
 }
 
 /**
@@ -93,7 +95,8 @@ function Composer({
   onStartCall,
   onOpenSettings,
   permission,
-  extraCommands
+  extraCommands,
+  draft
 }: ChatFormProps) {
   const { model } = choice
   const controller = usePromptInputController()
@@ -126,6 +129,14 @@ function Composer({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   useShortcut(SHORTCUTS.focusComposer, () => textareaRef.current?.focus())
+
+  // Al volver a un mensaje: su texto, listo para cambiarlo.
+  const setInput = controller.textInput.setInput
+  useEffect(() => {
+    if (!draft) return
+    setInput(draft.text)
+    textareaRef.current?.focus()
+  }, [draft, setInput])
   useShortcut(
     SHORTCUTS.stop,
     () => {

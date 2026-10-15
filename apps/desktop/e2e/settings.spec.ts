@@ -29,12 +29,15 @@ test("una clave de este equipo se guarda cifrada", async ({
   await dialog
     .getByRole("button", { name: /^Anthropic Claude\. Sin clave/ })
     .click()
-  await dialog
-    .getByLabel("Clave de Anthropic")
+  // El formulario de la clave de este equipo: los de las filas cerradas
+  // también están en la página (con `inert`, que Playwright no descarta).
+  const form = dialog
+    .locator("form")
+    .filter({ has: page.getByLabel("Clave de Anthropic") })
     .last()
-    .fill("sk-ant-e2e-secreta-1234")
-  await dialog.getByRole("button", { name: "Guardar", exact: true }).click()
-  await expect(dialog.getByText("Guardado en este equipo.")).toBeVisible()
+  await form.getByLabel("Clave de Anthropic").fill("sk-ant-e2e-secreta-1234")
+  await form.getByRole("button", { name: "Guardar", exact: true }).click()
+  await expect(form.getByText("Guardado en este equipo.")).toBeVisible()
   await expect(dialog.getByText("En este equipo · …1234")).toBeVisible()
 
   const file = path.join(userData, "provider-keys.json")
@@ -42,8 +45,8 @@ test("una clave de este equipo se guarda cifrada", async ({
   // Cifrada: la clave no aparece en el archivo.
   expect(readFileSync(file, "utf8")).not.toContain("sk-ant-e2e-secreta")
 
-  await dialog.getByRole("button", { name: "Quitar de este equipo" }).click()
-  await expect(dialog.getByText("Quitado de este equipo.")).toBeVisible()
+  await form.getByRole("button", { name: "Quitar de este equipo" }).click()
+  await expect(form.getByText("Quitado de este equipo.")).toBeVisible()
   expect(readFileSync(file, "utf8")).not.toContain("anthropic")
 })
 

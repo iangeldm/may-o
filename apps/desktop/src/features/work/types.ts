@@ -18,6 +18,16 @@ export interface WorkProject {
   createdAt: string
 }
 
+/** Qué pasaría al volver a un mensaje tuyo. */
+export interface RewindPreview {
+  /** Mensajes que se quitan (ese y los que siguen). */
+  messages: number
+  /** Cómo vuelven los archivos: foto de git, puntos de restauración o nada. */
+  mode: "git" | "checkpoints" | "none"
+  changes: string[]
+  notes: string[]
+}
+
 /** Un archivo con cambios sin commit (panel de revisión). */
 export interface ReviewFile {
   /** Relativa a la carpeta, con `/`. */

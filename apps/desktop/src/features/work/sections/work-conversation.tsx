@@ -12,7 +12,10 @@ import {
 import { useFrame } from "@/features/shell"
 import { useActionData } from "@/hooks/use-action-data"
 import type { Effort } from "@/libs/ai/efforts"
+import { forkWorkThread } from "../actions/fork-work-thread"
 import { getWorkCommands } from "../actions/get-work-commands"
+import { previewWorkRewind } from "../actions/preview-work-rewind"
+import { rewindWorkThread } from "../actions/rewind-work-thread"
 import { setWorkPermission } from "../actions/set-work-permission"
 import { ProjectPicker } from "../components/project-picker"
 import { WorkHeader } from "../components/work-header"
@@ -177,6 +180,25 @@ export function WorkConversation({
               onClose={() => setReviewOpen(false)}
             />
           )
+        : undefined,
+    // La de la voz no vuelve archivos ni se bifurca (no tiene proyecto).
+    rewind:
+      started && project
+        ? {
+            preview: (messageId) => previewWorkRewind(threadId, messageId),
+            apply: (messageId, withFiles) =>
+              rewindWorkThread(threadId, messageId, withFiles)
+          }
+        : undefined,
+    fork:
+      started && project
+        ? async (messageId) => {
+            const result = await forkWorkThread(threadId, messageId)
+            if ("error" in result) return { error: result.error }
+            // La página nueva trae la lista de conversaciones al día.
+            router.push(`${SITE.routes.work}/${result.id}`)
+            return {}
+          }
         : undefined,
     bottom:
       terminal.open && project ? (

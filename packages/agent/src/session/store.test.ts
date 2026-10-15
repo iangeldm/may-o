@@ -8,7 +8,7 @@ import {
 import os from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { closeStores, openStore } from "./store"
+import { type ThreadRow, closeStores, openStore } from "./store"
 
 /* El SQLite del agente, de verdad, en una carpeta temporal. */
 
@@ -113,5 +113,46 @@ describe("store", () => {
     expect(store.takeSteer("t")).toEqual([])
     store.saveTodos("t", [{ text: "a", status: "pending" }])
     expect(store.todos("t")).toHaveLength(1)
+  })
+})
+
+describe("bifurcar", () => {
+  it("copia los mensajes hasta uno y los resúmenes que caben", () => {
+    const store = openStore(path.join(root, "bifurcar"))
+    const thread = (id: string): ThreadRow => ({
+      id,
+      projectId: null,
+      title: id,
+      permissionMode: "manual",
+      pinned: false,
+      profile: "codigo",
+      createdAt: "2026-10-01",
+      updatedAt: "2026-10-01"
+    })
+    store.insertThread(thread("origen"))
+    for (const [id, role] of [
+      ["u1", "user"],
+      ["a1", "assistant"],
+      ["u2", "user"],
+      ["a2", "assistant"]
+    ] as const) {
+      store.saveMessage("origen", text(id, role, `texto ${id}`))
+    }
+    store.saveCompaction("origen", "a1", "resumen hasta a1")
+    store.saveCompaction("origen", "a2", "resumen hasta a2")
+
+    expect(store.forkThread("origen", "a1", thread("rama"))).toBe(2)
+    expect(store.messages("rama").map((item) => item.id)).toEqual(["u1", "a1"])
+    expect(store.compactions("rama").map((item) => item.summary)).toEqual([
+      "resumen hasta a1"
+    ])
+    // El origen queda igual.
+    expect(store.messages("origen")).toHaveLength(4)
+    // Lo copiado también se busca.
+    expect(
+      store.search("texto a1").some((hit) => hit.threadId === "rama")
+    ).toBe(true)
+    expect(store.forkThread("origen", "no-existe", thread("otra"))).toBe(0)
+    expect(store.thread("otra")).toBeNull()
   })
 })

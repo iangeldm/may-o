@@ -115,6 +115,7 @@ export function closeStores() {
 }
 
 export class AgentStore {
+  private depth = 0
   readonly db: DatabaseSync
 
   constructor(readonly dataDir: string) {
@@ -131,9 +132,11 @@ export class AgentStore {
     this.db.close()
   }
 
-  /** Varias escrituras como una sola (o ninguna). */
+  /** Varias escrituras como una sola (o ninguna). Dentro de otra, es parte de ella. */
   transaction<T>(work: () => T): T {
+    if (this.depth > 0) return work()
     this.db.exec("begin")
+    this.depth += 1
     try {
       const result = work()
       this.db.exec("commit")
@@ -141,6 +144,8 @@ export class AgentStore {
     } catch (error) {
       this.db.exec("rollback")
       throw error
+    } finally {
+      this.depth -= 1
     }
   }
 
@@ -353,6 +358,48 @@ export class AgentStore {
         )
       }
       this.touchThread(threadId)
+    })
+  }
+
+  /**
+   * Bifurca: una conversación nueva (`thread`) con los mensajes de `sourceId`
+   * hasta `uptoMessageId` incluido, y los resúmenes que caben en ellos.
+   * Devuelve cuántos mensajes copió (0: ese mensaje no está).
+   */
+  forkThread(
+    sourceId: string,
+    uptoMessageId: string,
+    thread: ThreadRow
+  ): number {
+    return this.transaction(() => {
+      const upto = this.get<{ seq: number }>(
+        "select seq from messages where thread_id = ? and id = ?",
+        sourceId,
+        uptoMessageId
+      )
+      if (!upto) return 0
+      this.insertThread(thread)
+      const rows = this.all<{ json: string }>(
+        "select json from messages where thread_id = ? and seq <= ? order by seq",
+        sourceId,
+        upto.seq
+      )
+      const copied = new Set<string>()
+      for (const row of rows) {
+        const message = JSON.parse(row.json) as StoredMessage
+        this.saveMessage(thread.id, message)
+        copied.add(message.id)
+      }
+      for (const compaction of this.compactions(sourceId)) {
+        if (copied.has(compaction.uptoMessageId)) {
+          this.saveCompaction(
+            thread.id,
+            compaction.uptoMessageId,
+            compaction.summary
+          )
+        }
+      }
+      return rows.length
     })
   }
 

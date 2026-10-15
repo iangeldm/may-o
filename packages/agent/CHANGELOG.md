@@ -41,6 +41,10 @@ versiones con [SemVer](https://semver.org/lang/es/).
   `definition`, `references`, `hover`, `symbols`, `workspace_symbols` (grupo
   `read`). `AgentHost.lsp: false` lo apaga; nunca con `jail` ni con Docker.
   `tools/bins.ts` junta la búsqueda de programas (formateador y LSP).
+- **Volver y bifurcar:** `AgentStore.forkThread` (copia una conversación
+  hasta un mensaje, con sus resúmenes) y, en `snapshot/checkpoints.ts`,
+  `previewTurns` / `undoTurns` (deshacer varios turnos de una vez, del más
+  nuevo al más viejo). `transaction` del store ahora admite anidarse.
 - **`@may-o/agent`:** el motor que vivía en `may-o-desktop/src/agent`, sin
   cambios de comportamiento. Los topes que estaban en `SITE.ai.agent` y
   `SITE.ai.work` del escritorio ahora son `AGENT_CONFIG`. Subrutas

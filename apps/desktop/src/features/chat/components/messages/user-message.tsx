@@ -3,7 +3,12 @@
 import { type KeyboardEvent, useState } from "react"
 import Image from "next/image"
 import type { FileUIPart } from "ai"
-import { FileTextIcon, LoaderCircleIcon, PencilIcon } from "lucide-react"
+import {
+  FileTextIcon,
+  HistoryIcon,
+  LoaderCircleIcon,
+  PencilIcon
+} from "lucide-react"
 import { DialogButton } from "@/components/dialog-button"
 import { DOWNLOAD_BUTTON, FileRow } from "@/components/file-row"
 import { messageText } from "@/libs/ai/messages"
@@ -17,11 +22,14 @@ import { ActionButton, CopyButton, MessageActions } from "./message-actions"
  */
 export function UserMessage({
   message,
-  onEdit
+  onEdit,
+  onRewind
 }: {
   message: ChatMessage
   /** No viene mientras la IA responde. */
   onEdit?: (text: string) => void
+  /** «Volver aquí» (Work): quita desde aquí y vuelve los archivos. */
+  onRewind?: () => void
 }) {
   const files = message.parts.filter((part) => part.type === "file")
   const text = messageText(message)
@@ -79,6 +87,14 @@ export function UserMessage({
               onClick={() => setEditing(true)}
             >
               <PencilIcon className="size-4" />
+            </ActionButton>
+          )}
+          {onRewind && (
+            <ActionButton
+              label="Volver aquí"
+              onClick={onRewind}
+            >
+              <HistoryIcon className="size-4" />
             </ActionButton>
           )}
         </MessageActions>

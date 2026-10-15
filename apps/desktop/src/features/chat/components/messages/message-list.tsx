@@ -35,6 +35,10 @@ interface MessageListProps {
     onClarify: (toolCallId: string, answers: Record<string, string>) => void
     onPlan: (toolCallId: string, choice: PlanChoice) => void
     retry: RetryNotice | null
+    /** «Volver aquí» en tus mensajes. */
+    onRewind?: (messageId: string) => void
+    /** «Bifurcar desde aquí» en las respuestas. */
+    onFork?: (messageId: string) => void
   }
   readAloud: ReadAloud
   openArtifactId: string | null
@@ -91,6 +95,11 @@ export function MessageList({
                   message={message}
                   onEdit={
                     isBusy ? undefined : (text) => onEdit(message.id, text)
+                  }
+                  onRewind={
+                    isBusy || !agent?.onRewind
+                      ? undefined
+                      : () => agent.onRewind?.(message.id)
                   }
                 />
               )
@@ -154,6 +163,11 @@ export function MessageList({
                             })
                         }
                       : undefined
+                  }
+                  onFork={
+                    isBusy || !agent?.onFork || !hasContent(message)
+                      ? undefined
+                      : () => agent.onFork?.(message.id)
                   }
                 />
                 {isLast && message.metadata?.spendWarning && (

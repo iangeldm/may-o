@@ -40,6 +40,7 @@ import {
   removeLastAnswer,
   rewindMessages,
   saveMessage,
+  turnIdOf,
   updateThread,
   userDir,
   workStore
@@ -134,7 +135,7 @@ export async function POST(request: Request) {
 
   // 5. El turno: el mensaje de la persona que lo empezó es su punto de restauración.
   const lastQuestion = stored.findLast((item) => item.role === "user")
-  const turnId = (lastQuestion?.id ?? "turno").replace(/[^a-z0-9-]/gi, "-")
+  const turnId = turnIdOf(lastQuestion?.id ?? "turno")
   const questionText = textOf(lastQuestion)
   const store = workStore(userId)
   const surface = voice ? "voice" : "work"

@@ -48,7 +48,13 @@ export { isBlocked } from "./permissions/path-policy"
 export { scanText } from "./prompt/scan"
 export { redact } from "./permissions/redact"
 export { ShadowGit, isGitRepo } from "./snapshot/git-snapshot"
-export { createCheckpoint, previewUndo, undoLast } from "./snapshot/checkpoints"
+export {
+  createCheckpoint,
+  previewTurns,
+  previewUndo,
+  undoLast,
+  undoTurns
+} from "./snapshot/checkpoints"
 export { sendToRecycleBin } from "./tools/shell/system"
 export {
   localShell,

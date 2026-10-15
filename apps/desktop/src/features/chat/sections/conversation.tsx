@@ -13,6 +13,7 @@ import { ChatForm } from "../components/composer/chat-form"
 import { EmptyState } from "../components/empty-state"
 import { ConversationHeader } from "../components/header/conversation-header"
 import { MessageList } from "../components/messages/message-list"
+import { RewindDialog } from "../components/messages/rewind-dialog"
 import { useConversation } from "../hooks/use-conversation"
 import { chatArtifacts, withoutArtifacts } from "../libs/artifacts"
 import { type PendingStart, clearPendingStart } from "../libs/pending-start"
@@ -66,6 +67,10 @@ export function Conversation({
   const [inCall, setInCall] = useState(false)
   const readAloud = useReadAloud()
   const [permissionMode, setMode] = useState(initialPermissionMode)
+  // «Volver aquí»: el mensaje elegido y el texto que vuelve al cuadro.
+  const [rewindId, setRewindId] = useState<string | null>(null)
+  const [draft, setDraft] = useState<{ text: string; nonce: number }>()
+  const [forkError, setForkError] = useState("")
 
   // Si el modelo elegido quedó oculto en Configuración → Modelos, el automático.
   const model = chatModels.find((item) => item.id === modelId) ?? DEFAULT_MODEL
@@ -82,6 +87,7 @@ export function Conversation({
     sendFromCall,
     stop,
     edit,
+    truncate,
     regenerate,
     answerApproval,
     answerClarify,
@@ -182,6 +188,7 @@ export function Conversation({
           withPlan: Boolean(space?.planMode)
         }}
         extraCommands={space?.commands}
+        draft={draft}
       />
     </>
   )
@@ -236,7 +243,19 @@ export function Conversation({
                         }
                         answerPlan(toolCallId, choice)
                       },
-                      retry
+                      retry,
+                      onRewind: space.rewind ? setRewindId : undefined,
+                      onFork: space.fork
+                        ? (messageId) => {
+                            setForkError("")
+                            void space
+                              .fork?.(messageId)
+                              .then(
+                                (result) =>
+                                  result.error && setForkError(result.error)
+                              )
+                          }
+                        : undefined
                     }
                   : undefined
               }
@@ -246,6 +265,14 @@ export function Conversation({
             />
             <div className="mx-auto w-full max-w-3xl px-4 pb-4">
               {!inCall && <ReadAloudBar readAloud={readAloud} />}
+              {forkError && (
+                <p
+                  role="alert"
+                  className="mb-2 text-center text-sm text-destructive"
+                >
+                  {forkError}
+                </p>
+              )}
               {composer}
               <p className="mt-2 text-center text-xs text-muted-foreground">
                 Los modelos gratuitos pueden equivocarse. Verifica la
@@ -257,6 +284,18 @@ export function Conversation({
         {space?.bottom}
       </div>
 
+      {space?.rewind && (
+        <RewindDialog
+          messageId={rewindId}
+          rewind={space.rewind}
+          onClose={() => setRewindId(null)}
+          onDone={(messageId, text) => {
+            setRewindId(null)
+            truncate(messageId)
+            setDraft({ text, nonce: Date.now() })
+          }}
+        />
+      )}
       {space?.side?.(info)}
       {artifacts.open && (
         <ArtifactPanel

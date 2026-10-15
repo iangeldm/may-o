@@ -116,7 +116,50 @@ export async function undoLast(
 ): Promise<UndoPreview | null> {
   const last = await lastUndoable(dir)
   if (!last) return null
-  const { manifest, file } = last
+  return undoManifest(last.manifest, last.file, discard)
+}
+
+/**
+ * Lo que haría volver a antes de esos turnos (los de un mensaje en adelante):
+ * todo lo que cambiaron, del más nuevo al más viejo. `null`: ninguno cambió
+ * nada que se pueda deshacer.
+ */
+export async function previewTurns(
+  dir: string,
+  turnIds: string[]
+): Promise<UndoPreview | null> {
+  const turns = await pendingTurns(dir, turnIds)
+  if (turns.length === 0) return null
+  const all = turns.map(({ manifest }) => describe(manifest))
+  return {
+    changes: [...new Set(all.flatMap((item) => item.changes))],
+    notes: [...new Set(all.flatMap((item) => item.notes))]
+  }
+}
+
+/** Deshace esos turnos, del más nuevo al más viejo (volver a un mensaje). */
+export async function undoTurns(
+  dir: string,
+  turnIds: string[],
+  discard: (target: string) => Promise<void>
+): Promise<UndoPreview | null> {
+  const turns = await pendingTurns(dir, turnIds)
+  if (turns.length === 0) return null
+  const results: UndoPreview[] = []
+  for (const { manifest, file } of turns) {
+    results.push(await undoManifest(manifest, file, discard))
+  }
+  return {
+    changes: results.flatMap((item) => item.changes),
+    notes: [...new Set(results.flatMap((item) => item.notes))]
+  }
+}
+
+async function undoManifest(
+  manifest: Manifest,
+  file: string,
+  discard: (target: string) => Promise<void>
+): Promise<UndoPreview> {
   const failed: string[] = []
 
   for (const entry of [...manifest.entries].reverse()) {
@@ -172,6 +215,21 @@ async function lastUndoable(dir: string) {
     if (manifest && !manifest.undone && changes) return { manifest, file }
   }
   return null
+}
+
+/** Esos turnos sin deshacer que cambiaron algo, del más nuevo al más viejo. */
+async function pendingTurns(dir: string, turnIds: string[]) {
+  const wanted = new Set(turnIds)
+  const turns = (await listTurns(dir)).filter((name) => wanted.has(name))
+  const found: { manifest: Manifest; file: string }[] = []
+  for (const turn of turns.reverse()) {
+    const file = path.join(dir, turn, "manifest.json")
+    const manifest = await readManifest(file)
+    if (manifest && !manifest.undone && manifest.entries.length > 0) {
+      found.push({ manifest, file })
+    }
+  }
+  return found
 }
 
 /** Los turnos guardados, del más viejo al más nuevo. */
