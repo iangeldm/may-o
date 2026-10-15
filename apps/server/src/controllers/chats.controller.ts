@@ -10,6 +10,7 @@ import { ChatModel } from "@/models/chat.model"
 import { MessageModel } from "@/models/message.model"
 import { ProjectModel } from "@/models/project.model"
 import { ProviderKeyModel } from "@/models/provider-key.model"
+import { WorkShareModel } from "@/models/work-share.model"
 import type { ChatMessage } from "@/types/chat"
 import type { Json } from "@/types/database.types"
 import { signAttachments } from "@/utils/attachments"
@@ -254,10 +255,21 @@ export class ChatsController {
   /** GET /api/shared/:shareId (pública) — `null` si el enlace no existe o se cortó. */
   static async shared(req: Request, res: Response) {
     const shareId = req.params.shareId as string
-    const row = SHARE_ID.test(shareId)
-      ? await ChatModel.findShared(shareId)
-      : null
-    if (!row) return res.json(null)
+    if (!SHARE_ID.test(shareId)) return res.json(null)
+    const row = await ChatModel.findShared(shareId)
+    // El mismo enlace sirve para una conversación de Work: su copia ya se
+    // guardó limpia (`WorkShareBody`).
+    if (!row) {
+      const work = await WorkShareModel.findShared(shareId)
+      return res.json(
+        work && {
+          kind: "work",
+          title: work.title,
+          updatedAt: work.updated_at,
+          messages: work.messages
+        }
+      )
+    }
 
     res.json({
       title: row.title,

@@ -128,6 +128,7 @@ pnpm dev               # Next en 127.0.0.1:47831 + la ventana de Electron
 | `NEXT_PUBLIC_API_URL`             | **Obligatoria.** May-O Server: `https://may-o-server.vercel.app` (o `http://127.0.0.1:4000` en local) |
 | `NEXT_PUBLIC_SITE_URL`            | `http://127.0.0.1:47831` (puerto fijo, también en `pnpm dev`)                                         |
 | `NEXT_PUBLIC_ENABLE_LOCAL_MODELS` | `true`: Ollama, LM Studio… corren en tu equipo                                                        |
+| `NEXT_PUBLIC_WEB_URL`             | Opcional. La web de los enlaces para compartir (por defecto `https://may-o.vercel.app`)               |
 
 En May-O Server, `ALLOWED_ORIGINS` (CORS) debe incluir
 `http://127.0.0.1:47831` (también es la vuelta permitida de los conectores);

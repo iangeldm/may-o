@@ -7,6 +7,7 @@ import {
   PencilIcon,
   PinIcon,
   PinOffIcon,
+  Share2Icon,
   Trash2Icon
 } from "lucide-react"
 import { ConfirmDialog } from "@/components/confirm-dialog"
@@ -18,25 +19,31 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { SITE } from "@/config/site"
+import { WorkShareDialog } from "./work-share-dialog"
 
 const TRIGGER =
   "grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground aria-expanded:bg-background aria-expanded:text-foreground"
 
-/** "⋯" de una conversación de Work: fijar, renombrar y eliminar. */
+/** "⋯" de una conversación de Work: fijar, renombrar, compartir y eliminar. */
 export function ThreadMenu({
   title,
   pinned,
+  shareThreadId,
   onPin,
   onRename,
   onDelete
 }: {
   title: string
   pinned: boolean
+  /** La conversación que se puede compartir por enlace (la de la voz no). */
+  shareThreadId?: string
   onPin?: () => void
   onRename?: (title: string) => Promise<string | undefined>
   onDelete: () => Promise<string | undefined>
 }) {
-  const [dialog, setDialog] = useState<"rename" | "delete" | null>(null)
+  const [dialog, setDialog] = useState<"rename" | "share" | "delete" | null>(
+    null
+  )
   const close = () => setDialog(null)
 
   return (
@@ -64,6 +71,12 @@ export function ThreadMenu({
               Renombrar
             </DropdownMenuItem>
           )}
+          {shareThreadId && (
+            <DropdownMenuItem onSelect={() => setDialog("share")}>
+              <Share2Icon />
+              Compartir…
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => setDialog("delete")}
@@ -86,6 +99,14 @@ export function ThreadMenu({
         />
       )}
 
+      {shareThreadId && dialog === "share" && (
+        <WorkShareDialog
+          threadId={shareThreadId}
+          title={title}
+          onClose={close}
+        />
+      )}
+
       <ConfirmDialog
         open={dialog === "delete"}
         onOpenChange={(open) => !open && close()}
@@ -94,7 +115,7 @@ export function ThreadMenu({
         onConfirm={onDelete}
       >
         {onRename
-          ? `“${title}” se borrará de este equipo para siempre. Los archivos que creó el agente se quedan.`
+          ? `“${title}” se borrará de este equipo para siempre (y su enlace, si la compartiste). Los archivos que creó el agente se quedan.`
           : "Todo lo que le has pedido a Mayo por voz se borrará de este equipo para siempre."}
       </ConfirmDialog>
     </>

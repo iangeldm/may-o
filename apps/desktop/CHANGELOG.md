@@ -9,6 +9,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- **Compartir una conversación de Work** («⋯» → Compartir…): sube una copia a tu cuenta y da un enlace público de solo lectura en la web. Se ven los mensajes, el razonamiento, los artefactos y cada paso del agente («Editó login.tsx», «Ejecutó `pnpm test`»), nunca lo que leyó o devolvió; las claves que aparezcan se tapan. La copia se actualiza a mano y se borra al dejar de compartir o al eliminar la conversación o su proyecto. `NEXT_PUBLIC_WEB_URL` (opcional) cambia la web de los enlaces.
 - **Formato tras editar en Work:** cada archivo que escribe o edita el agente pasa por el formateador del proyecto (Prettier, Biome, Ruff, Black o gofmt, si el proyecto lo usa). Se apaga con `"format": false` en `desktop.json`.
 - **`apply_patch` en Work:** con modelos GPT-5 y Codex, el agente edita con parches de varios archivos; Work muestra el parche al pedir permiso y el diff de cada archivo, con su nombre, al terminar.
 - **Agentes y comandos propios en Work:** los `.md` de `.mayo/agents/` y `.mayo/commands/` del proyecto (o de tu carpeta de datos de Work) se vuelven subagentes del agente y comandos del menú «/» (`$ARGUMENTS`, `$1`…, `@archivo`).
@@ -44,6 +45,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Fixed
 
+- El enlace para compartir un chat apuntaba al Next del equipo (`127.0.0.1`); ahora apunta a la web pública.
 - Work exigía una clave de la cuenta aunque el modelo elegido fuera local.
 - Si la primera carga de la ventana se interrumpía, no se creaban el lanzador rápido, el asistente de voz ni la bandeja.
 - Envolver un modelo con reintentos perdía su proveedor (fallaba con «reading 'split'» en modelos que son clases del AI SDK).

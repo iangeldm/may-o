@@ -15,7 +15,8 @@ import {
   type LucideIcon,
   PlugIcon,
   SearchIcon,
-  ShieldQuestionIcon
+  ShieldQuestionIcon,
+  WrenchIcon
 } from "lucide-react"
 import { allowTool } from "../actions/allow-tool"
 import { isConnectorTool, toolLabel } from "../libs/tool-names"
@@ -49,6 +50,14 @@ export function describeToolCall(part: ToolPart): ToolCallInfo {
         status
       }
     }
+    // Un paso de una conversación de Work compartida: ya viene contado.
+    case "shared_step":
+      return {
+        Icon: WrenchIcon,
+        label: text("label") || "Hizo un paso",
+        runningLabel: text("label") || "Haciendo un paso…",
+        status
+      }
     case "read_url": {
       const page = hostOf(text("url")) || "una página"
       return {

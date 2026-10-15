@@ -150,7 +150,9 @@ Los formularios llegan como el formulario de la web (texto; checkbox marcado =
 | `DELETE /api/chats/:id/last-answer`                                                                                             | deleteLastAnswer                                                 |
 | `GET/POST/DELETE /api/chats/:id/share`                                                                                          | getChatShare (`{ shareId }`) · shareChat · unshareChat           |
 | `POST /api/chats/browser-turn` · `/browser-turn/finish`                                                                         | prepareBrowserTurn · finishBrowserTurn                           |
-| `GET /api/shared/:shareId` (pública)                                                                                            | getSharedChat                                                    |
+| `GET /api/shared/:shareId` (pública)                                                                                            | getSharedChat (un chat o una copia de Work: `kind: "work"`)      |
+| `GET /api/work-shares`                                                                                                          | `{ threadIds }`: las de Work que se comparten (escritorio)       |
+| `GET/PUT/DELETE /api/work-shares/:threadId`                                                                                     | getWorkShare · shareWorkThread · unshareWorkThread               |
 | `GET/POST /api/projects` · `GET /api/projects/names`                                                                            | getProjects · createProject (`{ id }`) · getProjectList          |
 | `GET/PATCH/DELETE /api/projects/:id` · `PATCH /api/projects/:id/memory`                                                         | getProject · updateProject · deleteProject · updateProjectMemory |
 | `GET /api/projects/:id/chats` · `/files` · `DELETE /api/projects/files/:fileId`                                                 | getProjectChats · getProjectFiles · deleteProjectFile            |

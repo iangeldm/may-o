@@ -23,6 +23,7 @@ export function SharedConversation({ chat }: { chat: SharedChat }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const artifacts = useMemo(() => chatArtifacts(chat.messages), [chat.messages])
   const open = artifacts.find((artifact) => artifact.id === openId)
+  const isWork = chat.kind === "work"
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -46,7 +47,10 @@ export function SharedConversation({ chat }: { chat: SharedChat }) {
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 pt-6 pb-16">
             <div className="flex flex-col gap-1">
               <p className="text-xs font-medium text-muted-foreground">
-                Conversación compartida ·{" "}
+                {isWork
+                  ? "Sesión de Work compartida"
+                  : "Conversación compartida"}{" "}
+                ·{" "}
                 <time
                   suppressHydrationWarning
                   dateTime={chat.updatedAt}
@@ -81,8 +85,9 @@ export function SharedConversation({ chat }: { chat: SharedChat }) {
             )}
 
             <p className="rounded-2xl bg-sidebar p-5 text-sm leading-relaxed text-muted-foreground">
-              Los archivos adjuntos y lo que devolvieron las herramientas no se
-              comparten.{" "}
+              {isWork
+                ? "Es una copia: los pasos del agente se cuentan, pero lo que leyó y lo que devolvieron sus herramientas y comandos no se comparte."
+                : "Los archivos adjuntos y lo que devolvieron las herramientas no se comparten."}{" "}
               <Link
                 href={SITE.routes.home}
                 className="font-medium text-foreground underline underline-offset-4"

@@ -135,6 +135,12 @@ export interface WorkThread {
 }
 
 /** Lo que dibuja el sidebar de Work. */
+/** El enlace público de una conversación de Work y cuándo se subió su copia. */
+export interface WorkShareLink {
+  shareId: string
+  updatedAt: string
+}
+
 export interface WorkIndex {
   projects: WorkProject[]
   threads: WorkThread[]

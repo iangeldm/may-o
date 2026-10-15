@@ -9,6 +9,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- La página `/share/<id>` también abre las conversaciones de Work compartidas desde el escritorio (los pasos del agente se ven como frases en el hilo).
 - **Archivos de apoyo en las skills**: en el editor de extensiones cada skill tiene «Archivos de apoyo» (guías, plantillas y ejemplos que la IA lee solo cuando las instrucciones lo piden) y sugerencias para que la IA la siga mejor. La página de una extensión los muestra y «Mis skills» dice cuántas guías trae cada una. Guía de autoría nueva en `docs/skills.md`.
 - Extensiones oficiales v2: todas sus skills reescritas con más método, reglas y conocimiento de consulta.
 - **Landing nueva para todo May-O**: secciones «Donde estés» (web, escritorio, terminal, Telegram y teléfono), «Más que un chat» (proyectos, skills, conectores y batalla), la app de escritorio («Mayo» por voz y Work) con botón de descarga, la terminal `mayo` y «Tu propio May-O, en tu servidor» (`mayo serve` con Telegram; los demás canales como «Próximamente»). «Hace más de lo que esperas de un chat» muestra artefactos, otra respuesta con otro modelo, la llamada de voz, la memoria, importar desde ChatGPT y Claude y el límite de gasto. La batalla de modelos da crédito a midudev.

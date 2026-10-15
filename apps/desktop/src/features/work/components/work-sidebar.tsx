@@ -358,6 +358,7 @@ function ThreadRow({
         <ThreadMenu
           title={thread.title}
           pinned={thread.pinned}
+          shareThreadId={thread.id}
           onPin={() => void list.pinThread(thread.id, !thread.pinned)}
           onRename={(title) => list.renameThread(thread.id, title)}
           onDelete={remove}

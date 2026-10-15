@@ -135,6 +135,7 @@ describe("rutas de la cuenta", () => {
     ["get", "/api/connections"],
     ["get", "/api/usage"],
     ["get", "/api/routines"],
+    ["get", "/api/work-shares/t1"],
     ["patch", "/api/profile/name"]
   ] as const)("%s %s sin token es 401", async (method, path) => {
     const response = await request(app)[method](path)
@@ -149,6 +150,30 @@ describe("rutas de la cuenta", () => {
 
   it("la vuelta de OAuth sin state no redirige a ninguna parte", async () => {
     const response = await request(app).get("/api/mcp/oauth/callback?code=x")
+    expect(response.status).toBe(400)
+  })
+
+  it("compartir una conversación de Work con partes que no se muestran es 400", async () => {
+    const response = await request(app)
+      .put("/api/work-shares/t1")
+      .set(withSession)
+      .send({
+        title: "Arreglar el login",
+        messages: [
+          {
+            id: "m1",
+            role: "assistant",
+            parts: [{ type: "file", url: "data:,secreto" }]
+          }
+        ]
+      })
+    expect(response.status).toBe(400)
+  })
+
+  it("compartir una conversación de Work con un id raro es 400", async () => {
+    const response = await request(app)
+      .delete("/api/work-shares/..%2Fotra")
+      .set(withSession)
     expect(response.status).toBe(400)
   })
 

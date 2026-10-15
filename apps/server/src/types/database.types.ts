@@ -721,6 +721,36 @@ export type Database = {
         }
         Relationships: []
       }
+      work_shares: {
+        Row: {
+          created_at: string
+          id: string
+          messages: Json
+          thread_id: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          messages: Json
+          thread_id: string
+          title: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          messages?: Json
+          thread_id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       usage_by_model: {
@@ -739,6 +769,7 @@ export type Database = {
     }
     Functions: {
       get_shared_chat: { Args: { p_share_id: string }; Returns: Json }
+      get_shared_work: { Args: { p_share_id: string }; Returns: Json }
       provider_key_secrets: {
         Args: never
         Returns: {

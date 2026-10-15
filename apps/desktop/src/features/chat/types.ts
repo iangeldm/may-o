@@ -153,6 +153,8 @@ export interface ArchivedChat {
 
 /** Una conversación abierta por su enlace público (solo lectura). */
 export interface SharedChat {
+  /** `work`: la copia de una conversación de Work (el escritorio la sube). */
+  kind?: "work"
   title: string
   updatedAt: string
   messages: ChatMessage[]

@@ -129,7 +129,7 @@ export class ChatModel {
 | POST `/api/speech`             | `audio/mpeg`                      |
 | POST `/api/projects/:id/files` | `ActionResult` (multipart `file`) |
 
-Y una ruta por cada server action de la web (chats, proyectos, skills, extensiones, conectores, permisos, perfil, claves, gasto, uso, voces, rutinas): tabla completa en `docs/api.md`. Públicas: `/api/health`, `/api/auth/*`, `/api/shared/:shareId`, `/api/mcp/oauth/callback`. Sigue en el escritorio (local): `/api/work`.
+Y una ruta por cada server action de la web (chats, proyectos, skills, extensiones, conectores, permisos, perfil, claves, gasto, uso, voces, rutinas): tabla completa en `docs/api.md`. Públicas: `/api/health`, `/api/auth/*`, `/api/shared/:shareId` (un chat compartido o la copia de una conversación de Work, `work_shares`), `/api/mcp/oauth/callback`. Sigue en el escritorio (local): `/api/work`; de Work solo llegan aquí las copias compartidas (`/api/work-shares`).
 
 ## Vueltas de OAuth
 
