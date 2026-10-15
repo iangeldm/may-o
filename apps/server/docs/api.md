@@ -157,7 +157,9 @@ Los formularios llegan como el formulario de la web (texto; checkbox marcado =
 | `GET/PATCH/DELETE /api/projects/:id` · `PATCH /api/projects/:id/memory`                                                         | getProject · updateProject · deleteProject · updateProjectMemory |
 | `GET /api/projects/:id/chats` · `/files` · `DELETE /api/projects/files/:fileId`                                                 | getProjectChats · getProjectFiles · deleteProjectFile            |
 | `GET/PUT /api/projects/:id/skills`                                                                                              | getProjectSkills · setProjectSkills (`{ skillIds }`)             |
-| `GET /api/skills` (con `fileCount`) · `/api/skills/commands`                                                                    | getSkills · getSkillCommands                                     |
+| `GET /api/skills` (con `fileCount`, `hubRef`) · `/api/skills/commands`                                                          | getSkills · getSkillCommands                                     |
+| `GET /api/skills/hub` · `POST /api/skills/hub/browse` · `/review` (`{ source }`)                                                | getHubSkills · browseHubSkills · reviewHubSkill                  |
+| `POST /api/skills/hub/install` (`{ source, commit, digest, accept }`) · `DELETE /api/skills/hub/:id`                            | installHubSkill · removeHubSkill                                 |
 | `GET/POST /api/plugins` · `GET /api/plugins/review` · `GET /api/plugins/:slug`                                                  | getPlugins · savePlugin · getReviewQueue · getPlugin             |
 | `DELETE /api/plugins/:id` · `POST /api/plugins/:id/submit` · `/review`                                                          | deletePlugin · submitPlugin · reviewPlugin                       |
 | `POST/DELETE /api/plugins/:id/install`                                                                                          | installPlugin (`{ secrets }`) · uninstallPlugin                  |

@@ -36,7 +36,24 @@ export const SITE = {
       /** Peticiones por minuto en todo el API (por usuario, o por IP sin sesión). */
       general: 120,
       /** Peticiones por minuto a las rutas que llaman a un modelo. */
-      ai: 30
+      ai: 30,
+      /** Peticiones por minuto al Skills Hub (cada una pide varias cosas a GitHub). */
+      hub: 10
+    },
+    /**
+     * Skills Hub: skills de GitHub o de una URL guardadas en la cuenta. Más
+     * holgado que una skill del editor (las de afuera suelen ser largas).
+     */
+    skillsHub: {
+      /** Caracteres del cuerpo de SKILL.md. */
+      instructionsLength: 50_000,
+      descriptionLength: 1024,
+      maxFiles: 20,
+      /** Tope por archivo de apoyo (los más grandes no se bajan). */
+      fileBytes: 50_000,
+      totalBytes: 300_000,
+      /** Lo que espera cada petición a GitHub. */
+      timeoutMs: 15_000
     },
     /** Hasta cuánto puede durar una respuesta en streaming antes de cortarla. */
     streamTimeoutMs: 120_000,

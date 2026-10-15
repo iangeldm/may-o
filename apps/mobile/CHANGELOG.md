@@ -9,6 +9,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- **Skills Hub:** Extensiones → Habilidades → Descubrir → «Desde GitHub» busca skills por `dueño/repo`, una ruta o una URL, muestra la revisión (veredicto, hallazgos, archivos y licencia) y las instala en tu cuenta, igual que en la web. Se actualizan o se quitan desde su tarjeta, y «Mis skills» dice de qué repo vino cada una. No necesita un build nuevo.
 - **Instancia remota:** Configuración → «Instancia remota» agrega tu propio servidor de May-O (`mayo serve`) con su dirección y tu token (en el llavero del teléfono con `expo-secure-store`), prueba la conexión, elige el modelo de allá y «Conectar Telegram» abre el bot con tu código (y muestra su QR). «Tu servidor» en el menú lista sus conversaciones y habla con su agente (permisos y detener). Necesita un development build nuevo (módulo nativo).
 - El editor de extensiones conserva los archivos de apoyo de las skills (formato v2) al editar en el formulario y dice cuáles trae; se editan en la vista de código.
 

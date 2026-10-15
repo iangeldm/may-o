@@ -21,6 +21,7 @@ import { ExtensionsToolbar } from "./extensions-toolbar"
 import { DiscoverConnectors } from "./views/discover-connectors"
 import { DiscoverExtensions } from "./views/discover-extensions"
 import { DiscoverSkills } from "./views/discover-skills"
+import { HubSkills } from "./views/hub-skills"
 import { MyExtensions } from "./views/my-extensions"
 import { MySkills } from "./views/my-skills"
 
@@ -140,10 +141,13 @@ export function ExtensionsBrowser({
         />
       )}
       {scope === "discover" && kind === "skills" && (
-        <DiscoverSkills
-          plugins={plugins}
-          filter={filter}
-        />
+        <>
+          <DiscoverSkills
+            plugins={plugins}
+            filter={filter}
+          />
+          <HubSkills />
+        </>
       )}
       {scope === "discover" && kind === "connectors" && (
         <DiscoverConnectors

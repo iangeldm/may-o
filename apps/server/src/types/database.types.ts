@@ -573,6 +573,7 @@ export type Database = {
           description: string
           enabled: boolean
           files: Json
+          hub: Json | null
           id: string
           instructions: string
           name: string
@@ -586,6 +587,7 @@ export type Database = {
           description?: string
           enabled?: boolean
           files?: Json
+          hub?: Json | null
           id?: string
           instructions: string
           name: string
@@ -599,6 +601,7 @@ export type Database = {
           description?: string
           enabled?: boolean
           files?: Json
+          hub?: Json | null
           id?: string
           instructions?: string
           name?: string

@@ -1,3 +1,4 @@
+import { type HubInfo, readHubInfo, slug } from "@/libs/skills/hub/cloud"
 import type { PromptSkill, SkillFile } from "@/libs/skills/skill-prompt"
 import type { RequestAuth } from "@/types/auth"
 import type { Json } from "@/types/database.types"
@@ -49,7 +50,7 @@ export class SkillModel {
   static async list(auth: RequestAuth) {
     const { data } = await auth.supabase
       .from("skills")
-      .select("id, name, description, command, plugin_id, files")
+      .select("id, name, description, command, plugin_id, files, hub")
       .eq("user_id", auth.user.id)
       .order("name")
 
@@ -59,7 +60,8 @@ export class SkillModel {
       description: row.description,
       command: row.command,
       pluginId: row.plugin_id,
-      fileCount: toFiles(row.files).length
+      fileCount: toFiles(row.files).length,
+      hubRef: readHubInfo(row.hub)?.ref ?? null
     }))
   }
 
@@ -158,6 +160,82 @@ export class SkillModel {
       .eq("user_id", auth.user.id)
       .eq("plugin_id", pluginId)
     return !error
+  }
+
+  /** Las instaladas desde el Skills Hub, con su procedencia. */
+  static async listHub(
+    auth: RequestAuth
+  ): Promise<{ id: string; name: string; hub: HubInfo }[]> {
+    const { data } = await auth.supabase
+      .from("skills")
+      .select("id, name, hub")
+      .eq("user_id", auth.user.id)
+      .not("hub", "is", null)
+      .order("name")
+    return (data ?? []).flatMap((row) => {
+      const hub = readHubInfo(row.hub)
+      return hub ? [{ id: row.id, name: row.name, hub }] : []
+    })
+  }
+
+  /** Las que se llaman igual (comparadas como slug: «Traducción» = «traduccion»). */
+  static async findByName(auth: RequestAuth, name: string) {
+    const { data } = await auth.supabase
+      .from("skills")
+      .select("id, name, command, hub")
+      .eq("user_id", auth.user.id)
+    return (data ?? [])
+      .filter((row) => slug(row.name) === name)
+      .map((row) => ({
+        id: row.id,
+        command: row.command,
+        hub: readHubInfo(row.hub)
+      }))
+  }
+
+  /** Guarda una skill del hub: nueva, o encima de la misma del hub (`id`). */
+  static async saveHub(
+    auth: RequestAuth,
+    skill: {
+      id: string | null
+      name: string
+      description: string
+      instructions: string
+      command: string | null
+      files: SkillFile[]
+      hub: HubInfo
+    }
+  ): Promise<boolean> {
+    const row = {
+      name: skill.name,
+      description: skill.description,
+      instructions: skill.instructions,
+      command: skill.command,
+      files: skill.files as unknown as Json,
+      hub: skill.hub as unknown as Json,
+      updated_at: new Date().toISOString()
+    }
+    const { error } = skill.id
+      ? await auth.supabase
+          .from("skills")
+          .update(row)
+          .eq("id", skill.id)
+          .eq("user_id", auth.user.id)
+          .not("hub", "is", null)
+      : await auth.supabase.from("skills").insert(row)
+    return !error
+  }
+
+  /** Borra una skill del hub (las demás se quitan desde su extensión). */
+  static async deleteHub(auth: RequestAuth, id: string): Promise<boolean> {
+    const { data, error } = await auth.supabase
+      .from("skills")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", auth.user.id)
+      .not("hub", "is", null)
+      .select("id")
+    return !error && (data ?? []).length > 0
   }
 }
 

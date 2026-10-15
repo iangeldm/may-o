@@ -14,6 +14,7 @@ import { useTheme } from "@/theme"
 import { loadMarketplace } from "../api/extensions"
 import type { PluginFilter } from "../libs/filter-plugins"
 import type { ExtensionsKind, ExtensionsScope, PluginSummary } from "../types"
+import { HubSkills } from "./hub-skills"
 import {
   DiscoverConnectors,
   DiscoverExtensions,
@@ -173,11 +174,14 @@ export function ExtensionsBrowser({
         />
       )}
       {scope === "discover" && kind === "skills" && (
-        <DiscoverSkills
-          plugins={plugins}
-          filter={filter}
-          onInstalled={reload}
-        />
+        <>
+          <DiscoverSkills
+            plugins={plugins}
+            filter={filter}
+            onInstalled={reload}
+          />
+          <HubSkills onChanged={reload} />
+        </>
       )}
       {scope === "discover" && kind === "connectors" && (
         <DiscoverConnectors

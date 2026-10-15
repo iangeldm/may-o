@@ -339,7 +339,13 @@ export function MySkills({
             title={skill.name}
             badge={skill.command && <CommandChip command={skill.command} />}
             description={skill.description || "Sin descripción"}
-            meta={plugin ? `de ${plugin.name}` : "Skill suelta"}
+            meta={
+              plugin
+                ? `de ${plugin.name}`
+                : skill.hubRef
+                  ? `de GitHub · ${skill.hubRef}`
+                  : "Skill suelta"
+            }
           />
         )
       })}

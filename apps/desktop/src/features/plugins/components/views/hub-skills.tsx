@@ -11,12 +11,12 @@ import {
   DialogDescription,
   DialogTitle
 } from "@/components/ui/dialog"
-import type { HubCandidateRow, HubReview, HubSkillRow } from "@/features/work"
-import { browseHubSkills } from "@/features/work/actions/browse-hub-skills"
-import { getHubSkills } from "@/features/work/actions/get-hub-skills"
-import { installHubSkill } from "@/features/work/actions/install-hub-skill"
-import { removeHubSkill } from "@/features/work/actions/remove-hub-skill"
-import { reviewHubSkill } from "@/features/work/actions/review-hub-skill"
+import type { HubCandidateRow, HubReview, HubSkillRow } from "@/features/skills"
+import { browseHubSkills } from "@/features/skills/actions/browse-hub-skills"
+import { getHubSkills } from "@/features/skills/actions/get-hub-skills"
+import { installHubSkill } from "@/features/skills/actions/install-hub-skill"
+import { removeHubSkill } from "@/features/skills/actions/remove-hub-skill"
+import { reviewHubSkill } from "@/features/skills/actions/review-hub-skill"
 import { useActionData } from "@/hooks/use-action-data"
 import { CardGrid } from "../discover/card-section"
 
@@ -26,17 +26,12 @@ const VERDICT: Record<HubReview["verdict"], StatusTone> = {
   peligrosa: "danger"
 }
 
-const STATE: Record<HubSkillRow["state"], { tone: StatusTone; label: string }> =
-  {
-    ok: { tone: "success", label: "Intacta" },
-    modificada: { tone: "warning", label: "Modificada" },
-    falta: { tone: "danger", label: "Falta la carpeta" }
-  }
-
 /**
- * Skills Hub (solo en el escritorio): skills del formato de agentskills.io
- * desde GitHub o una URL. Se revisan antes de instalar (formato, inyecciones,
- * scripts) y quedan como skills personales de Work, con su commit anotado.
+ * Skills Hub: skills del formato de agentskills.io desde GitHub o una URL. May-O
+ * Server las baja y las revisa (formato, inyecciones) antes de instalar, y
+ * quedan en tu cuenta con su commit anotado (espacio Chat). Copia de
+ * apps/web/src/features/plugins/components/views/hub-skills.tsx; el hub local
+ * de Work está en work/components/work-hub-skills.tsx.
  */
 export function HubSkills() {
   const [version, setVersion] = useState(0)
@@ -46,10 +41,8 @@ export function HubSkills() {
   const [error, setError] = useState("")
   const [found, setFound] = useState<HubCandidateRow[] | null>(null)
   const [review, setReview] = useState<HubReview | null>(null)
-  const [removing, setRemoving] = useState<string | null>(null)
-
-  // Fuera del escritorio (o sin sesión) no hay skills locales.
-  if (installed.data === null) return null
+  const [notice, setNotice] = useState("")
+  const [removing, setRemoving] = useState<HubSkillRow | null>(null)
 
   const refresh = () => setVersion((value) => value + 1)
 
@@ -57,6 +50,7 @@ export function HubSkills() {
     event.preventDefault()
     setBusy(true)
     setError("")
+    setNotice("")
     setFound(null)
     const result = await browseHubSkills(source)
     setBusy(false)
@@ -67,10 +61,11 @@ export function HubSkills() {
     setFound(list)
   }
 
-  async function open(target: string, update = false) {
+  async function open(target: string) {
     setBusy(true)
     setError("")
-    const result = await reviewHubSkill(target, update)
+    setNotice("")
+    const result = await reviewHubSkill(target)
     setBusy(false)
     if (result.error) return setError(result.error)
     setReview(result.review ?? null)
@@ -85,8 +80,8 @@ export function HubSkills() {
         </h2>
         <p className="text-sm text-muted-foreground">
           Skills del formato de agentskills.io (una carpeta con SKILL.md). Se
-          revisan antes de instalar y quedan en este equipo para Work y el
-          asistente de voz.
+          revisan antes de instalar y quedan en tu cuenta para el chat. Los
+          scripts no se bajan: aquí no se ejecutan.
         </p>
       </div>
 
@@ -118,6 +113,15 @@ export function HubSkills() {
             className="px-1 text-sm text-destructive"
           >
             {error}
+          </p>
+        )}
+
+        {notice && (
+          <p
+            role="status"
+            className="px-1 text-sm text-success"
+          >
+            {notice}
           </p>
         )}
 
@@ -155,11 +159,11 @@ export function HubSkills() {
         <CardGrid>
           {installed.data.map((skill) => (
             <InstalledCard
-              key={skill.name}
+              key={skill.id}
               skill={skill}
               busy={busy}
-              onUpdate={() => open(skill.name, true)}
-              onRemove={() => setRemoving(skill.name)}
+              onUpdate={() => open(skill.ref)}
+              onRemove={() => setRemoving(skill)}
             />
           ))}
         </CardGrid>
@@ -168,26 +172,27 @@ export function HubSkills() {
       <ReviewDialog
         review={review}
         onClose={() => setReview(null)}
-        onInstalled={() => {
+        onInstalled={(message) => {
           setReview(null)
           setFound(null)
+          setNotice(message)
           refresh()
         }}
       />
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
-        title={`¿Quitar «${removing}»?`}
+        title={`¿Quitar «${removing?.name}»?`}
         confirmLabel="Quitar"
         onConfirm={async () => {
-          const result = await removeHubSkill(removing ?? "")
+          const result = await removeHubSkill(removing?.id ?? "")
           if (result.error) return result.error
           setRemoving(null)
           refresh()
         }}
       >
-        Deja de estar disponible para Work. La carpeta queda archivada en
-        skills/.archive, no se borra.
+        Deja de estar disponible en el chat y en tus proyectos. Puedes volver a
+        instalarla cuando quieras.
       </ConfirmDialog>
     </section>
   )
@@ -204,14 +209,9 @@ function InstalledCard({
   onUpdate: () => void
   onRemove: () => void
 }) {
-  const state = STATE[skill.state]
-
   return (
     <article className="flex flex-col gap-2 rounded-2xl bg-background p-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="truncate font-medium">{skill.name}</p>
-        <StatusPill tone={state.tone}>{state.label}</StatusPill>
-      </div>
+      <p className="truncate font-medium">{skill.name}</p>
       <a
         href={skill.url}
         target="_blank"
@@ -220,13 +220,9 @@ function InstalledCard({
       >
         {skill.ref}
         {skill.commit && ` @${skill.commit.slice(0, 7)}`}
+        {skill.license && ` · ${skill.license}`}
         <ExternalLinkIcon className="size-3 shrink-0" />
       </a>
-      {skill.state === "modificada" && (
-        <p className="text-xs text-warning">
-          Cambió después de instalarla: {skill.modified.join(", ")}
-        </p>
-      )}
       <div className="flex items-center justify-between gap-2">
         <StatusPill tone={VERDICT[skill.verdict]}>
           Revisión: {skill.verdict}
@@ -252,7 +248,7 @@ function ReviewDialog({
 }: {
   review: HubReview | null
   onClose: () => void
-  onInstalled: () => void
+  onInstalled: (message: string) => void
 }) {
   const [accept, setAccept] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -268,17 +264,17 @@ function ReviewDialog({
     if (!review) return
     setBusy(true)
     setError("")
-    const result = await installHubSkill(review.token, accept)
+    const result = await installHubSkill(review, accept)
     setBusy(false)
     if (result.error) return setError(result.error)
     setAccept(false)
-    onInstalled()
+    onInstalled(result.message ?? "")
   }
 
   const blocked =
     !review ||
     review.verdict === "peligrosa" ||
-    review.existing === "personal" ||
+    review.existing === "propia" ||
     review.upToDate ||
     (review.verdict === "precaución" && !accept)
 
@@ -412,13 +408,11 @@ function Notice({ review }: { review: HubReview }) {
   const text =
     review.verdict === "peligrosa"
       ? "No se instala: intenta cambiar las reglas del agente, sacar secretos o correr algo dañino."
-      : review.existing === "personal"
-        ? `Ya tienes una skill personal «${review.name}» que no vino de aquí. Archívala o renómbrala primero.`
+      : review.existing === "propia"
+        ? `Ya tienes una skill «${review.name}» que no vino de aquí (de una extensión o creada por ti). Quítala primero.`
         : review.upToDate
-          ? "Ya está instalada en este mismo commit."
-          : review.existing === "official"
-            ? "Tiene el mismo nombre que una skill oficial de May-O: la tuya la reemplaza en Work."
-            : ""
+          ? "Ya está instalada con este mismo contenido."
+          : ""
   if (!text) return null
   return <p className="text-sm text-muted-foreground">{text}</p>
 }
