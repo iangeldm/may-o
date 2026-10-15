@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync
 } from "node:fs"
@@ -164,7 +165,10 @@ describe("worktrees", () => {
       path.join(shadow.gitDir, "objects", "info", "alternates"),
       "utf8"
     ).trim()
-    expect(path.resolve(alternates)).toBe(path.resolve(repo, ".git", "objects"))
+    // realpath: en Windows tmpdir puede venir corto (RUNNER~1) y git lo escribe largo
+    expect(realpathSync.native(alternates)).toBe(
+      realpathSync.native(path.join(repo, ".git", "objects"))
+    )
   })
 
   it("slugify deja nombres válidos para rama y carpeta", () => {
