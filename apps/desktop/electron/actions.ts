@@ -397,6 +397,17 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
     async browser_click({ ref, confirm }: { ref: number; confirm?: boolean }) {
       return browser.click(ref, confirm)
     },
+    async browser_click_point({
+      x,
+      y,
+      confirm
+    }: {
+      x: number
+      y: number
+      confirm?: boolean
+    }) {
+      return browser.clickPoint(x, y, confirm)
+    },
     async browser_type({
       ref,
       text,
@@ -427,11 +438,24 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
     async browser_close_tab({ index }: { index?: number }) {
       return browser.closeTab(index)
     },
-    async browser_screenshot() {
-      return browser.screenshot()
+    async browser_screenshot({ marks }: { marks?: boolean }) {
+      return browser.screenshot(marks)
     },
     async browser_wait({ seconds }: { seconds: number }) {
       return browser.wait(seconds)
+    },
+    async browser_console(input: { errorsOnly?: boolean; clear?: boolean }) {
+      return browser.console(input)
+    },
+    async browser_dialog(input: {
+      accept: boolean
+      text?: string
+      confirm?: boolean
+    }) {
+      return browser.dialog(input)
+    },
+    async browser_connect({ browser: target }: { browser: "mayo" | "chrome" }) {
+      return browser.connect(target)
     }
   }
 

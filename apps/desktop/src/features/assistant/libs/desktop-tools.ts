@@ -284,10 +284,10 @@ export const DESKTOP_TOOLS = {
     approval: false
   },
 
-  // --- El navegador de Mayo (electron/browser.ts) -----------------------------
+  // --- El navegador de Mayo o el Chrome de la persona (electron/browser/) -----
   browser_navigate: {
     description:
-      "Abre una página en el navegador de Mayo (una ventana propia que Mayo puede leer y manejar; guarda las sesiones). `url` para ir a una dirección o `query` para buscar en internet (DuckDuckGo). `newTab` abre otra ventana. Devuelve la página leída.",
+      "Abre una página en el navegador de Mayo (una ventana propia que Mayo puede leer y manejar; guarda las sesiones) o, si está conectado (browser_connect), en el Chrome de la persona. `url` para ir a una dirección o `query` para buscar en internet (DuckDuckGo). `newTab` abre otra ventana. En Chrome nunca cambia una pestaña de la persona: abre una nueva. Devuelve la página leída.",
     input: z.object({
       url: z.string().max(2000).optional(),
       query: z.string().max(300).optional(),
@@ -314,6 +314,20 @@ export const DESKTOP_TOOLS = {
       confirm: z.boolean().optional()
     }),
     label: (input: { ref?: number; name?: string }) =>
+      input.name ? `hacer clic en «${input.name}»` : "hacer clic en la página",
+    approval: (input: { confirm?: boolean }) => input.confirm === true
+  },
+  browser_click_point: {
+    description:
+      "Hace clic en un punto de la última captura (browser_screenshot), en píxeles de esa imagen: para lo que no tiene número (mapas, gráficos, juegos, lienzos). Si tiene número, usa browser_click. Pagar, enviar o borrar pide `confirm: true` como browser_click.",
+    input: z.object({
+      x: z.number().min(0).max(10_000),
+      y: z.number().min(0).max(10_000),
+      /** Lo que hay en ese punto (para decir en voz alta en qué hace clic). */
+      name: z.string().max(80).optional(),
+      confirm: z.boolean().optional()
+    }),
+    label: (input: { name?: string }) =>
       input.name ? `hacer clic en «${input.name}»` : "hacer clic en la página",
     approval: (input: { confirm?: boolean }) => input.confirm === true
   },
@@ -355,15 +369,15 @@ export const DESKTOP_TOOLS = {
   },
   browser_close_tab: {
     description:
-      "Cierra una pestaña del navegador de Mayo (sin número: la actual).",
+      "Cierra una pestaña (sin número: la actual). En Chrome solo las que abrió Mayo.",
     input: z.object({ index: z.number().int().min(1).max(50).optional() }),
     label: () => "cerrar la pestaña",
     approval: false
   },
   browser_screenshot: {
     description:
-      "Mira la página del navegador de Mayo como imagen (para lo que el texto no muestra: gráficos, diseño, captchas).",
-    input: z.object({}),
+      "Mira la página como imagen (para lo que el texto no muestra: gráficos, diseño, mapas, captchas). Con `marks` (por defecto) cada elemento lleva dibujado su número de browser_snapshot para usarlo en browser_click; sin marcas, para ver la página tal cual o usar browser_click_point.",
+    input: z.object({ marks: z.boolean().optional() }),
     label: () => "mirar la página",
     approval: false
   },
@@ -373,6 +387,38 @@ export const DESKTOP_TOOLS = {
     input: z.object({ seconds: z.number().min(1).max(10) }),
     label: () => "esperar a la página",
     approval: false
+  },
+  browser_console: {
+    description:
+      "Lo que la página escribió en su consola (errores de JavaScript, avisos, logs, recursos que fallaron) desde que Mayo la está mirando. Para entender por qué una página no funciona. `clear` la vacía después de leerla.",
+    input: z.object({
+      errorsOnly: z.boolean().optional(),
+      clear: z.boolean().optional()
+    }),
+    label: () => "revisar la consola de la página",
+    approval: false
+  },
+  browser_dialog: {
+    description:
+      "Responde el diálogo que la página tiene abierto (confirm, prompt, «¿salir de la página?»): `accept` true = Aceptar, false = Cancelar; `text` es la respuesta de un prompt. Los avisos (alert) se aceptan solos. Si el diálogo paga, envía o borra algo, pide `confirm: true` como browser_click.",
+    input: z.object({
+      accept: z.boolean(),
+      text: z.string().max(500).optional(),
+      confirm: z.boolean().optional()
+    }),
+    label: (input: { accept?: boolean }) =>
+      input.accept ? "aceptar el diálogo de la página" : "cancelar el diálogo",
+    approval: (input: { confirm?: boolean }) => input.confirm === true
+  },
+  browser_connect: {
+    description:
+      "Elige en qué navegador trabajan las herramientas browser_*: `mayo` (el navegador de Mayo, por defecto) o `chrome` (el Chrome, Edge o Brave de la persona, con sus sesiones abiertas). Para `chrome` la persona tiene que haber activado chrome://inspect/#remote-debugging y aceptar el aviso de Chrome. Úsalo solo si la persona lo pide o si hace falta una sesión que solo tiene en su Chrome.",
+    input: z.object({ browser: z.enum(["mayo", "chrome"]) }),
+    label: (input: { browser?: string }) =>
+      input.browser === "chrome"
+        ? "conectarme a tu Chrome"
+        : "volver al navegador de Mayo",
+    approval: (input: { browser?: string }) => input.browser === "chrome"
   }
 } as const
 

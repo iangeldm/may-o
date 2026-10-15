@@ -7,6 +7,11 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **Navegador avanzado en las reglas:** `browser_console` cuenta como
+  lectura web (perfiles que solo leen); `browser_click_point`,
+  `browser_dialog` y `browser_connect` cambian algo (no van en esos perfiles)
+  y, con el turno contaminado, piden permiso (`OUTWARD`). El prompt menciona
+  la captura con números, la consola, los diálogos y el Chrome de la persona.
 - **Skills Hub** (`skills/hub/`): instala skills del formato de
   agentskills.io desde GitHub (`dueño/repo`, `dueño/repo/ruta@rama` o un
   enlace `…/tree/…`) o desde una URL https a un `SKILL.md`. Baja solo texto

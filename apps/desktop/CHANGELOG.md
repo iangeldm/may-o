@@ -7,6 +7,16 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- **Tu propio Chrome para el asistente:** si se lo pides, Mayo se conecta a tu Chrome (o Edge, o Brave) con tus sesiones abiertas (`browser_connect`, siempre con tu permiso). Hay que activar la depuración remota en chrome://inspect/#remote-debugging y aceptar el aviso de Chrome. Mayo lee y maneja tus pestañas, pero abre las suyas en una ventana aparte y solo cierra esas; «vuelve al navegador de Mayo» lo desconecta.
+- **Consola y diálogos de las páginas:** `browser_console` muestra los errores de JavaScript, avisos y recursos que fallaron; los avisos (`alert`) se aceptan solos y se cuentan, y un `confirm` o «¿salir de la página?» queda esperando hasta que el asistente lo responde con `browser_dialog` (pagar, enviar o borrar pide tu confirmación, como los botones).
+- **Mirar la página con números:** `browser_screenshot` dibuja el número de cada elemento sobre la captura (el modelo ve qué tocar) y `browser_click_point` hace clic en un punto de la imagen para lo que no tiene número (mapas, gráficos, lienzos).
+
+### Fixed
+
+- **Navegador de Mayo:** el primer clic en una ventana recién abierta a veces no llegaba a la página (ahora los clics y el Enter van por CDP).
+
 ## [0.5.0] - 2026-10-14
 
 Work se vuelve un entorno de código completo (terminal, revisión, worktrees, volver atrás, GitHub, servidores de lenguaje), con modelos locales y claves propias, y se puede compartir una conversación.

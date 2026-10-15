@@ -61,12 +61,12 @@ const MEMORY_TOOLS = new Set([
 // Los subagentes que leen pueden seguir una skill (no crearlas).
 const SKILL_READ = new Set(["load_skill", "read_skill_file", "skill_search"])
 const WEB = (tool: string) =>
-  /^(web_|read_url|browser_snapshot|browser_navigate|browser_screenshot|github$)/.test(
+  /^(web_|read_url|browser_(snapshot|navigate|screenshot|console)|github$)/.test(
     tool
   )
 // Lo que cambia el equipo o sale de él.
 const CHANGES = (tool: string) =>
-  /^(fs_(write|edit|multi_edit|mkdir|move|copy|delete)|apply_patch|github_publish|sh_|sys_kill|pc_(power|empty_recycle_bin|close_window|type_text|press_keys)|browser_(click|type)|skill_manage|job_manage)/.test(
+  /^(fs_(write|edit|multi_edit|mkdir|move|copy|delete)|apply_patch|github_publish|sh_|sys_kill|pc_(power|empty_recycle_bin|close_window|type_text|press_keys)|browser_(click|click_point|type|dialog|connect)|skill_manage|job_manage)/.test(
     tool
   )
 
