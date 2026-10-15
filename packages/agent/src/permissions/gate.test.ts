@@ -113,6 +113,33 @@ describe("reglas", () => {
     ).toBe("deny")
   })
 
+  it("publicar (PR, comentario) pregunta también en Automático, salvo una regla", () => {
+    const publish: WorkAction = { kind: "publish" }
+    expect(
+      decide("github_publish", publish, "pr_create Arreglo", gate()).action
+    ).toBe("ask")
+    expect(
+      decide("github_publish", publish, "comment #4", gate({ mode: "auto" }))
+        .action
+    ).toBe("ask")
+    const rules = rulesFromConfig({ github_publish: { "comment *": "allow" } })
+    expect(
+      decide("github_publish", publish, "comment #4", gate({ rules })).action
+    ).toBe("allow")
+    expect(
+      decide("github_publish", publish, "pr_create x", gate({ rules })).action
+    ).toBe("ask")
+    // Tras leer algo de afuera, ni la regla lo deja ir solo.
+    expect(
+      decide(
+        "github_publish",
+        publish,
+        "comment #4",
+        gate({ rules, tainted: () => true })
+      ).action
+    ).toBe("ask")
+  })
+
   it("contenido de afuera en el turno: escribir pide permiso", () => {
     const write: WorkAction = { kind: "write", targets: [at("notas.md")] }
     expect(decide("fs_write", write, "notas.md", gate()).action).toBe("allow")

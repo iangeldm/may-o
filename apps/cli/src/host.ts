@@ -90,6 +90,7 @@ export async function createCliHost(input: {
     smartReview: config.smartReview === true,
     format: config.format !== false,
     lsp: config.lsp !== false,
+    github: config.github !== false,
     emit: input.emit ?? (() => {})
   }
 }

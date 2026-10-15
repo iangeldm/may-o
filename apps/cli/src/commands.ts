@@ -40,6 +40,12 @@ export const COMMANDS: CommandInfo[] = [
     engine: true
   },
   {
+    name: "pr",
+    args: "[notas]",
+    description: "Subir la rama y abrir un pull request en GitHub",
+    engine: true
+  },
+  {
     name: "compact",
     description: "Resumir la conversación para liberar contexto",
     engine: true

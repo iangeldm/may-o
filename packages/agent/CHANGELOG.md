@@ -45,6 +45,14 @@ versiones con [SemVer](https://semver.org/lang/es/).
   hasta un mensaje, con sus resúmenes) y, en `snapshot/checkpoints.ts`,
   `previewTurns` / `undoTurns` (deshacer varios turnos de una vez, del más
   nuevo al más viejo). `transaction` del store ahora admite anidarse.
+- **GitHub** (`tools/github/gh.ts`): `github` (leer: `status`, `pr_view`,
+  `pr_list`, `pr_checks`, `pr_diff`, `issue_view`, `issue_list`; contenido de
+  afuera, vale en Plan e Investigar) y `github_publish` (`pr_create`: sube la
+  rama y abre el PR contra la principal; `comment` en un PR o issue) con el
+  `gh` de la persona (su sesión; el agente no ve el token). Acción de permiso
+  nueva `publish`: pregunta también en Automático, solo una regla la deja ir
+  sola y tras contenido de afuera vuelve a preguntar. `AgentHost.github`
+  (encendida si `gh` está instalado; nunca con `jail`). `PR_PROMPT` para `/pr`.
 - **Worktrees** (`snapshot/worktree.ts`): `createWorktree` (rama
   `mayo/<nombre>` desde el HEAD, en `defaultWorktreeRoot()` =
   `~/.mayo/worktrees`), `worktreeChanges`, `applyWorktree` (trae commits y

@@ -16,6 +16,7 @@ import {
   markExternal,
   outwardName
 } from "./external"
+import { hasGh } from "./github/gh"
 import { jobTools } from "./job-tools"
 import { memoryTools } from "./memory-tools"
 import { planTools } from "./plan-tools"
@@ -63,6 +64,8 @@ export function buildTools(runtime: AgentRuntime): ToolSet {
         host.lsp !== false &&
         !host.jail &&
         (host.shell?.kind ?? "local") === "local",
+      // Con la sesión de gh de quien corre May-O: nunca para un invitado.
+      github: host.github !== false && !host.jail && hasGh(),
       gate: {
         rules: host.rules,
         interactive: host.interactive,

@@ -7,6 +7,17 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **`mayo acp`:** el agente dentro de Zed, JetBrains y otros editores con
+  Agent Client Protocol (stdin/stdout). Sesiones = conversaciones del CLI de
+  esa carpeta (nuevas, cargar con su historia, listar), modos Manual /
+  Automático / Plan, permisos («Sí», «Sí, siempre» para comandos normales,
+  «No»), preguntas de clarify y el plan como opciones del editor, texto y
+  razonamiento en streaming, herramientas con su tipo, archivos y resultado
+  (lo escrito como diff), la lista de tareas como plan, comandos «/» y
+  archivos adjuntos por el editor; cancelar detiene el turno.
+- **GitHub:** las herramientas `github` y `github_publish` con tu `gh`, y
+  `/pr [notas]` para subir la rama y abrir el PR. `"github": false` en
+  `config.json` lo apaga.
 - Formatea con el formateador del proyecto tras cada edición (Prettier,
   Biome, Ruff, Black, gofmt); `"format": false` en `config.json` lo apaga.
 - `apply_patch` (los modelos GPT-5 y Codex): la línea dice qué archivos toca

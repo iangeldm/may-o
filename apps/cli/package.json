@@ -50,6 +50,7 @@
     "prettier:check": "prettier . --check"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "1.5.1",
     "@ai-sdk/anthropic": "^4.0.78",
     "@ai-sdk/google": "^4.0.93",
     "@ai-sdk/openai": "^4.0.91",

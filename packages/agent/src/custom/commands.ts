@@ -45,6 +45,7 @@ export const RESERVED_COMMANDS = new Set([
   "mode",
   "undo",
   "init",
+  "pr",
   "compact",
   "code",
   "assistant",

@@ -2,6 +2,7 @@ import {
   type AgentHost,
   INIT_PROMPT,
   type MainProfileId,
+  PR_PROMPT,
   ShadowGit,
   expandCustomCommand,
   forcedProfile,
@@ -398,6 +399,16 @@ function expandCommands(
         if (part.type !== "text") return part
         const text = part.text.trim()
         if (/^\/init\b/i.test(text)) return { ...part, text: INIT_PROMPT }
+        // /pr con notas: van al final («contra develop», «en borrador»).
+        if (/^\/pr\b/i.test(text)) {
+          const notes = text.replace(/^\/pr\b/i, "").trim()
+          return {
+            ...part,
+            text: notes
+              ? `${PR_PROMPT}\nNotas de la persona: ${notes}`
+              : PR_PROMPT
+          }
+        }
         if (/^\/compact\b/i.test(text)) {
           return {
             ...part,

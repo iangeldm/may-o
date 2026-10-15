@@ -80,6 +80,8 @@ export function readDesktopSettings(): Promise<{
   format?: boolean
   /** `false`: sin servidores de lenguaje en Work. */
   lsp?: boolean
+  /** `false`: sin las herramientas de GitHub (usan el `gh` del equipo). */
+  github?: boolean
   jobs?: boolean
   assistantWorkspace?: string
 }> {

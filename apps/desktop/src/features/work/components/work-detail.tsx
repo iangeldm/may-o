@@ -17,7 +17,8 @@ export function hasWorkDetail(name: string): boolean {
     "fs_edit",
     "fs_multi_edit",
     "fs_write",
-    "apply_patch"
+    "apply_patch",
+    "github_publish"
   ].includes(name)
 }
 
@@ -70,6 +71,15 @@ export function WorkDetail({ name, input, output }: WorkDetailProps) {
         before=""
         after={String(input.content ?? "")}
         maxLines={14}
+      />
+    )
+  }
+  if (name === "github_publish") {
+    return (
+      <Publication
+        title={typeof input.title === "string" ? input.title : null}
+        body={String(input.body ?? "")}
+        url={typeof result.url === "string" ? result.url : null}
       />
     )
   }
@@ -217,6 +227,38 @@ function UnifiedDiff({ patch }: { patch: string }) {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/** Lo que se publica en GitHub (título y texto) y, ya publicado, su enlace. */
+function Publication({
+  title,
+  body,
+  url
+}: {
+  title: string | null
+  body: string
+  url: string | null
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 rounded-lg bg-sidebar px-3 py-2 text-xs">
+      {title && <p className="font-medium text-foreground">{title}</p>}
+      {body.trim() && (
+        <pre className="max-h-60 overflow-auto font-sans break-words whitespace-pre-wrap text-muted-foreground">
+          {body.trim()}
+        </pre>
+      )}
+      {url && (
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="truncate font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          {url}
+        </a>
+      )}
     </div>
   )
 }

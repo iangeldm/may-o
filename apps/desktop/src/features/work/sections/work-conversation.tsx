@@ -65,6 +65,10 @@ const WORK_COMMANDS = [
     description: "Explorar el proyecto y escribir su AGENTS.md"
   },
   {
+    command: "pr",
+    description: "Subir la rama y abrir un pull request en GitHub"
+  },
+  {
     command: "compact",
     description: "Resumir la conversación para liberar espacio"
   }

@@ -40,6 +40,12 @@ export function describeTool(name: string, raw: unknown): string {
     }
     case "lsp":
       return `lsp ${str(input.operation)} ${str(input.query ?? input.path)}${input.line ? `:${String(input.line)}` : ""}`
+    case "github":
+      return `github ${str(input.action)}${input.number ? ` #${String(input.number)}` : ""}`
+    case "github_publish":
+      return input.action === "comment"
+        ? `comentar en #${String(input.number ?? "?")} de GitHub`
+        : `subir la rama y abrir el PR «${str(input.title, 80)}»`
     case "fs_delete":
       return `borrar ${str(input.path)} (a la Papelera)`
     case "fs_move":

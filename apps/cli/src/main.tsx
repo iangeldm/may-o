@@ -2,6 +2,7 @@ import { render } from "ink"
 import { parseArgs } from "node:util"
 import { closeStores } from "@may-o/agent"
 import { signOut } from "./account"
+import { runAcp } from "./acp/agent"
 import { type PermissionMode, readConfig } from "./config"
 import { formatChecks, runDoctor } from "./doctor"
 import { gatewayCommand } from "./gateway/cli"
@@ -26,6 +27,7 @@ import { Setup } from "./tui/setup"
  *   mayo -p "…"            sin interfaz: la respuesta por stdout
  *   mayo -c                sigue la última conversación de esta carpeta
  *   mayo setup | login | logout | doctor
+ *   mayo acp               dentro de un editor (Agent Client Protocol)
  */
 
 const HELP = `mayo ${__MAYO_VERSION__} — el agente de May-O en la terminal
@@ -36,6 +38,7 @@ Uso:
   mayo setup                 elige el modelo (clave propia, local o tu cuenta)
   mayo login | logout        entra o sal de tu cuenta de May-O
   mayo doctor                revisa la instalación
+  mayo acp                   el agente para editores con ACP (Zed, JetBrains…), por stdin/stdout
   mayo serve                 la API para conectarse desde afuera (HTTP + SSE)
   mayo gateway               los canales del servidor: Telegram, WhatsApp, Discord, Slack, correo
                              (mayo gateway status · <canal> token|config: configurarlos)
@@ -82,6 +85,9 @@ async function main(): Promise<number> {
 
   const [command, sub, name] = positionals
   switch (command) {
+    case "acp":
+      // Corre hasta que el editor cierre stdin; stdout es solo del protocolo.
+      return runAcp(__MAYO_VERSION__)
     case "serve":
       await serve(__MAYO_VERSION__, {
         host: values.host,

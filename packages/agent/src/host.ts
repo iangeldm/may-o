@@ -43,6 +43,12 @@ export interface AgentHost {
    * `false`; nunca con `jail` ni con la consola en un contenedor.
    */
   lsp?: boolean
+  /**
+   * `github` y `github_publish` con el `gh` de este equipo (su sesión). Encendido
+   * si `gh` está instalado, salvo `false`; nunca con `jail` (sería la cuenta
+   * de GitHub de quien corre el servidor).
+   */
+  github?: boolean
   /** Datos locales de esta persona: SQLite, memoria, spill, snapshots. */
   dataDir: string
   /** <userData>/AGENTS.md (instrucciones para todo), si existe. */

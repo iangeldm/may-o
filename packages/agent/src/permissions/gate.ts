@@ -113,7 +113,11 @@ function changesThings(action: WorkAction, subject: string) {
   if (action.kind === "command") {
     return action.risk !== "readOnly" || isCompoundCommand(subject)
   }
-  return action.kind === "write" || action.kind === "create"
+  return (
+    action.kind === "write" ||
+    action.kind === "create" ||
+    action.kind === "publish"
+  )
 }
 
 function hardlineFor(action: WorkAction, subject: string) {

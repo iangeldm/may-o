@@ -18,6 +18,14 @@ interface WorkLabel {
 
 type Input = Record<string, unknown>
 
+const GITHUB_LABELS: Record<string, string> = {
+  status: "el repo en GitHub",
+  pr_list: "los pull requests",
+  pr_checks: "los checks del PR",
+  pr_diff: "el diff del PR",
+  issue_list: "los issues"
+}
+
 const LSP_LABELS: Record<string, string> = {
   definition: "dónde se define algo de",
   references: "dónde se usa algo de",
@@ -73,6 +81,32 @@ export function describeWorkTool(name: string, input: Input): WorkLabel | null {
         `Consultó ${what}`,
         `Consultando ${what}…`,
         `consultar ${what}`
+      )
+    }
+    case "github": {
+      const number = typeof input.number === "number" ? ` #${input.number}` : ""
+      const what =
+        text("action") === "pr_view"
+          ? `el PR${number}`
+          : text("action") === "issue_view"
+            ? `el issue${number}`
+            : `${GITHUB_LABELS[text("action")] ?? "GitHub"}${number}`
+      return trio(`Revisó ${what}`, `Revisando ${what}…`, `revisar ${what}`)
+    }
+    case "github_publish": {
+      if (text("action") === "comment") {
+        const where = `#${String(input.number ?? "?")}`
+        return trio(
+          `Comentó en ${where}`,
+          `Comentando en ${where}…`,
+          `comentar en ${where} de GitHub`
+        )
+      }
+      const title = `«${clip(text("title"), 60)}»`
+      return trio(
+        `Abrió el PR ${title}`,
+        `Abriendo el PR ${title}…`,
+        `subir la rama y abrir el PR ${title}`
       )
     }
     case "fs_mkdir":
@@ -175,6 +209,9 @@ function patchFiles(patch: string): string[] {
 /** Por qué pide permiso, para la tarjeta (sin saber la carpeta de trabajo). */
 export function workApprovalHint(name: string, input: Input): string {
   if (name === "fs_delete") return "Va a la Papelera (se puede recuperar)."
+  if (name === "github_publish") {
+    return "Se publica en GitHub con tu cuenta: otras personas lo verán."
+  }
   if (name === "sys_kill")
     return "Cierra un programa: lo que no esté guardado se pierde."
   if (name === "sh_run" || name === "sh_start") {

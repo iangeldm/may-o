@@ -90,6 +90,7 @@ export { runDueJobs, type JobOutcome } from "./jobs/runner"
 export { INVALID_TOOL } from "./session/repair"
 export { partsTouchedExternal, wrapExternal } from "./tools/external"
 export { default as INIT_PROMPT } from "./prompt/text/init.md"
+export { default as PR_PROMPT } from "./prompt/text/pr.md"
 export { listCustomAgents, type CustomAgent } from "./custom/agents"
 export {
   RESERVED_COMMANDS,
