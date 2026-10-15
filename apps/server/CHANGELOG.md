@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ## [Unreleased]
 
+### Agregado
+
+- **`POST /api/models/image`:** una imagen para `image_generate` de Work con la clave de OpenAI o Google de la cuenta; revisa el límite de gasto y lleva el límite por minuto de la IA.
+
 ### Security
 
 - **Claves de IA cifradas con Supabase Vault.** Migración `20261013120000_provider_keys_vault.sql`: las claves existentes pasan al Vault, `provider_keys` guarda solo el id del secreto y los últimos 4 caracteres, y ya no acepta claves en claro ni INSERT/UPDATE directos (todo pasa por la RPC `save_provider_key`). Borrar una clave o la cuenta borra su secreto. **Aplicar la migración y desplegar enseguida:** el server anterior no puede leer las claves migradas.

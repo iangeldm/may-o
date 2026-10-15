@@ -1,0 +1,9 @@
+numpy
+scipy
+onnxruntime
+onnx
+onnxscript
+pyarrow
+soundfile
+# torch: con GPU NVIDIA, desde https://download.pytorch.org/whl/cu128 (ver README.md)
+torch

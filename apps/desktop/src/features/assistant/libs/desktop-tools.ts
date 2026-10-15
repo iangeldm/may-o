@@ -19,7 +19,7 @@ const media = z.enum([
   "mute"
 ])
 
-// Las páginas de Configuración de Windows que se pueden abrir (ms-settings:).
+// Las páginas de Configuración que se pueden abrir (ms-settings: en Windows; en macOS y Linux, libs/pc-commands.ts).
 export const SETTINGS_PAGES = {
   wifi: "network-wifi",
   bluetooth: "bluetooth",
@@ -179,7 +179,7 @@ export const DESKTOP_TOOLS = {
     approval: false
   },
   pc_lock: {
-    description: "Bloquea la sesión de Windows.",
+    description: "Bloquea la sesión del equipo.",
     input: z.object({}),
     label: () => "bloquear el equipo",
     approval: true
@@ -251,15 +251,15 @@ export const DESKTOP_TOOLS = {
   },
   pc_open_settings: {
     description:
-      "Abre una página de Configuración de Windows: wifi, bluetooth, pantalla, sonido, notificaciones, energía, actualizaciones, apps, privacidad, red, fondo, idioma, fecha, impresoras, almacenamiento, mouse, teclado.",
+      "Abre una página de Configuración del sistema: wifi, bluetooth, pantalla, sonido, notificaciones, energía, actualizaciones, apps, privacidad, red, fondo, idioma, fecha, impresoras, almacenamiento, mouse, teclado.",
     input: z.object({ page: settingsPage }),
     label: (input: { page?: string }) =>
-      `abrir la configuración de ${input.page ?? "Windows"}`,
+      `abrir la configuración de ${input.page ?? "el sistema"}`,
     approval: false
   },
   pc_power: {
     description:
-      "Suspende, reinicia, apaga o cierra la sesión de Windows. Siempre pide permiso; reiniciar y apagar esperan 10 segundos.",
+      "Suspende, reinicia, apaga o cierra la sesión del equipo. Siempre pide permiso; en Windows reiniciar y apagar esperan 10 segundos.",
     input: z.object({
       action: z.enum(["sleep", "restart", "shutdown", "signout"])
     }),
@@ -275,7 +275,7 @@ export const DESKTOP_TOOLS = {
   },
   pc_notify: {
     description:
-      "Muestra una notificación de Windows (para dejar algo escrito a la vista: un dato, un número, un enlace).",
+      "Muestra una notificación del sistema (para dejar algo escrito a la vista: un dato, un número, un enlace).",
     input: z.object({
       title: z.string().min(1).max(80),
       body: z.string().max(300)

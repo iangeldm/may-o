@@ -14,6 +14,7 @@ import { buildAgentFace } from "@/features/chat/server"
 import { modelsDevInfo } from "@/libs/ai/server/local-catalog"
 import {
   type ResolvedModel,
+  resolveImageModel,
   resolveWorkModel
 } from "@/libs/ai/server/work-model"
 import type { Profile } from "@/types/profile"
@@ -72,15 +73,19 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
   ])
 
   const model = input.resolved.model
-  const [auxModel, subagentModel, fallback, info] = await Promise.all([
-    resolveAuxModel(settings.auxModel, model),
-    resolveModel(settings.subagentModel),
-    settings.fallbackModel && settings.fallbackModel !== input.model
-      ? resolveModel(settings.fallbackModel)
-      : null,
-    // El contexto de un modelo de clave propia lo sabe models.dev.
-    input.resolved.direct ? modelsDevInfo(input.model) : null
-  ])
+  const [auxModel, subagentModel, fallback, info, visionModel, imageModel] =
+    await Promise.all([
+      resolveAuxModel(settings.auxModel, model),
+      resolveModel(settings.subagentModel),
+      settings.fallbackModel && settings.fallbackModel !== input.model
+        ? resolveModel(settings.fallbackModel)
+        : null,
+      // El contexto de un modelo de clave propia lo sabe models.dev.
+      input.resolved.direct ? modelsDevInfo(input.model) : null,
+      // Sin uno elegido, mira las imágenes el de la conversación.
+      resolveAuxModel(settings.visionModel, model),
+      resolveImageModel(settings.imageModel)
+    ])
   const globalFile = globalInstructionsFile()
 
   return {
@@ -97,6 +102,8 @@ export async function createWorkHost(input: WorkHostInput): Promise<WorkHost> {
       fallbackModels: fallback ? [fallback] : undefined,
       auxModel: () => auxModel,
       subagentModel: subagentModel ?? undefined,
+      visionModel: () => visionModel,
+      imageModel: imageModel ?? undefined,
       // El `model:` de un agente propio (.mayo/agents/).
       resolveModel,
       maxSteps:

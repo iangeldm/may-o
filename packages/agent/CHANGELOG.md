@@ -7,6 +7,27 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **`/insights` (`insights/`):** `computeInsights` saca de `mayo.db` las
+  conversaciones, mensajes, días activos, la hora con más trabajo, tokens y
+  costo por modelo, las herramientas más usadas (y cuántas fallaron), los
+  proyectos y los eventos de la línea de tiempo; `formatInsights` lo deja en
+  Markdown. `AgentStore.messagesSince`.
+- **Importar de otros agentes (`import/`):** lee (sin tocar) las sesiones
+  locales de Claude Code, Codex y OpenCode y las trae como conversaciones
+  (solo texto) con un id estable, en el proyecto de su carpeta; también sus
+  instrucciones globales y memorias pegadas como texto (a `USER.md`, sin
+  repetir ni pasarse del presupuesto, sin inyecciones).
+- **`vision_analyze`:** un modelo que ve (`AgentHost.visionModel`) mira una
+  imagen de este equipo y responde la pregunta; en el contexto solo queda la
+  respuesta. Pide permiso como leer, y fuera del proyecto marca la salida
+  como de afuera.
+- **`image_generate`:** crea una imagen con `AgentHost.imageModel` y la
+  guarda como archivo nuevo (por defecto en `imagenes-generadas/` de la
+  carpeta de trabajo o en Imágenes/May-O), con permiso de crear y
+  punto de restauración.
+
+### Agregado
+
 - **Navegador avanzado en las reglas:** `browser_console` cuenta como
   lectura web (perfiles que solo leen); `browser_click_point`,
   `browser_dialog` y `browser_connect` cambian algo (no van en esos perfiles)

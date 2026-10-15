@@ -38,7 +38,7 @@ import { workTools } from "./work-tools"
  */
 
 // Herramientas propias que a veces traen contenido de afuera (marcan `externo`).
-const MAY_BE_EXTERNAL = new Set(["fs_read"])
+const MAY_BE_EXTERNAL = new Set(["fs_read", "vision_analyze"])
 
 export function buildTools(runtime: AgentRuntime): ToolSet {
   const { host } = runtime
@@ -66,6 +66,8 @@ export function buildTools(runtime: AgentRuntime): ToolSet {
         (host.shell?.kind ?? "local") === "local",
       // Con la sesión de gh de quien corre May-O: nunca para un invitado.
       github: host.github !== false && !host.jail && hasGh(),
+      vision: host.visionModel,
+      images: host.imageModel,
       gate: {
         rules: host.rules,
         interactive: host.interactive,

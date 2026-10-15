@@ -26,6 +26,11 @@ export const AGENT_CONFIG = {
   },
   /** MEMORY.md y USER.md (caracteres). */
   memory: { memoryChars: 2200, userChars: 1400 },
+  /** Traer sesiones de otros agentes (import/). */
+  import: {
+    /** Mensajes por conversación importada (de las largas, los últimos). */
+    maxMessages: 400
+  },
   /** Cada cuántos turnos se repasa la conversación para aprender. */
   reviewEvery: 10,
   guards: {

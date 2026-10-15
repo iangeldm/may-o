@@ -37,8 +37,23 @@ const GROUPS: Record<string, string[]> = {
   bash: ["sh_run", "sh_start"],
   shell: ["sh_run", "sh_start"],
   edit: ["fs_edit", "fs_multi_edit", "fs_write", "apply_patch"],
-  write: ["fs_write", "fs_mkdir", "fs_copy", "fs_move", "apply_patch"],
-  read: ["fs_read", "fs_list", "fs_find", "fs_grep", "fs_info", "lsp"],
+  write: [
+    "fs_write",
+    "fs_mkdir",
+    "fs_copy",
+    "fs_move",
+    "apply_patch",
+    "image_generate"
+  ],
+  read: [
+    "fs_read",
+    "fs_list",
+    "fs_find",
+    "fs_grep",
+    "fs_info",
+    "lsp",
+    "vision_analyze"
+  ],
   delete: ["fs_delete"]
 }
 

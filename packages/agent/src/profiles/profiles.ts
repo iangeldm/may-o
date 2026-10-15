@@ -48,7 +48,8 @@ const READ = new Set([
   "fs_find",
   "fs_grep",
   "fs_info",
-  "lsp"
+  "lsp",
+  "vision_analyze"
 ])
 const PLAN_TOOLS = new Set(["todo", "clarify", "plan_exit", "task"])
 const MEMORY_TOOLS = new Set([
@@ -66,7 +67,7 @@ const WEB = (tool: string) =>
   )
 // Lo que cambia el equipo o sale de él.
 const CHANGES = (tool: string) =>
-  /^(fs_(write|edit|multi_edit|mkdir|move|copy|delete)|apply_patch|github_publish|sh_|sys_kill|pc_(power|empty_recycle_bin|close_window|type_text|press_keys)|browser_(click|click_point|type|dialog|connect)|skill_manage|job_manage)/.test(
+  /^(fs_(write|edit|multi_edit|mkdir|move|copy|delete)|apply_patch|image_generate|github_publish|sh_|sys_kill|pc_(power|empty_recycle_bin|close_window|type_text|press_keys)|browser_(click|click_point|type|dialog|connect)|skill_manage|job_manage)/.test(
     tool
   )
 

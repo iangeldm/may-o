@@ -1,10 +1,14 @@
-import type { LanguageModelV4 } from "@ai-sdk/provider"
+import type { ImageModelV4, LanguageModelV4 } from "@ai-sdk/provider"
 import "server-only"
 import { isDirectModel } from "@/libs/ai/local-providers"
 import { findProvider, parseModelId } from "@/libs/ai/providers"
-import { createDirectModel } from "./direct-model"
+import { createDirectImageModel, createDirectModel } from "./direct-model"
 import { readLocalCredentials } from "./local-credentials"
-import { checkModel, remoteLanguageModel } from "./remote-model"
+import {
+  checkModel,
+  remoteImageModel,
+  remoteLanguageModel
+} from "./remote-model"
 
 /*
  * El modelo de Work, la voz y los trabajos programados. Tres caminos:
@@ -55,4 +59,23 @@ export async function resolveWorkModel(
     direct: false,
     spendWarning: check.spendWarning
   }
+}
+
+/**
+ * El modelo de imágenes elegido en Configuración → Asistente: directo con la
+ * clave de ese proveedor en este equipo, o por May-O Server con la de la
+ * cuenta (`null`: ninguna de las dos).
+ */
+export async function resolveImageModel(
+  id: string | undefined
+): Promise<{ model: ImageModelV4; id: string } | null> {
+  if (!id) return null
+  const { source, modelId } = parseModelId(id)
+  const credential = (await readLocalCredentials()).find(
+    (item) => item.provider === source
+  )
+  const direct = credential ? createDirectImageModel(credential, modelId) : null
+  if (direct) return { model: direct, id }
+  const check = await checkModel(id)
+  return "error" in check ? null : { model: remoteImageModel(id), id }
 }

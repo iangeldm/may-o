@@ -3,6 +3,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google"
 import { createOpenAI } from "@ai-sdk/openai"
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import type {
+  ImageModelV4,
   LanguageModelV4,
   LanguageModelV4StreamPart
 } from "@ai-sdk/provider"
@@ -231,4 +232,24 @@ export async function listLocalModels(baseUrl: string): Promise<string[]> {
   } catch {
     return []
   }
+}
+
+/**
+ * El modelo de imágenes de `imageModel` (config.json): directo con la clave de
+ * OpenAI o Google de este equipo. `null` si no hay clave o no lo sé crear.
+ */
+export async function resolveImageModel(
+  id: string | undefined
+): Promise<{ model: ImageModelV4; id: string } | null> {
+  if (!id) return null
+  const { source, modelId } = parseModelId(id)
+  const apiKey = await providerKey(source).catch(() => null)
+  if (!apiKey || !modelId) return null
+  if (source === "openai") {
+    return { model: createOpenAI({ apiKey }).image(modelId), id }
+  }
+  if (source === "google") {
+    return { model: createGoogleGenerativeAI({ apiKey }).image(modelId), id }
+  }
+  return null
 }

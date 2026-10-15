@@ -75,6 +75,18 @@ export function describeWorkTool(name: string, input: Input): WorkLabel | null {
         files.length === 1 ? short(files[0] ?? "") : `${files.length} archivos`
       return trio(`Cambió ${what}`, `Cambiando ${what}…`, `cambiar ${what}`)
     }
+    case "vision_analyze":
+      return trio(
+        `Miró ${short(text("path"))}`,
+        `Mirando ${short(text("path"))}…`,
+        `mirar ${short(text("path"))}`
+      )
+    case "image_generate":
+      return trio(
+        "Creó una imagen",
+        "Creando una imagen…",
+        `crear una imagen${text("path") ? ` en ${short(text("path"))}` : ""}`
+      )
     case "lsp": {
       const what = `${LSP_LABELS[text("operation")] ?? "el código de"} ${short(text("path"))}`
       return trio(

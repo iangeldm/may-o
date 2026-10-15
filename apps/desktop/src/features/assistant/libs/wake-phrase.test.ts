@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { matchWakePhrase, stripWakeWord } from "./wake-phrase"
+import { SITE } from "@/config/site"
+import { matchWakePhrase, stripWakeWord, wakeThreshold } from "./wake-phrase"
 
 /*
  * Los textos son los que escribió whisper (base, español) al oír frases con
@@ -26,6 +27,21 @@ describe("matchWakePhrase", () => {
     ]) {
       expect(matchWakePhrase(heard), heard).not.toBeNull()
     }
+  })
+
+  it("también con «May-O» en inglés (lo que escribió whisper al oírlo)", () => {
+    expect(matchWakePhrase("Hey Mayo.")?.rest).toBe("")
+    expect(matchWakePhrase("Hi Mayo! What time is it?")?.rest).toBe(
+      "What time is it?"
+    )
+    expect(matchWakePhrase("OK, Mayo. Turn up the volume.")?.rest).toBe(
+      "Turn up the volume."
+    )
+    expect(matchWakePhrase("Hey May-O, open Spotify")?.rest).toBe(
+      "open Spotify"
+    )
+    expect(matchWakePhrase("male.", 0.5)).toBeNull()
+    expect(matchWakePhrase("male.", 0.8)).toEqual({ rest: "" })
   })
 
   it("devuelve lo que pidió en la misma frase", () => {
@@ -64,5 +80,19 @@ describe("stripWakeWord", () => {
     expect(stripWakeWord("¿Cuánta batería tengo?")).toBe(
       "¿Cuánta batería tengo?"
     )
+  })
+})
+
+describe("wakeThreshold", () => {
+  const base = SITE.assistant.wakeModelThreshold
+
+  it("al 50 % usa el umbral calibrado", () => {
+    expect(wakeThreshold(0.5)).toBeCloseTo(base)
+  })
+
+  it("más sensible pide menos puntaje, y nunca pasa de 0,95", () => {
+    expect(wakeThreshold(1)).toBeCloseTo(base / 2)
+    expect(wakeThreshold(0)).toBeCloseTo(Math.min(0.95, base * 2))
+    expect(wakeThreshold(0.8)).toBeLessThan(wakeThreshold(0.2))
   })
 })

@@ -21,6 +21,10 @@ export interface CliConfig {
   auxModel?: string
   subagentModel?: string
   fallbackModel?: string
+  /** El que mira imágenes locales (`vision_analyze`; sin él, el de arriba). */
+  visionModel?: string
+  /** El que crea imágenes (`image_generate`): "openai:gpt-image-1", "google:imagen-4.0-generate-001". */
+  imageModel?: string
   mode?: PermissionMode
   maxSteps?: number
   smartReview?: boolean
@@ -68,8 +72,27 @@ export interface CliConfig {
 
 export const DEFAULT_API_URL = "https://may-o-server.vercel.app"
 
-/** La carpeta de `mayo` (o `MAYO_HOME`). */
+/** Un nombre de perfil válido («trabajo», «casa», «cliente-x»). */
+export const PROFILE_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/
+
+/** El perfil activo (`--profile` o `MAYO_PROFILE`), o `null` para el principal. */
+export function activeProfile(): string | null {
+  const name = process.env.MAYO_PROFILE?.trim().toLowerCase()
+  return name && PROFILE_NAME.test(name) ? name : null
+}
+
+/**
+ * La carpeta de `mayo`. Cada perfil tiene la suya dentro de la principal
+ * (`profiles/<nombre>`): su config, conversaciones, memoria, skills y
+ * AGENTS.md. Las claves del llavero y la cuenta se comparten.
+ */
 export function mayoHome(): string {
+  const profile = activeProfile()
+  return profile ? path.join(baseHome(), "profiles", profile) : baseHome()
+}
+
+/** La carpeta principal (o `MAYO_HOME`), sin el perfil. */
+export function baseHome(): string {
   if (process.env.MAYO_HOME) return process.env.MAYO_HOME
   const home = os.homedir()
   switch (detectPlatform()) {

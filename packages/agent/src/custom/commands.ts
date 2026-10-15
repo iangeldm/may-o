@@ -47,6 +47,7 @@ export const RESERVED_COMMANDS = new Set([
   "init",
   "pr",
   "compact",
+  "insights",
   "code",
   "assistant",
   "study",

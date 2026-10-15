@@ -123,6 +123,7 @@ export class ChatModel {
 | GET `/api/profile`             | `Profile` sin claves              |
 | GET `/api/models`              | `{ models, failed }`              |
 | POST `/api/models/stream`      | NDJSON (Work del escritorio)      |
+| POST `/api/models/image`       | `{ mediaType, base64 }` (Work)    |
 | POST `/api/chat`               | UI message stream (`useChat`)     |
 | POST `/api/battle`             | UI message stream                 |
 | POST `/api/title`              | texto por partes                  |

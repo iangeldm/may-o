@@ -36,6 +36,8 @@ vi.mock("@/features/work/libs/work-profile", () => ({
   getWorkProfile: async () => state.profile
 }))
 vi.mock("@/libs/ai/server/work-model", () => ({
+  // Sin modelo de imágenes elegido: image_generate no existe.
+  resolveImageModel: async () => null,
   resolveWorkModel: async (id: string) =>
     state.error
       ? { error: state.error }

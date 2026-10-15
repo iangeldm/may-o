@@ -7,6 +7,7 @@ import type { DesktopSettings } from "@/features/desktop"
 import { getAgentKnowledge } from "@/features/work/actions/get-agent-knowledge"
 import { saveAgentKnowledge } from "@/features/work/actions/save-agent-knowledge"
 import { useActionData } from "@/hooks/use-action-data"
+import { IMAGE_MODELS } from "@/libs/ai/image-models"
 import type { ModelInfo } from "@/libs/ai/models"
 import { findProvider } from "@/libs/ai/providers"
 import { Section, Toggle } from "./settings-parts"
@@ -74,6 +75,37 @@ export function AgentSettings({
           models={models}
           onChange={(fallbackModel) => update({ fallbackModel })}
         />
+        <ModelSelect
+          label="Modelo para ver imágenes"
+          hint="Mira capturas, fotos y gráficos de tu equipo cuando se lo pides. Elige uno si el de la conversación no ve imágenes."
+          value={settings.visionModel}
+          models={models.filter((model) => model.vision)}
+          onChange={(visionModel) => update({ visionModel })}
+        />
+        <label className="flex flex-col gap-2 text-sm">
+          <span>Modelo para crear imágenes</span>
+          <select
+            aria-label="Modelo para crear imágenes"
+            value={settings.imageModel}
+            onChange={(event) => update({ imageModel: event.target.value })}
+            className="h-10 w-full cursor-pointer rounded-lg bg-background px-3 text-sm outline-none focus:bg-muted"
+          >
+            <option value="">Ninguno (no crea imágenes)</option>
+            {IMAGE_MODELS.map((model) => (
+              <option
+                key={model.id}
+                value={model.id}
+              >
+                {model.name}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-muted-foreground">
+            Crea imágenes cuando se lo pides y las guarda en la carpeta de
+            trabajo (o en Imágenes/May-O). Usa tu clave de OpenAI o Google (la
+            de este equipo o la de tu cuenta).
+          </span>
+        </label>
         <label className="flex flex-col gap-2 text-sm">
           <span>Pasos por turno</span>
           <input

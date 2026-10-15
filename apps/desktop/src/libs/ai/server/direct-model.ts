@@ -2,7 +2,7 @@ import { createAnthropic } from "@ai-sdk/anthropic"
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
 import { createOpenAI } from "@ai-sdk/openai"
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
-import type { LanguageModelV4 } from "@ai-sdk/provider"
+import type { ImageModelV4, LanguageModelV4 } from "@ai-sdk/provider"
 import { createOpenRouter } from "@openrouter/ai-sdk-provider"
 import "server-only"
 import type { LocalCredential } from "@/libs/ai/local-providers"
@@ -40,5 +40,21 @@ export function createDirectModel(
         includeUsage: true
       })(modelId)
     }
+  }
+}
+
+/** El modelo de imágenes de un proveedor con clave en este equipo (`null`: no tiene). */
+export function createDirectImageModel(
+  credential: LocalCredential,
+  modelId: string
+): ImageModelV4 | null {
+  const { apiKey } = credential
+  switch (credential.provider) {
+    case "openai":
+      return createOpenAI({ apiKey }).image(modelId)
+    case "google":
+      return createGoogleGenerativeAI({ apiKey }).image(modelId)
+    default:
+      return null
   }
 }

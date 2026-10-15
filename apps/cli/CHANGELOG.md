@@ -7,6 +7,25 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **Perfiles:** `mayo --profile <nombre>` (o `MAYO_PROFILE`) usa otro
+  agente aislado, con su propio modelo, modo, conversaciones, memoria,
+  skills, trabajos y AGENTS.md (`<home>/profiles/<nombre>`); las claves y la
+  cuenta se comparten. `mayo profiles` los lista, `create <nombre>
+[--from <otro>]` copia la config y el AGENTS.md, `remove` los archiva.
+- **`/insights` y `mayo insights [días]`:** conversaciones, pedidos, días
+  activos, tokens y costo por modelo, herramientas más usadas (con sus
+  errores) y proyectos, sacado de tus datos locales.
+- **`mayo import`:** muestra qué hay de Claude Code, Codex y OpenCode en el
+  equipo; `mayo import claude-code|codex|opencode` trae sus conversaciones
+  (`--since <días>`, `--limit <n>`; importar dos veces no duplica);
+  `mayo import memory <archivo|->` agrega memorias copiadas de ChatGPT o
+  Claude; `mayo import instructions <agente>` suma su CLAUDE.md/AGENTS.md
+  global al de mayo.
+- **Imágenes:** `visionModel` en `config.json` elige el modelo que mira
+  imágenes de tu equipo (`vision_analyze`; sin él, el de la conversación) e
+  `imageModel` (`openai:gpt-image-1`, `google:imagen-4.0-generate-001`…) el
+  que las crea (`image_generate`, con tu clave de OpenAI o Google; nunca para
+  quien entra a `mayo serve`).
 - **`mayo skills`:** el Skills Hub. `mayo skills browse dueño/repo` lista
   las skills de un repo; `install` baja, muestra la revisión (archivos,
   licencia, avisos) y pregunta si es de «precaución» (`--yes` la acepta; una

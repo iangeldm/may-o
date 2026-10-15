@@ -1,3 +1,4 @@
+import type { RoutineTrigger } from "@/features/assistant"
 import type { LocalKeySummary } from "../../libs/ai/local-providers"
 import type {
   RemoteInstanceInput,
@@ -32,6 +33,11 @@ export interface DesktopSettings {
   wakeWord: boolean
   /** 0 a 1: más alto = despierta con menos (y se equivoca más). */
   wakeSensitivity: number
+  /**
+   * Buscar «Mayo» con el detector ligero (openWakeWord) antes de whisper:
+   * mucho menos CPU con ruido o conversación cerca.
+   */
+  wakeModel: boolean
   whisperModel: WhisperModel
   /** Transcribir con la tarjeta gráfica (NVIDIA): descarga ~285 MB una vez. */
   whisperGpu: boolean
@@ -76,6 +82,17 @@ export interface DesktopSettings {
   subagentModel: string
   /** Si el modelo de Work o de la voz falla, sigue con este ("" = ninguno). */
   fallbackModel: string
+  /** El que mira imágenes locales (`vision_analyze`; "" = el de la conversación). */
+  visionModel: string
+  /** El que crea imágenes (`image_generate`; "" = ninguno: la herramienta no existe). */
+  imageModel: string
+  /**
+   * Rutinas que corren solas en este equipo, por id: al desbloquear (o volver
+   * de suspensión, o abrir May-O) dentro de una franja de horas y días.
+   */
+  routineTriggers: Record<string, RoutineTrigger>
+  /** El último día (AAAA-MM-DD) en que corrió cada una (una vez al día). */
+  routineTriggerDays: Record<string, string>
   /** Pasos por turno de Work (las guardas cortan antes un bucle). */
   maxSteps: number
   /** En modo Auto, un modelo barato revisa cada comando antes de correrlo. */
@@ -185,6 +202,8 @@ export type AssistantCommand =
   | { type: "sleep" }
   | { type: "briefing" }
   | { type: "say"; text: string }
+  /** Una rutina que corre sola (al desbloquear, en su franja: `routineTriggers`). */
+  | { type: "routine"; id: string }
   /** Olvidar la conversación en curso («Borrar conversación» de «Mayo · voz»). */
   | { type: "reset" }
 

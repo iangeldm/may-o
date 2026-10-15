@@ -17,6 +17,7 @@ import type { ModelInfo } from "@/libs/ai/models"
 import { findProvider } from "@/libs/ai/providers"
 import { cn } from "@/libs/utils"
 import { AgentSettings } from "../components/agent-settings"
+import { ImportAgents } from "../components/import-agents"
 import { RoutinesEditor } from "../components/routines-editor"
 import { Choice, Section, Toggle } from "../components/settings-parts"
 
@@ -89,6 +90,13 @@ export function AssistantSettings({ models }: { models: ModelInfo[] }) {
             despertarlo); más baja: solo el nombre claro (si despierta solo).
           </span>
         </label>
+        <Toggle
+          label="Detector ligero de «Mayo»"
+          hint="Solo transcribe las frases donde suena su nombre: mucho menos trabajo para tu equipo con la tele o una conversación cerca. Apágalo si te cuesta despertarlo."
+          checked={settings.wakeModel}
+          disabled={!settings.wakeWord}
+          onChange={(wakeModel) => update({ wakeModel })}
+        />
       </Section>
 
       <Section
@@ -118,6 +126,8 @@ export function AssistantSettings({ models }: { models: ModelInfo[] }) {
         update={update}
         models={brains}
       />
+
+      <ImportAgents />
 
       <Section
         title="Voz"

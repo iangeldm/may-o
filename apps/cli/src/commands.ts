@@ -53,6 +53,12 @@ export const COMMANDS: CommandInfo[] = [
   { name: "code", description: "Perfil de programación", engine: true },
   { name: "assistant", description: "Perfil de asistente", engine: true },
   { name: "study", description: "Perfil de estudio", engine: true },
+  {
+    name: "insights",
+    args: "[días]",
+    description:
+      "Cómo has usado mayo: conversaciones, modelos, tokens, herramientas"
+  },
   { name: "doctor", description: "Revisar la instalación" },
   { name: "exit", description: "Salir" }
 ]

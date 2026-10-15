@@ -27,6 +27,12 @@ export function describeTool(name: string, raw: unknown): string {
       return `detener ${str(input.id)}`
     case "fs_read":
       return `leer ${str(input.path)}`
+    case "vision_analyze":
+      return `mirar ${str(input.path)}`
+    case "image_generate":
+      return input.path
+        ? `crear la imagen ${str(input.path)}`
+        : "crear una imagen"
     case "fs_write":
       return `escribir ${str(input.path)}`
     case "fs_edit":

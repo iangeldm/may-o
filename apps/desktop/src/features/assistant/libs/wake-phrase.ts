@@ -1,7 +1,9 @@
+import { SITE } from "@/config/site"
 import { normalize } from "./commands"
 
 /*
- * «Mayo» / «Hey Mayo» / «Oye Mayo» con whisper: cada frase corta que oye el
+ * «Mayo» / «Hey Mayo» / «Oye Mayo» (y en inglés «Hey May-O», que whisper
+ * también escribe «Mayo») con whisper: cada frase corta que oye el
  * detector de voz se transcribe y aquí se decide si empezó llamándolo. Tiene
  * que ir al principio: «el 5 de mayo» no lo despierta.
  *
@@ -9,9 +11,9 @@ import { normalize } from "./commands"
  * «J-Mayo», «e imayo»…): la sensibilidad decide cuántas se aceptan.
  */
 
-// Lo que se dice antes del nombre ("hey", "oye"… y cómo los escribe whisper).
+// Lo que se dice antes del nombre ("hey", "oye", "hi"… y cómo los escribe whisper).
 const GREETING =
-  "(?:hey|hei|hay|ey|ei|eh|e|ah|a|j|jey|y|oye|oe|ok|okey|okay|hola)"
+  "(?:hey|hei|hay|ey|ei|eh|e|ah|a|j|jey|y|oye|oe|ok|okey|okay|hola|hi|hello|yo)"
 
 // Siempre: el nombre bien escrito.
 const STRICT = ["mayo", "maio"]
@@ -27,8 +29,9 @@ const NORMAL = [
   "mayu",
   "majo"
 ]
-// Muy sensible: hasta lo que suena parecido (más falsos despertares).
-const LOOSE = [...NORMAL, "may o", "ma yo", "mayoh", "maya"]
+// Muy sensible: hasta lo que suena parecido (más falsos despertares). «Male» y
+// «mail»: así escribe whisper en inglés un «May-O» corto.
+const LOOSE = [...NORMAL, "may o", "ma yo", "mayoh", "maya", "male", "mail"]
 
 interface WakeMatch {
   /** Lo que dijo después del nombre ("abre Spotify"), o "" si solo lo llamó. */
@@ -40,7 +43,7 @@ export function matchWakePhrase(
   text: string,
   sensitivity = 0.5
 ): WakeMatch | null {
-  const said = normalize(text.replace(/-/g, " "))
+  const said = normalize(unhyphen(text))
   if (!said) return null
   const names =
     sensitivity < 0.34 ? STRICT : sensitivity < 0.67 ? NORMAL : LOOSE
@@ -68,10 +71,24 @@ export function stripWakeWord(text: string): string {
  */
 function restOf(original: string, consumed: string) {
   const words = consumed.trim().split(/\s+/).length
-  const tokens = original.replace(/-/g, " ").trim().split(/\s+/)
+  const tokens = unhyphen(original).trim().split(/\s+/)
   return tokens
     .slice(words)
     .join(" ")
     .replace(/^[\s,.!¡:;]+/, "")
     .trim()
+}
+
+/** «May-O» es el nombre escrito en inglés; los demás guiones separan («J-Mayo»). */
+function unhyphen(text: string) {
+  return text.replace(/\bmay-o\b/gi, "Mayo").replace(/-/g, " ")
+}
+
+/**
+ * Desde qué puntaje del detector ligero (openWakeWord) una frase pasa a
+ * whisper. La sensibilidad lo mueve: al 0 % pide el doble, al 100 % la mitad.
+ */
+export function wakeThreshold(sensitivity: number) {
+  const base = SITE.assistant.wakeModelThreshold
+  return Math.min(0.95, base * 2 ** ((0.5 - sensitivity) * 2))
 }

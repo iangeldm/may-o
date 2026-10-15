@@ -4,6 +4,7 @@ import path from "node:path"
 import { currentPlatform } from "@may-o/agent"
 import { accessToken, api, readSession } from "./account"
 import {
+  activeProfile,
   apiUrl,
   dataDir,
   globalInstructionsFile,
@@ -62,7 +63,8 @@ export async function runDoctor(): Promise<Check[]> {
     const probe = path.join(dataDir(), ".probe")
     writeFileSync(probe, "ok")
     rmSync(probe)
-    add("Datos", "ok", mayoHome())
+    const profile = activeProfile()
+    add("Datos", "ok", `${mayoHome()}${profile ? ` (perfil ${profile})` : ""}`)
   } catch (error) {
     add(
       "Datos",

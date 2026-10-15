@@ -71,6 +71,10 @@ const WORK_COMMANDS = [
   {
     command: "compact",
     description: "Resumir la conversación para liberar espacio"
+  },
+  {
+    command: "insights",
+    description: "Cómo has usado May-O: modelos, tokens, herramientas"
   }
 ]
 

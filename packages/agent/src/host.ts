@@ -1,4 +1,4 @@
-import type { LanguageModelV4 } from "@ai-sdk/provider"
+import type { ImageModelV4, LanguageModelV4 } from "@ai-sdk/provider"
 import type { ToolSet } from "ai"
 import type { PermissionRule } from "./permissions/rules"
 import type { PlatformId } from "./platform/types"
@@ -63,6 +63,13 @@ export interface AgentHost {
   fallbackModels?: { model: LanguageModelV4; id: string }[]
   /** El modelo barato (compactar, repasar, elegir perfil, revisor). */
   auxModel: () => LanguageModelV4
+  /**
+   * El que mira imágenes locales (`vision_analyze`). Sin él, la herramienta
+   * no existe: la cara decide si el de la conversación ve imágenes.
+   */
+  visionModel?: () => LanguageModelV4
+  /** El que crea imágenes (`image_generate`); sin él, la herramienta no existe. */
+  imageModel?: { model: ImageModelV4; id: string }
   /** El de los subagentes (explorar, investigar…); sin él, el de la conversación. */
   subagentModel?: { model: LanguageModelV4; id: string }
   /**
