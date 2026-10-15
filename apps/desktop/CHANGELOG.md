@@ -11,6 +11,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 - **Tu propio Chrome para el asistente:** si se lo pides, Mayo se conecta a tu Chrome (o Edge, o Brave) con tus sesiones abiertas (`browser_connect`, siempre con tu permiso). Hay que activar la depuración remota en chrome://inspect/#remote-debugging y aceptar el aviso de Chrome. Mayo lee y maneja tus pestañas, pero abre las suyas en una ventana aparte y solo cierra esas; «vuelve al navegador de Mayo» lo desconecta.
 - **Consola y diálogos de las páginas:** `browser_console` muestra los errores de JavaScript, avisos y recursos que fallaron; los avisos (`alert`) se aceptan solos y se cuentan, y un `confirm` o «¿salir de la página?» queda esperando hasta que el asistente lo responde con `browser_dialog` (pagar, enviar o borrar pide tu confirmación, como los botones).
+- **Voces que leen sin internet:** en la llamada de voz, «En este equipo» trae cuatro voces en español (México, Argentina, España) que corren con Piper en tu PC. Cada una se descarga una vez (60 a 115 MB) y después lee cada frase en menos de medio segundo, sin claves ni saldo; el asistente («Mayo») las usa igual que las demás y «más despacio/rápido» también les cambia la velocidad. Por ahora en Windows y Linux x64.
 - **Mirar la página con números:** `browser_screenshot` dibuja el número de cada elemento sobre la captura (el modelo ve qué tocar) y `browser_click_point` hace clic en un punto de la imagen para lo que no tiene número (mapas, gráficos, lienzos).
 
 ### Fixed

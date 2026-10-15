@@ -19,6 +19,12 @@ export type SttStatus =
   | { state: "downloading"; model: WhisperModel; progress: number }
   | { state: "error"; model: WhisperModel; message: string }
 
+/** En qué va Piper (electron/piper.ts) con la voz `voice` ("es_MX-claude-high"). */
+export type TtsStatus =
+  | { state: "idle" | "starting" | "ready"; voice: string }
+  | { state: "downloading"; voice: string; progress: number }
+  | { state: "error"; voice: string; message: string }
+
 /** Ajustes de este computador (<userData>/desktop.json). */
 export interface DesktopSettings {
   trayHint: boolean
@@ -225,6 +231,11 @@ export interface MayoDesktop {
   onSttStatus: (callback: (status: SttStatus) => void) => () => void
   /** Descarga el modelo y arranca el motor ya (para no esperar en la primera frase). */
   warmStt: () => Promise<void>
+
+  /** Texto → WAV con Piper en este equipo (`voice`: "es_MX-claude-high"). */
+  synthesize: (text: string, voice: string) => Promise<Uint8Array>
+  ttsStatus: () => Promise<TtsStatus>
+  onTtsStatus: (callback: (status: TtsStatus) => void) => () => void
 
   /** Cambia un atajo global; `ok: false` si otra app ya lo usa. "" = el automático. */
   setHotkey: (

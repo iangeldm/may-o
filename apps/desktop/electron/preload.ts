@@ -4,7 +4,8 @@ import type {
   AssistantHudState,
   DesktopSettings,
   MayoDesktop,
-  SttStatus
+  SttStatus,
+  TtsStatus
 } from "../src/features/desktop/types"
 
 /*
@@ -60,6 +61,9 @@ const desktop: MayoDesktop = {
   sttStatus: () => ipcRenderer.invoke("stt:status"),
   onSttStatus: (callback) => on<SttStatus>("stt:status", callback),
   warmStt: () => ipcRenderer.invoke("stt:warm"),
+  synthesize: (text, voice) => ipcRenderer.invoke("tts:speak", text, voice),
+  ttsStatus: () => ipcRenderer.invoke("tts:status"),
+  onTtsStatus: (callback) => on<TtsStatus>("tts:status", callback),
 
   setHotkey: (name, accelerator) =>
     ipcRenderer.invoke("hotkey:set", name, accelerator),

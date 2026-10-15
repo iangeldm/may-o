@@ -27,6 +27,13 @@ extraResources:
       - "whisper-server*"
       - "*.dll"
       - "*.so*"
+  # Piper para leer en voz alta (lo baja scripts/prepare-voice.mjs; Windows y
+  # Linux x64). En macOS no existe la carpeta y no se copia nada.
+  - from: vendor/piper
+    to: piper
+    filter:
+      - "**/*"
+      - "!*.txt"
 afterPack: scripts/after-pack.cjs
 npmRebuild: false
 
