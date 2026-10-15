@@ -171,6 +171,7 @@ Los formularios llegan como el formulario de la web (texto; checkbox marcado =
 | `PUT/DELETE /api/provider-keys/:provider`                                                                                       | saveProviderKey · removeProviderKey                              |
 | `GET/PUT /api/spend-limits` · `DELETE /api/spend-limits/:scope`                                                                 | getSpendLimits · saveSpendLimit · removeSpendLimit               |
 | `GET /api/usage` · `/api/sent-files` · `/api/voices`                                                                            | getUsage · getSentFiles · getCloudVoices                         |
+| `GET /api/usage/work`                                                                                                           | getWorkUsage (lo sumado de Work: `{ answers, …Tokens, cost }`)   |
 | `GET/POST /api/routines` · `PUT/DELETE /api/routines/:id`                                                                       | rutinas de voz del escritorio                                    |
 
 ### Conectores con inicio de sesión (OAuth)

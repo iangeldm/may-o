@@ -47,12 +47,14 @@ import type { ActionResult } from "@/types/action-result"
 import {
   type ModelUsage,
   type SentFile,
+  type WorkUsage,
   deleteChats,
   exportChats,
   getArchivedChats,
   getSentFiles,
   getSpendLimits,
   getUsage,
+  getWorkUsage,
   importChats,
   removeSpendLimit,
   saveSpendLimit
@@ -94,9 +96,10 @@ function useLoad<T>(load: () => Promise<T>, key = "") {
   }
 }
 
-/** Uso: primero el gasto del mes y sus límites; luego el uso de siempre. */
+/** Uso: primero el gasto del mes y sus límites; luego el uso de siempre y el de Work. */
 export function UsageTab({ models }: { models: ModelInfo[] }) {
   const { data: usage, failed } = useLoad(getUsage)
+  const { data: work } = useLoad(getWorkUsage)
 
   return (
     <>
@@ -120,9 +123,25 @@ export function UsageTab({ models }: { models: ModelInfo[] }) {
             uses.
           </TabEmpty>
         ) : (
-          <Totals usage={usage} />
+          <Totals totals={sumUsage(usage)} />
         )}
       </TabSection>
+
+      {work && (
+        <TabSection
+          title={`${SITE.brand.name} Work`}
+          description="Lo que usó el agente de Work en el escritorio (también la voz y sus tareas), con los modelos de tu cuenta. Ya está sumado arriba."
+        >
+          {work.answers === 0 ? (
+            <TabEmpty>
+              Aún no hay uso de Work. Cuenta desde que se agregó esta sección;
+              los modelos locales no pasan por tu cuenta.
+            </TabEmpty>
+          ) : (
+            <Totals totals={work} />
+          )}
+        </TabSection>
+      )}
 
       {usage && usage.length > 0 && (
         <TabSection
@@ -139,17 +158,25 @@ export function UsageTab({ models }: { models: ModelInfo[] }) {
   )
 }
 
-function Totals({ usage }: { usage: ModelUsage[] }) {
-  const totals = usage.reduce(
+type Total = Pick<
+  WorkUsage,
+  "answers" | "inputTokens" | "outputTokens" | "cost"
+>
+
+/** Todos los modelos sumados. */
+function sumUsage(usage: ModelUsage[]): Total {
+  return usage.reduce<Total>(
     (sum, row) => ({
       answers: sum.answers + row.answers,
-      input: sum.input + row.inputTokens,
-      output: sum.output + row.outputTokens,
-      cost: sum.cost + (row.cost ?? 0)
+      inputTokens: sum.inputTokens + row.inputTokens,
+      outputTokens: sum.outputTokens + row.outputTokens,
+      cost: (sum.cost ?? 0) + (row.cost ?? 0)
     }),
-    { answers: 0, input: 0, output: 0, cost: 0 }
+    { answers: 0, inputTokens: 0, outputTokens: 0, cost: 0 }
   )
+}
 
+function Totals({ totals }: { totals: Total }) {
   return (
     <View style={styles.stats}>
       <Stat
@@ -158,15 +185,15 @@ function Totals({ usage }: { usage: ModelUsage[] }) {
       />
       <Stat
         label="Tokens de entrada"
-        value={formatTokens(totals.input)}
+        value={formatTokens(totals.inputTokens)}
       />
       <Stat
         label="Tokens de salida"
-        value={formatTokens(totals.output)}
+        value={formatTokens(totals.outputTokens)}
       />
       <Stat
         label="Costo"
-        value={formatCost(totals.cost)}
+        value={formatCost(totals.cost ?? 0)}
       />
     </View>
   )

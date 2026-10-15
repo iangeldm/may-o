@@ -9,6 +9,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- **Uso de May-O Work:** Configuración → Uso tiene una sección «May-O Work» con las respuestas, los tokens y el costo de Work del escritorio (también la voz y sus tareas). Cuenta desde esta versión; los modelos locales no pasan por la cuenta.
 - **Skills Hub en la web:** Extensiones → Habilidades → Descubrir tiene «Desde GitHub». Busca skills por `dueño/repo`, una ruta o una URL, muestra la revisión (veredicto, hallazgos, archivos y licencia) y las instala en tu cuenta para el chat. Se pueden actualizar a la última versión de su rama o quitar, y «Mis skills» dice de qué repo vino cada una.
 - La página `/share/<id>` también abre las conversaciones de Work compartidas desde el escritorio (los pasos del agente se ven como frases en el hilo).
 - **Archivos de apoyo en las skills**: en el editor de extensiones cada skill tiene «Archivos de apoyo» (guías, plantillas y ejemplos que la IA lee solo cuando las instrucciones lo piden) y sugerencias para que la IA la siga mejor. La página de una extensión los muestra y «Mis skills» dice cuántas guías trae cada una. Guía de autoría nueva en `docs/skills.md`.

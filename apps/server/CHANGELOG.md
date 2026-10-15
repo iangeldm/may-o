@@ -7,6 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ### Agregado
 
+- **`GET /api/usage/work`:** lo sumado de Work del escritorio (respuestas, tokens y costo). Migración `20261016000000_usage_source.sql`: columna `usage_events.source` (`chat` | `work`; lo que llega por `POST /api/usage` es `work`) y vista `usage_by_source`. El uso anterior queda como `chat`.
 - **Skills Hub en la nube:** `GET /api/skills/hub`, `POST /api/skills/hub/browse` · `/review` · `/install` y `DELETE /api/skills/hub/:id`. Baja una skill de GitHub (o de una URL a un SKILL.md) en un commit fijo, la revisa como el motor (formato de agentskills.io, inyecciones; «peligrosa» nunca se instala, «precaución» pide confirmar) y la guarda en `skills` con su procedencia. Instalar vuelve a bajar el commit revisado y exige el mismo `digest`. Los scripts no se bajan. Migración `20261015222354_skills_hub.sql` (columna `skills.hub`); `GET /api/skills` trae `hubRef`. Variable opcional `GITHUB_TOKEN` y límite propio por minuto (`hub: 10`).
 - **`POST /api/models/image`:** una imagen para `image_generate` de Work con la clave de OpenAI o Google de la cuenta; revisa el límite de gasto y lleva el límite por minuto de la IA.
 

@@ -11,6 +11,9 @@ export interface ModelUsage {
   lastUsedAt: string | null
 }
 
+/** Lo sumado de Work del escritorio (Uso → May-O Work). */
+export type WorkUsage = Omit<ModelUsage, "model">
+
 export interface SentFile {
   chatId: string
   chatTitle: string

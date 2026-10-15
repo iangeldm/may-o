@@ -667,6 +667,7 @@ export type Database = {
           model: string
           output_tokens: number
           reasoning_tokens: number
+          source: string
           user_id: string
         }
         Insert: {
@@ -677,6 +678,7 @@ export type Database = {
           model: string
           output_tokens?: number
           reasoning_tokens?: number
+          source?: string
           user_id?: string
         }
         Update: {
@@ -687,6 +689,7 @@ export type Database = {
           model?: string
           output_tokens?: number
           reasoning_tokens?: number
+          source?: string
           user_id?: string
         }
         Relationships: []
@@ -765,6 +768,19 @@ export type Database = {
           model: string | null
           output_tokens: number | null
           reasoning_tokens: number | null
+          user_id: string | null
+        }
+        Relationships: []
+      }
+      usage_by_source: {
+        Row: {
+          answers: number | null
+          cost: number | null
+          input_tokens: number | null
+          last_used_at: string | null
+          output_tokens: number | null
+          reasoning_tokens: number | null
+          source: string | null
           user_id: string | null
         }
         Relationships: []

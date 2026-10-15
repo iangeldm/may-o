@@ -9,6 +9,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- **Uso de May-O Work:** Configuración → Uso tiene una sección «May-O Work» con las respuestas, los tokens y el costo de Work del escritorio (también la voz y sus tareas). Cuenta desde esta versión; los modelos locales no pasan por la cuenta.
 - **Skills Hub en tu cuenta (espacio Chat):** Extensiones → Habilidades → Descubrir → «Desde GitHub» instala skills en tu cuenta, igual que en la web y el teléfono, para usarlas en el chat. El hub de Work (skills en este equipo, con sus scripts) está en Configuración → Asistente.
 - **Tu propio Chrome para el asistente:** si se lo pides, Mayo se conecta a tu Chrome (o Edge, o Brave) con tus sesiones abiertas (`browser_connect`, siempre con tu permiso). Hay que activar la depuración remota en chrome://inspect/#remote-debugging y aceptar el aviso de Chrome. Mayo lee y maneja tus pestañas, pero abre las suyas en una ventana aparte y solo cierra esas; «vuelve al navegador de Mayo» lo desconecta.
 - **Consola y diálogos de las páginas:** `browser_console` muestra los errores de JavaScript, avisos y recursos que fallaron; los avisos (`alert`) se aceptan solos y se cuentan, y un `confirm` o «¿salir de la página?» queda esperando hasta que el asistente lo responde con `browser_dialog` (pagar, enviar o borrar pide tu confirmación, como los botones).
