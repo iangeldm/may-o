@@ -122,6 +122,11 @@ export function memoryTools(runtime: AgentRuntime): ToolSet {
             name: skill.name,
             fuente: skill.source,
             instructions: skill.body,
+            // Del hub: de dónde salió y dónde está (sus scripts se corren con sh_*).
+            ...(skill.hub && {
+              procedencia: skill.hub.url,
+              ...(skill.dir && { carpeta: skill.dir })
+            }),
             ...(skill.files.length > 0 && {
               archivos: skill.files,
               nota: "Lee con read_skill_file solo los archivos que el procedimiento pida, en el momento en que los pida."
@@ -131,7 +136,7 @@ export function memoryTools(runtime: AgentRuntime): ToolSet {
       }),
       read_skill_file: tool({
         description:
-          "Lee un archivo de apoyo de una skill (references/, templates/ o examples/) que load_skill listó. Léelo cuando las instrucciones de la skill lo indiquen, no todos de una vez.",
+          "Lee un archivo de apoyo de una skill (references/, templates/, examples/ o, en las del hub, scripts/ y assets/) que load_skill listó. Léelo cuando las instrucciones de la skill lo indiquen, no todos de una vez.",
         inputSchema: z.object({
           skill: z.string().describe("Nombre de la skill"),
           path: z

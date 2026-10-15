@@ -41,6 +41,22 @@ export {
   skillsIndexPrompt,
   type Skill
 } from "./skills/local-skills"
+export {
+  type HubCandidate,
+  type HubEntry,
+  HubError,
+  type HubFinding,
+  type HubPlan,
+  type HubStatus,
+  checkHubSkills,
+  formatHubRef,
+  installHubSkill,
+  listHubCandidates,
+  parseHubRef,
+  prepareHubInstall,
+  readHubLock,
+  removeHubSkill
+} from "./skills/hub"
 export { rulesFromConfig, type PermissionRule } from "./permissions/rules"
 export { commandPrefix } from "./permissions/command-split"
 export { classifyCommand } from "./permissions/command-policy"

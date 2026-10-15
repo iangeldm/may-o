@@ -17,6 +17,7 @@ import {
   userRoot
 } from "./server/users"
 import { openSession } from "./session"
+import { skillsCommand } from "./skills"
 import { App } from "./tui/app"
 import { Setup } from "./tui/setup"
 
@@ -27,6 +28,7 @@ import { Setup } from "./tui/setup"
  *   mayo -p "…"            sin interfaz: la respuesta por stdout
  *   mayo -c                sigue la última conversación de esta carpeta
  *   mayo setup | login | logout | doctor
+ *   mayo skills …          el Skills Hub (instalar skills de GitHub)
  *   mayo acp               dentro de un editor (Agent Client Protocol)
  */
 
@@ -43,6 +45,8 @@ Uso:
   mayo gateway               los canales del servidor: Telegram, WhatsApp, Discord, Slack, correo
                              (mayo gateway status · <canal> token|config: configurarlos)
   mayo users add <nombre> [--admin] | list | remove <nombre> | token <nombre>
+  mayo skills [browse|install|update|remove] …
+                             el Skills Hub: skills de GitHub revisadas y con procedencia
 
 Opciones:
   -p, --print               sin interfaz: la respuesta por stdout
@@ -55,6 +59,7 @@ Opciones:
       --host, --port        con serve: dónde escucha (127.0.0.1:4747)
       --admin               con users add: la dueña (sin jaula, con terminal)
       --json                con -p: una línea JSON al final
+  -y, --yes                 con skills install/update: acepta las de «precaución»
   -q, --quiet               con -p: sin lo que va haciendo (stderr)
   -v, --version
   -h, --help`
@@ -75,6 +80,7 @@ async function main(): Promise<number> {
       host: { type: "string" },
       port: { type: "string" },
       admin: { type: "boolean" },
+      yes: { type: "boolean", short: "y" },
       version: { type: "boolean", short: "v" },
       help: { type: "boolean", short: "h" }
     }
@@ -99,6 +105,8 @@ async function main(): Promise<number> {
         quiet: values.quiet,
         readStdin
       })
+    case "skills":
+      return skillsCommand(positionals.slice(1), { yes: values.yes })
     case "users":
       return users(sub, name, values.admin ?? false)
     case "doctor": {

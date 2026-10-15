@@ -7,6 +7,19 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **Skills Hub** (`skills/hub/`): instala skills del formato de
+  agentskills.io desde GitHub (`dueño/repo`, `dueño/repo/ruta@rama` o un
+  enlace `…/tree/…`) o desde una URL https a un `SKILL.md`. Baja solo texto
+  de un commit fijo (tope de archivos y bytes en `AGENT_CONFIG.skills.hub`) y
+  la revisa antes: formato del estándar, inyecciones (`scanText`) en todos
+  sus archivos y scripts dañinos (bajar y ejecutar, borrar el disco, shells
+  remotas, persistencia). Veredicto `segura` / `precaución` (pide confirmar) /
+  `peligrosa` (nunca se instala). Queda como skill personal con su
+  procedencia en `skills/.hub.json` (fuente, commit, licencia, veredicto,
+  sha256 de cada archivo): `checkHubSkills` dice si alguien la cambió, y
+  actualizar muestra qué archivos cambian y archiva la versión anterior. Al
+  cargarse se revisa como las del proyecto, lista también `scripts/` y
+  `assets/`, y `load_skill` devuelve su procedencia y su carpeta.
 - **Formateador tras editar** (`tools/fs/format.ts`): después de `fs_write`,
   `fs_edit` y `fs_multi_edit`, el del proyecto según sus señales (Biome con
   `biome.json`, Prettier con su configuración o dependencia, Ruff o Black con

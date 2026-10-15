@@ -7,6 +7,12 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **`mayo skills`:** el Skills Hub. `mayo skills browse dueño/repo` lista
+  las skills de un repo; `install` baja, muestra la revisión (archivos,
+  licencia, avisos) y pregunta si es de «precaución» (`--yes` la acepta; una
+  «peligrosa» nunca se instala); `update` la vuelve a bajar de su fuente y
+  muestra qué cambia; `remove` la archiva; sin nada, la lista con su commit y
+  si sigue intacta. Usa `GITHUB_TOKEN` (o `GH_TOKEN`) si está definido.
 - **`mayo acp`:** el agente dentro de Zed, JetBrains y otros editores con
   Agent Client Protocol (stdin/stdout). Sesiones = conversaciones del CLI de
   esa carpeta (nuevas, cargar con su historia, listar), modos Manual /

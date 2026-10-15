@@ -14,6 +14,7 @@ import { stringify } from "yaml"
 import { AGENT_CONFIG } from "../config"
 import { guardContext, scanText } from "../prompt/scan"
 import { SKILL_FILE_PATTERN } from "../protocol"
+import { readHubLock } from "./hub/lock"
 import { OFFICIAL_SKILLS } from "./official"
 import { parseSkill } from "./parse"
 
@@ -28,6 +29,8 @@ export { parseSkill, skillFromFiles } from "./parse"
  *   personales  <dataDir>/skills/<nombre>/SKILL.md (las crea la persona o el agente)
  *   proyecto    <carpeta>/.mayo/skills/<nombre>/SKILL.md
  *   cuenta      las de May-O Server (las pasa la cara)
+ *   hub         personales bajadas de GitHub o una URL (skills/hub): se
+ *               revisan al cargarse, como las del proyecto
  *
  * Tres niveles: el prompt lleva el índice (nombre + cuándo usarla), load_skill
  * trae el cuerpo y la lista de archivos, read_skill_file un archivo.
@@ -49,6 +52,8 @@ export interface Skill {
   /** La creó el agente (el curador solo archiva esas). */
   byAgent?: boolean
   pinned?: boolean
+  /** Vino del Skills Hub: de dónde y qué commit. */
+  hub?: { url: string; commit?: string }
 }
 
 interface UsageFile {
@@ -74,11 +79,24 @@ export function listLocalSkills(
   workspace: string | null
 ): Skill[] {
   const usage = readUsage(dataDir)
+  const lock = readHubLock(dataDir)
   const personal = readSkillDirs(personalSkillsDir(dataDir), "personal").map(
-    (skill) => ({
-      ...skill,
-      byAgent: usage[slug(skill.name)]?.byAgent ?? false
-    })
+    (skill) => {
+      const entry = lock[path.basename(skill.dir ?? "")]
+      if (!entry) {
+        return { ...skill, byAgent: usage[slug(skill.name)]?.byAgent ?? false }
+      }
+      // Del hub: más archivos (scripts/, assets/) y revisada como externa.
+      return guardExternalSkill({
+        ...skill,
+        files: listHubFiles(skill.dir!),
+        byAgent: false,
+        hub: {
+          url: entry.origin.url,
+          ...(entry.origin.commit && { commit: entry.origin.commit })
+        }
+      })
+    }
   )
   const project = workspace
     ? readSkillDirs(path.join(workspace, ".mayo", "skills"), "project")
@@ -166,7 +184,7 @@ export function readSkillFile(skill: Skill, file: string) {
     text = readFileSync(real, "utf8")
   }
   if (text === undefined) throw new SkillError(`No pude leer «${file}».`)
-  if (skill.source === "project") {
+  if (skill.source === "project" || skill.hub) {
     text = guardContext(`${skill.name}/${wanted}`, text)
   }
   const truncated = text.length > LIMITS.fileChars
@@ -337,15 +355,15 @@ function readSkillDirs(root: string, source: SkillSource): Skill[] {
       try {
         const parsed = parseSkill(readFileSync(file, "utf8"), entry.name)
         const skill: Skill = { ...parsed, source, dir, files: listFiles(dir) }
-        return [source === "project" ? guardProjectSkill(skill) : skill]
+        return [source === "project" ? guardExternalSkill(skill) : skill]
       } catch {
         return []
       }
     })
 }
 
-/** Una skill de un repo clonado que intenta cambiar las reglas no entra. */
-function guardProjectSkill(skill: Skill): Skill {
+/** Una skill de un repo clonado o del hub que intenta cambiar las reglas no entra. */
+function guardExternalSkill(skill: Skill): Skill {
   const scan = scanText(`${skill.description}\n${skill.body}`)
   if (scan.ok) return skill
   return {
@@ -380,6 +398,34 @@ function listFiles(dir: string): string[] {
   }
   for (const folder of FOLDERS)
     walk(path.join(/*turbopackIgnore: true*/ dir, folder), 0)
+  return found.sort()
+}
+
+/**
+ * Los archivos de una skill del hub: cualquier carpeta (scripts/, assets/…)
+ * hasta tres niveles, solo texto. Nunca se ejecutan solos: la IA los lee con
+ * read_skill_file o los corre con sh_* (y eso pregunta).
+ */
+function listHubFiles(dir: string): string[] {
+  const found: string[] = []
+  const max = AGENT_CONFIG.skills.hub.maxFiles
+  const walk = (folder: string, depth: number) => {
+    if (found.length >= max) return
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      if (entry.name.startsWith(".")) continue
+      const full = path.join(folder, entry.name)
+      if (entry.isDirectory()) {
+        if (depth < 2) walk(full, depth + 1)
+        continue
+      }
+      const rel = path.relative(dir, full).replaceAll("\\", "/")
+      if (rel === "SKILL.md" || !entry.isFile()) continue
+      if (statSync(full).size > AGENT_CONFIG.skills.hub.fileBytes) continue
+      found.push(rel)
+      if (found.length >= max) return
+    }
+  }
+  walk(dir, 0)
   return found.sort()
 }
 
