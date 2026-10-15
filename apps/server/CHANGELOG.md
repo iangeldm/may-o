@@ -11,7 +11,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ### Added
 
-- **Compartir una conversación de Work.** Migración `20261014120000_work_shares.sql` (tabla `work_shares` + RPC `get_shared_work`) y rutas `GET /api/work-shares`, `GET/PUT/DELETE /api/work-shares/:threadId`: el escritorio sube una copia limpia (solo texto, razonamiento, artefactos y los pasos del agente como frases; `WorkShareBody` rechaza cualquier otra parte) y `GET /api/shared/:shareId` la devuelve con `kind: "work"`, en el mismo enlace `/share/<id>` que un chat.
+- **Compartir una conversación de Work.** Migración `20261015021223_work_shares.sql` (tabla `work_shares` + RPC `get_shared_work`) y rutas `GET /api/work-shares`, `GET/PUT/DELETE /api/work-shares/:threadId`: el escritorio sube una copia limpia (solo texto, razonamiento, artefactos y los pasos del agente como frases; `WorkShareBody` rechaza cualquier otra parte) y `GET /api/shared/:shareId` la devuelve con `kind: "work"`, en el mismo enlace `/share/<id>` que un chat.
 - **Límites por minuto compartidos con Upstash Redis** (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, opcionales): con varias instancias de Vercel el tope es global. Si Upstash no responde, cada instancia sigue contando en memoria.
 
 - **Skills con archivos de apoyo** (formato v2): cada skill del manifiesto puede traer `files` (hasta 8 guías, plantillas o ejemplos en `references/`, `templates/` o `examples/`, de hasta 12 000 caracteres). Migración `20261012222650_skill_files.sql` (columna `skills.files`). `load_skill` devuelve la lista de archivos y la nueva herramienta `read_skill_file` lee uno; la skill pedida con `/` también puede leer los suyos. `GET /api/skills` trae `fileCount` y `/api/skills/chat` los archivos.
