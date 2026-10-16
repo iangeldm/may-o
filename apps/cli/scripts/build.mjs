@@ -33,7 +33,7 @@ const options = {
   plugins: [externals],
   banner: { js: "#!/usr/bin/env node" },
   define: { __MAYO_VERSION__: JSON.stringify(pkg.version) },
-  sourcemap: "linked",
+  sourcemap: false,
   logLevel: "info"
 }
 
