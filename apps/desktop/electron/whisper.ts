@@ -251,7 +251,7 @@ async function ensureModel(
 }
 
 /** Descarga `url` a `file` avisando el avance (0 a 1); si falla, lo borra. */
-async function download(
+export async function download(
   url: string,
   file: string,
   onProgress: (progress: number) => void

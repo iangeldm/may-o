@@ -12,3 +12,6 @@ node_modules/
 .claude/agents/impeccable-*.md
 .impeccable/
 docs/**
+# Caché de Python (scripts de entrenamiento)
+__pycache__/
+*.pyc

@@ -23,6 +23,32 @@ import {
   SETTINGS_PAGES,
   isDesktopToolName
 } from "../src/features/assistant/libs/desktop-tools"
+import {
+  type Command,
+  MAC_WINDOWS_SCRIPT,
+  type MediaAction,
+  type PowerAction,
+  type UnixPlatform,
+  type UnixWindow,
+  brightnessCommand,
+  closeCommand,
+  emptyTrashCommand,
+  focusCommand,
+  keysCommand,
+  lockCommand,
+  mediaCommand,
+  missingProgram,
+  osascript,
+  parseDesktopEntry,
+  parseMacWindows,
+  parsePmsetBattery,
+  parseWmctrl,
+  pasteCommand,
+  powerCommand,
+  settingsTarget,
+  showDesktopCommand,
+  volumeCommand
+} from "../src/features/assistant/libs/pc-commands"
 import { toSendKeys } from "../src/features/assistant/libs/send-keys"
 import type { DesktopActionResult } from "../src/features/desktop/types"
 import { createBrowser } from "./browser"
@@ -31,8 +57,15 @@ import { createBrowser } from "./browser"
  * Las acciones del computador que puede pedir el asistente de voz. Lista
  * blanca: solo los nombres de desktop-tools.ts, con su entrada validada otra
  * vez aquí (la página no es de fiar). Nada ejecuta comandos que vengan del
- * modelo: cada acción arma su propio comando fijo.
+ * modelo: cada acción arma su propio comando fijo. Windows con PowerShell;
+ * macOS y Linux con los comandos de libs/pc-commands.ts.
  */
+
+// macOS o Linux (`null` en Windows).
+const UNIX: UnixPlatform | null =
+  process.platform === "darwin" || process.platform === "linux"
+    ? process.platform
+    : null
 
 // Lo que abrir un archivo no puede ejecutar (los programas se abren con pc_open_app).
 const BLOCKED_EXTENSIONS = new Set([
@@ -63,7 +96,16 @@ const BLOCKED_EXTENSIONS = new Set([
   ".gadget",
   ".inf",
   ".dll",
-  ".sys"
+  ".sys",
+  // macOS y Linux
+  ".app",
+  ".command",
+  ".sh",
+  ".desktop",
+  ".appimage",
+  ".run",
+  ".pkg",
+  ".tool"
 ])
 const MAX_RESULTS = 20
 const SEARCH_DEPTH = 5
@@ -124,7 +166,12 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
   }
 
   async function apps() {
-    appIndex ??= await indexStartMenu()
+    appIndex ??=
+      UNIX === "darwin"
+        ? await indexMacApps()
+        : UNIX === "linux"
+          ? await indexLinuxApps()
+          : await indexStartMenu()
     return appIndex
   }
 
@@ -137,6 +184,14 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
         throw new Error(
           `No encontré «${name}» entre las aplicaciones instaladas.`
         )
+      if (UNIX === "linux") {
+        // Un .desktop se lanza con gtk-launch (abrirlo con xdg-open lo editaría).
+        await runCommand({
+          file: "gtk-launch",
+          args: [path.basename(match.file, ".desktop")]
+        })
+        return { opened: match.name }
+      }
       const error = await shell.openPath(match.file)
       if (error) throw new Error(error)
       return { opened: match.name }
@@ -185,10 +240,18 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
     },
     async pc_media({ action, times = 1 }: { action: string; times?: number }) {
       const steps = action.startsWith("volume") ? times : 1
-      await sendKey(MEDIA_KEYS[action], steps)
+      if (UNIX) {
+        await runCommand(mediaCommand(UNIX, action as MediaAction, steps))
+      } else {
+        await sendKey(MEDIA_KEYS[action], steps)
+      }
       return { done: action, times: steps }
     },
     async pc_set_volume({ level }: { level: number }) {
+      if (UNIX) {
+        await runCommand(volumeCommand(UNIX, level))
+        return { level }
+      }
       // Sin API nativa: baja a cero y sube en pasos de 2%.
       await sendKey(MEDIA_KEYS.volume_down, 50)
       await sendKey(MEDIA_KEYS.volume_up, Math.round(level / 2))
@@ -283,7 +346,8 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
         }))
     },
     async pc_lock() {
-      await run("rundll32.exe", ["user32.dll,LockWorkStation"])
+      if (UNIX) await runCommand(lockCommand(UNIX))
+      else await run("rundll32.exe", ["user32.dll,LockWorkStation"])
       return { locked: true }
     },
     async pc_known_folders() {
@@ -301,9 +365,14 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
       )
     },
     async pc_windows() {
-      return listWindows()
+      return UNIX ? listUnixWindows(UNIX) : listWindows()
     },
     async pc_focus_window({ name }: { name: string }) {
+      if (UNIX) {
+        const window = await findUnixWindow(UNIX, name)
+        await runCommand(focusCommand(UNIX, window))
+        return { focused: window.title || window.app }
+      }
       const window = await findWindow(name)
       await powershell(
         `$w = New-Object -ComObject WScript.Shell; if (-not $w.AppActivate(${window.id})) { exit 3 }`
@@ -313,6 +382,11 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
       return { focused: window.title || window.app }
     },
     async pc_close_window({ name }: { name: string }) {
+      if (UNIX) {
+        const window = await findUnixWindow(UNIX, name)
+        await runCommand(closeCommand(UNIX, window))
+        return { closed: window.title || window.app }
+      }
       const window = await findWindow(name)
       await powershell(
         `$p = Get-Process -Id ${window.id} -ErrorAction Stop; if (-not $p.CloseMainWindow()) { exit 3 }`
@@ -322,6 +396,10 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
       return { closed: window.title || window.app }
     },
     async pc_show_desktop() {
+      if (UNIX) {
+        await runCommand(showDesktopCommand(UNIX))
+        return { done: true }
+      }
       await powershell(
         "(New-Object -ComObject Shell.Application).ToggleDesktop()"
       )
@@ -334,17 +412,27 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
        * acentos y emojis. El portapapeles de la persona vuelve a quedar igual.
        */
       const previous = await clipboard.readText()
-      await clipboard.writeText(text.replace(/\r?\n/g, "\r\n"))
+      await clipboard.writeText(UNIX ? text : text.replace(/\r?\n/g, "\r\n"))
       try {
-        await powershell(
-          "(New-Object -ComObject WScript.Shell).SendKeys('^v'); Start-Sleep -Milliseconds 250"
-        )
+        if (UNIX) {
+          await runCommand(pasteCommand(UNIX))
+          // Que la app alcance a leer el portapapeles antes de devolverlo.
+          await new Promise((resolve) => setTimeout(resolve, 250))
+        } else {
+          await powershell(
+            "(New-Object -ComObject WScript.Shell).SendKeys('^v'); Start-Sleep -Milliseconds 250"
+          )
+        }
       } finally {
         await clipboard.writeText(previous)
       }
       return { typed: text.length }
     },
     async pc_press_keys({ keys, times = 1 }: { keys: string; times?: number }) {
+      if (UNIX) {
+        await runCommand(keysCommand(UNIX, keys, times))
+        return { pressed: keys, times }
+      }
       const combo = toSendKeys(keys)
       await powershell(
         `$w = New-Object -ComObject WScript.Shell; for ($i = 0; $i -lt ${times}; $i++) { $w.SendKeys(${psString(combo)}); Start-Sleep -Milliseconds 60 }`
@@ -352,6 +440,16 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
       return { pressed: keys, times }
     },
     async pc_brightness({ level }: { level: number }) {
+      if (UNIX) {
+        const command = brightnessCommand(UNIX, level)
+        if (!command) {
+          throw new Error(
+            "En macOS no puedo cambiar el brillo: usa las teclas de brillo."
+          )
+        }
+        await runCommand(command)
+        return { level }
+      }
       await powershell(
         `$m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop; Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{ Timeout = 1; Brightness = ${level} } | Out-Null`
       ).catch(() => {
@@ -362,10 +460,20 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
       return { level }
     },
     async pc_open_settings({ page }: { page: keyof typeof SETTINGS_PAGES }) {
+      if (UNIX) {
+        const target = settingsTarget(UNIX, page)
+        if ("url" in target) await shell.openExternal(target.url)
+        else await runCommand(target.command)
+        return { opened: page }
+      }
       await shell.openExternal(`ms-settings:${SETTINGS_PAGES[page]}`)
       return { opened: page }
     },
     async pc_power({ action }: { action: string }) {
+      if (UNIX) {
+        await runCommand(powerCommand(UNIX, action as PowerAction))
+        return { done: action }
+      }
       if (action === "sleep") {
         await run("rundll32.exe", ["powrprof.dll,SetSuspendState", "0,1,0"])
       } else {
@@ -376,7 +484,11 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
       return { done: action }
     },
     async pc_empty_recycle_bin() {
-      await powershell("Clear-RecycleBin -Force -ErrorAction SilentlyContinue")
+      if (UNIX) await runCommand(emptyTrashCommand(UNIX))
+      else
+        await powershell(
+          "Clear-RecycleBin -Force -ErrorAction SilentlyContinue"
+        )
       return { emptied: true }
     },
     async pc_notify({ title, body }: { title: string; body: string }) {
@@ -396,6 +508,17 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
     },
     async browser_click({ ref, confirm }: { ref: number; confirm?: boolean }) {
       return browser.click(ref, confirm)
+    },
+    async browser_click_point({
+      x,
+      y,
+      confirm
+    }: {
+      x: number
+      y: number
+      confirm?: boolean
+    }) {
+      return browser.clickPoint(x, y, confirm)
     },
     async browser_type({
       ref,
@@ -427,11 +550,24 @@ export function createActions({ say }: ActionsOptions): DesktopActions {
     async browser_close_tab({ index }: { index?: number }) {
       return browser.closeTab(index)
     },
-    async browser_screenshot() {
-      return browser.screenshot()
+    async browser_screenshot({ marks }: { marks?: boolean }) {
+      return browser.screenshot(marks)
     },
     async browser_wait({ seconds }: { seconds: number }) {
       return browser.wait(seconds)
+    },
+    async browser_console(input: { errorsOnly?: boolean; clear?: boolean }) {
+      return browser.console(input)
+    },
+    async browser_dialog(input: {
+      accept: boolean
+      text?: string
+      confirm?: boolean
+    }) {
+      return browser.dialog(input)
+    },
+    async browser_connect({ browser: target }: { browser: "mayo" | "chrome" }) {
+      return browser.connect(target)
     }
   }
 
@@ -482,6 +618,119 @@ function run(file: string, args: string[]) {
       (error, stdout) => (error ? reject(error) : resolve(stdout))
     )
   })
+}
+
+/**
+ * Un comando de libs/pc-commands.ts (macOS / Linux). Si falta el programa
+ * (xdotool, wmctrl…), dice cuál instalar.
+ */
+function runCommand({ file, args }: Command) {
+  return run(file, args).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") throw new Error(missingProgram(file))
+    throw error
+  })
+}
+
+/** Las ventanas con título en macOS (System Events) o Linux (wmctrl). */
+async function listUnixWindows(platform: UnixPlatform): Promise<UnixWindow[]> {
+  if (platform === "darwin") {
+    const script = osascript(MAC_WINDOWS_SCRIPT)
+    return parseMacWindows(await runCommand(script)).filter(
+      (item) => item.app !== "May-O" && item.app !== "Electron"
+    )
+  }
+  const out = await runCommand({ file: "wmctrl", args: ["-lp"] })
+  const names = new Map<number, string>()
+  for (const match of out.matchAll(/^\S+\s+-?\d+\s+(\d+)/gm)) {
+    const pid = Number(match[1])
+    try {
+      names.set(pid, (await fs.readFile(`/proc/${pid}/comm`, "utf8")).trim())
+    } catch {}
+  }
+  return parseWmctrl(out, (pid) => names.get(pid) ?? "").filter(
+    (item) => !/^(May-O|Navegador de Mayo)$/.test(item.title)
+  )
+}
+
+/** La ventana que más se parece a lo que pidió (app o parte del título). */
+async function findUnixWindow(platform: UnixPlatform, name: string) {
+  const windows = await listUnixWindows(platform)
+  const needle = normalize(name)
+  const match =
+    windows.find((item) => normalize(item.app) === needle) ??
+    windows.find((item) => normalize(item.app).includes(needle)) ??
+    windows.find((item) => normalize(item.title).includes(needle))
+  if (!match) {
+    throw new Error(
+      `No encontré una ventana abierta de «${name}». Abiertas: ${windows
+        .map((item) => item.app)
+        .slice(0, 12)
+        .join(", ")}.`
+    )
+  }
+  return match
+}
+
+/** Las apps de macOS: los .app de Aplicaciones (el sistema, todas y las tuyas). */
+async function indexMacApps() {
+  const roots = [
+    "/Applications",
+    "/System/Applications",
+    "/System/Applications/Utilities",
+    path.join(os.homedir(), "Applications")
+  ]
+  const found = new Map<string, { name: string; file: string }>()
+  for (const root of roots) {
+    let entries: import("node:fs").Dirent[]
+    try {
+      entries = await fs.readdir(root, { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const entry of entries) {
+      if (!entry.name.endsWith(".app")) continue
+      const name = entry.name.replace(/\.app$/, "")
+      if (!found.has(name.toLowerCase()))
+        found.set(name.toLowerCase(), {
+          name,
+          file: path.join(root, entry.name)
+        })
+    }
+  }
+  return [...found.values()]
+}
+
+/** Las apps de Linux: los .desktop visibles (sistema, Flatpak, Snap y los tuyos). */
+async function indexLinuxApps() {
+  const data =
+    process.env.XDG_DATA_HOME ?? path.join(os.homedir(), ".local/share")
+  const roots = [
+    path.join(data, "applications"),
+    "/usr/local/share/applications",
+    "/usr/share/applications",
+    "/var/lib/flatpak/exports/share/applications",
+    path.join(data, "flatpak/exports/share/applications"),
+    "/var/lib/snapd/desktop/applications"
+  ]
+  const found = new Map<string, { name: string; file: string }>()
+  for (const root of roots) {
+    let names: string[]
+    try {
+      names = await fs.readdir(root)
+    } catch {
+      continue
+    }
+    for (const file of names) {
+      if (!file.endsWith(".desktop")) continue
+      const full = path.join(root, file)
+      const entry = parseDesktopEntry(
+        await fs.readFile(full, "utf8").catch(() => "")
+      )
+      if (entry && !found.has(entry.name.toLowerCase()))
+        found.set(entry.name.toLowerCase(), { name: entry.name, file: full })
+    }
+  }
+  return [...found.values()]
 }
 
 /** Pulsa una tecla multimedia `times` veces (PowerShell + WScript.Shell). */
@@ -785,7 +1034,22 @@ async function sampleCpu() {
 /** Porcentaje de batería (null en un equipo de escritorio). */
 export { battery as readBattery }
 async function battery() {
-  if (process.platform !== "win32") return null
+  if (UNIX === "darwin") {
+    return run("pmset", ["-g", "batt"])
+      .then(parsePmsetBattery)
+      .catch(() => null)
+  }
+  if (UNIX === "linux") {
+    const supplies = await fs.readdir("/sys/class/power_supply").catch(() => [])
+    const name = supplies.find((item) => item.startsWith("BAT"))
+    if (!name) return null
+    const value = Number(
+      await fs
+        .readFile(`/sys/class/power_supply/${name}/capacity`, "utf8")
+        .catch(() => "")
+    )
+    return Number.isFinite(value) && value > 0 ? value : null
+  }
   try {
     const out = await run("powershell.exe", [
       "-NoProfile",

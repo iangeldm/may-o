@@ -1,8 +1,9 @@
-/** Una voz. Id: "browser:<voz>", "openai:nova" o "elevenlabs:<id>". */
+/** Una voz. Id: "browser:<voz>", "openai:nova", "elevenlabs:<id>" o "local:<voz>". */
 export interface VoiceOption {
   id: string
   name: string
-  provider: "browser" | "openai" | "elevenlabs"
+  /** "local": Piper en el escritorio (sin internet). */
+  provider: "browser" | "openai" | "elevenlabs" | "local"
   description: string
   /** Muestra de audio (ElevenLabs la da gratis). */
   previewUrl?: string

@@ -60,3 +60,6 @@ next-env.d.ts
 # voz local (scripts/prepare-voice.mjs)
 /vendor/
 /public/ort/
+
+# entrenamiento de «Hey Mayo» (scripts/wake-word/train.py)
+/scripts/wake-word/.work/

@@ -1,3 +1,4 @@
+import type { RoutineTrigger } from "@/features/assistant"
 import type { LocalKeySummary } from "../../libs/ai/local-providers"
 import type {
   RemoteInstanceInput,
@@ -19,6 +20,12 @@ export type SttStatus =
   | { state: "downloading"; model: WhisperModel; progress: number }
   | { state: "error"; model: WhisperModel; message: string }
 
+/** En qué va Piper (electron/piper.ts) con la voz `voice` ("es_MX-claude-high"). */
+export type TtsStatus =
+  | { state: "idle" | "starting" | "ready"; voice: string }
+  | { state: "downloading"; voice: string; progress: number }
+  | { state: "error"; voice: string; message: string }
+
 /** Ajustes de este computador (<userData>/desktop.json). */
 export interface DesktopSettings {
   trayHint: boolean
@@ -26,6 +33,11 @@ export interface DesktopSettings {
   wakeWord: boolean
   /** 0 a 1: más alto = despierta con menos (y se equivoca más). */
   wakeSensitivity: number
+  /**
+   * Buscar «Mayo» con el detector ligero (openWakeWord) antes de whisper:
+   * mucho menos CPU con ruido o conversación cerca.
+   */
+  wakeModel: boolean
   whisperModel: WhisperModel
   /** Transcribir con la tarjeta gráfica (NVIDIA): descarga ~285 MB una vez. */
   whisperGpu: boolean
@@ -70,6 +82,17 @@ export interface DesktopSettings {
   subagentModel: string
   /** Si el modelo de Work o de la voz falla, sigue con este ("" = ninguno). */
   fallbackModel: string
+  /** El que mira imágenes locales (`vision_analyze`; "" = el de la conversación). */
+  visionModel: string
+  /** El que crea imágenes (`image_generate`; "" = ninguno: la herramienta no existe). */
+  imageModel: string
+  /**
+   * Rutinas que corren solas en este equipo, por id: al desbloquear (o volver
+   * de suspensión, o abrir May-O) dentro de una franja de horas y días.
+   */
+  routineTriggers: Record<string, RoutineTrigger>
+  /** El último día (AAAA-MM-DD) en que corrió cada una (una vez al día). */
+  routineTriggerDays: Record<string, string>
   /** Pasos por turno de Work (las guardas cortan antes un bucle). */
   maxSteps: number
   /** En modo Auto, un modelo barato revisa cada comando antes de correrlo. */
@@ -179,6 +202,8 @@ export type AssistantCommand =
   | { type: "sleep" }
   | { type: "briefing" }
   | { type: "say"; text: string }
+  /** Una rutina que corre sola (al desbloquear, en su franja: `routineTriggers`). */
+  | { type: "routine"; id: string }
   /** Olvidar la conversación en curso («Borrar conversación» de «Mayo · voz»). */
   | { type: "reset" }
 
@@ -225,6 +250,11 @@ export interface MayoDesktop {
   onSttStatus: (callback: (status: SttStatus) => void) => () => void
   /** Descarga el modelo y arranca el motor ya (para no esperar en la primera frase). */
   warmStt: () => Promise<void>
+
+  /** Texto → WAV con Piper en este equipo (`voice`: "es_MX-claude-high"). */
+  synthesize: (text: string, voice: string) => Promise<Uint8Array>
+  ttsStatus: () => Promise<TtsStatus>
+  onTtsStatus: (callback: (status: TtsStatus) => void) => () => void
 
   /** Cambia un atajo global; `ok: false` si otra app ya lo usa. "" = el automático. */
   setHotkey: (

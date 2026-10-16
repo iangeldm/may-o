@@ -3,11 +3,14 @@ import { parseArgs } from "node:util"
 import { closeStores } from "@may-o/agent"
 import { signOut } from "./account"
 import { runAcp } from "./acp/agent"
-import { type PermissionMode, readConfig } from "./config"
+import { PROFILE_NAME, type PermissionMode, readConfig } from "./config"
 import { formatChecks, runDoctor } from "./doctor"
 import { gatewayCommand } from "./gateway/cli"
 import { readStdin, runHeadless } from "./headless"
+import { importCommand } from "./import"
+import { insightsCommand } from "./insights"
 import { resolveModel } from "./models"
+import { profilesCommand } from "./profiles"
 import { serve } from "./server/serve"
 import {
   addUser,
@@ -17,6 +20,7 @@ import {
   userRoot
 } from "./server/users"
 import { openSession } from "./session"
+import { skillsCommand } from "./skills"
 import { App } from "./tui/app"
 import { Setup } from "./tui/setup"
 
@@ -27,6 +31,10 @@ import { Setup } from "./tui/setup"
  *   mayo -p "…"            sin interfaz: la respuesta por stdout
  *   mayo -c                sigue la última conversación de esta carpeta
  *   mayo setup | login | logout | doctor
+ *   mayo skills …          el Skills Hub (instalar skills de GitHub)
+ *   mayo import …          traer conversaciones y memoria de otros agentes
+ *   mayo insights [días]   cómo se ha usado (conversaciones, modelos, tokens)
+ *   mayo profiles …        varios agentes aislados (`--profile <nombre>`)
  *   mayo acp               dentro de un editor (Agent Client Protocol)
  */
 
@@ -43,6 +51,13 @@ Uso:
   mayo gateway               los canales del servidor: Telegram, WhatsApp, Discord, Slack, correo
                              (mayo gateway status · <canal> token|config: configurarlos)
   mayo users add <nombre> [--admin] | list | remove <nombre> | token <nombre>
+  mayo skills [browse|install|update|remove] …
+                             el Skills Hub: skills de GitHub revisadas y con procedencia
+  mayo insights [días]       conversaciones, modelos, tokens y herramientas de los últimos días
+  mayo profiles [create <nombre> [--from <otro>] | remove <nombre>]
+                             agentes aislados: cada uno con su modelo, memoria y conversaciones
+  mayo import [claude-code|codex|opencode|memory|instructions] …
+                             trae conversaciones, memoria e instrucciones de otros agentes
 
 Opciones:
   -p, --print               sin interfaz: la respuesta por stdout
@@ -52,9 +67,13 @@ Opciones:
       --mode <modo>         manual (pregunta), auto (solo lo peligroso) o plan
       --auto                igual que --mode auto
   -C, --cwd <carpeta>       trabaja en otra carpeta
+  -P, --profile <nombre>    usa ese perfil (otro agente con su memoria y conversaciones)
       --host, --port        con serve: dónde escucha (127.0.0.1:4747)
       --admin               con users add: la dueña (sin jaula, con terminal)
       --json                con -p: una línea JSON al final
+  -y, --yes                 con skills install/update: acepta las de «precaución»
+      --since <días>        con import: solo las sesiones de esos últimos días
+      --limit <n>           con import: como mucho tantas sesiones (200)
   -q, --quiet               con -p: sin lo que va haciendo (stderr)
   -v, --version
   -h, --help`
@@ -70,16 +89,32 @@ async function main(): Promise<number> {
       mode: { type: "string" },
       auto: { type: "boolean" },
       cwd: { type: "string", short: "C" },
+      profile: { type: "string", short: "P" },
+      from: { type: "string" },
       json: { type: "boolean" },
       quiet: { type: "boolean", short: "q" },
       host: { type: "string" },
       port: { type: "string" },
       admin: { type: "boolean" },
+      yes: { type: "boolean", short: "y" },
+      since: { type: "string" },
+      limit: { type: "string" },
       version: { type: "boolean", short: "v" },
       help: { type: "boolean", short: "h" }
     }
   })
 
+  if (values.profile !== undefined) {
+    const name = values.profile.trim().toLowerCase()
+    if (!PROFILE_NAME.test(name)) {
+      process.stderr.write(
+        "El perfil va en minúsculas, números y guiones: --profile trabajo\n"
+      )
+      return 1
+    }
+    // Todo lo que lee mayoHome() (config, datos, AGENTS.md) usa este perfil.
+    process.env.MAYO_PROFILE = name
+  }
   if (values.help) return print(HELP)
   if (values.version) return print(__MAYO_VERSION__)
 
@@ -97,6 +132,18 @@ async function main(): Promise<number> {
     case "gateway":
       return gatewayCommand(positionals.slice(1), {
         quiet: values.quiet,
+        readStdin
+      })
+    case "skills":
+      return skillsCommand(positionals.slice(1), { yes: values.yes })
+    case "insights":
+      return insightsCommand(sub)
+    case "profiles":
+      return profilesCommand(positionals.slice(1), { from: values.from })
+    case "import":
+      return importCommand(positionals.slice(1), {
+        since: values.since,
+        limit: values.limit,
         readStdin
       })
     case "users":

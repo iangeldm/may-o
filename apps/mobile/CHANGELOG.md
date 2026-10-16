@@ -7,8 +7,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-10-15
+
 ### Added
 
+- **Uso de May-O Work:** Configuración → Uso tiene una sección «May-O Work» con las respuestas, los tokens y el costo de Work del escritorio (también la voz y sus tareas). Cuenta desde esta versión; los modelos locales no pasan por la cuenta.
+- **Skills Hub:** Extensiones → Habilidades → Descubrir → «Desde GitHub» busca skills por `dueño/repo`, una ruta o una URL, muestra la revisión (veredicto, hallazgos, archivos y licencia) y las instala en tu cuenta, igual que en la web. Se actualizan o se quitan desde su tarjeta, y «Mis skills» dice de qué repo vino cada una. No necesita un build nuevo.
 - **Instancia remota:** Configuración → «Instancia remota» agrega tu propio servidor de May-O (`mayo serve`) con su dirección y tu token (en el llavero del teléfono con `expo-secure-store`), prueba la conexión, elige el modelo de allá y «Conectar Telegram» abre el bot con tu código (y muestra su QR). «Tu servidor» en el menú lista sus conversaciones y habla con su agente (permisos y detener). Necesita un development build nuevo (módulo nativo).
 - El editor de extensiones conserva los archivos de apoyo de las skills (formato v2) al editar en el formulario y dice cuáles trae; se editan en la vista de código.
 
@@ -98,7 +102,8 @@ Primera versión: May-O para iOS y Android con Expo (SDK 57) y React Native, con
 - Las claves de los proveedores de IA nunca llegan al teléfono: las usa la web en su servidor (la app nunca lee `provider_keys.api_key`).
 - La app solo lleva valores públicos (`EXPO_PUBLIC_*`); los datos se protegen con RLS en Supabase.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/mobile-v0.4.0...HEAD
+[0.4.0]: https://github.com/iangelmanuel/may-o/releases/tag/mobile-v0.4.0
 [0.3.3]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.0...v0.3.1

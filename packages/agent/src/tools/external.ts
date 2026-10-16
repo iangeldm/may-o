@@ -26,7 +26,7 @@ const BRIDGE = new Set(["tool_call", "tool_search", "tool_describe"])
  * `tool_call` se mira el nombre de la herramienta de conector que llama.
  */
 export const OUTWARD =
-  /^(pc_(type_text|press_keys|power|empty_recycle_bin|close_window|open_url)|browser_(click|type)|.*__(send|create|delete|update|post|write|reply|forward|share|move|trash|add|remove|insert|upload|invite|draft)[a-z_]*)$/i
+  /^(pc_(type_text|press_keys|power|empty_recycle_bin|close_window|open_url)|browser_(click|click_point|type|dialog|connect)|.*__(send|create|delete|update|post|write|reply|forward|share|move|trash|add|remove|insert|upload|invite|draft)[a-z_]*)$/i
 
 /**
  * Lo que queda para las próximas conversaciones (memoria, skills, trabajos

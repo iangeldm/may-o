@@ -189,3 +189,64 @@ export interface AgentKnowledge {
   usage: { file: "MEMORY" | "USER"; percent: number }[]
   skills: { name: string; description: string; byAgent: boolean }[]
 }
+
+/** Una skill del Skills Hub instalada en este equipo (Extensiones → Habilidades). */
+export interface HubSkillRow {
+  name: string
+  /** De dónde se bajó (dueño/repo/ruta o URL) y su página. */
+  ref: string
+  url: string
+  commit?: string
+  verdict: "segura" | "precaución" | "peligrosa"
+  license?: string
+  updatedAt: string
+  /** ok, modificada (un archivo cambió después) o falta (borraron la carpeta). */
+  state: "ok" | "modificada" | "falta"
+  modified: string[]
+}
+
+/** Una skill encontrada en un repo, antes de revisarla. */
+export interface HubCandidateRow {
+  name: string
+  /** Lo que se pasa a «Revisar» (dueño/repo/ruta). */
+  source: string
+}
+
+/** Lo que dijo la revisión antes de instalar; `token` instala exactamente eso. */
+export interface HubReview {
+  token: string
+  name: string
+  description: string
+  ref: string
+  url: string
+  commit?: string
+  license?: string
+  verdict: HubSkillRow["verdict"]
+  findings: {
+    level: "info" | "precaución" | "peligrosa"
+    file: string
+    message: string
+  }[]
+  files: string[]
+  skipped: { path: string; reason: string }[]
+  /** Qué hay ya con ese nombre. */
+  existing: "hub" | "personal" | "official" | null
+  changes?: { added: string[]; changed: string[]; removed: string[] }
+  /** Ya instalada en este mismo commit. */
+  upToDate: boolean
+}
+
+/** Lo que hay de otros agentes en este equipo (Configuración → Asistente). */
+export interface ForeignAgentsInfo {
+  agents: {
+    agent: "claude-code" | "codex" | "opencode"
+    label: string
+    sessions: number
+  }[]
+  /** Sus instrucciones globales (CLAUDE.md, AGENTS.md) que existen. */
+  instructions: {
+    agent: "claude-code" | "codex" | "opencode"
+    label: string
+    file: string
+  }[]
+}

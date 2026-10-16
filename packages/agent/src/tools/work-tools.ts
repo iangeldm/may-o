@@ -19,6 +19,12 @@ import * as files from "./fs/fs-ops"
 import { applyHunks, parsePatch } from "./fs/patch"
 import { ReadTracker } from "./fs/read-tracker"
 import * as gh from "./github/gh"
+import {
+  IMAGE_TYPES,
+  type MediaToolsInput,
+  mediaTools,
+  readImage
+} from "./media-tools"
 import { type ShellBackend, localShell } from "./shell/backend"
 import {
   killProcess,
@@ -33,15 +39,6 @@ import {
  * decide si pide permiso según su entrada (permissions/gate.ts): la lista
  * hardline se niega, lo normal sigue la tabla base y las reglas de la persona.
  */
-
-const IMAGE_TYPES: Record<string, string> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp"
-}
-const MAX_IMAGE_BYTES = 5_000_000
 
 interface PublishArgs {
   action: "pr_create" | "comment"
@@ -111,6 +108,10 @@ export interface WorkToolsInput {
   lsp?: boolean
   /** `github` y `github_publish` con el `gh` de la persona (`AgentHost.github`). */
   github?: boolean
+  /** `vision_analyze` con este modelo (`AgentHost.visionModel`). */
+  vision?: MediaToolsInput["vision"]
+  /** `image_generate` con este modelo (`AgentHost.imageModel`). */
+  images?: MediaToolsInput["images"]
 }
 
 export function workTools(input: WorkToolsInput): ToolSet {
@@ -723,6 +724,18 @@ export function workTools(input: WorkToolsInput): ToolSet {
           })
       })
     }),
+    ...mediaTools({
+      vision: input.vision,
+      images: input.images,
+      workspace: input.workspace,
+      pathArg,
+      where,
+      ask,
+      allow,
+      run,
+      save,
+      record
+    }),
     ...(input.github && {
       github: tool({
         description:
@@ -960,14 +973,6 @@ export function workTools(input: WorkToolsInput): ToolSet {
 /** Sin BOM y con finales LF, para que el diff no marque cada línea. */
 function plainText(text: string) {
   return (text.startsWith(BOM) ? text.slice(1) : text).replaceAll("\r\n", "\n")
-}
-
-async function readImage(file: string, mediaType: string) {
-  const info = await stat(file)
-  if (info.size > MAX_IMAGE_BYTES) {
-    throw new files.WorkError("La imagen pesa más de 5 MB: no la puedo ver.")
-  }
-  return { path: file, image: true, mediaType, bytes: info.size }
 }
 
 /** Una imagen leída con fs_read llega al modelo como imagen. */

@@ -36,12 +36,19 @@ export function desktopTools({
 }
 
 /**
- * pc_look: Electron guarda la captura en <userData>/screens y el historial
- * solo lleva su nombre; aquí se le pasa la imagen al modelo. Las viejas ya se
+ * pc_look y browser_screenshot: Electron guarda la captura en
+ * <userData>/screens y el historial solo lleva su nombre; aquí se le pasa la
+ * imagen al modelo. Las viejas ya se
  * borraron (solo quedan las últimas).
  */
 async function lookOutput({ output }: { output: unknown }) {
-  const name = (output as { screenshot?: unknown } | null)?.screenshot
+  const shot = output as { screenshot?: unknown; elements?: unknown } | null
+  const name = shot?.screenshot
+  // browser_screenshot con marcas: los números que se ven en la imagen.
+  const elements =
+    typeof shot?.elements === "string" && shot.elements
+      ? `\nElementos marcados en la imagen:\n${shot.elements}`
+      : ""
   const dir = process.env.MAYO_USER_DATA
   let data: string | null = null
   if (dir && typeof name === "string" && SCREEN.test(name)) {
@@ -53,7 +60,7 @@ async function lookOutput({ output }: { output: unknown }) {
     ? {
         type: "content" as const,
         value: [
-          { type: "text" as const, text: "Captura de la pantalla:" },
+          { type: "text" as const, text: `Captura de la pantalla:${elements}` },
           {
             type: "file" as const,
             mediaType: "image/jpeg",

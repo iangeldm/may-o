@@ -1,6 +1,7 @@
 import { type BrowserWindow, app } from "electron"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
+import { routineTriggersSchema } from "../src/features/assistant/libs/voice-modes"
 import type { DesktopSettings } from "../src/features/desktop/types"
 import { WHISPER_MODELS } from "./whisper"
 
@@ -14,6 +15,7 @@ const DEFAULTS: DesktopSettings = {
   trayHint: false,
   wakeWord: false,
   wakeSensitivity: 0.5,
+  wakeModel: true,
   whisperModel: "small-q5_1",
   whisperGpu: false,
   openAtLogin: false,
@@ -37,6 +39,10 @@ const DEFAULTS: DesktopSettings = {
   auxModel: "",
   subagentModel: "",
   fallbackModel: "",
+  routineTriggers: {},
+  routineTriggerDays: {},
+  visionModel: "",
+  imageModel: "",
   maxSteps: 200,
   smartReview: false,
   jobs: true,
@@ -50,6 +56,7 @@ const VERSION = 2
 const PAGE_KEYS = [
   "wakeWord",
   "wakeSensitivity",
+  "wakeModel",
   "whisperModel",
   "whisperGpu",
   "openAtLogin",
@@ -70,6 +77,9 @@ const PAGE_KEYS = [
   "auxModel",
   "subagentModel",
   "fallbackModel",
+  "visionModel",
+  "imageModel",
+  "routineTriggers",
   "maxSteps",
   "smartReview",
   "jobs"
@@ -127,7 +137,14 @@ function isValid(key: (typeof PAGE_KEYS)[number], value: unknown) {
     case "auxModel":
     case "subagentModel":
     case "fallbackModel":
+    case "visionModel":
+    case "imageModel":
       return typeof value === "string" && value.length <= 300
+    case "routineTriggers":
+      return (
+        routineTriggersSchema.safeParse(value).success &&
+        Object.keys(value as object).length <= 50
+      )
     case "hudPosition":
       return value === "bottom" || value === "top"
     case "workPermission":

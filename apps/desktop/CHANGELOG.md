@@ -7,6 +7,31 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-10-15
+
+### Added
+
+- **Uso de May-O Work:** Configuración → Uso tiene una sección «May-O Work» con las respuestas, los tokens y el costo de Work del escritorio (también la voz y sus tareas). Cuenta desde esta versión; los modelos locales no pasan por la cuenta.
+- **Skills Hub en tu cuenta (espacio Chat):** Extensiones → Habilidades → Descubrir → «Desde GitHub» instala skills en tu cuenta, igual que en la web y el teléfono, para usarlas en el chat. El hub de Work (skills en este equipo, con sus scripts) está en Configuración → Asistente.
+- **Tu propio Chrome para el asistente:** si se lo pides, Mayo se conecta a tu Chrome (o Edge, o Brave) con tus sesiones abiertas (`browser_connect`, siempre con tu permiso). Hay que activar la depuración remota en chrome://inspect/#remote-debugging y aceptar el aviso de Chrome. Mayo lee y maneja tus pestañas, pero abre las suyas en una ventana aparte y solo cierra esas; «vuelve al navegador de Mayo» lo desconecta.
+- **Consola y diálogos de las páginas:** `browser_console` muestra los errores de JavaScript, avisos y recursos que fallaron; los avisos (`alert`) se aceptan solos y se cuentan, y un `confirm` o «¿salir de la página?» queda esperando hasta que el asistente lo responde con `browser_dialog` (pagar, enviar o borrar pide tu confirmación, como los botones).
+- **Voces que leen sin internet:** en la llamada de voz, «En este equipo» trae cuatro voces en español (México, Argentina, España) que corren con Piper en tu PC. Cada una se descarga una vez (60 a 115 MB) y después lee cada frase en menos de medio segundo, sin claves ni saldo; el asistente («Mayo») las usa igual que las demás y «más despacio/rápido» también les cambia la velocidad. Por ahora en Windows y Linux x64.
+- **Modo dictado:** «Mayo, modo dictado» y lo que dices se escribe en la ventana que tengas al frente (un correo, un documento). «Nueva línea» o «punto y aparte» saltan de renglón; «fin del dictado» (o 20 s callado) termina.
+- **«¿Qué estaba haciendo?»:** May-O mira lo último de Work (conversaciones, proyecto, lo último que pediste y lo que cambió) y te lo cuenta en una o dos frases.
+- **Rutinas que corren solas:** en Configuración → Asistente → Rutinas, cada rutina puede correr sola al desbloquear el equipo dentro de una franja de horas (por defecto, de 7:00 a 10:00 entre semana), una vez al día. Se guarda en este equipo.
+- **`/insights` en Work:** escribe `/insights` (o `/insights 7`) y May-O te cuenta cómo lo has usado en este equipo: conversaciones, días, tokens y costo por modelo, herramientas más usadas y con errores, proyectos y a qué hora trabajas más.
+- **Traer de otros agentes:** Configuración → Asistente → «Traer de otros agentes» trae las conversaciones de Claude Code, Codex y OpenCode de este equipo (solo el texto, como conversaciones de Work en el proyecto de su carpeta, sin duplicar), sus instrucciones globales y las memorias que copies de ChatGPT o Claude.
+- **El asistente maneja el equipo también en macOS y Linux:** música y volumen, bloquear, ventanas abiertas (traer al frente, cerrar, ver el escritorio), escribir y pulsar atajos, abrir apps y páginas de Configuración, apagar/reiniciar/suspender, vaciar la Papelera y la batería en «info del sistema». En macOS con AppleScript (los atajos «ctrl» se vuelven ⌘); en Linux con pactl, playerctl, xdotool y wmctrl (si falta uno, dice cuál instalar). El brillo sigue solo en Windows y Linux.
+- **Mirar y crear imágenes:** en Work y por voz, May-O mira capturas, fotos y gráficos de tu equipo y responde lo que preguntas (solo deja la respuesta en la conversación), y crea imágenes que guarda en la carpeta de trabajo o en Imágenes/May-O. Configuración → Asistente → «Modelo para ver imágenes» (sin elegir, el de la conversación) y «Modelo para crear imágenes» (GPT Image, DALL·E 3 o Imagen 4, con tu clave de OpenAI o Google, la de este equipo o la de tu cuenta).
+- **Skills Hub para Work:** Configuración → Asistente → «Skills de GitHub para Work» busca skills del formato de agentskills.io en un repo (`dueño/repo`, una ruta o una URL), las revisa antes de instalar (formato, inyecciones, scripts peligrosos) y muestra el veredicto, los archivos y el commit. Las de «precaución» piden que lo confirmes; las peligrosas no se instalan. Quedan como skills personales de Work con su procedencia; se pueden actualizar desde la misma fuente o quitar (quedan archivadas). Avisa si alguien cambió sus archivos después.
+- **Detector ligero de «Mayo»:** un modelo pequeño (openWakeWord, entrenado con voces sintéticas y voz real) escucha «Mayo» en español y «May-O» en inglés antes de transcribir. Solo esas frases pasan a whisper: con la tele o una conversación cerca el procesador ya no trabaja con cada frase. Se apaga en Configuración → Asistente → Despertar, y la sensibilidad también lo mueve.
+- **Mirar la página con números:** `browser_screenshot` dibuja el número de cada elemento sobre la captura (el modelo ve qué tocar) y `browser_click_point` hace clic en un punto de la imagen para lo que no tiene número (mapas, gráficos, lienzos).
+
+### Fixed
+
+- Work: el aviso de la barra de abajo (p. ej. «1 archivo en …, sin commit.» al traer los cambios de un worktree) ya no desaparece cuando la ventana es angosta o los nombres son largos.
+- **Navegador de Mayo:** el primer clic en una ventana recién abierta a veces no llegaba a la página (ahora los clics y el Enter van por CDP).
+
 ## [0.5.0] - 2026-10-14
 
 Work se vuelve un entorno de código completo (terminal, revisión, worktrees, volver atrás, GitHub, servidores de lenguaje), con modelos locales y claves propias, y se puede compartir una conversación.
@@ -236,7 +261,8 @@ Primera versión: la web de May-O (v0.13.0) dentro de Electron para Windows.
 - La página no tiene acceso a Node ni a Electron (`contextIsolation`, `sandbox`); solo ve `window.mayoDesktop`.
 - El instalador no lleva secretos: los conectores de Google y Slack no están hasta que pasen por la web desplegada.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/desktop-v0.5.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/desktop-v0.6.0...HEAD
+[0.6.0]: https://github.com/iangelmanuel/may-o-desktop-releases/releases/tag/v0.6.0
 [0.5.0]: https://github.com/iangelmanuel/may-o-desktop-releases/releases/tag/v0.5.0
 [0.4.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.3...v0.4.0
 [0.3.3]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.2...v0.3.3

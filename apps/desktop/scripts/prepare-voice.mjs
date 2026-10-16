@@ -13,6 +13,11 @@
  *    - macOS: no hay binario oficial del servidor: se compila del código
  *      fuente con cmake (estático y con Metal). Sin cmake avisa y sigue: la app
  *      funciona, pero sin voz local.
+ * 3. Piper (piper y sus bibliotecas, más espeak-ng-data) en vendor/piper/:
+ *    Electron lo arranca para leer en voz alta sin internet. electron-builder
+ *    lo copia a resources/piper. Las voces (.onnx) se descargan la primera vez
+ *    que se eligen (electron/piper.ts). Solo Windows y Linux x64: la versión
+ *    de macOS publicada es x86_64 y le faltan sus .dylib.
  *
  * Uso: node scripts/prepare-voice.mjs (lo corren `pnpm dev` y `pnpm build`).
  */
@@ -20,6 +25,7 @@ import { spawnSync } from "node:child_process"
 import {
   chmodSync,
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -36,6 +42,13 @@ const WHISPER_SOURCES = {
   linux: `${WHISPER_RELEASE}/whisper-bin-ubuntu-x64.tar.gz`,
   darwin: `https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${WHISPER_BUILD}.tar.gz`
 }
+// La versión de Piper probada con May-O (la última: el proyecto está archivado).
+const PIPER_BUILD = "2023.11.14-2"
+const PIPER_RELEASE = `https://github.com/rhasspy/piper/releases/download/${PIPER_BUILD}`
+const PIPER_SOURCES = {
+  win32: `${PIPER_RELEASE}/piper_windows_amd64.zip`,
+  linux: `${PIPER_RELEASE}/piper_linux_x86_64.tar.gz`
+}
 const ORT_FILES = [
   "ort.wasm.min.mjs",
   "ort-wasm-simd-threaded.mjs",
@@ -46,6 +59,7 @@ const root = process.cwd()
 
 copyOnnxRuntime()
 await prepareWhisper()
+await preparePiper()
 
 function copyOnnxRuntime() {
   const dist = path.join(findPackage("onnxruntime-web"), "dist")
@@ -101,6 +115,43 @@ async function prepareWhisper() {
   console.log("whisper.cpp listo en vendor/whisper/.")
 }
 
+async function preparePiper() {
+  const source = PIPER_SOURCES[process.platform]
+  if (!source || process.arch !== "x64") {
+    console.log(
+      `Piper: ${process.platform} ${process.arch} no tiene voz local.`
+    )
+    return
+  }
+  const dir = path.join(root, "vendor", "piper")
+  const stamp = path.join(dir, `${PIPER_BUILD}.txt`)
+  if (existsSync(stamp)) return
+
+  rmSync(dir, { recursive: true, force: true })
+  const work = path.join(root, "vendor", "piper-work")
+  rmSync(work, { recursive: true, force: true })
+  mkdirSync(work, { recursive: true })
+
+  console.log(`Descargando Piper ${PIPER_BUILD}…`)
+  const response = await fetch(source)
+  if (!response.ok) throw new Error(`Piper: HTTP ${response.status}`)
+  const archive = path.join(work, path.basename(new URL(source).pathname))
+  writeFileSync(archive, Buffer.from(await response.arrayBuffer()))
+  extract(archive, work)
+
+  // Todo menos los archivos para compilar; los enlaces simbólicos de Linux
+  // (libespeak-ng.so.1 → …) se copian como archivos.
+  cpSync(path.join(work, "piper"), dir, {
+    recursive: true,
+    dereference: true,
+    filter: (file) => !/[\\/]pkgconfig([\\/]|$)/.test(file)
+  })
+  if (process.platform === "linux") chmodSync(path.join(dir, "piper"), 0o755)
+  rmSync(work, { recursive: true, force: true })
+  writeFileSync(stamp, source)
+  console.log("Piper listo en vendor/piper/.")
+}
+
 /** Descomprime con tar (el de Windows 10+ abre .zip; el de Git Bash no). */
 function extract(archive, into) {
   const tar =
@@ -110,8 +161,7 @@ function extract(archive, into) {
   const result = spawnSync(tar, ["-xf", archive, "-C", into], {
     stdio: "inherit"
   })
-  if (result.status !== 0)
-    throw new Error("whisper.cpp: no se pudo descomprimir")
+  if (result.status !== 0) throw new Error(`No se pudo descomprimir ${archive}`)
 }
 
 /** Solo el servidor y sus DLL (el zip trae decenas de ejemplos y pruebas). */

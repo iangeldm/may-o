@@ -1,4 +1,5 @@
 import type {
+  ImageModelV4,
   LanguageModelV4,
   LanguageModelV4StreamPart
 } from "@ai-sdk/provider"
@@ -26,6 +27,51 @@ export function checkModel(model: string): Promise<ModelCheck> {
   return api
     .post<ModelCheck>("/models/check", { model })
     .catch((error: Error) => ({ error: error.message }))
+}
+
+/**
+ * El modelo de imágenes de la cuenta (`image_generate` sin clave en este
+ * equipo): cada imagen va a `/api/models/image`, la clave se queda allá.
+ */
+export function remoteImageModel(model: string): ImageModelV4 {
+  const [provider, ...rest] = model.split(":")
+  return {
+    specificationVersion: "v4",
+    provider,
+    modelId: rest.join(":"),
+    maxImagesPerCall: 1,
+    async doGenerate({ prompt, aspectRatio, abortSignal }) {
+      const token = await getAccessToken()
+      const response = await fetch(`${readApiUrl()}/api/models/image`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ model, prompt, aspectRatio }),
+        signal: abortSignal
+      })
+      if (!response.ok) {
+        const text = await response.text()
+        throw new Error(errorOf(text) || "No pude crear la imagen.")
+      }
+      const { base64 } = (await response.json()) as { base64: string }
+      return {
+        images: [base64],
+        warnings: [],
+        response: { timestamp: new Date(), modelId: model, headers: undefined }
+      }
+    }
+  }
+}
+
+/** El `{ error }` que manda el servidor, o el texto tal cual. */
+function errorOf(text: string) {
+  try {
+    return (JSON.parse(text) as { error?: string }).error ?? text
+  } catch {
+    return text
+  }
 }
 
 /** El modelo ("<proveedor>:<modelo>") listo para `streamText`. */

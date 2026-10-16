@@ -13,10 +13,12 @@ import {
 } from "@/features/desktop"
 import { LocalServers } from "@/features/tools"
 import { CallOptions, setSpeechRate, speechRate } from "@/features/voice"
+import { WorkHubSkills } from "@/features/work"
 import type { ModelInfo } from "@/libs/ai/models"
 import { findProvider } from "@/libs/ai/providers"
 import { cn } from "@/libs/utils"
 import { AgentSettings } from "../components/agent-settings"
+import { ImportAgents } from "../components/import-agents"
 import { RoutinesEditor } from "../components/routines-editor"
 import { Choice, Section, Toggle } from "../components/settings-parts"
 
@@ -89,6 +91,13 @@ export function AssistantSettings({ models }: { models: ModelInfo[] }) {
             despertarlo); más baja: solo el nombre claro (si despierta solo).
           </span>
         </label>
+        <Toggle
+          label="Detector ligero de «Mayo»"
+          hint="Solo transcribe las frases donde suena su nombre: mucho menos trabajo para tu equipo con la tele o una conversación cerca. Apágalo si te cuesta despertarlo."
+          checked={settings.wakeModel}
+          disabled={!settings.wakeWord}
+          onChange={(wakeModel) => update({ wakeModel })}
+        />
       </Section>
 
       <Section
@@ -118,6 +127,8 @@ export function AssistantSettings({ models }: { models: ModelInfo[] }) {
         update={update}
         models={brains}
       />
+
+      <ImportAgents />
 
       <Section
         title="Voz"
@@ -314,6 +325,13 @@ export function AssistantSettings({ models }: { models: ModelInfo[] }) {
         description="Programas de este equipo que May-O usa como conectores (en el chat y por voz), como el acceso a tus archivos. Necesitan Node.js o Python según el servidor."
       >
         <LocalServers />
+      </Section>
+
+      <Section
+        title="Skills de GitHub para Work"
+        description="Skills del formato de agentskills.io (una carpeta con SKILL.md) que quedan en este equipo para Work y el asistente de voz. Se revisan antes de instalar. Las de tu cuenta, para el chat, se instalan en Extensiones → Habilidades."
+      >
+        <WorkHubSkills />
       </Section>
 
       <Section

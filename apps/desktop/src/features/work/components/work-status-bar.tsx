@@ -166,10 +166,12 @@ export function WorkStatusBar({
         </>
       )}
 
+      {/* Los chips no se encogen: el aviso guarda un mínimo para no quedar en 0 px
+          cuando la barra se llena (ventana angosta, nombres largos). */}
       {openIn.error ? (
         <span
           role="alert"
-          className="ml-1 truncate text-xs text-destructive"
+          className="ml-1 min-w-32 truncate text-xs text-destructive"
         >
           {openIn.error}
         </span>
@@ -178,7 +180,7 @@ export function WorkStatusBar({
           <span
             role={notice.error ? "alert" : "status"}
             title={notice.text}
-            className={`ml-1 truncate text-xs ${notice.error ? "text-destructive" : "text-muted-foreground"}`}
+            className={`ml-1 min-w-32 truncate text-xs ${notice.error ? "text-destructive" : "text-muted-foreground"}`}
           >
             {notice.text}
           </span>

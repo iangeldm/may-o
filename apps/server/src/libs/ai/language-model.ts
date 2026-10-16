@@ -4,6 +4,7 @@ import { createOpenAI } from "@ai-sdk/openai"
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import { createOpenRouter } from "@openrouter/ai-sdk-provider"
 import type {
+  ImageModel,
   JSONValue,
   LanguageModel,
   LanguageModelUsage,
@@ -41,6 +42,25 @@ export function createLanguageModel(
         apiKey: apiKey || undefined
       })(modelId)
     }
+  }
+}
+
+/**
+ * El modelo de imágenes de una clave (`image_generate` de Work). Solo OpenAI
+ * y Google; `null` para los demás proveedores.
+ */
+export function createImageModel(
+  credential: ProviderCredential,
+  modelId: string
+): ImageModel | null {
+  const { apiKey } = credential
+  switch (credential.provider) {
+    case "openai":
+      return createOpenAI({ apiKey }).image(modelId)
+    case "google":
+      return createGoogleGenerativeAI({ apiKey }).image(modelId)
+    default:
+      return null
   }
 }
 

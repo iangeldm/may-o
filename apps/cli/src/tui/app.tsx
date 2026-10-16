@@ -2,7 +2,13 @@ import type { UIMessage } from "ai"
 import { Box, Static, Text, useApp, useInput } from "ink"
 import { stat } from "node:fs/promises"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { previewUndo, sendToRecycleBin, undoLast } from "@may-o/agent"
+import {
+  computeInsights,
+  formatInsights,
+  previewUndo,
+  sendToRecycleBin,
+  undoLast
+} from "@may-o/agent"
 import type { AgentEvent } from "@may-o/agent/protocol"
 import {
   customCommands,
@@ -288,6 +294,13 @@ export function App({
       }
       case "doctor":
         return say(formatChecks(await runDoctor()))
+      case "insights": {
+        const days = Number(args) || 30
+        return say(
+          formatInsights(computeInsights(session.store, { days })),
+          "info"
+        )
+      }
     }
   }
 

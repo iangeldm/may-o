@@ -145,10 +145,15 @@ export class AccountController {
     res.json(await UsageEventModel.byModel(getAuth(req)))
   }
 
+  /** GET /api/usage/work — lo sumado de Work del escritorio (Uso → May-O Work). */
+  static async workUsage(req: Request, res: Response) {
+    res.json(await UsageEventModel.bySource(getAuth(req), "work"))
+  }
+
   /** POST /api/usage — `{ model, usage, cost }` de una respuesta de Work (solo cifras). */
   static async recordUsage(req: Request, res: Response) {
     const { model, usage, cost } = req.body
-    await recordUsage(getAuth(req), model, { usage, cost })
+    await recordUsage(getAuth(req), model, { usage, cost }, "work")
     res.json({})
   }
 

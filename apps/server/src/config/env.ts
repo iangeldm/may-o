@@ -40,6 +40,8 @@ const Env = z.object({
   GOOGLE_MCP_CLIENT_SECRET: z.string().optional(),
   SLACK_MCP_CLIENT_ID: z.string().optional(),
   SLACK_MCP_CLIENT_SECRET: z.string().optional(),
+  // Skills Hub: sin él, GitHub deja 60 peticiones por hora a la IP (compartida en Vercel).
+  GITHUB_TOKEN: z.string().optional(),
   // Upstash Redis (REST): los límites de peticiones compartidos entre instancias.
   UPSTASH_REDIS_REST_URL: z.preprocess(
     (value) => (value === "" ? undefined : value),

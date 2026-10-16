@@ -37,7 +37,7 @@ export function toolLabel(
   if (name.startsWith("pc_"))
     return `el computador (${name.slice(3).replaceAll("_", " ")})`
   if (name.startsWith("browser_"))
-    return `el navegador de Mayo (${name.slice(8).replaceAll("_", " ")})`
+    return `el navegador (${name.slice(8).replaceAll("_", " ")})`
 
   const [prefix, ...rest] = name.split(SEPARATOR)
   if (rest.length === 0) return name

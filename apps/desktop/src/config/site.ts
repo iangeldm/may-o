@@ -348,6 +348,13 @@ export const SITE = {
     wakePauseMs: 500,
     /** Frases más largas no se revisan buscando el nombre (ahorra cálculo). */
     wakeMaxPhraseMs: 10_000,
+    /**
+     * Puntaje del detector ligero (openWakeWord, public/voice/hey_mayo.onnx)
+     * desde el que una frase se revisa con whisper, con la sensibilidad al
+     * 50 %. Bajo a propósito: whisper confirma, y perder un «Mayo» es peor
+     * que transcribir una frase de más (scripts/wake-word/README.md).
+     */
+    wakeModelThreshold: 0.3,
     /** Para buscar «Mayo» solo se transcribe el principio de la frase. */
     wakeHeadMs: 2500,
     /** Una frase que espera turno más que esto ya no despierta (ruido acumulado). */
@@ -360,6 +367,8 @@ export const SITE = {
     historyMessages: 20,
     /** Tope de lo que se le lee al HUD de la respuesta (caracteres). */
     hudAnswerChars: 280,
+    /** Modo dictado: tanto silencio lo termina solo. */
+    dictationSilenceMs: 20_000,
     /** Pausa que cierra lo que pides (más larga que la del nombre: piensas mientras hablas). */
     commandPauseMs: 1100,
     /** Si lo que dijiste queda colgado («abre la carpeta de…»), espera esto a que sigas. */

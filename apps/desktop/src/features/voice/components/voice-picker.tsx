@@ -17,6 +17,12 @@ import {
 } from "@/components/ai-elements/voice-selector"
 import { BrandLogo } from "@/components/brand-logo"
 import { SITE } from "@/config/site"
+import {
+  LOCAL_VOICES,
+  type LocalVoice,
+  localVoiceId,
+  useTtsStatus
+} from "@/features/desktop"
 import { useActionData } from "@/hooks/use-action-data"
 import { getCloudVoices } from "../actions/get-cloud-voices"
 import {
@@ -54,7 +60,16 @@ function toOption(voice: SpeechSynthesisVoice): VoiceOption & { lang: string } {
   }
 }
 
-/** Selector de la voz de la IA (nube y navegador), con muestra para escuchar. */
+function toLocalOption(voice: LocalVoice): VoiceOption {
+  return {
+    id: localVoiceId(voice),
+    name: voice.name,
+    provider: "local",
+    description: `${languageName(voice.lang)} · sin internet`
+  }
+}
+
+/** Selector de la voz de la IA (nube, este equipo y navegador), con muestra. */
 export function VoicePicker({
   voiceId,
   onChange,
@@ -72,6 +87,10 @@ export function VoicePicker({
   const cloudVoices = useActionData(getCloudVoices).data ?? []
   const [open, setOpen] = useState(false)
   const [previewing, setPreviewing] = useState<string | null>(null)
+  const ttsStatus = useTtsStatus()
+  // Solo el escritorio trae Piper: hay estado después de montar (sin
+  // desajuste al hidratar) y nunca con un preload viejo.
+  const pipers = ttsStatus ? LOCAL_VOICES.map(toLocalOption) : []
 
   const local = browserVoices.map(toOption)
   const openai = cloudVoices.filter((voice) => voice.provider === "openai")
@@ -81,7 +100,7 @@ export function VoicePicker({
   const spanish = local.filter((voice) => voice.lang.startsWith("es"))
   const others = local.filter((voice) => !voice.lang.startsWith("es"))
 
-  const all = [...cloudVoices, ...local]
+  const all = [...cloudVoices, ...pipers, ...local]
   const current =
     all.find((voice) => voice.id === voiceId) ??
     local.find((voice) => voice.id === `browser:${browserVoiceURI(voiceId)}`) ??
@@ -105,7 +124,20 @@ export function VoicePicker({
     setOpen(false)
   }
 
+  /** En el escritorio, la voz local que se está descargando dice cuánto va. */
+  function describe(voice: VoiceOption) {
+    if (
+      voice.provider === "local" &&
+      ttsStatus?.state === "downloading" &&
+      voice.id === `local:${ttsStatus.voice}`
+    ) {
+      return `Descargando la voz… ${Math.round(ttsStatus.progress * 100)} %`
+    }
+    return voice.description
+  }
+
   function renderVoice(voice: VoiceOption) {
+    const description = describe(voice)
     return (
       <VoiceSelectorItem
         key={voice.id}
@@ -122,9 +154,9 @@ export function VoicePicker({
         />
         <span className="flex min-w-0 flex-1 flex-col">
           <VoiceSelectorName>{voice.name}</VoiceSelectorName>
-          {voice.description && (
+          {description && (
             <VoiceSelectorDescription className="truncate first-letter:uppercase">
-              {voice.description}
+              {description}
             </VoiceSelectorDescription>
           )}
         </span>
@@ -159,12 +191,14 @@ export function VoicePicker({
         aria-label={`Voz de la IA: ${current?.name ?? "predeterminada"}. Cambiar voz`}
         className={className}
       >
-        {current && current.provider !== "browser" && (
-          <BrandLogo
-            name={current.provider}
-            className="size-3.5"
-          />
-        )}
+        {current &&
+          current.provider !== "browser" &&
+          current.provider !== "local" && (
+            <BrandLogo
+              name={current.provider}
+              className="size-3.5"
+            />
+          )}
         <span className="truncate">{current?.name ?? "Voz"}</span>
         <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
       </VoiceSelectorTrigger>
@@ -190,6 +224,11 @@ export function VoicePicker({
               {elevenlabs.map(renderVoice)}
             </VoiceSelectorGroup>
           )}
+          {pipers.length > 0 && (
+            <VoiceSelectorGroup heading="En este equipo · Español">
+              {pipers.map(renderVoice)}
+            </VoiceSelectorGroup>
+          )}
           {spanish.length > 0 && (
             <VoiceSelectorGroup heading="Navegador · Español">
               {spanish.map(renderVoice)}
@@ -202,6 +241,8 @@ export function VoicePicker({
           )}
         </VoiceSelectorList>
         <p className="bg-sidebar px-4 py-2.5 text-xs text-muted-foreground">
+          {pipers.length > 0 &&
+            "Las voces de este equipo se descargan una vez (60 a 115 MB) y después leen sin internet. "}
           {cloudVoices.length > 0
             ? "Las voces de OpenAI y ElevenLabs usan tu clave y gastan saldo de tu cuenta."
             : "Para voces más realistas, conecta OpenAI o ElevenLabs en Configuración → Proveedores."}

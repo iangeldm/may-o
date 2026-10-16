@@ -27,6 +27,7 @@ import {
 } from "@/features/voice"
 import { VOICE_THREAD_ID, describeWorkTool } from "@/features/work"
 import { clearVoiceThread } from "@/features/work/actions/clear-voice-thread"
+import { getRecentActivity } from "@/features/work/actions/get-recent-activity"
 import { messageText } from "@/libs/ai/messages"
 import type { ModelInfo } from "@/libs/ai/models"
 import { transcribeLocally } from "@/libs/audio/local-stt"
@@ -49,7 +50,8 @@ import { spokenText } from "./spoken-answer"
 import { isRetryable, spokenError } from "./spoken-error"
 import { buildVocabulary } from "./stt-vocabulary"
 import { type TurnClock, type TurnSource, createTurnClock } from "./turn-clock"
-import { matchWakePhrase, stripWakeWord } from "./wake-phrase"
+import { dictationText, isDictationEnd } from "./voice-modes"
+import { matchWakePhrase, stripWakeWord, wakeThreshold } from "./wake-phrase"
 
 /*
  * El asistente de voz completo, sin React (la ventana escondida lo crea una
@@ -68,6 +70,8 @@ export interface AssistantConfig {
   fallbackModel: ModelInfo | null
   wakeWord: boolean
   sensitivity: number
+  /** El detector ligero de «Mayo» antes de whisper (si su modelo está). */
+  wakeModel: boolean
   micId: string
   language: string
   voiceId: string
@@ -116,6 +120,10 @@ const MIC_ERRORS: Record<string, string> = {
 }
 
 // Lo que se le pide para el resumen del día.
+// «¿Qué estaba haciendo?»: lo último de Work va debajo.
+const RECAP_PROMPT =
+  "Me pregunto qué estaba haciendo. Con esto que ves de Work, dímelo en una o dos frases (lo más reciente primero) y ofréceme seguir donde quedé. No inventes nada que no esté abajo."
+
 const BRIEFING_PROMPT =
   "Dame mi resumen del día en voz: saluda según la hora, dime la fecha, el estado del equipo (batería, memoria) y, si tienes conectores de calendario o correo, mis próximos eventos y correos importantes. Máximo seis frases."
 
@@ -136,6 +144,8 @@ export class AssistantController {
   private routines: Routine[] = []
   private routinesLoading: Promise<void> = Promise.resolve()
   private confirming: { approvalId: string } | null = null
+  // Modo dictado: lo que dices se escribe en la ventana del frente.
+  private dictation: { typed: string } | null = null
   // Una pregunta del agente (clarify): se hace en voz alta, de a una.
   private clarifying: {
     toolCallId: string
@@ -177,7 +187,9 @@ export class AssistantController {
     this.config = next
     const micChanged =
       previous.micId !== next.micId ||
-      previous.micProcessing !== next.micProcessing
+      previous.micProcessing !== next.micProcessing ||
+      previous.wakeModel !== next.wakeModel
+    this.engine?.setWakeThreshold(wakeThreshold(next.sensitivity))
     if (micChanged && this.stream) {
       void this.closeEar().then(() => this.syncEar())
       return
@@ -231,6 +243,17 @@ export class AssistantController {
       this.clock = createTurnClock("briefing")
       void this.send(BRIEFING_PROMPT, "")
     }
+    // Una rutina que corre sola (al desbloquear, en su franja de horas).
+    if (value.type === "routine") {
+      const routines = await getRoutines().catch(() => [])
+      const routine = routines.find(
+        (item) => item.id === value.id && item.enabled
+      )
+      if (!routine || !this.isIdle()) return
+      this.routines = routines
+      this.clock = createTurnClock("routine")
+      await this.runRoutine(routine)
+    }
   }
 
   // --- El oído ---------------------------------------------------------------
@@ -254,12 +277,20 @@ export class AssistantController {
       })
       const [track] = this.stream.getAudioTracks()
       this.untrackMic = trackMicrophone(track)
-      this.engine = await startAssistantEngine(track, {
-        onCandidate: (audio, endedAt) => void this.onCandidate(audio, endedAt),
-        onSpeechStart: () => this.patch({ heard: "…" }),
-        onPhrase: (audio, endedAt) => void this.onPhrase(audio, endedAt),
-        onNoSpeech: () => this.onNoSpeech()
-      })
+      this.engine = await startAssistantEngine(
+        track,
+        {
+          onCandidate: (audio, endedAt) =>
+            void this.onCandidate(audio, endedAt),
+          onSpeechStart: () => this.patch({ heard: "…" }),
+          onPhrase: (audio, endedAt) => void this.onPhrase(audio, endedAt),
+          onNoSpeech: () => this.onNoSpeech()
+        },
+        {
+          wakeModel: this.config.wakeModel,
+          wakeThreshold: wakeThreshold(this.config.sensitivity)
+        }
+      )
       if (this.disposed) await this.closeEar()
       return Boolean(this.engine)
     } catch (error) {
@@ -373,6 +404,7 @@ export class AssistantController {
 
   private onNoSpeech() {
     if (this.confirming) return this.answerConfirmation(false)
+    if (this.dictation) return void this.endDictation("Terminé el dictado.")
     // Dejó la frase colgando y no siguió: se pide tal cual.
     const held = this.held
     if (held) {
@@ -434,6 +466,7 @@ export class AssistantController {
       return this.listen()
     }
     if (this.clarifying) return this.answerClarify(text)
+    if (this.dictation) return this.dictate(text)
     if (isUnclear(text) && this.canAskAgain) {
       // Lo llamaste y no se entendió: pregunta una vez en vez de adivinar.
       this.canAskAgain = false
@@ -783,6 +816,8 @@ export class AssistantController {
 
   /** «Olvida la conversación», «repite», «más despacio»: sin el modelo. */
   private async runLocalCommand(command: LocalCommand) {
+    if (command === "dictate") return this.startDictation()
+    if (command === "recap") return this.recap()
     this.clock?.cancelled()
     this.finishTurn()
     if (command === "reset") {
@@ -800,6 +835,56 @@ export class AssistantController {
       )
     }
     this.afterAnswer()
+  }
+
+  // --- Modo dictado ------------------------------------------------------------
+
+  private async startDictation() {
+    this.finishTurn()
+    this.clock = null
+    this.dictation = { typed: "" }
+    await this.say(
+      "Dicta. Lo escribo en la ventana que tengas al frente. Di «fin del dictado» para terminar."
+    )
+    this.listen(SITE.assistant.dictationSilenceMs, { answer: "Dictado" })
+  }
+
+  /** Una frase dictada: se pega en la ventana del frente (o termina el modo). */
+  private async dictate(text: string) {
+    const dictation = this.dictation
+    if (!dictation) return
+    if (isDictationEnd(text)) return this.endDictation("Listo.")
+    const typed = dictationText(text, dictation.typed)
+    if (typed) {
+      const result = await runDesktopTool("pc_type_text", { text: typed })
+      if (!result.ok) {
+        return this.endDictation(
+          "No pude escribir en esa ventana. Terminé el dictado."
+        )
+      }
+      dictation.typed += typed
+    }
+    this.earcon("done")
+    this.listen(SITE.assistant.dictationSilenceMs, {
+      answer: `Dictado: ${dictation.typed.slice(-120)}`
+    })
+  }
+
+  private async endDictation(message: string) {
+    this.dictation = null
+    await this.say(message)
+    void this.sleep()
+  }
+
+  /** «¿Qué estaba haciendo?»: lo último de Work, contado por el modelo. */
+  private async recap() {
+    this.clock?.sent()
+    const activity = await getRecentActivity().catch(() => "")
+    if (!activity) {
+      await this.say("No veo nada en Work de los últimos días.")
+      return this.afterAnswer()
+    }
+    void this.send(`${RECAP_PROMPT}\n\n${activity}`, "¿Qué estaba haciendo?")
   }
 
   private async say(text: string) {

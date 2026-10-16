@@ -36,6 +36,7 @@ export function useAssistant(fallback: ModelInfo, models: ModelInfo[]) {
 
   const wakeWord = settings?.wakeWord
   const sensitivity = settings?.wakeSensitivity
+  const wakeModel = settings?.wakeModel ?? true
   const workspace = settings?.assistantWorkspace ?? ""
   const earcons = settings?.earcons ?? true
   const listenMs = (settings?.listenSeconds ?? 6) * 1000
@@ -62,6 +63,7 @@ export function useAssistant(fallback: ModelInfo, models: ModelInfo[]) {
       fallbackModel: fallback.id === model.id ? null : fallback,
       wakeWord,
       sensitivity,
+      wakeModel,
       micId,
       language,
       voiceId,
@@ -79,6 +81,7 @@ export function useAssistant(fallback: ModelInfo, models: ModelInfo[]) {
     fallback,
     wakeWord,
     sensitivity,
+    wakeModel,
     micId,
     language,
     voiceId,

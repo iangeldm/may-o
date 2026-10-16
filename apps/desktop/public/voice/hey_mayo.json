@@ -1,0 +1,34 @@
+{
+  "0.1": {
+    "recall_es": 0.905320813771518,
+    "recall_en": 0.9543650793650794,
+    "confusables_false_rate": 0.01607858469357834,
+    "mls_false_per_hour": 41.032581309299275,
+    "librispeech_false_per_hour": 39.64890606369683,
+    "oww_false_per_hour": 217.266201996489
+  },
+  "0.2": {
+    "recall_es": 0.8928012519561815,
+    "recall_en": 0.9503968253968254,
+    "confusables_false_rate": 0.013944547616720425,
+    "mls_false_per_hour": 31.638279799012338,
+    "librispeech_false_per_hour": 32.75344413957564,
+    "oww_false_per_hour": 171.45706302132567
+  },
+  "0.3": {
+    "recall_es": 0.8826291079812206,
+    "recall_en": 0.9484126984126984,
+    "confusables_false_rate": 0.0126901899455902,
+    "mls_false_per_hour": 27.31906071382294,
+    "librispeech_false_per_hour": 28.443780436999898,
+    "oww_false_per_hour": 148.36551745629436
+  },
+  "0.5": {
+    "recall_es": 0.8661971830985915,
+    "recall_en": 0.941468253968254,
+    "confusables_false_rate": 0.010637604665558922,
+    "mls_false_per_hour": 21.056193040298314,
+    "librispeech_false_per_hour": 22.841217623651435,
+    "oww_false_per_hour": 118.72980918052541
+  }
+}

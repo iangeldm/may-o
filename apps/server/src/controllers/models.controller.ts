@@ -2,9 +2,9 @@ import type {
   LanguageModelV4,
   LanguageModelV4CallOptions
 } from "@ai-sdk/provider"
-import { APICallError, wrapLanguageModel } from "ai"
+import { APICallError, generateImage, wrapLanguageModel } from "ai"
 import type { Request, Response } from "express"
-import { createLanguageModel } from "@/libs/ai/language-model"
+import { createImageModel, createLanguageModel } from "@/libs/ai/language-model"
 import { listModels } from "@/libs/ai/provider-models"
 import { fromWire } from "@/libs/ai/wire"
 import { HttpError } from "@/libs/errors/http-error"
@@ -63,6 +63,30 @@ export class ModelsController {
       })
     ).catch(toProviderError)
     await sendLines(res, stream)
+  }
+
+  /**
+   * POST /api/models/image — una imagen para `image_generate` de Work, con la
+   * clave de la cuenta (OpenAI o Google). Vuelve `{ mediaType, base64 }`.
+   * Una imagen no trae uso en tokens: no suma al gasto del mes, pero sí
+   * revisa el límite (`getModelCredential`).
+   */
+  static async image(req: Request, res: Response) {
+    const key = await getModelCredential(getAuth(req), req.body.model)
+    if ("error" in key) throw HttpError.badRequest(key.error)
+    const model = createImageModel(key.credential, key.modelId)
+    if (!model) {
+      throw HttpError.badRequest(
+        "Ese proveedor no crea imágenes: usa uno de OpenAI o Google."
+      )
+    }
+    const { image } = await generateImage({
+      model,
+      prompt: req.body.prompt,
+      aspectRatio: req.body.aspectRatio,
+      abortSignal: abortOnClose(res)
+    }).catch(toProviderError)
+    res.json({ mediaType: image.mediaType, base64: image.base64 })
   }
 }
 

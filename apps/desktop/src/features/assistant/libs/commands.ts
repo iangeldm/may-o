@@ -61,7 +61,8 @@ export function parseConfirmation(text: string): boolean | null {
 }
 
 /** Lo que el asistente resuelve solo, sin preguntarle al modelo. */
-export type LocalCommand = "reset" | "repeat" | "slower" | "faster"
+export type LocalCommand =
+  "reset" | "repeat" | "slower" | "faster" | "dictate" | "recap"
 
 const LOCAL: [LocalCommand, RegExp][] = [
   [
@@ -73,7 +74,15 @@ const LOCAL: [LocalCommand, RegExp][] = [
     /^(repite|repitelo|repetir|que dijiste|otra vez|de nuevo)( eso| por favor)?$/
   ],
   ["slower", /^(habla )?(mas despacio|mas lento)( por favor)?$/],
-  ["faster", /^(habla )?(mas rapido|mas deprisa)( por favor)?$/]
+  ["faster", /^(habla )?(mas rapido|mas deprisa)( por favor)?$/],
+  [
+    "dictate",
+    /^(modo dictado|dictado|empieza a dictar|empezar a dictar|quiero dictar|vamos a dictar|voy a dictar|toma dictado|dictation mode|start dictation)$/
+  ],
+  [
+    "recap",
+    /^(que|en que) (estaba|estabamos|estuve) (haciendo|trabajando)( hoy| ayer)?$|^(donde|en que) (quede|quedamos|me quede)$|^que (hice|hicimos) (hoy|ayer)$|^what was i (doing|working on)$/
+  ]
 ]
 
 /** «Olvida la conversación», «repite», «más despacio»… → el comando, o `null`. */

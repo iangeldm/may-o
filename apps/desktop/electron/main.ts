@@ -26,6 +26,7 @@ import { startBriefings } from "./briefing"
 import { runDoctor, serverLogPath } from "./doctor"
 import { createLocalKeys } from "./local-keys"
 import { createOpenIn } from "./open-in"
+import { type Piper, createPiper } from "./piper"
 import { type QuickLauncher, createQuickLauncher } from "./quick"
 import { type RemoteInstance, createRemoteInstance } from "./remote-instance"
 import { startScheduler } from "./scheduler"
@@ -48,7 +49,8 @@ import { handleZoomKeys } from "./zoom"
  * 4. Recibe `mayo://` (la vuelta del inicio de sesión con Google) y lo pasa a
  *    la ventana.
  * 5. Busca actualizaciones (GitHub Releases).
- * 6. La voz local: whisper.cpp para transcribir (electron/whisper.ts).
+ * 6. La voz local: whisper.cpp para transcribir (electron/whisper.ts) y Piper
+ *    para leer en voz alta (electron/piper.ts).
  * 7. El asistente de voz en segundo plano, su HUD, las acciones del computador
  *    y los avisos que da solo (assistant.ts, actions.ts, briefing.ts).
  */
@@ -90,6 +92,8 @@ let settings: SettingsStore | null = null
 let whisper: Whisper | null = null
 // Solo para oír «Mayo»: el modelo rápido, aparte del que entiende los pedidos.
 let spotter: Whisper | null = null
+// La voz con la que May-O lee en este equipo (se arranca con la primera frase).
+let piper: Piper | null = null
 let assistant: Assistant | null = null
 let actions: DesktopActions | null = null
 // Las claves de IA de este equipo (cifradas) y su puente para el servidor local.
@@ -140,6 +144,7 @@ if (!app.requestSingleInstanceLock()) {
     server = null
     whisper?.stop()
     spotter?.stop()
+    piper?.stop()
     localKeys?.stopBridge()
     terminals.killAll()
   })
@@ -173,6 +178,7 @@ async function start() {
     model: settings.get().whisperModel,
     gpu: () => Boolean(settings?.get().whisperGpu)
   })
+  piper = createPiper({ windows: BrowserWindow.getAllWindows })
   let gpu = settings.get().whisperGpu
   spotter = createWhisper({
     windows: () => [],
@@ -321,7 +327,8 @@ function doctor() {
       app.isPackaged
         ? { running: Boolean(server), exitCode: serverExit }
         : null,
-    stt: () => whisper?.status()
+    stt: () => whisper?.status(),
+    tts: () => piper?.status()
   })
 }
 
@@ -514,6 +521,16 @@ function listenToPage() {
   )
   ipcMain.handle("stt:status", () => whisper?.status())
   ipcMain.handle("stt:warm", () => whisper?.warm())
+  ipcMain.handle("tts:speak", async (event, text: unknown, voice: unknown) => {
+    if (!isAppPage(event.senderFrame?.url)) throw new Error("No permitido")
+    if (typeof text !== "string" || typeof voice !== "string") {
+      throw new Error("Pedido no válido")
+    }
+    const wav = await piper?.synthesize(text, voice)
+    if (!wav) throw new Error("La voz local no está lista.")
+    return new Uint8Array(wav.buffer, wav.byteOffset, wav.byteLength)
+  })
+  ipcMain.handle("tts:status", () => piper?.status())
   ipcMain.handle("settings:get", () => settings?.get())
   ipcMain.on("assistant:state", (event, state: unknown) => {
     if (!isAssistantHost(event.sender)) return

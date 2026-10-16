@@ -28,6 +28,14 @@ src/acp/            mayo acp (Agent Client Protocol for Zed/JetBrains, @agentcli
                     again; commands announced once per session), updates.ts (UpdateTracker: UI
                     message snapshots → text/thought chunks, tool_call + tool_call_update with
                     kind/locations/diff, data-todo → plan). Test: SDK client connected in memory.
+src/skills.ts       mayo skills (browse/install/update/remove): the engine's Skills Hub with a
+                    terminal confirmation for «precaución» (--yes); GITHUB_TOKEN/GH_TOKEN if set
+src/import.ts       mayo import (Claude Code, Codex, OpenCode sessions; pasted memory; their global
+                    instructions) over the engine's import/
+src/insights.ts     mayo insights [days] (and /insights in the TUI): the engine's computeInsights
+src/profiles.ts     mayo profiles (list/create --from/remove → archive); `--profile`/`MAYO_PROFILE`
+                    makes mayoHome() = <base>/profiles/<name> (config, data, AGENTS.md per profile;
+                    keyring keys and account are shared)
 src/doctor.ts       checks (Node+SQLite, data dir, keyring, model, account, server, shell, git, trash)
 src/commands.ts     /commands; mentions.ts @files; tool-text.ts one-line tool text + diffs
 src/tui/            Ink components only (app, composer, message-view, prompts, setup)

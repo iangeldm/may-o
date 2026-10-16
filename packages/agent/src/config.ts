@@ -26,6 +26,11 @@ export const AGENT_CONFIG = {
   },
   /** MEMORY.md y USER.md (caracteres). */
   memory: { memoryChars: 2200, userChars: 1400 },
+  /** Traer sesiones de otros agentes (import/). */
+  import: {
+    /** Mensajes por conversación importada (de las largas, los últimos). */
+    maxMessages: 400
+  },
   /** Cada cuántos turnos se repasa la conversación para aprender. */
   reviewEvery: 10,
   guards: {
@@ -60,7 +65,16 @@ export const AGENT_CONFIG = {
     /** Tope del índice de skills en el prompt. */
     indexChars: 3000,
     descriptionChars: 200,
-    bodyChars: 20_000
+    bodyChars: 20_000,
+    /** Skills Hub: lo que se baja de GitHub o de una URL (skills/hub). */
+    hub: {
+      maxFiles: 40,
+      /** Tope por archivo (los más grandes no se bajan). */
+      fileBytes: 100_000,
+      totalBytes: 1_000_000,
+      /** Lo que espera cada petición. */
+      timeoutMs: 20_000
+    }
   },
   /** Las herramientas de archivos, comandos y deshacer. */
   tools: {

@@ -1,11 +1,15 @@
 import {
   type AgentHost,
+  type AgentStore,
   INIT_PROMPT,
+  INSIGHTS_PROMPT,
   type MainProfileId,
   PR_PROMPT,
   ShadowGit,
+  computeInsights,
   expandCustomCommand,
   forcedProfile,
+  formatInsights,
   isContextOverflow,
   isGitRepo,
   isMainProfile,
@@ -230,7 +234,12 @@ export async function POST(request: Request) {
   if (history.compacted && history.summary) {
     host.emit({ type: "session.compacted", summary: history.summary })
   }
-  const forModel = expandCommands(history.messages, lastQuestion?.id, host)
+  const forModel = expandCommands(
+    history.messages,
+    lastQuestion?.id,
+    host,
+    store
+  )
   // Con las herramientas del turno: toModelOutput (imágenes, contenido externo) corre sobre el historial.
   const toModelMessages = async (tools: ToolSet) => {
     const converted = await convertToModelMessages(forModel, {
@@ -384,12 +393,14 @@ function textOf(message: ChatMessage | undefined) {
 /**
  * Comandos del composer que cambian lo que ve el modelo (el mensaje guardado
  * queda igual): /init pide escribir el AGENTS.md; /compact ya se hizo;
+ * /insights [días] le pasa las estadísticas de este equipo para presentarlas;
  * /code, /study y /assistant solo cambian el perfil.
  */
 function expandCommands(
   messages: ChatMessage[],
   questionId: string | undefined,
-  host: AgentHost
+  host: AgentHost,
+  store: AgentStore
 ) {
   return messages.map((message) => {
     if (message.id !== questionId || message.role !== "user") return message
@@ -407,6 +418,14 @@ function expandCommands(
             text: notes
               ? `${PR_PROMPT}\nNotas de la persona: ${notes}`
               : PR_PROMPT
+          }
+        }
+        if (/^\/insights\b/i.test(text)) {
+          const days = Number(text.replace(/^\/insights\b/i, "").trim()) || 30
+          const stats = formatInsights(computeInsights(store, { days }))
+          return {
+            ...part,
+            text: `${INSIGHTS_PROMPT}\n\n${stats}`
           }
         }
         if (/^\/compact\b/i.test(text)) {

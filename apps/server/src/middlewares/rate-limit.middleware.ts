@@ -4,7 +4,7 @@ import { ENV } from "@/config/env"
 import { SITE } from "@/config/site"
 import { UpstashStore } from "@/libs/upstash-store"
 
-const { windowMs, general, ai } = SITE.server.rateLimit
+const { windowMs, general, ai, hub } = SITE.server.rateLimit
 const UPSTASH =
   ENV.UPSTASH_REDIS_REST_URL && ENV.UPSTASH_REDIS_REST_TOKEN
     ? { url: ENV.UPSTASH_REDIS_REST_URL, token: ENV.UPSTASH_REDIS_REST_TOKEN }
@@ -48,4 +48,11 @@ export const aiLimit = limiter(
   "ai",
   ai,
   "Estás pidiendo respuestas muy rápido. Espera un minuto y vuelve a intentarlo."
+)
+
+/** El Skills Hub (cada pedido baja varias cosas de GitHub). */
+export const hubLimit = limiter(
+  "hub",
+  hub,
+  "Estás revisando skills muy rápido. Espera un minuto y vuelve a intentarlo."
 )

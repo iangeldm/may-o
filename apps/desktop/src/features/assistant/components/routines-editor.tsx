@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { PlusIcon, Trash2Icon } from "lucide-react"
 import { Switch } from "@/components/switch"
+import { useDesktopSettings } from "@/features/desktop"
 import { useActionData } from "@/hooks/use-action-data"
 import { cn } from "@/libs/utils"
 import { getRoutines } from "../actions/get-routines"
@@ -15,6 +16,7 @@ import {
   type RoutineInput,
   type RoutineStep
 } from "../libs/routines"
+import type { RoutineTrigger } from "../libs/voice-modes"
 
 // Las acciones que se pueden poner en una rutina y el dato que piden.
 const ACTIONS: {
@@ -74,6 +76,14 @@ const MEDIA = [
   "mute"
 ]
 
+// Al activar «sola al desbloquear»: las mañanas de entre semana.
+const DEFAULT_TRIGGER: RoutineTrigger = {
+  event: "unlock",
+  from: "07:00",
+  to: "10:00",
+  days: [1, 2, 3, 4, 5]
+}
+
 const EMPTY_DRAFT: RoutineInput = {
   name: "",
   phrases: [],
@@ -84,6 +94,16 @@ const EMPTY_DRAFT: RoutineInput = {
 /** La lista de rutinas de voz, con plantillas y un editor de pasos. */
 export function RoutinesEditor() {
   const routines = useActionData(getRoutines)
+  const [settings, update] = useDesktopSettings()
+  const triggers = settings?.routineTriggers ?? {}
+
+  /** Activa, cambia o quita el disparo de una rutina (es de este equipo). */
+  function setTrigger(id: string, trigger: RoutineTrigger | null) {
+    const next = { ...triggers }
+    if (trigger) next[id] = trigger
+    else delete next[id]
+    update({ routineTriggers: next })
+  }
   const [editing, setEditing] = useState<{
     id: string | null
     draft: RoutineInput
@@ -103,6 +123,7 @@ export function RoutinesEditor() {
 
   async function remove(id: string) {
     await removeRoutine(id)
+    if (triggers[id]) setTrigger(id, null)
     routines.setData((routines.data ?? []).filter((item) => item.id !== id))
   }
 
@@ -120,6 +141,8 @@ export function RoutinesEditor() {
           onToggle={(enabled) => void save(routine.id, { ...routine, enabled })}
           onEdit={() => setEditing({ id: routine.id, draft: routine })}
           onRemove={() => void remove(routine.id)}
+          trigger={settings ? (triggers[routine.id] ?? null) : undefined}
+          onTrigger={(trigger) => setTrigger(routine.id, trigger)}
         />
       ))}
       {routines.data && list.length === 0 && (
@@ -164,43 +187,111 @@ export function RoutinesEditor() {
   )
 }
 
-function RoutineRow({
-  routine,
-  onToggle,
-  onEdit,
-  onRemove
-}: {
+interface RoutineRowProps {
   routine: Routine
   onToggle: (enabled: boolean) => void
   onEdit: () => void
   onRemove: () => void
-}) {
+  /** Su disparo en este equipo (`undefined`: fuera del escritorio). */
+  trigger: RoutineTrigger | null | undefined
+  onTrigger: (trigger: RoutineTrigger | null) => void
+}
+
+function RoutineRow({
+  routine,
+  onToggle,
+  onEdit,
+  onRemove,
+  trigger,
+  onTrigger
+}: RoutineRowProps) {
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-muted/40 px-3 py-2.5">
-      <button
-        type="button"
-        onClick={onEdit}
-        className="min-w-0 flex-1 text-left"
-      >
-        <p className="truncate text-sm font-medium">{routine.name}</p>
-        <p className="truncate text-xs text-muted-foreground">
-          «{routine.phrases.join("», «")}» · {routine.steps.length}{" "}
-          {routine.steps.length === 1 ? "paso" : "pasos"}
-        </p>
-      </button>
-      <Switch
-        checked={routine.enabled}
-        onChange={(event) => onToggle(event.target.checked)}
-        aria-label={`Activar ${routine.name}`}
-      />
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={`Borrar ${routine.name}`}
-        className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
-      >
-        <Trash2Icon className="size-4" />
-      </button>
+    <div className="flex flex-col gap-2 rounded-xl bg-muted/40 px-3 py-2.5">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onEdit}
+          className="min-w-0 flex-1 text-left"
+        >
+          <p className="truncate text-sm font-medium">{routine.name}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            «{routine.phrases.join("», «")}» · {routine.steps.length}{" "}
+            {routine.steps.length === 1 ? "paso" : "pasos"}
+          </p>
+        </button>
+        <Switch
+          checked={routine.enabled}
+          onChange={(event) => onToggle(event.target.checked)}
+          aria-label={`Activar ${routine.name}`}
+        />
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Borrar ${routine.name}`}
+          className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+        >
+          <Trash2Icon className="size-4" />
+        </button>
+      </div>
+      {trigger !== undefined && (
+        <TriggerRow
+          name={routine.name}
+          trigger={trigger}
+          onChange={onTrigger}
+        />
+      )}
+    </div>
+  )
+}
+
+/** «Sola al desbloquear, de 07:00 a 10:00»: corre sin decir la frase, una vez al día. */
+function TriggerRow({
+  name,
+  trigger,
+  onChange
+}: {
+  name: string
+  trigger: RoutineTrigger | null
+  onChange: (trigger: RoutineTrigger | null) => void
+}) {
+  const time = (label: string, value: string, key: "from" | "to") => (
+    <input
+      type="time"
+      aria-label={`${label} (${name})`}
+      value={value}
+      onChange={(event) =>
+        trigger &&
+        event.target.value &&
+        onChange({ ...trigger, [key]: event.target.value })
+      }
+      className="h-7 rounded-md bg-background px-1.5 text-xs outline-none focus:bg-muted"
+    />
+  )
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <label className="flex items-center gap-2">
+        <Switch
+          checked={trigger !== null}
+          onChange={(event) =>
+            onChange(event.target.checked ? DEFAULT_TRIGGER : null)
+          }
+          aria-label={`Correr ${name} sola al desbloquear`}
+        />
+        Sola al desbloquear el equipo
+      </label>
+      {trigger && (
+        <span className="flex items-center gap-1.5">
+          de {time("Desde", trigger.from, "from")} a{" "}
+          {time("Hasta", trigger.to, "to")}
+          {trigger.days.length === 5 &&
+          [1, 2, 3, 4, 5].every((day) => trigger.days.includes(day))
+            ? ", entre semana"
+            : trigger.days.length
+              ? ""
+              : ", todos los días"}
+        </span>
+      )}
     </div>
   )
 }

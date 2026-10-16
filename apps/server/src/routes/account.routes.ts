@@ -38,6 +38,7 @@ accountRoutes.delete(
 )
 
 accountRoutes.get("/usage", AccountController.usage)
+accountRoutes.get("/usage/work", AccountController.workUsage)
 accountRoutes.post(
   "/usage",
   validate({ body: UsageBody }),

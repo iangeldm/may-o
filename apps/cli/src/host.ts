@@ -10,7 +10,12 @@ import {
 } from "@may-o/agent"
 import type { AgentEvent } from "@may-o/agent/protocol"
 import { type CliConfig, globalInstructionsFile } from "./config"
-import { type ModelResolver, type ResolvedModel, resolveModel } from "./models"
+import {
+  type ModelResolver,
+  type ResolvedModel,
+  resolveImageModel,
+  resolveModel
+} from "./models"
 import { localRules } from "./session"
 
 /*
@@ -49,15 +54,18 @@ export async function createCliHost(input: {
 }): Promise<AgentHost> {
   const { resolved, config } = input
   const resolve: ModelResolver = input.resolve ?? ((id) => resolveModel(id))
-  const [aux, subagent, fallback] = await Promise.all([
+  const limits = input.limits ?? {}
+  const [aux, subagent, fallback, vision, images] = await Promise.all([
     optionalModel(resolve, config.auxModel),
     optionalModel(resolve, config.subagentModel),
     config.fallbackModel && config.fallbackModel !== resolved.id
       ? optionalModel(resolve, config.fallbackModel)
-      : null
+      : null,
+    optionalModel(resolve, config.visionModel),
+    // Con la clave de la dueña del equipo: nunca para quien entra a `mayo serve`.
+    limits.jail ? null : resolveImageModel(config.imageModel)
   ])
   const globalFile = globalInstructionsFile()
-  const limits = input.limits ?? {}
   return {
     surface: limits.surface ?? "tui",
     platform: detectPlatform(),
@@ -74,6 +82,8 @@ export async function createCliHost(input: {
     fallbackModels: fallback ? [fallback] : undefined,
     auxModel: () => aux?.model ?? resolved.model,
     subagentModel: subagent ?? undefined,
+    visionModel: () => vision?.model ?? resolved.model,
+    imageModel: images ?? undefined,
     // El `model:` de un agente propio (.mayo/agents/).
     resolveModel: (id) => optionalModel(resolve, id),
     maxSteps: config.maxSteps,

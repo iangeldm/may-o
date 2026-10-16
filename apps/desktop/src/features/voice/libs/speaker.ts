@@ -1,12 +1,16 @@
 import { pulse, trackAudio } from "@/components/orb"
 import { SITE } from "@/config/site"
+import { findLocalVoice, getDesktop, isLocalVoiceId } from "@/features/desktop"
 import { apiHeaders, apiUrl } from "@/libs/api"
 import { canSpeak, getVoices } from "./browser-voices"
 import { toSpeechText } from "./speech-text"
 
 /*
- * La voz de la IA (solo navegador). Ids: "browser:<voiceURI>", "openai:nova"
- * o "elevenlabs:<id>"; los de la nube pasan por /api/speech.
+ * La voz de la IA (solo navegador). Ids: "browser:<voiceURI>", "openai:nova",
+ * "elevenlabs:<id>" o "local:<voz de Piper>". Los de la nube pasan por
+ * /api/speech; los locales, por Piper en el escritorio (electron/piper.ts).
+ * Las tres que no son del navegador piden el audio de cada trozo en cuanto
+ * llega (mientras suena el anterior) y los reproducen en orden.
  */
 
 function isCloudVoice(voiceId: string): boolean {
@@ -47,7 +51,9 @@ export function createSpeaker(
   stopSpeaking()
 
   const controller = new AbortController()
-  const cloud = isCloudVoice(voiceId)
+  const local = isLocalVoiceId(voiceId)
+  // Audio de la nube o de Piper, no de speechSynthesis.
+  const fromFiles = isCloudVoice(voiceId) || local
   const voice = getVoices().find(
     (item) => item.voiceURI === browserVoiceURI(voiceId)
   )
@@ -86,8 +92,12 @@ export function createSpeaker(
     if (!text) return
     pending += 1
 
-    if (cloud) {
-      audios.push(fetchAudio(text, voiceId, controller.signal))
+    if (fromFiles) {
+      audios.push(
+        local
+          ? synthesizeLocally(text, voiceId)
+          : fetchAudio(text, voiceId, controller.signal)
+      )
       playNext()
       return
     }
@@ -122,6 +132,8 @@ export function createSpeaker(
       if (controller.signal.aborted) return URL.revokeObjectURL(url)
 
       player = new Audio(url)
+      // Piper no cambia la velocidad por frase: se acelera al reproducir.
+      if (local) player.playbackRate = speechRate()
       const untrack = trackAudio(player)
       player.onplay = markStarted
       player.onended = () => {
@@ -180,7 +192,7 @@ export function createSpeaker(
     stop() {
       if (controller.signal.aborted) return
       controller.abort()
-      if (!cloud && canSpeak()) window.speechSynthesis.cancel()
+      if (!fromFiles && canSpeak()) window.speechSynthesis.cancel()
       if (player) {
         player.onended = null
         player.onerror = null
@@ -231,6 +243,22 @@ export function stopSpeaking(): void {
   if (canSpeak()) window.speechSynthesis.cancel()
 }
 
+/** El WAV de un trozo con Piper (en el escritorio) y su URL local. */
+async function synthesizeLocally(
+  text: string,
+  voiceId: string
+): Promise<string> {
+  const desktop = getDesktop()
+  const voice = findLocalVoice(voiceId)
+  if (typeof desktop?.synthesize !== "function" || !voice) {
+    throw new Error("La voz local solo está en la app de escritorio.")
+  }
+  const wav = await desktop.synthesize(text, voice.id)
+  return URL.createObjectURL(
+    new Blob([wav as Uint8Array<ArrayBuffer>], { type: "audio/wav" })
+  )
+}
+
 /** Pide a /api/speech el audio de un trozo y devuelve su URL local. */
 async function fetchAudio(
   text: string,
@@ -249,7 +277,7 @@ async function fetchAudio(
 
 const RATE_KEY = "may-o:voice-rate"
 
-/** La velocidad de la voz del navegador (1 = normal), guardada en este equipo. */
+/** La velocidad de la voz del navegador y la local (1 = normal), en este equipo. */
 export function speechRate(): number {
   try {
     const rate = Number(localStorage.getItem(RATE_KEY))

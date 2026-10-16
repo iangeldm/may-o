@@ -288,12 +288,9 @@ export class AgentStore {
     return true
   }
 
-  touchThread(id: string) {
-    this.run(
-      "update threads set updated_at = ? where id = ?",
-      new Date().toISOString(),
-      id
-    )
+  /** La marca como tocada ahora (o en `at`: lo importado guarda su fecha real). */
+  touchThread(id: string, at = new Date().toISOString()) {
+    this.run("update threads set updated_at = ? where id = ?", at, id)
   }
 
   deleteThread(id: string) {
@@ -530,6 +527,22 @@ export class AgentStore {
       snippet: row.snippet,
       title: row.title ?? row.thread_id,
       createdAt: row.created_at ?? ""
+    }))
+  }
+
+  /** Los mensajes desde una fecha (ISO), de todas las conversaciones (para /insights). */
+  messagesSince(since: string): {
+    threadId: string
+    createdAt: string
+    message: StoredMessage
+  }[] {
+    return this.all<{ thread_id: string; created_at: string; json: string }>(
+      "select thread_id, created_at, json from messages where created_at >= ? order by created_at",
+      since
+    ).map((row) => ({
+      threadId: row.thread_id,
+      createdAt: row.created_at,
+      message: JSON.parse(row.json) as StoredMessage
     }))
   }
 

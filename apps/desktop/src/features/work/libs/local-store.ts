@@ -74,6 +74,8 @@ export function readDesktopSettings(): Promise<{
   auxModel?: string
   subagentModel?: string
   fallbackModel?: string
+  visionModel?: string
+  imageModel?: string
   maxSteps?: number
   smartReview?: boolean
   /** `false`: no formatear tras editar. */

@@ -8,13 +8,15 @@ import { redact, tailLines } from "../src/features/desktop/libs/doctor-report"
 import type {
   DoctorCheck,
   DoctorReport,
-  SttStatus
+  SttStatus,
+  TtsStatus
 } from "../src/features/desktop/types"
+import { PIPER, piperDir } from "./piper"
 import { SERVER, binaryDir } from "./whisper"
 
 /*
  * `doctor`: revisa lo que suele romper May-O en un equipo (el servidor local y
- * su puerto, May-O Server, la sesión, el motor de voz, las bases SQLite de
+ * su puerto, May-O Server, la sesión, los motores de voz, las bases SQLite de
  * Work, el micrófono, el disco) y junta el final del registro. Lo usan la
  * pantalla de fallo de arranque y Configuración → Escritorio → Diagnóstico.
  * Nunca lanza: cada revisión que falla queda como "fail" con su explicación.
@@ -33,6 +35,8 @@ export interface DoctorOptions {
   server: () => { running: boolean; exitCode: number | null } | null
   /** El estado del whisper de los pedidos. */
   stt: () => SttStatus | undefined
+  /** El estado de Piper (la voz que lee en este equipo). */
+  tts: () => TtsStatus | undefined
 }
 
 export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
@@ -44,6 +48,7 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
     checkApi(),
     checkSession(options.origin),
     checkVoice(options.stt()),
+    checkReadAloud(options.tts()),
     checkSqlite(),
     checkMicrophone(),
     checkDisk()
@@ -236,6 +241,47 @@ function checkVoice(status: SttStatus | undefined): DoctorCheck {
         ? `Listo: ${status.model}${status.gpu ? " en la GPU" : ""}`
         : `Arrancando ${status.model}`
   return { id: "voice", label, status: "ok", detail }
+}
+
+function checkReadAloud(status: TtsStatus | undefined): DoctorCheck {
+  const label = "Lectura local (Piper)"
+  if (!existsSync(path.join(piperDir(), PIPER))) {
+    // Piper no publica una versión que sirva en macOS ni en ARM.
+    const supported =
+      process.arch === "x64" &&
+      (process.platform === "win32" || process.platform === "linux")
+    return {
+      id: "tts",
+      label,
+      status: supported ? "warn" : "ok",
+      detail: supported
+        ? "Esta versión no trae la voz local"
+        : "No disponible en este sistema (usa las voces del navegador o de la nube)",
+      hint: !supported
+        ? undefined
+        : app.isPackaged
+          ? "Reinstala May-O"
+          : "Corre `node scripts/prepare-voice.mjs`"
+    }
+  }
+  if (status?.state === "error") {
+    return {
+      id: "tts",
+      label,
+      status: "fail",
+      detail: status.message,
+      hint: "Elige otra voz en la llamada de voz"
+    }
+  }
+  const detail =
+    status?.state === "downloading"
+      ? `Descargando ${status.voice} (${Math.round(status.progress * 100)} %)`
+      : status?.state === "ready"
+        ? `Listo: ${status.voice}`
+        : status?.state === "starting"
+          ? `Arrancando ${status.voice}`
+          : "Instalado (arranca al usarlo)"
+  return { id: "tts", label, status: "ok", detail }
 }
 
 /** Abre cada mayo.db de Work en solo lectura y corre `quick_check`. */

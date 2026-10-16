@@ -79,6 +79,14 @@ export async function getUsage(): Promise<ModelUsage[]> {
   return api.get<ModelUsage[]>("/usage").catch(() => [])
 }
 
+/** Lo sumado de Work del escritorio (Uso → May-O Work). */
+export type WorkUsage = Omit<ModelUsage, "model">
+
+/** Lo que usaste en Work del escritorio; `null` si falló (servidores viejos no lo tienen). */
+export async function getWorkUsage(): Promise<WorkUsage | null> {
+  return api.get<WorkUsage>("/usage/work").catch(() => null)
+}
+
 /** Lo gastado este mes y los límites de gasto, con cuánto lleva cada uno. */
 export async function getSpendLimits(): Promise<MonthSpend> {
   return api
