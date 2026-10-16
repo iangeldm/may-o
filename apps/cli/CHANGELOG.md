@@ -5,6 +5,12 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-10-16
+
+### Corregido
+
+- **`mayo login` con Google en Windows (de nuevo):** el pedazo del llavero de 0.2.1 seguía siendo demasiado grande. El límite real son 1280 caracteres por entrada; ahora se parte en pedazos de 1000.
+
 ## [0.2.1] - 2026-10-16
 
 ### Corregido

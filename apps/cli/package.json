@@ -1,6 +1,6 @@
 {
   "name": "@may-o/cli",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "mayo: el agente de May-O en la terminal (TUI con Ink, `mayo -p` sin interfaz, `mayo doctor`, `mayo setup`)",
   "keywords": [
     "may-o",

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { CHUNK_SIZE, type Keyring, chunked } from "./secrets"
 
-/** Un llavero que, como el de Windows, rechaza entradas de más de 2560 caracteres. */
+/** Un llavero que, como el de Windows, rechaza entradas de más de 1280 caracteres. */
 function strictRing() {
   const store = new Map<string, string>()
   const ring: Keyring = {
     get: (name) => store.get(name) ?? null,
     set: (name, value) => {
-      if (value.length > 2560) throw new Error("longer than the platform limit")
+      if (value.length > 1280) throw new Error("longer than the platform limit")
       store.set(name, value)
     },
     delete: (name) => void store.delete(name)

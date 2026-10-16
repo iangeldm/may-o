@@ -35,13 +35,13 @@ const inMemory: Keyring = {
 }
 
 /**
- * El Administrador de credenciales de Windows rechaza entradas de más de 2560
- * caracteres y la sesión de May-O (los tokens de Google) los pasa. Un valor
- * largo se parte en varias entradas (`nombre#0`, `nombre#1`…) y la principal
+ * El Administrador de credenciales de Windows rechaza entradas de más de 1280
+ * caracteres (2560 bytes en UTF-16) y la sesión de May-O (los tokens de
+ * Google) los pasa. Un valor largo se parte en varias entradas (`nombre#0`, `nombre#1`…) y la principal
  * guarda solo la marca con cuántas son.
  */
 const CHUNK_MARK = "mayo-chunks:"
-export const CHUNK_SIZE = 1800
+export const CHUNK_SIZE = 1000
 
 export function chunked(raw: Keyring, size = CHUNK_SIZE): Keyring {
   const parts = (value: string | null) =>
