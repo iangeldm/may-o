@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-10-15
+
 ### Added
 
 - **Uso de May-O Work:** Configuración → Uso tiene una sección «May-O Work» con las respuestas, los tokens y el costo de Work del escritorio (también la voz y sus tareas). Cuenta desde esta versión; los modelos locales no pasan por la cuenta.
@@ -258,7 +260,8 @@ Primera versión: la web de May-O (v0.13.0) dentro de Electron para Windows.
 - La página no tiene acceso a Node ni a Electron (`contextIsolation`, `sandbox`); solo ve `window.mayoDesktop`.
 - El instalador no lleva secretos: los conectores de Google y Slack no están hasta que pasen por la web desplegada.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/desktop-v0.5.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/desktop-v0.6.0...HEAD
+[0.6.0]: https://github.com/iangelmanuel/may-o-desktop-releases/releases/tag/v0.6.0
 [0.5.0]: https://github.com/iangelmanuel/may-o-desktop-releases/releases/tag/v0.5.0
 [0.4.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.3...v0.4.0
 [0.3.3]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.2...v0.3.3

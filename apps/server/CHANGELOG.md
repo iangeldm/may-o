@@ -5,6 +5,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-10-15
+
 ### Agregado
 
 - **`GET /api/usage/work`:** lo sumado de Work del escritorio (respuestas, tokens y costo). Migración `20261015235358_usage_source.sql`: columna `usage_events.source` (`chat` | `work`; lo que llega por `POST /api/usage` es `work`) y vista `usage_by_source`. El uso anterior queda como `chat`.
@@ -103,7 +105,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 - Pruebas de la tubería HTTP con supertest y las pruebas de la lógica copiada del escritorio.
 - Archivos para GitHub: CI (tipos, lint, pruebas, formato y build), plantillas de issues y PR, Dependabot, guías de contribución, seguridad y soporte, y documentación en `docs/`.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/server-v0.3.0...HEAD
+[0.3.0]: https://github.com/iangelmanuel/may-o/releases/tag/server-v0.3.0
 [0.2.2]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/iangelmanuel/may-o-server/compare/v0.1.0...v0.2.0
