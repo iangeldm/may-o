@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-10-16
+
 ### Fixed
 
 - **Instancia remota:** el rol de tu persona en el servidor es `admin` o `user` (decía `guest`).
@@ -110,7 +112,8 @@ Primera versión: May-O para iOS y Android con Expo (SDK 57) y React Native, con
 - Las claves de los proveedores de IA nunca llegan al teléfono: las usa la web en su servidor (la app nunca lee `provider_keys.api_key`).
 - La app solo lleva valores públicos (`EXPO_PUBLIC_*`); los datos se protegen con RLS en Supabase.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/mobile-v0.4.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/mobile-v0.5.0...HEAD
+[0.5.0]: https://github.com/iangelmanuel/may-o/compare/mobile-v0.4.0...mobile-v0.5.0
 [0.4.0]: https://github.com/iangelmanuel/may-o/releases/tag/mobile-v0.4.0
 [0.3.3]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/iangelmanuel/may-o-app/compare/v0.3.1...v0.3.2

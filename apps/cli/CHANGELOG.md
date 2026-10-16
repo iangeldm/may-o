@@ -5,6 +5,8 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-10-16
+
 ### Agregado
 
 - **TUI más limpia:** al abrir solo «May-O» y la caja (sin saludo ni consejos); el

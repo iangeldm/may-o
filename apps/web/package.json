@@ -1,6 +1,6 @@
 {
   "name": "may-o-web",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "private": true,
   "description": "May-O: asistente personal de IA por texto y por voz, con modelos gratuitos o tus propias claves",
   "keywords": [

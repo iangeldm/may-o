@@ -5,6 +5,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-10-16
+
 ### Agregado
 
 - **Entrar a `mayo` (la terminal) con el navegador:** `POST /api/auth/device` (código), `GET /api/auth/device/:userCode` (qué equipo lo pide), `POST /api/auth/device/approve` y `/deny` (con sesión) y `POST /api/auth/device/token` (la terminal pregunta y recibe la sesión una sola vez). La sesión que recibe la terminal es nueva (la web vuelve a entrar), nunca la del navegador. Migración `20261016120000_cli_logins.sql`: tabla `cli_logins` sin acceso directo, funciones `create_/peek_/approve_/deny_/take_cli_login` y la sesión por entregar cifrada en el Vault (10 minutos).
@@ -109,7 +111,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 - Pruebas de la tubería HTTP con supertest y las pruebas de la lógica copiada del escritorio.
 - Archivos para GitHub: CI (tipos, lint, pruebas, formato y build), plantillas de issues y PR, Dependabot, guías de contribución, seguridad y soporte, y documentación en `docs/`.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/server-v0.3.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/server-v0.4.0...HEAD
+[0.4.0]: https://github.com/iangelmanuel/may-o/compare/server-v0.3.0...server-v0.4.0
 [0.3.0]: https://github.com/iangelmanuel/may-o/releases/tag/server-v0.3.0
 [0.2.2]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.0...v0.2.1

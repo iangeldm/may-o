@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-10-16
+
 ### Added
 
 - **Tu servidor (`/remoto`, Configuración → Tu servidor):** conecta tu propio `mayo serve` con su dirección y token y habla con tu agente allá, directo desde el navegador (el servidor debe permitir esta web: `mayo serve --cors <origen>`, y HTTPS si no es este equipo). El token queda en el navegador sin cifrar: la pantalla lo avisa. Incluye probar la conexión, elegir el modelo de allá y unir Telegram con un QR. Aún sin regenerar, editar, adjuntos ni preguntas `clarify`/plan (esas se responden desde la terminal o el escritorio).
@@ -525,7 +527,8 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/web-v0.15.0...HEAD
+[Unreleased]: https://github.com/iangelmanuel/may-o/compare/web-v0.16.0...HEAD
+[0.16.0]: https://github.com/iangelmanuel/may-o/compare/web-v0.15.0...web-v0.16.0
 [0.15.0]: https://github.com/iangelmanuel/may-o/releases/tag/web-v0.15.0
 [0.14.3]: https://github.com/iangelmanuel/may-o/compare/v0.14.2...v0.14.3
 [0.14.2]: https://github.com/iangelmanuel/may-o/compare/v0.14.1...v0.14.2
