@@ -1,6 +1,6 @@
 {
   "name": "@may-o/cli",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "mayo: el agente de May-O en la terminal (TUI con Ink, `mayo -p` sin interfaz, `mayo doctor`, `mayo setup`)",
   "keywords": [
     "may-o",
@@ -44,6 +44,7 @@
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --watch",
     "mayo": "node dist/mayo.js",
+    "prepack": "pnpm build",
     "check": "tsc --noEmit",
     "lint": "eslint",
     "test": "vitest run",

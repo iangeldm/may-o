@@ -5,6 +5,12 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-10-16
+
+### Corregido
+
+- **`mayo login` con Google en Windows:** fallaba con «password encoded as UTF-16 is longer than the platform limit of 2560 chars» porque la sesión no cabía en una entrada del Administrador de credenciales. Los valores largos ahora se guardan partidos en varias entradas del llavero.
+
 ## [0.2.0] - 2026-10-16
 
 ### Agregado

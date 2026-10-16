@@ -21,7 +21,7 @@ export const ENV_KEYS: Record<string, string> = {
   xai: "XAI_API_KEY"
 }
 
-interface Keyring {
+export interface Keyring {
   get(name: string): string | null
   set(name: string, value: string): void
   delete(name: string): void
@@ -32,6 +32,51 @@ const inMemory: Keyring = {
   get: (name) => memory.get(name) ?? null,
   set: (name, value) => void memory.set(name, value),
   delete: (name) => void memory.delete(name)
+}
+
+/**
+ * El Administrador de credenciales de Windows rechaza entradas de más de 2560
+ * caracteres y la sesión de May-O (los tokens de Google) los pasa. Un valor
+ * largo se parte en varias entradas (`nombre#0`, `nombre#1`…) y la principal
+ * guarda solo la marca con cuántas son.
+ */
+const CHUNK_MARK = "mayo-chunks:"
+export const CHUNK_SIZE = 1800
+
+export function chunked(raw: Keyring, size = CHUNK_SIZE): Keyring {
+  const parts = (value: string | null) =>
+    value?.startsWith(CHUNK_MARK) ? Number(value.slice(CHUNK_MARK.length)) : 0
+  const dropParts = (name: string) => {
+    const count = parts(raw.get(name))
+    for (let i = 0; i < count; i++) raw.delete(`${name}#${i}`)
+  }
+  return {
+    get(name) {
+      const head = raw.get(name)
+      const count = parts(head)
+      if (!count) return head
+      let value = ""
+      for (let i = 0; i < count; i++) {
+        const piece = raw.get(`${name}#${i}`)
+        if (piece === null) return null
+        value += piece
+      }
+      return value
+    },
+    set(name, value) {
+      dropParts(name)
+      if (value.length <= size) return raw.set(name, value)
+      const count = Math.ceil(value.length / size)
+      for (let i = 0; i < count; i++) {
+        raw.set(`${name}#${i}`, value.slice(i * size, (i + 1) * size))
+      }
+      raw.set(name, `${CHUNK_MARK}${count}`)
+    },
+    delete(name) {
+      dropParts(name)
+      raw.delete(name)
+    }
+  }
 }
 
 let keyring: Keyring | null = null
@@ -45,11 +90,11 @@ async function load(): Promise<Keyring> {
   }
   try {
     const { Entry } = await import("@napi-rs/keyring")
-    keyring = {
+    keyring = chunked({
       get: (name) => new Entry(SERVICE, name).getPassword() ?? null,
       set: (name, value) => new Entry(SERVICE, name).setPassword(value),
       delete: (name) => void new Entry(SERVICE, name).deletePassword()
-    }
+    })
   } catch (error) {
     keyringError = (error as Error).message
     keyring = inMemory
