@@ -3,7 +3,12 @@ import os from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { customProfile, listCustomAgents } from "./agents"
-import { expandCustomCommand, listCustomCommands } from "./commands"
+import {
+  expandAgentMention,
+  expandCustomCommand,
+  expandSkillCommand,
+  listCustomCommands
+} from "./commands"
 
 /* Agentes y comandos propios, de verdad, en carpetas temporales. */
 
@@ -133,5 +138,35 @@ describe("comandos propios", () => {
     expect(expandCustomCommand("/init", context)).toBeNull()
     expect(expandCustomCommand("/nada", context)).toBeNull()
     expect(expandCustomCommand("hola", context)).toBeNull()
+  })
+})
+
+describe("@agente y /skill", () => {
+  const context = { dataDir, workspace }
+
+  it("@agente al inicio pide delegar con task (de May-O o propio)", () => {
+    const text = expandAgentMention(
+      "@explorar dónde se valida el login",
+      context
+    )?.text
+    expect(text).toMatch(/task al agente «explorar»/)
+    expect(text).toContain("<encargo>\ndónde se valida el login\n</encargo>")
+    expect(expandAgentMention("@revisor mira esto", context)?.agent).toBe(
+      "revisor"
+    )
+  })
+
+  it("un @ que no es agente no cambia nada", () => {
+    expect(expandAgentMention("@src/app.ts explícalo", context)).toBeNull()
+    expect(expandAgentMention("@nadie hola", context)).toBeNull()
+    expect(expandAgentMention("@explorar", context)).toBeNull()
+  })
+
+  it("/skill pide cargarla; los comandos de las caras no son skills", () => {
+    const text = expandSkillCommand("/crear-skill para facturas", context)?.text
+    expect(text).toMatch(/load_skill/)
+    expect(text).toContain("para facturas")
+    expect(expandSkillCommand("/help", context)).toBeNull()
+    expect(expandSkillCommand("/no-existe", context)).toBeNull()
   })
 })

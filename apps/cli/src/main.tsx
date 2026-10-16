@@ -1,15 +1,32 @@
 import { render } from "ink"
 import { parseArgs } from "node:util"
 import { closeStores } from "@may-o/agent"
-import { signOut } from "./account"
+import { signOut, startBrowserLogin } from "./account"
 import { runAcp } from "./acp/agent"
+import {
+  checkServer,
+  localBackend,
+  readServerToken,
+  remoteBackend
+} from "./backend"
 import { PROFILE_NAME, type PermissionMode, readConfig } from "./config"
-import { formatChecks, runDoctor } from "./doctor"
+import { fixInstall, formatChecks, runDoctor } from "./doctor"
 import { gatewayCommand } from "./gateway/cli"
 import { readStdin, runHeadless } from "./headless"
 import { importCommand } from "./import"
 import { insightsCommand } from "./insights"
 import { resolveModel } from "./models"
+import {
+  backupCommand,
+  connectCommand,
+  disconnectCommand,
+  findServer,
+  logsCommand,
+  restoreCommand,
+  serversCommand,
+  serviceCommandLine,
+  supervise
+} from "./ops"
 import { profilesCommand } from "./profiles"
 import { serve } from "./server/serve"
 import {
@@ -22,7 +39,6 @@ import {
 import { openSession } from "./session"
 import { skillsCommand } from "./skills"
 import { App } from "./tui/app"
-import { Setup } from "./tui/setup"
 
 /*
  * `mayo`: el agente de May-O en la terminal.
@@ -36,6 +52,7 @@ import { Setup } from "./tui/setup"
  *   mayo insights [días]   cómo se ha usado (conversaciones, modelos, tokens)
  *   mayo profiles …        varios agentes aislados (`--profile <nombre>`)
  *   mayo acp               dentro de un editor (Agent Client Protocol)
+ *   mayo connect | servers | logs | backup | restore | service   el servidor
  */
 
 const HELP = `mayo ${__MAYO_VERSION__} — el agente de May-O en la terminal
@@ -43,8 +60,8 @@ const HELP = `mayo ${__MAYO_VERSION__} — el agente de May-O en la terminal
 Uso:
   mayo [pregunta]            abre la TUI (con una primera pregunta, opcional)
   mayo -p "pregunta"         responde sin interfaz (también lee de una tubería)
-  mayo setup                 elige el modelo (clave propia, local o tu cuenta)
-  mayo login | logout        entra o sal de tu cuenta de May-O
+  mayo setup                 abre la TUI en /providers (tu cuenta, tus claves o un modelo local)
+  mayo login | logout        entra con el navegador (un código, sirve por SSH) o sal de tu cuenta
   mayo doctor                revisa la instalación
   mayo acp                   el agente para editores con ACP (Zed, JetBrains…), por stdin/stdout
   mayo serve                 la API para conectarse desde afuera (HTTP + SSE)
@@ -59,6 +76,17 @@ Uso:
   mayo import [claude-code|codex|opencode|memory|instructions] …
                              trae conversaciones, memoria e instrucciones de otros agentes
 
+Servidor:
+  mayo connect <url> [--name n]   conéctate a un mayo serve (el token por stdin o pegado)
+  mayo servers | disconnect <n>   los servidores guardados
+  mayo --server <n>               abre la TUI trabajando en ese servidor
+  mayo logs [serve|gateway]       registros (-f sigue, --level warn, --since 1h)
+  mayo backup [list] [--name n]   copia de configuración y datos (SQLite seguro)
+  mayo restore <respaldo> [--apply]
+  mayo service install|status|uninstall [serve|gateway]
+                                  que arranque con el equipo y vuelva si se cae
+  mayo doctor --fix               arregla lo seguro (carpetas, permisos, archivos rotos)
+
 Opciones:
   -p, --print               sin interfaz: la respuesta por stdout
   -c, --continue            sigue la última conversación de esta carpeta
@@ -68,7 +96,10 @@ Opciones:
       --auto                igual que --mode auto
   -C, --cwd <carpeta>       trabaja en otra carpeta
   -P, --profile <nombre>    usa ese perfil (otro agente con su memoria y conversaciones)
+  -S, --server <nombre>     trabaja en un mayo serve guardado (mayo connect)
+      --safe-mode           sin instrucciones, comandos ni agentes propios (si algo falla)
       --host, --port        con serve: dónde escucha (127.0.0.1:4747)
+      --cors <origen>       con serve: una web que puede llamar a la API (repetible; o MAYO_CORS)
       --admin               con users add: la dueña (sin jaula, con terminal)
       --json                con -p: una línea JSON al final
   -y, --yes                 con skills install/update: acepta las de «precaución»
@@ -95,10 +126,19 @@ async function main(): Promise<number> {
       quiet: { type: "boolean", short: "q" },
       host: { type: "string" },
       port: { type: "string" },
+      cors: { type: "string", multiple: true },
       admin: { type: "boolean" },
       yes: { type: "boolean", short: "y" },
       since: { type: "string" },
       limit: { type: "string" },
+      server: { type: "string", short: "S" },
+      name: { type: "string" },
+      follow: { type: "boolean", short: "f" },
+      level: { type: "string" },
+      lines: { type: "string", short: "n" },
+      apply: { type: "boolean" },
+      fix: { type: "boolean" },
+      "safe-mode": { type: "boolean" },
       version: { type: "boolean", short: "v" },
       help: { type: "boolean", short: "h" }
     }
@@ -115,6 +155,8 @@ async function main(): Promise<number> {
     // Todo lo que lee mayoHome() (config, datos, AGENTS.md) usa este perfil.
     process.env.MAYO_PROFILE = name
   }
+  // Para cuando algo falla: el motor sin lo propio (instrucciones, comandos, agentes).
+  if (values["safe-mode"]) process.env.MAYO_SAFE_MODE = "1"
   if (values.help) return print(HELP)
   if (values.version) return print(__MAYO_VERSION__)
 
@@ -124,16 +166,52 @@ async function main(): Promise<number> {
       // Corre hasta que el editor cierre stdin; stdout es solo del protocolo.
       return runAcp(__MAYO_VERSION__)
     case "serve":
-      await serve(__MAYO_VERSION__, {
-        host: values.host,
-        port: values.port ? Number(values.port) : undefined
-      })
+      if (values.cors?.length) {
+        process.env.MAYO_CORS = [process.env.MAYO_CORS, ...values.cors]
+          .filter(Boolean)
+          .join(",")
+      }
+      try {
+        await serve(__MAYO_VERSION__, {
+          host: values.host,
+          port: values.port ? Number(values.port) : undefined
+        })
+      } catch (error) {
+        // 78: la configuración está mal; el servicio no reintenta.
+        return fail((error as Error).message, CONFIG_EXIT)
+      }
       return 0
-    case "gateway":
-      return gatewayCommand(positionals.slice(1), {
-        quiet: values.quiet,
-        readStdin
+    case "gateway": {
+      try {
+        return await gatewayCommand(positionals.slice(1), {
+          quiet: values.quiet,
+          readStdin
+        })
+      } catch (error) {
+        return fail((error as Error).message, CONFIG_EXIT)
+      }
+    }
+    case "connect":
+      return connectCommand(sub, { name: values.name, readSecret })
+    case "servers":
+      return serversCommand()
+    case "disconnect":
+      return disconnectCommand(sub)
+    case "logs":
+      return logsCommand(sub, {
+        follow: values.follow,
+        level: values.level,
+        since: values.since,
+        lines: values.lines
       })
+    case "backup":
+      return backupCommand(sub, values.name)
+    case "restore":
+      return restoreCommand(sub, values.apply ?? false)
+    case "service":
+      return serviceCommandLine(sub, name)
+    case "supervise":
+      return supervise(sub)
     case "skills":
       return skillsCommand(positionals.slice(1), { yes: values.yes })
     case "insights":
@@ -149,19 +227,35 @@ async function main(): Promise<number> {
     case "users":
       return users(sub, name, values.admin ?? false)
     case "doctor": {
+      if (values.fix) print(`${fixInstall().join("\n")}\n`)
       const checks = await runDoctor()
       print(formatChecks(checks))
       return checks.some((check) => check.status === "fail") ? 1 : 0
     }
     case "setup":
-      return interactive(() => render(<Setup />))
+      return tui({ values, positionals: [], dialog: "providers" })
     case "login":
-      return interactive(() => render(<Setup loginOnly />))
+      return login()
     case "logout":
       await signOut()
       return print("Saliste de tu cuenta.")
   }
 
+  return tui({ values, positionals })
+}
+
+type Values = Record<string, string | boolean | string[] | undefined>
+
+/** La TUI (o `mayo -p` sin interfaz). Nunca pide una clave antes de abrir. */
+async function tui({
+  values,
+  positionals,
+  dialog
+}: {
+  values: Values
+  positionals: string[]
+  dialog?: "providers" | "login"
+}): Promise<number> {
   const config = readConfig()
   const mode = (
     values.auto ? "auto" : (values.mode ?? config.mode ?? "manual")
@@ -169,9 +263,12 @@ async function main(): Promise<number> {
   if (!["manual", "auto", "plan"].includes(mode)) {
     return fail(`--mode es manual, auto o plan (no «${mode}»).`)
   }
-  const folder = values.cwd ?? process.cwd()
-  const resume = values.resume ?? (values.continue ? "last" : undefined)
+  const folder = (values.cwd as string | undefined) ?? process.cwd()
+  const resume =
+    (values.resume as string | undefined) ??
+    (values.continue ? "last" : undefined)
   const prompt = positionals.join(" ").trim()
+  const modelId = (values.model as string | undefined) ?? config.model
 
   if (values.print) {
     const piped = await readStdin()
@@ -180,40 +277,104 @@ async function main(): Promise<number> {
     return runHeadless({
       prompt: text,
       folder,
-      model: values.model,
+      model: values.model as string | undefined,
       mode,
       resume,
-      json: values.json ?? false,
-      quiet: values.quiet ?? false
+      json: Boolean(values.json),
+      quiet: Boolean(values.quiet)
     })
   }
 
   if (!process.stdin.isTTY) {
     return fail('La TUI necesita una terminal. Sin interfaz: mayo -p "…"')
   }
-  const modelId = values.model ?? config.model
-  if (!modelId) {
-    print("Primero elige con qué modelo trabajar.\n")
-    await interactive(() => render(<Setup />))
-    if (!readConfig().model) return 1
+  const renderOptions = {
+    exitOnCtrlC: false,
+    alternateScreen: true,
+    // Sin render incremental: con un diálogo (posición absoluta) encima de una
+    // conversación que cambia de alto, el diff por líneas dejaba cortes. MAYO_INCREMENTAL=1
+    // lo vuelve a activar.
+    incrementalRendering: process.env.MAYO_INCREMENTAL === "1",
+    // Si la terminal habla el teclado kitty (Windows Terminal reciente,
+    // kitty, WezTerm, Ghostty, iTerm2…), ctrl+m, ctrl+j y shift+Enter dejan
+    // de llegar como Enter. Si no, Ink no hace nada (pregunta y espera 200 ms).
+    kittyKeyboard: { mode: "auto" as const }
   }
-  const resolved = await resolveModel(
-    values.model ?? readConfig().model!,
-    readConfig()
-  )
-  if ("error" in resolved) return fail(resolved.error)
+
+  // En un `mayo serve` guardado (mayo connect).
+  if (values.server) {
+    const server = findServer(String(values.server))
+    if (!server)
+      return fail(
+        `No conozco «${values.server}». Mira mayo servers o conéctate con mayo connect <url>.`
+      )
+    const token = await readServerToken(server.url)
+    if (!token) return fail(`Falta el token: mayo connect ${server.url}`)
+    try {
+      const who = await checkServer(server.url, token)
+      const backend = await remoteBackend(server, {
+        mode,
+        threadId: resume && resume !== "last" ? resume : undefined
+      })
+      return interactive(() =>
+        render(
+          <App
+            backend={backend}
+            resolved={null}
+            remoteModel={who.model}
+            config={config}
+            initialPrompt={prompt || undefined}
+          />,
+          renderOptions
+        )
+      )
+    } catch (error) {
+      return fail((error as Error).message)
+    }
+  }
+
+  // Sin modelo, o si el guardado ya no sirve, la TUI abre igual y ofrece conectar.
+  const resolved = modelId ? await resolveModel(modelId, config) : null
   const session = openSession({ folder, mode, resume })
   return interactive(() =>
     render(
       <App
-        session={session}
-        resolved={resolved}
-        config={readConfig()}
+        backend={localBackend(session)}
+        resolved={resolved && !("error" in resolved) ? resolved : null}
+        modelError={
+          resolved && "error" in resolved ? resolved.error : undefined
+        }
+        config={config}
         initialPrompt={prompt || undefined}
+        initialDialog={dialog}
       />,
-      { exitOnCtrlC: false }
+      renderOptions
     )
   )
+}
+
+/** `mayo login`: el código y la dirección en la terminal; se espera a que autorices. */
+async function login(): Promise<number> {
+  try {
+    const started = await startBrowserLogin()
+    print(
+      [
+        "Entra con tu cuenta de May-O en el navegador.",
+        "",
+        `  Código:     ${started.userCode}`,
+        `  Dirección:  ${started.url}`,
+        "",
+        "Si no se abrió solo, abre la dirección (también desde otro equipo).",
+        "Esperando que autorices… (ctrl+c cancela)"
+      ].join("\n")
+    )
+    const session = await started.done
+    return print(
+      `Listo${session.user?.email ? `: entraste como ${session.user.email}` : ""}. Escribe \`mayo\` para empezar.`
+    )
+  } catch (error) {
+    return fail((error as Error).message)
+  }
 }
 
 function users(
@@ -280,9 +441,39 @@ function print(text: string) {
   return 0
 }
 
-function fail(text: string) {
+/** El servicio no reintenta con este código (`mayo supervise`, systemd). */
+const CONFIG_EXIT = 78
+
+function fail(text: string, code = 1) {
   process.stderr.write(`${text}\n`)
-  return 1
+  return code
+}
+
+/** Un secreto: de una tubería (`echo TOKEN | mayo connect …`) o pegado sin mostrarse. */
+async function readSecret(label: string): Promise<string> {
+  if (!process.stdin.isTTY) return readStdin()
+  process.stdout.write(label)
+  return new Promise((resolve) => {
+    let value = ""
+    process.stdin.setRawMode(true)
+    process.stdin.resume()
+    const done = (text: string) => {
+      process.stdin.setRawMode(false)
+      process.stdin.pause()
+      process.stdin.off("data", onData)
+      process.stdout.write("\n")
+      resolve(text)
+    }
+    const onData = (chunk: Buffer) => {
+      for (const char of chunk.toString("utf8")) {
+        if (char === "\r" || char === "\n") return done(value)
+        if (char === "\u0003") return done("")
+        if (char === "\u007f" || char === "\b") value = value.slice(0, -1)
+        else value += char
+      }
+    }
+    process.stdin.on("data", onData)
+  })
 }
 
 main()

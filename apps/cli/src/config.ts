@@ -20,12 +20,23 @@ export interface CliConfig {
   /** El barato: compactar, repasar, elegir perfil (sin él, el de arriba). */
   auxModel?: string
   subagentModel?: string
+  /** @deprecated: usa `fallbackModels`. */
   fallbackModel?: string
+  /** Si el modelo falla (caído, sin cupo), estos en orden, solo por ese turno. */
+  fallbackModels?: string[]
   /** El que mira imágenes locales (`vision_analyze`; sin él, el de arriba). */
   visionModel?: string
   /** El que crea imágenes (`image_generate`): "openai:gpt-image-1", "google:imagen-4.0-generate-001". */
   imageModel?: string
   mode?: PermissionMode
+  /** Los modelos marcados con ctrl+f en /models. */
+  favorites?: string[]
+  /** Los últimos modelos elegidos (el primero es el actual). */
+  recent?: string[]
+  /** Colores de la TUI: el id de un tema (/theme) o `auto` (May-O, o claro si la terminal lo es). */
+  theme?: string
+  /** El lateral de la conversación (/sidebar): cerrado por defecto. */
+  sidebar?: boolean
   maxSteps?: number
   smartReview?: boolean
   /** `false`: no formatear tras editar (Prettier, Ruff, gofmt…). */
@@ -36,6 +47,10 @@ export interface CliConfig {
   github?: boolean
   /** May-O Server (para entrar con tu cuenta). */
   apiUrl?: string
+  /** La web de May-O (donde se autoriza `mayo login`). */
+  webUrl?: string
+  /** Los `mayo serve` a los que te conectaste (`mayo connect`); el token va al llavero. */
+  servers?: { name: string; url: string }[]
   /** Dirección de cada servidor local que no está en la de siempre. */
   local?: Record<string, { baseUrl: string }>
   /** `mayo serve` (lo decide la dueña del equipo). */
@@ -71,6 +86,7 @@ export interface CliConfig {
 }
 
 export const DEFAULT_API_URL = "https://may-o-server.vercel.app"
+export const DEFAULT_WEB_URL = "https://may-o.vercel.app"
 
 /** Un nombre de perfil válido («trabajo», «casa», «cliente-x»). */
 export const PROFILE_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/
@@ -143,3 +159,13 @@ export function apiUrl(config: CliConfig = readConfig()): string {
     ""
   )
 }
+
+export function webUrl(config: CliConfig = readConfig()): string {
+  return (process.env.MAYO_WEB_URL || config.webUrl || DEFAULT_WEB_URL).replace(
+    /\/+$/,
+    ""
+  )
+}
+
+/** `MAYO_SAFE_MODE=1` (`--safe-mode`): sin lo propio, para cuando algo falla. */
+export const safeMode = () => process.env.MAYO_SAFE_MODE === "1"

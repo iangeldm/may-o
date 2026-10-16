@@ -16,7 +16,7 @@ pnpm install
 cd apps/cli
 pnpm build
 pnpm link --global   # deja `mayo` en tu PATH
-mayo setup
+mayo                 # abre la TUI y te ofrece conectar un modelo
 ```
 
 ## Usar
@@ -31,10 +31,36 @@ mayo -p "corre los tests" --auto --json
 mayo doctor                  # qué está bien y qué falta
 ```
 
-En la TUI: `/help`, `/model`, `/mode manual|auto|plan`, `/undo`,
-`/sessions`, `/resume`, `/init`, `/pr`, `/compact`; `@archivo` adjunta un archivo
-(Tab completa); Esc detiene; lo que escribas mientras trabaja le llega al
-agente.
+La TUI ocupa toda la terminal, con la cara del chat de la web: tus mensajes en
+burbuja a la derecha, la conversación con scroll (PgUp/PgDn), un lateral con el
+modelo, el modo y las tareas (desde 120 columnas, `ctrl+b`) y abajo una caja
+redonda donde escribes, con el perfil, el modo y el modelo.
+
+| Escribe | Qué hace                                                                                             |
+| ------- | ---------------------------------------------------------------------------------------------------- |
+| `/`     | comandos de la terminal, del motor, los tuyos (`.mayo/commands/`) y las skills                       |
+| `@`     | adjunta archivos o carpetas (`@src/`), `@diff`/`@staged`, o encarga algo a un agente (`@explorar …`) |
+| `!`     | con el cuadro vacío: corre un comando en la carpeta; la salida va con tu próximo mensaje             |
+
+| Tecla                                   | Qué hace                                                     |
+| --------------------------------------- | ------------------------------------------------------------ |
+| `ctrl+p`                                | todos los comandos                                           |
+| `ctrl+t`                                | modelos (`ctrl+m` también, en terminales con teclado kitty)  |
+| `ctrl+l` · `/clear`                     | limpiar el contexto: pantalla y conversación desde cero      |
+| `ctrl+n` · `ctrl+s` · `ctrl+g`          | conversación nueva · conversaciones · proveedores            |
+| `shift+tab`                             | modo Manual → Automático → Plan                              |
+| `shift+enter` · `alt+enter` · `\` final | otra línea                                                   |
+| `ctrl+o` · `ctrl+r` · `ctrl+b`          | ver la salida completa · ver lo que pensó · lateral          |
+| `esc`                                   | detiene; lo que escribas mientras trabaja le llega al agente |
+
+En casi todas las terminales `ctrl+m` es Enter, `ctrl+i` es Tab y `ctrl+h`
+borrar (el teclado manda lo mismo), así que `mayo` no los usa para otra cosa.
+Donde la terminal habla el teclado kitty (Windows Terminal reciente, kitty,
+WezTerm, Ghostty, iTerm2) los distingue y `shift+enter` abre otra línea.
+
+`/models` lista los modelos de tu cuenta, tus claves y tus locales (con
+favoritos y recientes); `/providers` conecta cada proveedor; `/fallback` elige
+los de respaldo si el tuyo falla; `/theme` cambia a claro u oscuro.
 
 ## En tu editor (ACP)
 
@@ -69,15 +95,18 @@ tu sesión de `gh`: May-O no ve ni guarda tu token. `"github": false` en
 
 ## Modelos
 
-`mayo setup` elige de dónde sale el modelo:
+`mayo` nunca te pide una clave para abrir: si no hay modelo, la pantalla de
+inicio ofrece entrar con tu cuenta, conectar un proveedor o usar un modelo
+local que encuentre. Después, `/providers` (o `mayo setup`) y `/models`:
 
 - **Tu clave** de OpenRouter, Anthropic, OpenAI, Google, Groq, DeepSeek,
   Mistral o xAI. Se guarda en el llavero del sistema; las variables de
   siempre (`ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`…) también sirven.
 - **En tu equipo:** Ollama, LM Studio, llama.cpp, vLLM o cualquier servidor
   compatible con OpenAI. Sin internet ni cuenta.
-- **Tu cuenta de May-O** (`mayo login`, correo y contraseña): los modelos de
-  la cuenta, con su límite de gasto.
+- **Tu cuenta de May-O** (`mayo login`): se abre la web con un código, lo
+  comparas y autorizas (con Google o contraseña; sirve también por SSH). Los
+  modelos de la cuenta, con su límite de gasto.
 
 ## Servidor (`mayo serve`)
 
@@ -96,6 +125,22 @@ sus propias claves (`PUT /v1/keys/:proveedor`); los modelos locales del
 servidor, solo si la dueña pone `"serve": { "shareLocalModels": true }` en
 `config.json`. La API está en `src/server/api.ts`; las respuestas son el
 stream de mensajes del AI SDK (sirve `useChat`).
+
+### Conectarte y administrarlo
+
+```bash
+echo mayo_… | mayo connect https://mayo.tu-dominio.com --name casa
+mayo --server casa              # la TUI trabajando allá
+mayo logs serve -f --level warn # registros (también /server → Registros)
+mayo backup                     # copia de config y datos (mayo restore <respaldo> --apply)
+mayo service install serve      # arranca con el equipo y vuelve si se cae
+mayo doctor --fix               # arregla lo seguro
+```
+
+Dentro de la TUI, `/server` muestra el estado, las personas (agregar, rotar
+el token, quitar), los canales, los registros y la revisión, del servidor de
+este equipo o del que estás usando si eres la dueña. Si algo falla,
+`mayo --safe-mode` arranca sin instrucciones, comandos ni agentes propios.
 
 ### Con Docker
 

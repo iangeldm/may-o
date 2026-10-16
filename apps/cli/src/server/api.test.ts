@@ -317,3 +317,103 @@ describe("detrás de un proxy", () => {
     expect(clientIp(request(), true)).toBe("172.18.0.5")
   })
 })
+
+describe("administrar el servidor (/v1/admin)", () => {
+  it("solo la dueña entra; una invitada recibe 403", async () => {
+    expect((await call(ana.token, "GET", "/v1/admin/status")).status).toBe(403)
+    const status = await call(admin.token, "GET", "/v1/admin/status")
+    expect(status.status).toBe(200)
+    expect(status.json.version).toBe("test")
+    expect(
+      status.json.people.map((person: { name: string }) => person.name)
+    ).toEqual(expect.arrayContaining(["duena", "ana", "beto"]))
+    expect(status.json.channels.length).toBeGreaterThan(0)
+    // Nunca se ve un token ni su hash.
+    expect(status.text).not.toContain("tokenHash")
+  })
+
+  it("crea, rota el token y quita a una persona", async () => {
+    const created = await call(admin.token, "POST", "/v1/admin/users", {
+      name: "caro"
+    })
+    expect(created.status).toBe(201)
+    expect(created.json.token).toMatch(/^mayo_/)
+    const me = await call(created.json.token, "GET", "/v1/me")
+    expect(me.json.name).toBe("caro")
+
+    const rotated = await call(
+      admin.token,
+      "POST",
+      "/v1/admin/users/caro/token"
+    )
+    expect((await call(created.json.token, "GET", "/v1/me")).status).toBe(401)
+    expect((await call(rotated.json.token, "GET", "/v1/me")).status).toBe(200)
+
+    const twice = await call(admin.token, "POST", "/v1/admin/users", {
+      name: "caro"
+    })
+    expect(twice.status).toBe(400)
+    expect(
+      (await call(admin.token, "DELETE", "/v1/admin/users/caro")).status
+    ).toBe(200)
+    expect((await call(rotated.json.token, "GET", "/v1/me")).status).toBe(401)
+  })
+
+  it("los registros y la revisión llegan sin secretos", async () => {
+    const logs = await call(admin.token, "GET", "/v1/admin/logs?part=serve")
+    expect(logs.status).toBe(200)
+    expect(
+      logs.json.lines.some((line: { text: string }) =>
+        line.text.includes("persona nueva: caro")
+      )
+    ).toBe(true)
+    const doctor = await call(admin.token, "GET", "/v1/admin/doctor")
+    expect(doctor.json.checks.length).toBeGreaterThan(3)
+  })
+
+  it("/v1/catalog: los de sus claves (sin claves, vacío)", async () => {
+    const models = await call(beto.token, "GET", "/v1/catalog")
+    expect(models.status).toBe(200)
+    expect(models.json.models).toEqual([])
+  })
+})
+
+describe("CORS (--cors / MAYO_CORS)", () => {
+  const web = "https://may-o.vercel.app"
+
+  it("sin permiso no responde con cabeceras CORS", async () => {
+    delete process.env.MAYO_CORS
+    const response = await fetch(`${base}/v1/health`, {
+      headers: { Origin: web }
+    })
+    expect(response.headers.get("access-control-allow-origin")).toBeNull()
+  })
+
+  it("un origen permitido recibe las cabeceras y el permiso de red privada", async () => {
+    process.env.MAYO_CORS = `${web}/, http://localhost:3000`
+    try {
+      const response = await fetch(`${base}/v1/threads`, {
+        method: "OPTIONS",
+        headers: {
+          Origin: web,
+          "Access-Control-Request-Method": "POST",
+          "Access-Control-Request-Private-Network": "true"
+        }
+      })
+      expect(response.status).toBe(204)
+      expect(response.headers.get("access-control-allow-origin")).toBe(web)
+      expect(response.headers.get("access-control-allow-private-network")).toBe(
+        "true"
+      )
+      expect(response.headers.get("access-control-allow-headers")).toContain(
+        "Authorization"
+      )
+      const other = await fetch(`${base}/v1/health`, {
+        headers: { Origin: "https://otra.example" }
+      })
+      expect(other.headers.get("access-control-allow-origin")).toBeNull()
+    } finally {
+      delete process.env.MAYO_CORS
+    }
+  })
+})

@@ -1,3 +1,4 @@
+import { log } from "../logs"
 import { prepareSandbox } from "../server/sandbox"
 import { listUsers } from "../server/users"
 import {
@@ -122,7 +123,10 @@ export async function runGateway(options: {
     )
   }
   const { telegram, channels, incomplete } = configuredChannels(options.only)
-  for (const line of incomplete) process.stderr.write(`mayo gateway: ${line}\n`)
+  for (const line of incomplete) {
+    process.stderr.write(`mayo gateway: ${line}\n`)
+    log("gateway", "warn", line)
+  }
   if (!telegram && channels.length === 0) {
     throw new Error(
       [
@@ -145,8 +149,14 @@ export async function runGateway(options: {
     process.stderr.write(
       `mayo gateway: ${item.channel.label} no arrancó: ${item.error}\n`
     )
+    log("gateway", "error", `${item.channel.label} no arrancó: ${item.error}`)
   }
   if (started.length === 0) throw new Error("Ningún canal pudo arrancar.")
+  log(
+    "gateway",
+    "info",
+    `arrancó: ${started.map((item) => item.channel.label).join(", ")}`
+  )
   process.stdout.write(
     [
       `mayo gateway escuchando: ${started.map((item) => `${item.channel.label} (${item.name})`).join(", ")}.`,
@@ -157,6 +167,7 @@ export async function runGateway(options: {
   await new Promise<void>((resolve) => {
     const stop = () => {
       gateway.stop()
+      log("gateway", "info", "se detuvo")
       resolve()
     }
     process.once("SIGINT", stop)

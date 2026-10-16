@@ -3,10 +3,14 @@ import { stat } from "node:fs/promises"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { z } from "zod"
 import { previewUndo, sendToRecycleBin, undoLast } from "@may-o/agent"
+import { snapshot } from "../admin"
+import { listWithKey } from "../catalog"
 import { type CliConfig, readConfig } from "../config"
+import { runDoctor } from "../doctor"
 import { createPairing, getMeta, linksOf, unlinkUser } from "../gateway/links"
-import type { ModelResolver } from "../models"
-import { findProvider } from "../providers"
+import { log, readLogs } from "../logs"
+import { type ModelResolver, listLocalModels, localBaseUrl } from "../models"
+import { PROVIDERS, findProvider } from "../providers"
 import { newThread } from "../session"
 import {
   answerApproval,
@@ -18,7 +22,14 @@ import {
 } from "../turn"
 import { createExtras } from "./extras"
 import { type UserSpace, spaceFor } from "./space"
-import { type ServerUser, userByToken } from "./users"
+import {
+  type ServerUser,
+  addUser,
+  listUsers,
+  removeUser,
+  rotateToken,
+  userByToken
+} from "./users"
 import { removeUserKey, setUserKey, userKeySummaries } from "./vault"
 
 /*
@@ -41,6 +52,14 @@ import { removeUserKey, setUserKey, userKeySummaries } from "./vault"
  *   POST   /v1/threads/:id/undo
  *   POST   /v1/telegram/pair             código para unir tu Telegram (mayo gateway)
  *   GET|DELETE /v1/telegram              tus Telegram unidos / desunirlos
+ *   GET    /v1/catalog                   los modelos de tus claves (y los locales si puedes)
+ *
+ *   Solo la dueña (admin):
+ *   GET    /v1/admin/status              personas, canales, versión, tiempo arriba
+ *   POST   /v1/admin/users               { name, admin? } → { token } (se ve una vez)
+ *   DELETE /v1/admin/users/:nombre · POST /v1/admin/users/:nombre/token
+ *   GET    /v1/admin/logs?part=serve|gateway&level=info|warn|error
+ *   GET    /v1/admin/doctor
  */
 
 const MAX_BODY = 1_000_000
@@ -68,6 +87,7 @@ export interface ApiOptions {
 }
 
 export function createApi(version: string, options: ApiOptions = {}) {
+  VERSION.current = version
   const resolverOf = (space: UserSpace) =>
     options.resolver?.(space) ?? space.resolve
   // D9: API compatible con OpenAI, webhooks entrantes, canales (extras.ts).
@@ -150,6 +170,19 @@ export function createApi(version: string, options: ApiOptions = {}) {
         removeUserKey(space.user.id, provider.id)
         return json(res, 200, { ok: true })
       }
+    }
+
+    // --- Modelos de sus claves (para /models de la TUI conectada) -------------
+    if (method === "GET" && url.pathname === "/v1/catalog") {
+      return json(res, 200, await modelsOf(space))
+    }
+
+    // --- Administrar el servidor (solo la dueña) --------------------------------
+    if (parts[1] === "admin") {
+      if (space.user.role !== "admin") {
+        throw new HttpError(403, "Solo la dueña del servidor administra.")
+      }
+      return admin(req, res, url, method, parts)
     }
 
     // --- Telegram (mayo gateway) ---------------------------------------------
@@ -381,10 +414,115 @@ export function createApi(version: string, options: ApiOptions = {}) {
       }
       // Lo inesperado no muestra rutas ni detalles al cliente.
       process.stderr.write(`${(error as Error).stack ?? String(error)}\n`)
+      log(
+        "serve",
+        "error",
+        `${req.method} ${req.url?.split("?")[0]}: ${(error as Error).message}`
+      )
       return json(res, 500, { error: "Algo falló en el servidor." })
     }
   }
 }
+
+const startedAt = Date.now()
+
+/** /v1/admin/*: estado, personas, registros y revisión (la dueña). */
+async function admin(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  method: string,
+  parts: string[]
+) {
+  const [, , section, name, action] = parts
+  if (method === "GET" && section === "status") {
+    return json(res, 200, {
+      ...snapshot(),
+      version: VERSION.current,
+      uptime: Math.round((Date.now() - startedAt) / 1000)
+    })
+  }
+  if (section === "users") {
+    try {
+      if (method === "POST" && !name) {
+        const body = AdminUserBody.parse(await readJson(req))
+        const first = listUsers().length === 0
+        const { user, token } = addUser(
+          body.name,
+          body.admin || first ? "admin" : "user"
+        )
+        log("serve", "info", `persona nueva: ${user.name} (${user.role})`)
+        return json(res, 201, { name: user.name, role: user.role, token })
+      }
+      if (method === "DELETE" && name && !action) {
+        const removed = removeUser(decodeURIComponent(name))
+        log("serve", "info", `persona quitada: ${removed.name}`)
+        return json(res, 200, { ok: true })
+      }
+      if (method === "POST" && name && action === "token") {
+        const { user, token } = rotateToken(decodeURIComponent(name))
+        log("serve", "info", `token nuevo para ${user.name}`)
+        return json(res, 200, { token })
+      }
+    } catch (error) {
+      if (error instanceof z.ZodError) throw error
+      throw new HttpError(400, (error as Error).message)
+    }
+  }
+  if (method === "GET" && section === "logs") {
+    const part =
+      url.searchParams.get("part") === "gateway" ? "gateway" : "serve"
+    const level = url.searchParams.get("level")
+    return json(res, 200, {
+      lines: readLogs(part, {
+        lines: 300,
+        level: level === "warn" || level === "error" ? level : "info"
+      })
+    })
+  }
+  if (method === "GET" && section === "doctor") {
+    return json(res, 200, { checks: await runDoctor() })
+  }
+  throw new HttpError(404, "No existe.")
+}
+
+/** Los modelos a los que llega esa persona con sus claves (y los locales si puede). */
+async function modelsOf(space: UserSpace) {
+  const failed: string[] = []
+  const cloud = await Promise.all(
+    PROVIDERS.filter((provider) => provider.kind !== "local").map(
+      async (provider) => {
+        const key = await space.key(provider.id)
+        if (!key) return []
+        return listWithKey(provider, key).catch(() => {
+          failed.push(provider.name)
+          return []
+        })
+      }
+    )
+  )
+  const local =
+    space.isAdmin || readConfig().serve?.shareLocalModels === true
+      ? await Promise.all(
+          PROVIDERS.filter(
+            (provider) => provider.kind === "local" && provider.id !== "custom"
+          ).map(async (provider) =>
+            (await listLocalModels(localBaseUrl(provider.id))).map((id) => ({
+              id: `${provider.id}:${id}`,
+              name: id,
+              provider: provider.name,
+              via: "local" as const,
+              free: true,
+              contextLength: 0
+            }))
+          )
+        )
+      : []
+  return { models: [...local.flat(), ...cloud.flat()], failed }
+}
+
+/** La versión que arrancó (`createApi` la recibe). */
+const VERSION = { current: "" }
 
 function me(space: UserSpace) {
   return {
@@ -424,6 +562,10 @@ const PatchThreadBody = z.object({
   mode: Mode.optional()
 })
 const SteerBody = z.object({ text: z.string().min(1).max(4000) })
+const AdminUserBody = z.object({
+  name: z.string().min(1).max(40),
+  admin: z.boolean().optional()
+})
 const MessageBody = z.object({
   text: z.string().min(1).max(100_000).optional(),
   approvals: z
@@ -498,10 +640,18 @@ export function clientIp(req: IncomingMessage, trustProxy: boolean) {
   return list.at(-1) ?? direct
 }
 
+/** Orígenes de `--cors` / `MAYO_CORS` (separados por coma), sin barra final. */
+function envOrigins() {
+  return (process.env.MAYO_CORS ?? "")
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean)
+}
+
 /** CORS solo para los orígenes que la dueña permitió; responde el preflight. */
 function cors(req: IncomingMessage, res: ServerResponse, config: CliConfig) {
   const origin = req.headers.origin
-  const allowed = config.serve?.corsOrigins ?? []
+  const allowed = [...(config.serve?.corsOrigins ?? []), ...envOrigins()]
   if (origin && allowed.includes(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin)
     res.setHeader("Vary", "Origin")
@@ -510,6 +660,10 @@ function cors(req: IncomingMessage, res: ServerResponse, config: CliConfig) {
       "Access-Control-Allow-Methods",
       "GET, POST, PUT, PATCH, DELETE, OPTIONS"
     )
+    res.setHeader("Access-Control-Max-Age", "600")
+    // Chrome pide permiso para que una web pública llame a una red privada.
+    if (req.headers["access-control-request-private-network"] === "true")
+      res.setHeader("Access-Control-Allow-Private-Network", "true")
   }
   if (req.method === "OPTIONS") {
     res.writeHead(204)

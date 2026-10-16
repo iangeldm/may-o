@@ -7,6 +7,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- **Tu servidor (`/remoto`, Configuración → Tu servidor):** conecta tu propio `mayo serve` con su dirección y token y habla con tu agente allá, directo desde el navegador (el servidor debe permitir esta web: `mayo serve --cors <origen>`, y HTTPS si no es este equipo). El token queda en el navegador sin cifrar: la pantalla lo avisa. Incluye probar la conexión, elegir el modelo de allá y unir Telegram con un QR. Aún sin regenerar, editar, adjuntos ni preguntas `clarify`/plan (esas se responden desde la terminal o el escritorio).
+- **`/cli`: autorizar `mayo` en una terminal.** Muestra el código y el equipo que lo pide; se entra con Google o con la contraseña y esa sesión nueva va solo a la terminal (la del navegador no cambia). «No fui yo» cancela el código.
+
 ## [0.15.0] - 2026-10-15
 
 ### Added

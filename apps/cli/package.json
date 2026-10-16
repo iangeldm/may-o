@@ -63,6 +63,7 @@
     "imapflow": "2.1.2",
     "ink": "~7.1.1",
     "mailparser": "3.9.31",
+    "marked": "18.0.14",
     "nodemailer": "10.0.12",
     "react": "19.3.0",
     "zod": "^4.6.5"

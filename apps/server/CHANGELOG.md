@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ## [Unreleased]
 
+### Agregado
+
+- **Entrar a `mayo` (la terminal) con el navegador:** `POST /api/auth/device` (código), `GET /api/auth/device/:userCode` (qué equipo lo pide), `POST /api/auth/device/approve` y `/deny` (con sesión) y `POST /api/auth/device/token` (la terminal pregunta y recibe la sesión una sola vez). La sesión que recibe la terminal es nueva (la web vuelve a entrar), nunca la del navegador. Migración `20261016120000_cli_logins.sql`: tabla `cli_logins` sin acceso directo, funciones `create_/peek_/approve_/deny_/take_cli_login` y la sesión por entregar cifrada en el Vault (10 minutos).
+
 ## [0.3.0] - 2026-10-15
 
 ### Agregado

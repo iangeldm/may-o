@@ -4,6 +4,7 @@ import path from "node:path"
 import { resolvePath } from "../permissions/path-policy"
 import { SUBAGENTS } from "../profiles/profiles"
 import { guardContext } from "../prompt/scan"
+import { findSkill, listLocalSkills } from "../skills/local-skills"
 import { listCustomAgents } from "./agents"
 import { type DefinitionSource, readDefinitions, text } from "./definitions"
 
@@ -125,9 +126,55 @@ export function expandCustomCommand(
     ...listCustomAgents(dataDir, workspace).map((agent) => agent.name)
   ])
   if (command.agent && agents.has(command.agent)) {
-    body = `Delega este encargo con la herramienta task al agente «${command.agent}» (pásale el encargo completo, tal cual) y luego cuéntame su informe.\n\n<encargo>\n${body}\n</encargo>`
+    body = delegateTo(command.agent, body)
   }
   return { text: body, command }
+}
+
+/** El encargo para que el agente principal lo pase a un subagente con `task`. */
+function delegateTo(agent: string, body: string) {
+  return `Delega este encargo con la herramienta task al agente «${agent}» (pásale el encargo completo, tal cual) y luego cuéntame su informe.\n\n<encargo>\n${body}\n</encargo>`
+}
+
+/**
+ * `@agente encargo` al inicio del mensaje → el encargo para ese subagente
+ * (de May-O o propio), o `null` si no empieza con un agente conocido.
+ */
+export function expandAgentMention(
+  message: string,
+  { dataDir, workspace }: { dataDir: string; workspace: string | null }
+): { text: string; agent: string } | null {
+  const match = /^@([a-z0-9][a-z0-9-]*)\s+([\s\S]+)$/i.exec(message.trim())
+  if (!match) return null
+  const agent = (match[1] ?? "").toLowerCase()
+  const known = [
+    ...SUBAGENTS,
+    ...listCustomAgents(dataDir, workspace).map((item) => item.name)
+  ]
+  if (!known.includes(agent)) return null
+  return { text: delegateTo(agent, (match[2] ?? "").trim()), agent }
+}
+
+/**
+ * `/skill argumentos` → pedir que la cargue y la use, o `null` si no hay una
+ * skill con ese nombre. Los comandos propios y los de las caras van antes.
+ */
+export function expandSkillCommand(
+  message: string,
+  { dataDir, workspace }: { dataDir: string; workspace: string | null }
+): { text: string; skill: string } | null {
+  const match = /^\/([a-z0-9][a-z0-9-]*)(?:\s+([\s\S]*))?$/i.exec(
+    message.trim()
+  )
+  const name = (match?.[1] ?? "").toLowerCase()
+  if (!match || RESERVED_COMMANDS.has(name)) return null
+  const skill = findSkill(listLocalSkills(dataDir, workspace), name)
+  if (!skill) return null
+  const args = (match[2] ?? "").trim()
+  return {
+    text: `Usa la skill «${skill.name}»: cárgala con load_skill antes de empezar y sigue lo que dice.${args ? `\n\n${args}` : ""}`,
+    skill: skill.name
+  }
 }
 
 /** Palabras con comillas: `a "b c" d` → [a, b c, d]. */

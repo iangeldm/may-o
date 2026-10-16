@@ -2,10 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { isEngineCommand, parseCommand, suggestCommands } from "./commands"
+import { parseCommand, suggestCommands, unknownCommand } from "./commands"
 import {
   attachMentions,
   listFiles,
+  listFolders,
   mentionAtEnd,
   suggestFiles
 } from "./mentions"
@@ -17,21 +18,25 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 describe("comandos", () => {
   it("reconoce los de la terminal y los del motor", () => {
-    expect(parseCommand("/model ollama:qwen3")).toEqual({
-      name: "model",
-      args: "ollama:qwen3"
-    })
-    expect(parseCommand("/quit")?.name).toBe("exit")
-    expect(parseCommand("/clear")?.name).toBe("new")
+    const model = parseCommand("/model ollama:qwen3")
+    expect(model?.command.name).toBe("models")
+    expect(model?.args).toBe("ollama:qwen3")
+    expect(parseCommand("/quit")?.command.name).toBe("exit")
+    expect(parseCommand("/clear")?.command.name).toBe("clear")
     expect(parseCommand("/nada")).toBeNull()
     expect(parseCommand("hola /help")).toBeNull()
-    expect(isEngineCommand("init")).toBe(true)
-    expect(isEngineCommand("undo")).toBe(false)
-    expect(suggestCommands("/mo").map((item) => item.name)).toEqual([
-      "model",
-      "mode"
-    ])
-    expect(suggestCommands("hola")).toEqual([])
+    expect(parseCommand("/init")?.command.engine).toBe(true)
+    expect(parseCommand("/undo")?.command.engine).toBeUndefined()
+    expect(
+      suggestCommands("mo")
+        .map((item) => item.name)
+        .slice(0, 2)
+        .sort()
+    ).toEqual(["mode", "models"])
+    // Un comando que no existe se avisa; una ruta no es un comando.
+    expect(unknownCommand("/provders")?.suggestion).toBe("providers")
+    expect(unknownCommand("/usr/bin/env")).toBeNull()
+    expect(unknownCommand("/help")).toBeNull()
   })
 })
 
@@ -63,8 +68,20 @@ describe("@archivos", () => {
       folder
     )
     expect(attached).toEqual([
-      { path: "src/app.ts", content: "export const a = 1\n" }
+      { path: "src/app.ts", kind: "file", content: "export const a = 1\n" }
     ])
+  })
+
+  it("una carpeta trae su árbol y sus archivos chicos; lo sensible no", () => {
+    writeFileSync(path.join(folder, "src", ".env"), "TOKEN=secreto\n")
+    expect(listFolders(listFiles(folder))).toEqual(["src/"])
+    const [src] = attachMentions("revisa @src/", folder)
+    expect(src?.kind).toBe("folder")
+    expect(src?.content).toContain("app.ts")
+    expect(src?.content).toContain("export const a = 1")
+    expect(src?.content).not.toContain("secreto")
+    expect(attachMentions("mira @src/.env", folder)).toEqual([])
+    expect(attachMentions("mira @../fuera.txt", folder)).toEqual([])
   })
 })
 

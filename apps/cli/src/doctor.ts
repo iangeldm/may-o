@@ -1,6 +1,17 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from "node:fs"
 import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { currentPlatform } from "@may-o/agent"
 import { accessToken, api, readSession } from "./account"
 import {
@@ -85,7 +96,11 @@ export async function runDoctor(): Promise<Check[]> {
 
   // 4. El modelo y su clave o servidor.
   if (!config.model) {
-    add("Modelo", "fail", "No hay modelo elegido: corre `mayo setup`.")
+    add(
+      "Modelo",
+      "warn",
+      "No hay modelo elegido: abre `mayo` y conecta uno (/providers)."
+    )
   } else {
     const { source, modelId } = parseModelId(config.model)
     const provider = findProvider(source)
@@ -230,4 +245,79 @@ export function formatChecks(checks: Check[]): string {
         `${MARK[check.status]} ${check.name.padEnd(width)}  ${check.detail}`
     )
     .join("\n")
+}
+
+/**
+ * `mayo doctor --fix`: arregla lo seguro (carpetas, permisos, archivos que
+ * no se pueden leer, el diario de SQLite) y dice lo que hay que mirar a mano.
+ * Nunca borra conversaciones: lo roto se renombra.
+ */
+export function fixInstall(): string[] {
+  const done: string[] = []
+  const home = mayoHome()
+  for (const dir of [home, dataDir(), path.join(home, "logs")]) {
+    if (!existsSync(dir)) {
+      mkdirSync(dir, { recursive: true })
+      done.push(`✓ Creé ${dir}`)
+    }
+  }
+  // Un JSON que no se lee hace que todo parezca vacío: se aparta y se avisa.
+  for (const file of [
+    path.join(home, "config.json"),
+    path.join(dataDir(), "models-cache.json")
+  ]) {
+    if (!existsSync(file)) continue
+    try {
+      JSON.parse(readFileSync(file, "utf8"))
+    } catch {
+      const aside = `${file}.roto`
+      renameSync(file, aside)
+      done.push(
+        `✓ ${path.basename(file)} no se podía leer: lo aparté en ${aside}`
+      )
+    }
+  }
+  if (currentPlatform().id !== "windows") {
+    for (const file of [
+      path.join(home, "server", "users.json"),
+      path.join(home, "server", "master.key")
+    ]) {
+      if (existsSync(file) && (statSync(file).mode & 0o077) !== 0) {
+        chmodSync(file, 0o600)
+        done.push(`✓ ${path.basename(file)} ahora solo lo lees tú (600)`)
+      }
+    }
+  }
+  for (const file of databases(home)) {
+    try {
+      const db = new DatabaseSync(file)
+      try {
+        const [row] = db.prepare("pragma quick_check").all() as {
+          quick_check?: string
+        }[]
+        if (row?.quick_check !== "ok") {
+          done.push(
+            `! ${file} tiene daños (${row?.quick_check ?? "?"}): vuelve a un respaldo con mayo restore`
+          )
+          continue
+        }
+        db.exec("pragma wal_checkpoint(truncate)")
+      } finally {
+        db.close()
+      }
+    } catch (error) {
+      done.push(`! ${file} no abre: ${(error as Error).message}`)
+    }
+  }
+  return done.length ? done : ["Nada que arreglar."]
+}
+
+function databases(dir: string, depth = 0): string[] {
+  if (depth > 4 || !existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === "backups") return []
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) return databases(full, depth + 1)
+    return entry.isFile() && entry.name.endsWith(".db") ? [full] : []
+  })
 }

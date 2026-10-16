@@ -221,3 +221,28 @@ describe("sesión con May-O Server", () => {
     expect(response.status).toBe(401)
   })
 })
+
+describe("entrar a mayo con el navegador", () => {
+  it("preguntar sin el código de la terminal es 400", async () => {
+    const response = await request(app)
+      .post("/api/auth/device/token")
+      .send({ deviceCode: "corto" })
+    expect(response.status).toBe(400)
+  })
+
+  it("autorizar exige una sesión", async () => {
+    const response = await request(app)
+      .post("/api/auth/device/approve")
+      .send({ userCode: "ABCD-EFGH", refreshToken: "r", expiresAt: 1 })
+    expect(response.status).toBe(401)
+  })
+
+  it("un código mal escrito no llega a la base de datos", async () => {
+    const response = await request(app)
+      .post("/api/auth/device/approve")
+      .set(withSession)
+      .send({ userCode: "0000", refreshToken: "r", expiresAt: 1 })
+    expect(response.status).toBe(200)
+    expect(response.body.error).toContain("no existe o ya venció")
+  })
+})

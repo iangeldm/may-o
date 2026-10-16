@@ -6,7 +6,12 @@ Answer the user in Spanish; code comments and UI text are in Spanish too.
 ## Layout
 
 ```
-src/main.tsx        args (node:util parseArgs) → TUI, -p, setup, login, logout, doctor
+src/main.tsx        args (node:util parseArgs) → TUI (local or --server), -p, setup (TUI on /providers),
+                    login (browser device code), logout, doctor [--fix], connect, logs, backup, service…
+src/backend.ts      where the TUI works: localBackend (this machine: runTurn + session.ts) or
+                    remoteBackend (a `mayo serve`: /v1/threads, SSE read with readUIMessageStream;
+                    after answering, the stream continues the last message). Token in the keyring
+                    (`server:<url>`), servers in config.servers.
 src/turn.ts         one agent turn: same steps as the desktop's app/api/work/route.ts, no HTTP
                     (save question, profile, prepareHistory, shadow-git snapshot, runAgent →
                     createUIMessageStream → readUIMessageStream). Pauses on approvals and on
@@ -15,9 +20,13 @@ src/session.ts      threads in the engine's SQLite (<home>/data/mayo.db): one pr
                     `-c` = last thread there; "Sí, siempre" rules (store meta permissionRules)
 src/host.ts         the AgentHost (surface "tui"; interactive=false for -p)
 src/models.ts       model per turn: local (OpenAI-compatible) · own key · May-O account (wire stream)
+src/catalog.ts      /models list: account (GET /api/models) + own keys (copy of the server's
+                    provider-models, 1 h cache in data/models-cache.json) + local; favorites/recent
+src/connections.ts  /providers: state of each provider, connect (key tested before saving) / local URL / remove
 src/providers.ts    provider catalog (same ids as the desktop)
 src/secrets.ts      keys + session in the OS keyring (@napi-rs/keyring); env vars win
-src/account.ts      sign in with email/password, refresh, api()
+src/account.ts      sign in: browser (startBrowserLogin: /api/auth/device + poll; the web's /cli page
+                    approves with a NEW session) or email/password; refresh, api()
 src/config.ts       <home>/config.json (model, mode, local base URLs; never secrets), mayoHome()
 src/headless.ts     mayo -p: stdout text, tool lines on stderr, --json, stdin pipe
 src/acp/            mayo acp (Agent Client Protocol for Zed/JetBrains, @agentclientprotocol/sdk over
@@ -37,8 +46,29 @@ src/profiles.ts     mayo profiles (list/create --from/remove → archive); `--pr
                     makes mayoHome() = <base>/profiles/<name> (config, data, AGENTS.md per profile;
                     keyring keys and account are shared)
 src/doctor.ts       checks (Node+SQLite, data dir, keyring, model, account, server, shell, git, trash)
-src/commands.ts     /commands; mentions.ts @files; tool-text.ts one-line tool text + diffs
-src/tui/            Ink components only (app, composer, message-view, prompts, setup)
+src/commands.ts     one registry for /, ctrl+p and /help (category, busy: run|block, engine), skills and
+                    custom commands (extraCommands), agents; mentions.ts @files, @folders/, @diff,
+                    @staged (inside the folder, never sensitive); shell.ts `!cmd`; history.ts;
+                    fuzzy.ts; tool-text.ts one-line tool text + diffs
+src/admin.ts        AdminClient (local files or /v1/admin/*): status, people, channels, logs, doctor
+src/logs.ts         <home>/logs/{serve,gateway}.log (redacted, 5 MB rotation); ops.ts: connect,
+                    servers, logs, backup/restore (VACUUM INTO), service (schtasks/systemd/launchd),
+                    supervise (restart with backoff; exit 78 = bad config, no restart)
+src/tui/            Ink components only, full screen (alternateScreen): app (state, keys, dialogs),
+                    chrome (brand, header, meta row + session metrics, sidebar (off by default,
+                    /sidebar or ctrl+b), footer; own look, the web's
+                    chat: rounded composer, user bubbles; direct ctrl+letter keys, no leader;
+                    ctrl+m/i/h/j are Enter/Tab/Backspace/LF unless kitty keyboard), transcript (own scroll:
+                    overflow hidden + measured offset, last 60 items), message-view, markdown
+                    (marked lexer → Ink), prompts (approval/clarify/plan in place of the composer),
+                    composer/ (buffer.ts pure editor, autocomplete.ts, composer.tsx), ui/ (Select
+                    with fuzzy search and groups, TextField, Dialog, Toasts), dialogs/ (models,
+                    providers, login, lists: palette/sessions/agents/skills/text, server), theme.ts
+                    (THEMES: May-O default (black, greys, orb blue #5b7ff5), Tokyo Night, One Dark,
+                    Dracula, Catppuccin, Gruvbox, Nord, GitHub Dark, Solarized Dark, light; /theme
+                    previews live), mouse.ts (SGR wheel: strips the reports from stdin before Ink
+                    reads them; useMouseCapture once in App, useWheel per consumer; Shift+drag
+                    selects text), metrics.ts (session in/out tokens, context, cost, tok/s)
 src/server/         mayo serve: users.ts (people + sha256 of their token, per-person folders),
                     vault.ts (AES-256-GCM provider keys; master key MAYO_SERVER_KEY or
                     <home>/server/master.key), space.ts (per person: SQLite, settings, models from
@@ -74,7 +104,9 @@ The build context is the monorepo root (`docker build -f apps/cli/Dockerfile .`;
 1. The engine does the work; this repo only drives it. Anything a second face (serve, D5 gateway) needs goes in `turn.ts`/`session.ts`/`host.ts`, not in `tui/` or `server/`.
 2. `src/tui/` only draws: no model SDKs (ESLint), no store writes except through `session.ts`/`turn.ts`.
 3. Secrets only in the keyring, env vars or the server vault (encrypted), never in `config.json`, responses or logs. A guest never reaches the owner's keys or account (`ModelSources`).
-4. Ink's `<Static>` only appends: never replace `items`, add to them.
+4. Full screen: the transcript draws only what fits (no `<Static>`). Handlers read
+   the latest buffer through a ref (several keys can arrive before a render).
+   Colors only from `tui/theme.ts`.
 5. Tests use `scriptedModel` from `@may-o/agent/testing`, `MAYO_HOME` in a temp dir and `MAYO_NO_KEYRING=1` (vitest.config.mts).
 
 ## Engine

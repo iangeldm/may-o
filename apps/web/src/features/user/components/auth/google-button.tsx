@@ -16,7 +16,7 @@ export function GoogleButton() {
   )
 }
 
-function GoogleIcon() {
+export function GoogleIcon() {
   return (
     <svg
       aria-hidden

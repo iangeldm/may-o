@@ -6,6 +6,7 @@ import {
   FolderIcon,
   PuzzleIcon,
   SearchIcon,
+  ServerIcon,
   SquarePenIcon,
   SwordsIcon
 } from "lucide-react"
@@ -17,7 +18,8 @@ import { SHORTCUTS } from "@/libs/shortcuts"
 const SECTIONS = [
   { href: SITE.routes.projects, label: "Proyectos", icon: FolderIcon },
   { href: SITE.routes.extensions, label: "Extensiones", icon: PuzzleIcon },
-  { href: SITE.routes.battle, label: "Batalla de modelos", icon: SwordsIcon }
+  { href: SITE.routes.battle, label: "Batalla de modelos", icon: SwordsIcon },
+  { href: SITE.routes.remote, label: "Tu servidor", icon: ServerIcon }
 ] as const
 
 const ROW =

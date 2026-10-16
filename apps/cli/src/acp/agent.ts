@@ -5,7 +5,7 @@ import path from "node:path"
 import { Readable, Writable } from "node:stream"
 import { fileURLToPath } from "node:url"
 import { classifyCommand } from "@may-o/agent"
-import { COMMANDS, customCommands } from "../commands"
+import { COMMANDS, extraCommands } from "../commands"
 import {
   type CliConfig,
   type PermissionMode,
@@ -105,7 +105,7 @@ export function acpAgent(options: AcpOptions) {
   const commands = (folder: string): acp.AvailableCommand[] =>
     [
       ...COMMANDS.filter((command) => command.engine),
-      ...customCommands(dataDir(), folder)
+      ...extraCommands(dataDir(), folder)
     ].map((command) => ({
       name: command.name,
       description: command.description,

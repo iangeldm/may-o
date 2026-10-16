@@ -16,7 +16,7 @@ export interface RemoteCredential {
 export interface RemoteMe {
   id: string
   name: string
-  role: "admin" | "guest"
+  role: "admin" | "user"
   settings: { model?: string; auxModel?: string; mode?: RemoteMode }
 }
 

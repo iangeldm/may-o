@@ -1,12 +1,25 @@
 import type { Request, Response } from "express"
 import { ENV } from "@/config/env"
 import { SITE } from "@/config/site"
+import {
+  hashDeviceCode,
+  newDeviceCode,
+  newUserCode,
+  normalizeUserCode
+} from "@/libs/auth/device-code"
+import { HttpError } from "@/libs/errors/http-error"
 import { safeAppReturn } from "@/libs/mcp/app-return"
 import { readBearerToken } from "@/middlewares/auth.middleware"
 import { AuthModel } from "@/models/auth.model"
+import { CliLoginModel } from "@/models/cli-login.model"
+import { getAuth } from "@/utils/http"
 
 const { oauthCookie: COOKIE, oauthCookieSeconds, authCallback } = SITE.server
 const NO_SESSION = "Tu sesión terminó. Vuelve a iniciar sesión."
+// Cada cuánto pregunta la terminal y cuánto dura el código (lo mismo que la base de datos).
+const DEVICE_INTERVAL_S = 3
+const DEVICE_TTL_S = 600
+const BAD_CODE = "Ese código no existe o ya venció. Pide otro en la terminal."
 
 /*
  * /api/auth: la sesión de los tres clientes. Responden `{ session }` (o
@@ -98,6 +111,76 @@ export class AuthController {
     const token = readBearerToken(req)
     if (token) await AuthModel.signOut(token)
     res.json({})
+  }
+
+  /**
+   * POST /api/auth/device — la terminal pide entrar con el navegador. El
+   * `deviceCode` es su secreto (aquí solo se guarda el hash); el `userCode`
+   * es el que la persona compara en la web.
+   */
+  static async deviceStart(req: Request, res: Response) {
+    // Un choque de códigos es casi imposible; por si acaso, otro intento.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const deviceCode = newDeviceCode()
+      const userCode = newUserCode()
+      const created = await CliLoginModel.create(
+        hashDeviceCode(deviceCode),
+        userCode,
+        req.body.label
+      )
+      if (created) {
+        return res.json({
+          deviceCode,
+          userCode,
+          interval: DEVICE_INTERVAL_S,
+          expiresIn: DEVICE_TTL_S
+        })
+      }
+    }
+    throw new HttpError(503, "No pudimos crear el código. Intenta de nuevo.")
+  }
+
+  /** GET /api/auth/device/:userCode — qué equipo lo pide (para la web). */
+  static async devicePeek(req: Request, res: Response) {
+    const userCode = normalizeUserCode(String(req.params.userCode))
+    const found = userCode ? await CliLoginModel.peek(userCode) : null
+    if (!found) return res.json({ error: BAD_CODE })
+    res.json({ userCode, ...found })
+  }
+
+  /**
+   * POST /api/auth/device/approve — con el Bearer de una sesión NUEVA, creada
+   * en la web solo para la terminal (la de la web sigue igual).
+   */
+  static async deviceApprove(req: Request, res: Response) {
+    const auth = getAuth(req)
+    const userCode = normalizeUserCode(req.body.userCode)
+    const accessToken = readBearerToken(req)
+    if (!userCode || !accessToken) return res.json({ error: BAD_CODE })
+    const approved = await CliLoginModel.approve(auth, userCode, {
+      accessToken,
+      refreshToken: req.body.refreshToken,
+      expiresAt: req.body.expiresAt,
+      user: { id: auth.user.id, email: auth.user.email ?? "" }
+    })
+    if (!approved) return res.json({ error: BAD_CODE })
+    res.json({ ok: true })
+  }
+
+  /** POST /api/auth/device/deny — no fue la persona quien lo pidió. */
+  static async deviceDeny(req: Request, res: Response) {
+    const userCode = normalizeUserCode(req.body.userCode)
+    if (userCode) await CliLoginModel.deny(getAuth(req), userCode)
+    res.json({ ok: true })
+  }
+
+  /**
+   * POST /api/auth/device/token — la terminal pregunta: `{ status }` y, al
+   * aprobarse, `{ session }` una sola vez.
+   */
+  static async deviceToken(req: Request, res: Response) {
+    const result = await CliLoginModel.take(hashDeviceCode(req.body.deviceCode))
+    res.json(result.session ? result : { status: result.status })
   }
 
   /**

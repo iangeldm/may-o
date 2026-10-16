@@ -79,8 +79,8 @@ export {
 export { rulesFromConfig, type PermissionRule } from "./permissions/rules"
 export { commandPrefix } from "./permissions/command-split"
 export { classifyCommand } from "./permissions/command-policy"
-export { isBlocked } from "./permissions/path-policy"
-export { scanText } from "./prompt/scan"
+export { isBlocked, resolvePath } from "./permissions/path-policy"
+export { guardContext, scanText } from "./prompt/scan"
 export { redact } from "./permissions/redact"
 export { ShadowGit, isGitRepo } from "./snapshot/git-snapshot"
 export {
@@ -129,7 +129,9 @@ export { default as PR_PROMPT } from "./prompt/text/pr.md"
 export { listCustomAgents, type CustomAgent } from "./custom/agents"
 export {
   RESERVED_COMMANDS,
+  expandAgentMention,
   expandCustomCommand,
+  expandSkillCommand,
   listCustomCommands,
   type CustomCommand
 } from "./custom/commands"

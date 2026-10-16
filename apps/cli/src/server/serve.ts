@@ -1,5 +1,6 @@
 import { createServer } from "node:http"
 import { readConfig } from "../config"
+import { log } from "../logs"
 import { createApi } from "./api"
 import { describeSandbox, prepareSandbox } from "./sandbox"
 import { listUsers, serverDir } from "./users"
@@ -37,7 +38,14 @@ export async function serve(version: string, options: ServeOptions = {}) {
   server.headersTimeout = 30_000
 
   return new Promise<void>((resolve, reject) => {
-    server.once("error", reject)
+    server.once("error", (error) => {
+      log(
+        "serve",
+        "error",
+        `no pudo escuchar en ${host}:${port}: ${error.message}`
+      )
+      reject(error)
+    })
     server.listen(port, host, () => {
       const local =
         host === "127.0.0.1" || host === "localhost" || host === "::1"
@@ -53,7 +61,11 @@ export async function serve(version: string, options: ServeOptions = {}) {
           ""
         ].join("\n")
       )
-      const stop = () => server.close(() => resolve())
+      log("serve", "info", `escuchando en http://${host}:${port} (${version})`)
+      const stop = () => {
+        log("serve", "info", "se detuvo")
+        server.close(() => resolve())
+      }
       process.once("SIGINT", stop)
       process.once("SIGTERM", stop)
     })

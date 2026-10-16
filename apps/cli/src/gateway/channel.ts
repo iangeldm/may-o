@@ -1,3 +1,5 @@
+import { log } from "../logs"
+
 /*
  * Lo común a todos los canales de `mayo gateway` (como los adaptadores de
  * Hermes, gateway/platforms/): cada plataforma traduce lo suyo a estos
@@ -120,7 +122,7 @@ export const sleep = (ms: number) =>
 
 /** Un error de red sin el token adentro. */
 export function logError(channel: string, error: unknown) {
-  process.stderr.write(
-    `gateway (${channel}): ${(error as Error)?.message ?? String(error)}\n`
-  )
+  const text = `gateway (${channel}): ${(error as Error)?.message ?? String(error)}`
+  process.stderr.write(`${text}\n`)
+  log("gateway", "error", text)
 }
