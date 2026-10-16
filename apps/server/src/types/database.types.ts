@@ -789,6 +789,23 @@ export type Database = {
     Functions: {
       get_shared_chat: { Args: { p_share_id: string }; Returns: Json }
       get_shared_work: { Args: { p_share_id: string }; Returns: Json }
+      create_cli_login: {
+        Args: { p_device_hash: string; p_label: string; p_user_code: string }
+        Returns: undefined
+      }
+      peek_cli_login: {
+        Args: { p_user_code: string }
+        Returns: { created_at: string; label: string }[]
+      }
+      approve_cli_login: {
+        Args: { p_session: string; p_user_code: string }
+        Returns: boolean
+      }
+      deny_cli_login: { Args: { p_user_code: string }; Returns: boolean }
+      take_cli_login: {
+        Args: { p_device_hash: string }
+        Returns: { session: string | null; status: string }[]
+      }
       provider_key_secrets: {
         Args: never
         Returns: {

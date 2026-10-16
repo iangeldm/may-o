@@ -10,6 +10,7 @@ import {
   type LucideIcon,
   PlugIcon,
   PuzzleIcon,
+  ServerIcon,
   SlidersHorizontalIcon,
   UserIcon
 } from "lucide-react"
@@ -30,6 +31,11 @@ import { PersonalizationTab } from "./personalization-tab"
 import { ProvidersTab } from "./providers-tab"
 import { TabLoading } from "./tab-status"
 import { UsageTab } from "./usage-tab"
+
+const RemoteSettings = dynamic(
+  () => import("@/features/remote").then((module) => module.RemoteSettings),
+  { ssr: false, loading: () => <TabLoading /> }
+)
 
 /*
  * El marketplace se carga al abrir su sección: así no pesa en el chat y no
@@ -87,6 +93,13 @@ const TABS: Tab[] = [
     label: "Control de datos",
     icon: DatabaseIcon,
     description: "Exporta, importa, archiva o borra tus conversaciones."
+  },
+  {
+    value: "remote",
+    label: "Tu servidor",
+    icon: ServerIcon,
+    description:
+      "Conecta tu propio servidor de May-O (mayo serve) y habla con tu agente allá."
   }
 ]
 
@@ -232,6 +245,7 @@ export function SettingsDialog({
                 )}
                 {current.value === "usage" && <UsageTab models={models} />}
                 {current.value === "data" && <DataTab />}
+                {current.value === "remote" && <RemoteSettings />}
               </div>
             )}
           </div>

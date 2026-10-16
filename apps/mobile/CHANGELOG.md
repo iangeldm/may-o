@@ -7,6 +7,14 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Instancia remota:** el rol de tu persona en el servidor es `admin` o `user` (decía `guest`).
+
+### Added
+
+- **iOS:** permite conectar a un servidor de tu red local por `http` (`NSAllowsLocalNetworking`). En Android falta habilitar el tráfico en claro (`expo-build-properties`, requiere un development build).
+
 ## [0.4.0] - 2026-10-15
 
 ### Added

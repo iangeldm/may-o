@@ -10,7 +10,10 @@
     "backgroundColor": "#0b0b0b",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.mayo.client"
+      "bundleIdentifier": "app.mayo.client",
+      "infoPlist": {
+        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
+      }
     },
     "android": {
       "package": "app.mayo.client",

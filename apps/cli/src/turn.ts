@@ -18,7 +18,9 @@ import {
   PR_PROMPT,
   ShadowGit,
   createCheckpoint,
+  expandAgentMention,
   expandCustomCommand,
+  expandSkillCommand,
   forcedProfile,
   isContextOverflow,
   isGitRepo,
@@ -63,6 +65,10 @@ export interface TurnOutcome {
   questions: PendingQuestion[]
   error: string | null
   usage: LanguageModelUsage | null
+  /** Lo que gastó el último paso (cuánto del contexto está en uso ahora). */
+  lastStep?: LanguageModelUsage | null
+  /** Dólares que reportó el proveedor (OpenRouter), si los reportó. */
+  cost?: number | null
 }
 
 export interface TurnInput {
@@ -222,6 +228,8 @@ export async function startTurn(input: TurnInput): Promise<StartedTurn> {
   ).length
   let error: string | null = null
   let usage: LanguageModelUsage | null = null
+  let lastStep: LanguageModelUsage | null = null
+  let cost: number | null = null
 
   const stream = createUIMessageStream<UIMessage>({
     originalMessages: stored,
@@ -267,6 +275,14 @@ export async function startTurn(input: TurnInput): Promise<StartedTurn> {
                 createdAt: new Date().toISOString()
               }
             }
+            if (part.type === "finish-step") {
+              lastStep = part.usage
+              const reported = (
+                part.providerMetadata?.openrouter as
+                  { usage?: { cost?: number } } | undefined
+              )?.usage?.cost
+              if (typeof reported === "number") cost = (cost ?? 0) + reported
+            }
             if (part.type === "finish") {
               usage = part.totalUsage
               return { usage: part.totalUsage }
@@ -300,7 +316,7 @@ export async function startTurn(input: TurnInput): Promise<StartedTurn> {
     }
     finish(message)
     if (input.abortSignal?.aborted) error ??= "Detenido."
-    return { message, ...pendingOf(message), error, usage }
+    return { message, ...pendingOf(message), error, usage, lastStep, cost }
   })()
   return { stream: forCaller, done }
 
@@ -497,6 +513,12 @@ function expandCommands(
           workspace: host.workspace
         })
         if (custom) return { ...part, text: custom.text }
+        const context = { dataDir: host.dataDir, workspace: host.workspace }
+        // `/skill …` y `@agente …` (la TUI los sugiere; el gateway también sirve).
+        const skill = expandSkillCommand(text, context)
+        if (skill) return { ...part, text: skill.text }
+        const agent = expandAgentMention(text, context)
+        if (agent) return { ...part, text: agent.text }
         const stripped = text.replace(/^\/(code|assistant|study)\b/i, "")
         return stripped !== text
           ? { ...part, text: stripped.trim() || "Hola" }

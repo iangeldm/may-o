@@ -31,6 +31,7 @@ export type SettingsTab =
   | "models"
   | "usage"
   | "data"
+  | "remote"
   | "skills"
   | "connectors"
   | "extensions"

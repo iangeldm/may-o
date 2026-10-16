@@ -15,7 +15,7 @@ export type RemoteMode = "manual" | "auto" | "plan"
 export interface RemoteMe {
   id: string
   name: string
-  role: "admin" | "guest"
+  role: "admin" | "user"
   settings: { model?: string; auxModel?: string; mode?: RemoteMode }
   keys: { provider: string; hint: string }[]
   shell: boolean

@@ -1,83 +1,191 @@
 import { type UIMessage, getToolName, isToolUIPart } from "ai"
 import { Box, Text } from "ink"
+import { memo } from "react"
+import type { ShellRun } from "../shell"
 import { type DiffLine, describeTool, diffLines } from "../tool-text"
+import { Markdown } from "./markdown"
+import { type Theme, useTheme } from "./theme"
 
 /*
- * Un mensaje de la conversación: lo tuyo, el texto del agente, lo que
- * pensó (atenuado), cada herramienta con su estado, los diffs en color, la
- * lista de tareas y los avisos del motor.
+ * Un mensaje de la conversación, como en el chat de la web: lo tuyo en una
+ * burbuja a la derecha (con lo que adjuntaste), la respuesta a la izquierda
+ * con su nombre encima, en markdown, lo que pensó (plegado: ctrl+r), cada herramienta
+ * con su estado y su salida (plegada: ctrl+o), los diffs, la lista de
+ * tareas y los avisos del motor.
  */
 
 type Part = UIMessage["parts"][number]
 
-export function MessageView({ message }: { message: UIMessage }) {
-  if (message.role === "user") {
-    const first = message.parts.find((part) => part.type === "text")
-    const attached =
-      message.parts.filter((part) => part.type === "text").length > 1
-    return (
-      <Box marginTop={1}>
-        <Text
-          color="cyan"
-          bold
-        >
-          {"› "}
-        </Text>
-        <Text bold>
-          {first?.type === "text" ? first.text : ""}
-          {attached ? <Text dimColor> (con archivos)</Text> : null}
-        </Text>
-      </Box>
-    )
-  }
+export interface ViewOptions {
+  /** ctrl+o: la salida completa de las herramientas. */
+  expanded: boolean
+  /** ctrl+r: el razonamiento completo. */
+  reasoning: boolean
+}
+
+export const MessageView = memo(function MessageView({
+  message,
+  options
+}: {
+  message: UIMessage
+  options: ViewOptions
+}) {
+  const theme = useTheme()
+  if (message.role === "user") return <UserView message={message} />
+  // El primer texto va pegado al nombre; los siguientes, con aire.
+  const firstText = message.parts.findIndex((part) => part.type === "text")
   return (
     <Box
       flexDirection="column"
       marginTop={1}
+      gap={0}
     >
+      <Text
+        color={theme.muted}
+        bold
+      >
+        May-O
+      </Text>
       {message.parts.map((part, index) => (
         <PartView
           key={index}
           part={part}
+          theme={theme}
+          options={options}
+          first={index === firstText}
         />
       ))}
     </Box>
   )
+})
+
+/** Lo adjuntado en el mensaje (archivos, carpetas, git, terminal), para mostrarlo. */
+function attachedOf(message: UIMessage): string[] {
+  const extra = message.parts
+    .filter((part) => part.type === "text")
+    .slice(1)
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join("\n")
+  return [
+    ...[...extra.matchAll(/<(?:archivo|carpeta) ruta="([^"]+)">/g)].map(
+      (match) => `@${match[1]}`
+    ),
+    ...[...extra.matchAll(/<git (cambios|preparado)>/g)].map((match) =>
+      match[1] === "preparado" ? "@staged" : "@diff"
+    ),
+    ...[...extra.matchAll(/<terminal comando="([^"]+)"/g)].map(
+      (match) => `!${match[1]}`
+    )
+  ]
 }
 
-function PartView({ part }: { part: Part }) {
+function UserView({ message }: { message: UIMessage }) {
+  const theme = useTheme()
+  const first = message.parts.find((part) => part.type === "text")
+  const attached = attachedOf(message)
+  return (
+    <Box
+      marginTop={1}
+      flexDirection="column"
+      alignSelf="flex-end"
+      maxWidth="80%"
+      backgroundColor={theme.selected}
+      paddingX={1}
+    >
+      <Text color={theme.fg}>{first?.type === "text" ? first.text : ""}</Text>
+      {attached.length > 0 && (
+        <Text
+          color={theme.muted}
+          wrap="truncate-end"
+        >
+          {attached.join("  ")}
+        </Text>
+      )}
+    </Box>
+  )
+}
+
+function PartView({
+  part,
+  theme,
+  options,
+  first
+}: {
+  part: Part
+  theme: Theme
+  options: ViewOptions
+  first: boolean
+}) {
   if (part.type === "text") {
-    return part.text.trim() ? <Text>{part.text.trim()}</Text> : null
+    const text = part.text.trim()
+    return text ? (
+      <Box marginTop={first ? 0 : 1}>
+        <Markdown text={text} />
+      </Box>
+    ) : null
   }
   if (part.type === "reasoning") {
     const lines = part.text.trim().split("\n").filter(Boolean)
     if (lines.length === 0) return null
+    if (!options.reasoning) {
+      return (
+        <Text color={theme.faint}>
+          ∴ Pensó · {lines.length} línea{lines.length === 1 ? "" : "s"}{" "}
+          <Text color={theme.faint}>(ctrl+r)</Text>
+        </Text>
+      )
+    }
     return (
-      <Text
-        dimColor
-        italic
+      <Box
+        borderStyle="single"
+        borderTop={false}
+        borderRight={false}
+        borderBottom={false}
+        borderLeftColor={theme.faint}
+        paddingLeft={1}
       >
-        {lines.slice(-3).join("\n")}
-      </Text>
+        <Text
+          color={theme.muted}
+          italic
+        >
+          {lines.join("\n")}
+        </Text>
+      </Box>
     )
   }
-  if (isToolUIPart(part)) return <ToolView part={part} />
+  if (isToolUIPart(part))
+    return (
+      <ToolView
+        part={part}
+        theme={theme}
+        expanded={options.expanded}
+      />
+    )
   if (part.type === "data-todo") {
     const items = (part.data as { items: { text: string; status: string }[] })
       .items
     return (
-      <Box flexDirection="column">
+      <Box
+        flexDirection="column"
+        marginTop={1}
+      >
         {items.map((item, index) => (
           <Text
             key={index}
-            dimColor={item.status === "done"}
-            color={item.status === "in_progress" ? "yellow" : undefined}
+            color={
+              item.status === "done"
+                ? theme.faint
+                : item.status === "in_progress"
+                  ? theme.warning
+                  : theme.fg
+            }
+            strikethrough={item.status === "done"}
           >
             {item.status === "done"
-              ? "  ☑ "
+              ? "✓ "
               : item.status === "in_progress"
-                ? "  ▸ "
-                : "  ☐ "}
+                ? "› "
+                : "○ "}
             {item.text}
           </Text>
         ))}
@@ -86,118 +194,224 @@ function PartView({ part }: { part: Part }) {
   }
   if (part.type === "data-profile") {
     const { profile } = part.data as { profile: string }
-    return <Text dimColor>· perfil: {profile}</Text>
+    return <Text color={theme.faint}>· perfil: {profile}</Text>
   }
   if (part.type === "data-compaction") {
-    return <Text dimColor>· conversación resumida para liberar contexto</Text>
+    return (
+      <Text color={theme.faint}>
+        · conversación resumida para liberar contexto
+      </Text>
+    )
   }
   if (part.type === "data-steer") {
     const { text } = part.data as { text: string }
-    return <Text color="cyan">→ {text}</Text>
+    return <Text color={theme.info}>→ {text}</Text>
   }
   return null
 }
 
 type ToolPart = Extract<Part, { toolCallId: string }>
 
-const STATE: Record<string, { mark: string; color?: string }> = {
-  "input-streaming": { mark: "○", color: "gray" },
-  "input-available": { mark: "◐", color: "yellow" },
-  "approval-requested": { mark: "?", color: "yellow" },
-  "approval-responded": { mark: "◐", color: "yellow" },
-  "output-available": { mark: "●", color: "green" },
-  "output-error": { mark: "✗", color: "red" },
-  "output-denied": { mark: "⊘", color: "gray" }
+function stateOf(state: string, theme: Theme): { mark: string; color: string } {
+  switch (state) {
+    case "input-streaming":
+      return { mark: "○", color: theme.faint }
+    case "input-available":
+    case "approval-responded":
+      return { mark: "◐", color: theme.warning }
+    case "approval-requested":
+      return { mark: "?", color: theme.warning }
+    case "output-available":
+      return { mark: "●", color: theme.success }
+    case "output-error":
+      return { mark: "✗", color: theme.alarm }
+    case "output-denied":
+      return { mark: "⊘", color: theme.faint }
+    default:
+      return { mark: "·", color: theme.faint }
+  }
 }
 
-function ToolView({ part }: { part: ToolPart }) {
+function ToolView({
+  part,
+  theme,
+  expanded
+}: {
+  part: ToolPart
+  theme: Theme
+  expanded: boolean
+}) {
   const name = getToolName(part)
-  // clarify, plan_exit y todo se dibujan aparte.
+  // La lista de tareas se dibuja aparte.
   if (name === "todo") return null
-  const state = STATE[part.state] ?? { mark: "·" }
+  const state = stateOf(part.state, theme)
   const output = part.state === "output-available" ? part.output : null
   return (
     <Box flexDirection="column">
-      <Text>
+      <Text wrap="truncate-end">
         <Text color={state.color}>{state.mark} </Text>
-        <Text dimColor={part.state === "output-denied"}>
+        <Text
+          color={part.state === "output-denied" ? theme.faint : theme.muted}
+        >
           {name === "plan_exit"
             ? "plan"
             : name === "clarify"
               ? "preguntas"
               : describeTool(name, part.input)}
         </Text>
-        {part.state === "output-denied" ? <Text dimColor> (no)</Text> : null}
+        {part.state === "output-denied" ? (
+          <Text color={theme.faint}> (no)</Text>
+        ) : null}
       </Text>
       {part.state === "output-error" && (
-        <Text color="red">
-          {"  "}
-          {String(part.errorText).slice(0, 300)}
-        </Text>
+        <Box paddingLeft={2}>
+          <Text color={theme.alarm}>
+            {String(part.errorText).slice(0, expanded ? 4000 : 300)}
+          </Text>
+        </Box>
       )}
       {output ? (
         <ToolOutput
           name={name}
           output={output}
+          theme={theme}
+          expanded={expanded}
         />
       ) : null}
     </Box>
   )
 }
 
-function ToolOutput({ name, output }: { name: string; output: unknown }) {
+function ToolOutput({
+  name,
+  output,
+  theme,
+  expanded
+}: {
+  name: string
+  output: unknown
+  theme: Theme
+  expanded: boolean
+}) {
   const data = output as Record<string, unknown>
   if (typeof data?.diff === "string")
-    return <DiffView lines={diffLines(data.diff, 40)} />
+    return <DiffView lines={diffLines(data.diff, expanded ? 400 : 40)} />
   if (
     (name === "sh_run" || name === "sh_read") &&
     typeof data?.output === "string"
   ) {
-    const lines = data.output.trimEnd().split("\n").filter(Boolean)
-    if (lines.length === 0) return null
-    const shown = lines.slice(-6)
     return (
-      <Box
-        flexDirection="column"
-        paddingLeft={2}
-      >
-        {lines.length > shown.length && (
-          <Text dimColor>… {lines.length - shown.length} líneas</Text>
-        )}
-        {shown.map((line, index) => (
-          <Text
-            key={index}
-            dimColor
-          >
-            {line.slice(0, 200)}
-          </Text>
-        ))}
-        {typeof data.exitCode === "number" && data.exitCode !== 0 && (
-          <Text color="red">salió con {String(data.exitCode)}</Text>
-        )}
-      </Box>
+      <OutputLines
+        text={data.output}
+        exitCode={typeof data.exitCode === "number" ? data.exitCode : null}
+        theme={theme}
+        expanded={expanded}
+      />
     )
   }
   if (name === "task" && typeof data?.summary === "string") {
     return (
-      <Text dimColor>
-        {"  "}
-        {data.summary.slice(0, 300)}
-      </Text>
+      <Box paddingLeft={2}>
+        <Text color={theme.muted}>
+          {expanded ? data.summary : data.summary.slice(0, 300)}
+        </Text>
+      </Box>
     )
   }
   return null
 }
 
-const DIFF_COLOR: Record<DiffLine["kind"], string | undefined> = {
-  add: "green",
-  del: "red",
-  hunk: "cyan",
-  ctx: undefined
+/** La salida de un comando: las últimas líneas, o todas con ctrl+o. */
+function OutputLines({
+  text,
+  exitCode,
+  theme,
+  expanded
+}: {
+  text: string
+  exitCode: number | null
+  theme: Theme
+  expanded: boolean
+}) {
+  const lines = text.trimEnd().split("\n").filter(Boolean)
+  const shown = expanded ? lines.slice(-400) : lines.slice(-6)
+  return (
+    <Box
+      flexDirection="column"
+      paddingLeft={2}
+    >
+      {lines.length > shown.length && (
+        <Text color={theme.faint}>
+          … {lines.length - shown.length} líneas más arriba (ctrl+o)
+        </Text>
+      )}
+      {shown.map((line, index) => (
+        <Text
+          key={index}
+          color={theme.muted}
+          wrap="truncate-end"
+        >
+          {line}
+        </Text>
+      ))}
+      {exitCode !== null && exitCode !== 0 && (
+        <Text color={theme.alarm}>salió con {exitCode}</Text>
+      )}
+    </Box>
+  )
+}
+
+/** Un `!comando` que corriste tú (no pasó por el modelo). */
+export function ShellView({
+  run,
+  pending,
+  expanded
+}: {
+  run: ShellRun | { command: string; id: string }
+  /** Todavía no termina. */
+  pending?: boolean
+  expanded: boolean
+}) {
+  const theme = useTheme()
+  const done = "output" in run ? run : null
+  const failed = done && (done.timedOut || (done.exitCode ?? 0) !== 0)
+  return (
+    <Box
+      flexDirection="column"
+      marginTop={1}
+    >
+      <Text wrap="truncate-end">
+        <Text color={theme.warning}>! </Text>
+        <Text color={theme.fg}>{run.command}</Text>
+        <Text color={theme.faint}>
+          {pending
+            ? "  corriendo…"
+            : done
+              ? `  ${failed ? (done.timedOut ? "tiempo agotado" : `salió con ${done.exitCode}`) : "listo"} · ${(done.ms / 1000).toFixed(1)} s`
+              : ""}
+        </Text>
+      </Text>
+      {done && done.output.trim() ? (
+        <OutputLines
+          text={done.output}
+          exitCode={null}
+          theme={theme}
+          expanded={expanded}
+        />
+      ) : null}
+    </Box>
+  )
 }
 
 export function DiffView({ lines }: { lines: DiffLine[] }) {
+  const theme = useTheme()
   if (lines.length === 0) return null
+  const color: Record<DiffLine["kind"], string> = {
+    add: theme.success,
+    del: theme.alarm,
+    hunk: theme.info,
+    ctx: theme.faint
+  }
   return (
     <Box
       flexDirection="column"
@@ -206,10 +420,10 @@ export function DiffView({ lines }: { lines: DiffLine[] }) {
       {lines.map((line, index) => (
         <Text
           key={index}
-          color={DIFF_COLOR[line.kind]}
-          dimColor={line.kind === "ctx"}
+          color={color[line.kind]}
+          wrap="truncate-end"
         >
-          {line.text.slice(0, 200)}
+          {line.text}
         </Text>
       ))}
     </Box>

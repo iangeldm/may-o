@@ -7,6 +7,65 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- **TUI más limpia:** al abrir solo «May-O» y la caja (sin saludo ni consejos); el
+  lateral ya no sale solo: `/sidebar` o `ctrl+b` (se recuerda). Métricas de la
+  sesión junto a la caja y en el lateral: tokens de entrada y salida, contexto
+  en uso, dinero (lo que reporta OpenRouter o el precio de `/models`; sin
+  precio no se inventa) y tokens por segundo de la última respuesta.
+- **Rueda del mouse:** mueve la conversación (y las listas de los diálogos) en
+  vez de recorrer el historial del input. Con el mouse capturado se selecciona
+  texto con Shift + arrastrar.
+- **Temas:** `/theme` abre una lista con vista previa en vivo: May-O (por
+  defecto: negro, grises, blanco y el azul del orbe), Tokyo Night, One Dark,
+  Dracula, Catppuccin Mocha, Gruvbox, Nord, GitHub Dark, Solarized Dark y
+  Claro. `/theme <nombre>` lo cambia directo.
+
+### Corregido
+
+- **Cortes al abrir ctrl+p / ctrl+t dentro de una conversación:** sin render
+  incremental por defecto (`MAYO_INCREMENTAL=1` lo vuelve a activar) y las
+  listas de los diálogos ahora tienen alto fijo.
+
+### Agregado (TUI base)
+
+- **TUI nueva a pantalla completa:** la conversación con scroll propio
+  (PgUp/PgDn), markdown, razonamiento y salidas plegables (`ctrl+r`,
+  `ctrl+o`), un lateral con modelo, modo, tareas y comandos pendientes
+  (≥120 columnas, `ctrl+b`), avisos que no ensucian la conversación y los
+  colores de DESIGN.md (claro u oscuro, `/theme`). Diseño propio, el del chat
+  de la web: saludo y marca al empezar, caja redonda para escribir con el
+  perfil, el modo y el modelo dentro, tus mensajes en burbuja a la derecha,
+  la respuesta con su nombre, diálogos y avisos en tarjetas redondas.
+- **`/clear` (y `ctrl+l`):** limpia el contexto; la pantalla y la
+  conversación empiezan de cero (la anterior queda en `/sessions`).
+- **Nunca pide una clave para abrir:** sin modelo, el inicio ofrece entrar con
+  tu cuenta, conectar un proveedor o usar un modelo local detectado.
+- **`mayo login` con el navegador:** un código de dispositivo que se autoriza
+  en la web (Google o contraseña), también por SSH; correo y contraseña quedan
+  dentro de `/login`.
+- **`/providers` y `/models`:** cada proveedor con su estado (conectar con la
+  clave y probarla, cambiar la dirección de un local, quitar) y la lista en
+  vivo de los modelos de tu cuenta, tus claves y tus locales, con búsqueda,
+  favoritos (`ctrl+f`), recientes y «Gratis». `/fallback` elige la cadena de
+  respaldo (`fallbackModels` en `config.json`).
+- **Composer:** varias líneas (`alt+enter`), saltos por palabra, historial
+  guardado por carpeta, `/` con comandos, skills y comandos propios (Enter
+  elige), `@` con archivos, carpetas, `@diff`/`@staged` y agentes, y `!` para
+  correr un comando en la carpeta que se adjunta a tu próximo mensaje.
+- **Paleta `ctrl+p`** y atajos directos, sin prefijo: `ctrl+t` modelos
+  (`ctrl+m` con teclado kitty, que la TUI activa si la terminal lo habla),
+  `ctrl+n` nueva, `ctrl+s` conversaciones, `ctrl+g` proveedores. Un comando escrito mientras trabaja ya no
+  se manda al agente; uno que no existe sugiere el parecido.
+- **`/sessions` con búsqueda** (abrir una reemplaza la vista), `/agents` y
+  `/skills`; aclaraciones de varias opciones y el plan en markdown.
+- **Servidor:** `mayo connect <url>` y `mayo --server <nombre>` (la TUI
+  trabaja en un `mayo serve` remoto), `/server` (estado, personas, canales,
+  registros y revisión; local o remoto si eres la dueña), `mayo logs [-f]`,
+  `mayo backup`/`restore`, `mayo service install|status|uninstall`
+  (Windows, systemd, launchd) con `mayo supervise` que reinicia si se cae,
+  `mayo doctor --fix` y `--safe-mode`. API: `GET /v1/catalog` y
+  `/v1/admin/*` (solo la dueña).
+
 - **Perfiles:** `mayo --profile <nombre>` (o `MAYO_PROFILE`) usa otro
   agente aislado, con su propio modelo, modo, conversaciones, memoria,
   skills, trabajos y AGENTS.md (`<home>/profiles/<nombre>`); las claves y la

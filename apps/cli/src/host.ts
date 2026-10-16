@@ -9,7 +9,7 @@ import {
   rulesFromConfig
 } from "@may-o/agent"
 import type { AgentEvent } from "@may-o/agent/protocol"
-import { type CliConfig, globalInstructionsFile } from "./config"
+import { type CliConfig, globalInstructionsFile, safeMode } from "./config"
 import {
   type ModelResolver,
   type ResolvedModel,
@@ -55,17 +55,24 @@ export async function createCliHost(input: {
   const { resolved, config } = input
   const resolve: ModelResolver = input.resolve ?? ((id) => resolveModel(id))
   const limits = input.limits ?? {}
-  const [aux, subagent, fallback, vision, images] = await Promise.all([
+  // La cadena de respaldo (el viejo `fallbackModel` va primero), sin el principal.
+  const fallbackIds = [
+    ...new Set([
+      ...(config.fallbackModel ? [config.fallbackModel] : []),
+      ...(config.fallbackModels ?? [])
+    ])
+  ].filter((id) => id !== resolved.id)
+  const [aux, subagent, fallbacks, vision, images] = await Promise.all([
     optionalModel(resolve, config.auxModel),
     optionalModel(resolve, config.subagentModel),
-    config.fallbackModel && config.fallbackModel !== resolved.id
-      ? optionalModel(resolve, config.fallbackModel)
-      : null,
+    Promise.all(fallbackIds.map((id) => optionalModel(resolve, id))),
     optionalModel(resolve, config.visionModel),
     // Con la clave de la dueña del equipo: nunca para quien entra a `mayo serve`.
     limits.jail ? null : resolveImageModel(config.imageModel)
   ])
   const globalFile = globalInstructionsFile()
+  // --safe-mode: sin instrucciones globales, formateo, LSP ni GitHub.
+  const safe = safeMode()
   return {
     surface: limits.surface ?? "tui",
     platform: detectPlatform(),
@@ -75,11 +82,13 @@ export async function createCliHost(input: {
     dataDir: input.store.dataDir,
     // Las instrucciones globales son de la dueña del equipo, no de quien entra al servidor.
     globalInstructions:
-      !limits.jail && existsSync(globalFile) ? globalFile : null,
+      !limits.jail && !safe && existsSync(globalFile) ? globalFile : null,
     interactive: input.interactive,
     model: resolved.model,
     modelId: resolved.id,
-    fallbackModels: fallback ? [fallback] : undefined,
+    fallbackModels: fallbacks.some(Boolean)
+      ? fallbacks.filter((item) => item !== null)
+      : undefined,
     auxModel: () => aux?.model ?? resolved.model,
     subagentModel: subagent ?? undefined,
     visionModel: () => vision?.model ?? resolved.model,
@@ -97,10 +106,10 @@ export async function createCliHost(input: {
       volatile: []
     },
     rules: [...localRules(input.store), ...projectRules(input.folder)],
-    smartReview: config.smartReview === true,
-    format: config.format !== false,
-    lsp: config.lsp !== false,
-    github: config.github !== false,
+    smartReview: config.smartReview === true && !safe,
+    format: config.format !== false && !safe,
+    lsp: config.lsp !== false && !safe,
+    github: config.github !== false && !safe,
     emit: input.emit ?? (() => {})
   }
 }

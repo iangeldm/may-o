@@ -21,10 +21,12 @@ interface MessageListProps {
   modelId: string
   status: ChatStatus
   error?: Error
-  onRegenerate: (model?: ModelInfo) => void
-  onEdit: (messageId: string, text: string) => void
+  /** Sin esto no se ofrece regenerar ni reintentar (tu servidor aún no puede). */
+  onRegenerate?: (model?: ModelInfo) => void
+  /** Sin esto no se pueden editar tus mensajes. */
+  onEdit?: (messageId: string, text: string) => void
   onToolApproval: (approvalId: string, approved: boolean) => void
-  readAloud: ReadAloud
+  readAloud?: ReadAloud
   openArtifactId: string | null
   onOpenArtifact: (id: string) => void
 }
@@ -77,7 +79,9 @@ export function MessageList({
                   key={message.id}
                   message={message}
                   onEdit={
-                    isBusy ? undefined : (text) => onEdit(message.id, text)
+                    isBusy || !onEdit
+                      ? undefined
+                      : (text) => onEdit(message.id, text)
                   }
                 />
               )
@@ -113,7 +117,7 @@ export function MessageList({
                   files={files}
                   isWriting={isLast && status === "streaming"}
                   regenerate={
-                    isLast && !isBusy
+                    isLast && !isBusy && onRegenerate
                       ? {
                           models: pickableModels,
                           onRegenerate: (other) => onRegenerate(other)
@@ -165,13 +169,15 @@ export function MessageList({
             >
               <CircleAlertIcon className="mt-0.5 size-4 shrink-0" />
               <p className="flex-1 leading-relaxed">{error.message}</p>
-              <button
-                type="button"
-                onClick={() => onRegenerate()}
-                className="-my-1 shrink-0 rounded-lg px-2.5 py-1 font-medium text-foreground hover:bg-background/60"
-              >
-                Reintentar
-              </button>
+              {onRegenerate && (
+                <button
+                  type="button"
+                  onClick={() => onRegenerate()}
+                  className="-my-1 shrink-0 rounded-lg px-2.5 py-1 font-medium text-foreground hover:bg-background/60"
+                >
+                  Reintentar
+                </button>
+              )}
             </div>
           )}
         </div>

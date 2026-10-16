@@ -1,9 +1,13 @@
-import { apiUrl } from "./config"
+import { spawn } from "node:child_process"
+import os from "node:os"
+import { detectPlatform } from "@may-o/agent"
+import { apiUrl, webUrl } from "./config"
 import { readSecret, removeSecret, saveSecret } from "./secrets"
 
 /*
- * Tu cuenta de May-O desde la terminal: entrar con correo y contraseña
- * (POST /api/auth/sign-in), renovar la sesión y hablar con May-O Server.
+ * Tu cuenta de May-O desde la terminal: entrar con el navegador (un código
+ * de dispositivo, como `gh auth login`) o con correo y contraseña, renovar la
+ * sesión y hablar con May-O Server.
  * Con la cuenta, los modelos sin clave propia pasan por el servidor (su
  * clave y tu límite de gasto). La sesión vive en el llavero.
  */
@@ -13,6 +17,7 @@ export interface AuthSession {
   refreshToken: string
   /** Segundos Unix. */
   expiresAt: number
+  user?: { id: string; email: string }
 }
 
 const SESSION = "session"
@@ -45,6 +50,102 @@ export async function signIn(email: string, password: string) {
   }
   await saveSecret(SESSION, JSON.stringify(data.session))
   return data.session
+}
+
+export interface DeviceLogin {
+  userCode: string
+  /** La página de la web con el código ya puesto. */
+  url: string
+  /** Espera a que la persona autorice (o cancele, o venza). */
+  done: Promise<AuthSession>
+  cancel: () => void
+}
+
+/**
+ * Entrar con el navegador: pide un código, abre la web (/cli?code=…) y
+ * pregunta hasta que la persona autoriza. Sirve también por SSH: si no hay
+ * navegador, basta con abrir la dirección en otro equipo.
+ */
+export async function startBrowserLogin(
+  options: { open?: boolean } = {}
+): Promise<DeviceLogin> {
+  const response = await fetch(`${apiUrl()}/api/auth/device`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ label: `mayo en ${os.hostname()}`.slice(0, 80) }),
+    signal: AbortSignal.timeout(20_000)
+  }).catch(() => null)
+  const data = (await response?.json().catch(() => null)) as {
+    deviceCode?: string
+    userCode?: string
+    interval?: number
+    expiresIn?: number
+  } | null
+  if (!response?.ok || !data?.deviceCode || !data.userCode) {
+    throw new Error(
+      `No pudimos hablar con May-O Server (${apiUrl()}). Revisa tu conexión.`
+    )
+  }
+  const { deviceCode, userCode } = data
+  const url = `${webUrl()}/cli?code=${encodeURIComponent(userCode)}`
+  if (options.open !== false) openInBrowser(url)
+
+  let cancelled = false
+  const interval = Math.max(2, data.interval ?? 3) * 1000
+  const until = Date.now() + (data.expiresIn ?? 600) * 1000
+
+  const done = (async () => {
+    while (!cancelled && Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, interval))
+      if (cancelled) break
+      const poll = await fetch(`${apiUrl()}/api/auth/device/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deviceCode }),
+        signal: AbortSignal.timeout(20_000)
+      }).catch(() => null)
+      // Sin red un momento: se vuelve a preguntar.
+      if (!poll?.ok) continue
+      const result = (await poll.json().catch(() => ({}))) as {
+        status?: string
+        session?: AuthSession
+      }
+      if (result.session) {
+        await saveSecret(SESSION, JSON.stringify(result.session))
+        return result.session
+      }
+      if (result.status === "denied")
+        throw new Error("Cancelaste el código en la web.")
+      if (result.status === "expired") break
+    }
+    throw new Error(
+      cancelled ? "Cancelado." : "El código venció. Vuelve a intentarlo."
+    )
+  })()
+
+  return { userCode, url, done, cancel: () => void (cancelled = true) }
+}
+
+/** Abre una dirección en el navegador de este equipo (sin esperar). */
+export function openInBrowser(url: string) {
+  const platform = detectPlatform()
+  const [command, args] =
+    platform === "windows"
+      ? // `start` con cmd rompe las URL con &; rundll32 las abre tal cual.
+        ["rundll32", ["url.dll,FileProtocolHandler", url]]
+      : platform === "macos"
+        ? ["open", [url]]
+        : ["xdg-open", [url]]
+  try {
+    spawn(command, args as string[], {
+      stdio: "ignore",
+      detached: true
+    })
+      .on("error", () => undefined)
+      .unref()
+  } catch {
+    // Sin navegador (un servidor): la dirección se muestra en la terminal.
+  }
 }
 
 export async function signOut() {
