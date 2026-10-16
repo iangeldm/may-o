@@ -29,6 +29,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Fixed
 
+- Work: el aviso de la barra de abajo (p. ej. «1 archivo en …, sin commit.» al traer los cambios de un worktree) ya no desaparece cuando la ventana es angosta o los nombres son largos.
 - **Navegador de Mayo:** el primer clic en una ventana recién abierta a veces no llegaba a la página (ahora los clics y el Enter van por CDP).
 
 ## [0.5.0] - 2026-10-14
