@@ -1,0 +1,20 @@
+---
+source: crates/mayo-tui/src/view.rs
+expression: "render(&mut app, 80, 16)"
+---
+" ● mayo                                                                         "
+"                                                                                "
+"   ● May-O  en tu terminal                                                      "
+"                                                                                "
+"   Escribe un mensaje y pulsa Enter.                                            "
+"   /  comandos   ·   Ctrl+B  panel   ·   Ctrl+C  salir                          "
+"                                                                                "
+"   Sin modelo: /model proveedor:modelo  (clave: mayo providers set <proveedor>) "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"╭──────────────────────────────────────────────────────────────────────────────╮"
+"│ Escribe un mensaje…  ( / comandos )                                          │"
+"╰──────────────────────────────────────────────────────────────────────────────╯"
+" ● listo · sin modelo                                                ~/proyecto "

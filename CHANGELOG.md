@@ -13,6 +13,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - **Monorepo con pnpm y Turborepo:** la web, el escritorio, el teléfono, el servidor, la terminal y el motor del agente viven en un solo repo con un solo `pnpm-lock.yaml`, `pnpm verify` y un CI que corre solo lo que cambió.
 - **`@may-o/config`:** Prettier y bases de tsconfig compartidas.
 - `README.md` y `CHANGELOG.md` de la raíz.
+- **`apps/mayo`:** `mayo` nativo en Rust (workspace de Cargo) entra al monorepo junto al CLI de TypeScript; su `package.json` enlaza los scripts de Turbo con `cargo` y el CI gana el job `mayo-rust` (formato, clippy y tests en Linux y Windows).
 
 ### Changed
 

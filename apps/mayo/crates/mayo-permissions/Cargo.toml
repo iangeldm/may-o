@@ -1,0 +1,15 @@
+[package]
+name = "mayo-permissions"
+description = "Qué puede hacer el agente sin preguntar: riesgo de comandos, rutas, reglas y la decisión final"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+fancy-regex.workspace = true
+
+[lints]
+workspace = true

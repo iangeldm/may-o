@@ -17,6 +17,7 @@ y comandos. Léelo antes de tocar esa carpeta: lo de aquí es solo lo común.
 | `apps/mobile`     | `may-o-app`     | Expo (iOS y Android). Copia lógica pura de `apps/web` con `pnpm sync:shared`.                | EAS                                       |
 | `apps/server`     | `may-o-server`  | Express 5 + Supabase. **El único backend**; migraciones en `apps/server/supabase/`.          | Vercel, `https://may-o-server.vercel.app` |
 | `apps/cli`        | `@may-o/cli`    | `mayo`: TUI, `mayo -p`, `mayo serve` (varias personas por servidor), `mayo gateway`, Docker. | La terminal o un VPS                      |
+| `apps/mayo`       | `may-o-mayo`    | `mayo` nativo en **Rust** (workspace de Cargo): motor, TUI y herramientas. En construcción.  | La terminal (reemplazará a CLI y motor)   |
 | `packages/agent`  | `@may-o/agent`  | El motor del agente y su contrato (`@may-o/agent/protocol`). Librería sin interfaz.          | Dentro del escritorio y del CLI           |
 | `packages/config` | `@may-o/config` | Prettier y bases de tsconfig compartidas.                                                    | —                                         |
 | `docs/`           | —               | `TODO.md` (lo que sigue), `PLAN.md` (diseños), `HISTORIAL.md`, `ESCRITORIO.md`, `MCP.md`.    | —                                         |
@@ -97,6 +98,10 @@ siempre (`pnpm dev`, `pnpm test`, `pnpm dist`…).
 6. **Commits:** la persona dueña hace los commits y el push; tú dejas los
    cambios listos y propones el mensaje (Conventional Commits).
 7. **Finales de línea LF** (`.gitattributes`).
+8. **`apps/mayo` es Rust:** sus scripts de `package.json` solo llaman a `cargo`
+   (hace falta rustup; en Windows, las Build Tools de C++). Mientras se
+   construye, `apps/cli` y `packages/agent` siguen siendo los que se publican:
+   ahí solo arreglos, las funciones nuevas van al Rust.
 
 ## CI y despliegue
 

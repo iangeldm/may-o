@@ -1,0 +1,30 @@
+[package]
+name = "mayo"
+description = "mayo: el agente de May-O en la terminal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "mayo"
+path = "src/main.rs"
+
+[dependencies]
+mayo-agent.workspace = true
+mayo-core.workspace = true
+mayo-protocol.workspace = true
+mayo-providers.workspace = true
+mayo-store.workspace = true
+mayo-tui.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+crossterm.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

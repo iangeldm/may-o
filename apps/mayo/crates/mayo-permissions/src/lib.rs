@@ -1,0 +1,31 @@
+//! Qué puede hacer el agente sin preguntar. Todo aquí es puro: texto y
+//! rutas entran, una decisión sale; nada se ejecuta ni se toca en disco
+//! (salvo seguir enlaces al resolver una ruta).
+//!
+//! Portado del motor de TypeScript (`packages/agent/src/permissions`), con
+//! sus tablas de casos como tests.
+//!
+//! - [`split`]: parte una línea de PowerShell o bash en comandos simples.
+//! - [`command`]: el riesgo de un comando (`ReadOnly`, `Normal`, `Dangerous`).
+//! - [`hardline`]: lo que nunca se hace, ni con permiso.
+//! - [`path`]: una ruta escrita por el modelo → absoluta y clasificada.
+//! - [`rules`]: reglas de la persona por patrón (gana la última que coincide).
+//! - [`gate`]: la decisión final (`Allow`, `Ask`, `Deny`).
+//!
+//! Es una ayuda para decidir cuándo preguntar, no un aislamiento: un
+//! programa aprobado corre el código que sea.
+
+pub mod command;
+pub mod gate;
+pub mod hardline;
+pub mod path;
+mod re;
+pub mod rules;
+pub mod split;
+
+pub use command::{CommandRisk, classify_command, is_compound_command};
+pub use gate::{Action, Decision, GateContext, Mode, decide, needs_approval};
+pub use hardline::hardline_reason;
+pub use path::{PathContext, Platform, ResolvedPath, resolve_path};
+pub use rules::{PermissionRule, RuleAction};
+pub use split::{Dialect, command_prefix, split_command};

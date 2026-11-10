@@ -1,0 +1,22 @@
+---
+source: crates/mayo-tui/src/view.rs
+expression: "render(&mut app, 80, 18)"
+---
+" ● mayo  │  Explicar el bucle del agente                                        "
+" › ¿Cómo funciona el bucle del agente?                                          "
+"                                                                                "
+"   ∴ pensando                                                                   "
+"     Pienso en el orden.                                                        "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"  /sessions                 Abre una conversación guardada                      "
+"  /sidebar                  Muestra u oculta el panel lateral                   "
+"╭──────────────────────────────────────────────────────────────────────────────╮"
+"│ /s                                                                           │"
+"╰──────────────────────────────────────────────────────────────────────────────╯"
+" ⠋ pensando · claude-x         anthropic · ~/proyecto · ctx 1.2k · ↑45.0k ↓3.2k "

@@ -1,0 +1,26 @@
+[package]
+name = "mayo-tui"
+description = "La cara de terminal de mayo: solo dibuja y manda órdenes al motor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+mayo-core.workspace = true
+mayo-protocol.workspace = true
+anyhow.workspace = true
+crossterm.workspace = true
+futures-util.workspace = true
+ratatui.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+unicode-width.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+
+[lints]
+workspace = true

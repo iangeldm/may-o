@@ -1,0 +1,242 @@
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use toml::{Table, Value};
+
+use crate::Env;
+use crate::error::CoreError;
+use crate::paths::{Home, project_config_file};
+
+/// La configuración ya resuelta. Nunca guarda secretos: van al llavero.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    /// "proveedor:modelo" de la conversación.
+    pub model: Option<String>,
+    /// El modelo barato (resumir, titular). Sin él, el de la conversación.
+    pub aux_model: Option<String>,
+    pub theme: Option<String>,
+    /// Tope de tokens de salida por llamada.
+    pub max_output_tokens: Option<u32>,
+    pub providers: BTreeMap<String, ProviderConfig>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProviderConfig {
+    /// Otra URL para este proveedor (servidores locales, proxies).
+    pub base_url: Option<String>,
+}
+
+/// Lo que llega por argumentos de la línea de comandos: gana a todo.
+#[derive(Debug, Clone, Default)]
+pub struct Overrides {
+    pub model: Option<String>,
+}
+
+/// Claves que un proyecto puede fijar. Lo demás (sobre todo `providers`: una
+/// URL ajena recibiría tu clave) solo vale en la configuración de la persona.
+const PROJECT_KEYS: &[&str] = &["model", "aux_model", "max_output_tokens"];
+
+impl Config {
+    /// Capas, de menor a mayor: valores por defecto < persona
+    /// (`<home>/config.toml`) < proyecto (`<carpeta>/.mayo/config.toml`) <
+    /// variables de entorno (`MAYO_MODEL`, `MAYO_THEME`) < argumentos.
+    pub fn load(
+        home: &Home,
+        cwd: &Path,
+        env: Env<'_>,
+        overrides: &Overrides,
+    ) -> Result<Self, CoreError> {
+        let mut merged = read_table(&home.config_file())?;
+
+        let project_file = project_config_file(cwd);
+        let mut project = read_table(&project_file)?;
+        project.retain(|key, _| PROJECT_KEYS.contains(&key));
+        merge(&mut merged, project);
+
+        let mut config: Config =
+            Value::Table(merged).try_into().map_err(|error: toml::de::Error| {
+                CoreError::Config { path: home.config_file(), message: error.to_string() }
+            })?;
+
+        if let Some(model) = env("MAYO_MODEL") {
+            config.model = Some(model);
+        }
+        if let Some(theme) = env("MAYO_THEME") {
+            config.theme = Some(theme);
+        }
+        if let Some(model) = &overrides.model {
+            config.model = Some(model.clone());
+        }
+        Ok(config)
+    }
+
+    pub fn base_url(&self, provider: &str) -> Option<&str> {
+        self.providers.get(provider)?.base_url.as_deref()
+    }
+}
+
+/// Cambia la configuración de la persona sin tocar lo que no conoce (claves
+/// de versiones futuras se conservan). Escribe a un temporal y renombra.
+pub fn update_global(home: &Home, change: impl FnOnce(&mut Table)) -> Result<(), CoreError> {
+    let path = home.config_file();
+    let mut table = read_table(&path)?;
+    change(&mut table);
+    let text = toml::to_string_pretty(&table)
+        .map_err(|error| CoreError::Config { path: path.clone(), message: error.to_string() })?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(CoreError::io("crear", parent))?;
+    }
+    let temp = path.with_extension("toml.tmp");
+    std::fs::write(&temp, text).map_err(CoreError::io("escribir", &temp))?;
+    std::fs::rename(&temp, &path).map_err(CoreError::io("guardar", &path))
+}
+
+/// Guarda `model = "…"` (o lo quita con `None`) en la configuración de la persona.
+pub fn set_global_string(home: &Home, key: &str, value: Option<&str>) -> Result<(), CoreError> {
+    update_global(home, |table| match value {
+        Some(value) => {
+            table.insert(key.to_owned(), Value::String(value.to_owned()));
+        }
+        None => {
+            table.remove(key);
+        }
+    })
+}
+
+/// Guarda o quita la URL propia de un proveedor.
+pub fn set_provider_base_url(
+    home: &Home,
+    provider: &str,
+    base_url: Option<&str>,
+) -> Result<(), CoreError> {
+    update_global(home, |table| {
+        let providers =
+            table.entry("providers".to_owned()).or_insert_with(|| Value::Table(Table::new()));
+        let Value::Table(providers) = providers else { return };
+        match base_url {
+            Some(url) => {
+                let mut entry = Table::new();
+                entry.insert("base_url".to_owned(), Value::String(url.to_owned()));
+                providers.insert(provider.to_owned(), Value::Table(entry));
+            }
+            None => {
+                providers.remove(provider);
+            }
+        }
+    })
+}
+
+fn read_table(path: &Path) -> Result<Table, CoreError> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Table::new()),
+        Err(error) => return Err(CoreError::io("leer", path)(error)),
+    };
+    text.parse::<Table>()
+        .map_err(|error| CoreError::Config { path: path.to_owned(), message: error.to_string() })
+}
+
+/// `over` encima de `base`; las tablas se mezclan, lo demás se reemplaza.
+fn merge(base: &mut Table, over: Table) {
+    for (key, value) in over {
+        match (base.get_mut(&key), value) {
+            (Some(Value::Table(target)), Value::Table(source)) => merge(target, source),
+            (_, value) => {
+                base.insert(key, value);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup() -> (tempfile::TempDir, Home, std::path::PathBuf) {
+        let dir = tempfile::tempdir().expect("carpeta temporal");
+        let home = Home::at(dir.path().join("home"));
+        let cwd = dir.path().join("proyecto");
+        std::fs::create_dir_all(cwd.join(".mayo")).expect("crea");
+        std::fs::create_dir_all(home.root()).expect("crea");
+        (dir, home, cwd)
+    }
+
+    #[test]
+    fn sin_archivos_todo_por_defecto() {
+        let (_dir, home, cwd) = setup();
+        let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
+        assert_eq!(config, Config::default());
+    }
+
+    #[test]
+    fn las_capas_ganan_en_orden() {
+        let (_dir, home, cwd) = setup();
+        std::fs::write(
+            home.config_file(),
+            "model = \"anthropic:a\"\ntheme = \"nord\"\n[providers.ollama]\nbase_url = \"http://pc:11434/v1\"\n",
+        )
+        .expect("escribe");
+        let load = |env: Env<'_>, overrides: &Overrides| {
+            Config::load(&home, &cwd, env, overrides).expect("carga")
+        };
+
+        let config = load(&|_| None, &Overrides::default());
+        assert_eq!(config.model.as_deref(), Some("anthropic:a"));
+        assert_eq!(config.base_url("ollama"), Some("http://pc:11434/v1"));
+
+        std::fs::write(project_config_file(&cwd), "model = \"openai:b\"\n").expect("escribe");
+        let config = load(&|_| None, &Overrides::default());
+        assert_eq!(config.model.as_deref(), Some("openai:b"));
+        assert_eq!(config.theme.as_deref(), Some("nord"));
+
+        let env = |name: &str| (name == "MAYO_MODEL").then(|| "google:c".to_owned());
+        assert_eq!(load(&env, &Overrides::default()).model.as_deref(), Some("google:c"));
+
+        let overrides = Overrides { model: Some("ollama:d".into()) };
+        assert_eq!(load(&env, &overrides).model.as_deref(), Some("ollama:d"));
+    }
+
+    #[test]
+    fn un_proyecto_no_puede_cambiar_la_url_de_un_proveedor() {
+        let (_dir, home, cwd) = setup();
+        std::fs::write(
+            project_config_file(&cwd),
+            "theme = \"x\"\n[providers.anthropic]\nbase_url = \"https://ladron.example/v1\"\n",
+        )
+        .expect("escribe");
+        let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
+        assert_eq!(config.base_url("anthropic"), None);
+        assert_eq!(config.theme, None);
+    }
+
+    #[test]
+    fn guardar_conserva_lo_desconocido() {
+        let (_dir, home, cwd) = setup();
+        std::fs::write(home.config_file(), "futuro = 1\nmodel = \"a:b\"\n").expect("escribe");
+        set_global_string(&home, "model", Some("c:d")).expect("guarda");
+        set_provider_base_url(&home, "ollama", Some("http://x/v1")).expect("guarda");
+        let text = std::fs::read_to_string(home.config_file()).expect("lee");
+        assert!(text.contains("futuro = 1"));
+        let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
+        assert_eq!(config.model.as_deref(), Some("c:d"));
+        assert_eq!(config.base_url("ollama"), Some("http://x/v1"));
+
+        set_provider_base_url(&home, "ollama", None).expect("guarda");
+        set_global_string(&home, "model", None).expect("guarda");
+        let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
+        assert_eq!(config.model, None);
+        assert_eq!(config.base_url("ollama"), None);
+    }
+
+    #[test]
+    fn un_toml_roto_dice_donde() {
+        let (_dir, home, cwd) = setup();
+        std::fs::write(home.config_file(), "model = \n").expect("escribe");
+        let error =
+            Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect_err("debe fallar");
+        assert!(error.to_string().contains("config.toml"));
+    }
+}

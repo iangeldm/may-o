@@ -1,0 +1,17 @@
+//! El contrato entre el motor y cualquier cara (TUI, `-p`, servidor,
+//! escritorio). Solo tipos y `serde`: sin IO, sin red, sin reloj.
+//!
+//! - [`message`]: la conversación tal como se guarda y se manda al modelo.
+//! - [`model`]: lo que un proveedor emite mientras responde.
+//! - [`event`]: lo que el motor cuenta a la cara.
+//! - [`command`]: lo que la cara le pide al motor.
+
+pub mod command;
+pub mod event;
+pub mod message;
+pub mod model;
+
+pub use command::Command;
+pub use event::{AgentEvent, AgentState, FinishReason, ThreadSummary};
+pub use message::{Message, Part, Role};
+pub use model::{ModelEvent, StopReason, ToolSpec, Usage};
