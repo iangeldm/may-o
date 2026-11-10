@@ -15,3 +15,13 @@ docs/**
 # Caché de Python (scripts de entrenamiento)
 __pycache__/
 *.pyc
+
+# Herramientas de agentes y skills: no se versionan (exponen infraestructura interna)
+.claude/
+.agents/
+.codex/
+.cursor/
+.impeccable/
+.github/agents/
+.github/hooks/
+skills-lock.json

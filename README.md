@@ -169,9 +169,10 @@ siempre (`pnpm dev`, `pnpm test`, `pnpm dist`…).
 | [`SECURITY.md`](./SECURITY.md)                 | Cómo reportar una vulnerabilidad sin hacerla pública |
 | [`SUPPORT.md`](./SUPPORT.md)                   | Dónde pedir ayuda y problemas frecuentes             |
 | [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)   | Código de conducta                                   |
-| [`docs/TODO.md`](./docs/TODO.md)               | Hoja de ruta y tareas pendientes                     |
+| [`docs/TODO.md`](./docs/TODO.md)               | Lo que sigue: tareas abiertas y próximo paso         |
+| [`docs/PLAN.md`](./docs/PLAN.md)               | Diseños de las tareas grandes                        |
+| [`docs/HISTORIAL.md`](./docs/HISTORIAL.md)     | Bitácora de lo ya entregado                          |
 | [`docs/MCP.md`](./docs/MCP.md)                 | Conectores MCP                                       |
-| [`docs/REFERENCIAS.md`](./docs/REFERENCIAS.md) | Referencias                                          |
 
 ## Licencias
 

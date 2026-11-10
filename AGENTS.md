@@ -19,7 +19,7 @@ y comandos. Léelo antes de tocar esa carpeta: lo de aquí es solo lo común.
 | `apps/cli`        | `@may-o/cli`    | `mayo`: TUI, `mayo -p`, `mayo serve` (varias personas por servidor), `mayo gateway`, Docker. | La terminal o un VPS                      |
 | `packages/agent`  | `@may-o/agent`  | El motor del agente y su contrato (`@may-o/agent/protocol`). Librería sin interfaz.          | Dentro del escritorio y del CLI           |
 | `packages/config` | `@may-o/config` | Prettier y bases de tsconfig compartidas.                                                    | —                                         |
-| `docs/`           | —               | `TODO.md` (hoja de ruta), `ESCRITORIO.md` (guía de funciones), `REFERENCIAS.md`, `MCP.md`.   | —                                         |
+| `docs/`           | —               | `TODO.md` (lo que sigue), `PLAN.md` (diseños), `HISTORIAL.md`, `ESCRITORIO.md`, `MCP.md`.    | —                                         |
 
 `may-o-desktop-releases` sigue siendo un repo aparte (solo descargas públicas).
 Los nombres de los paquetes no cambian: `may-o-desktop` decide la carpeta de

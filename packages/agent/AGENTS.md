@@ -1,6 +1,6 @@
 # packages/agent (`@may-o/agent`)
 
-The May-O agent engine, outside any face. Read `../../docs/REFERENCIAS.md` §5 for the why and `../../docs/TODO.md` (Parte 2, fase D) for what comes next.
+The May-O agent engine, outside any face. Read `../../docs/HISTORIAL.md` (fase D) for the why and `../../docs/TODO.md` / `../../docs/PLAN.md` for what comes next.
 Answer the user in Spanish; code comments and UI text are in Spanish too.
 
 ## Layout

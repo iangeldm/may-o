@@ -1,6 +1,7 @@
 /** Las tres barras del esfuerzo de razonamiento (`level` de 1 a 3). */
 export function EffortMeter({ level }: { level: number }) {
   return (
+    // PRUEBA
     <svg
       aria-hidden
       viewBox="0 0 14 14"
