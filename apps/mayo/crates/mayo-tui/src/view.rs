@@ -1,6 +1,6 @@
 //! Dibuja el estado. No decide nada: todo sale de [`App`].
 
-use mayo_protocol::AgentState;
+use mayo_protocol::{AgentState, RiskLevel, ToolStatus};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::{Modifier, Style};
@@ -8,12 +8,14 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
 use unicode_width::UnicodeWidthStr;
 
-use crate::app::{App, Item, Picker, SlashCommand};
+use crate::app::{App, Item, PermissionPrompt, Picker, SlashCommand, ToolItem, ToolState};
 use crate::theme::Theme;
 use crate::wrap::{truncate, wrap};
 
 const SPINNER: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const COMPOSER_ROWS: usize = 6;
+/// Líneas de salida en vivo que se ven bajo una herramienta que corre.
+const LIVE_OUTPUT_ROWS: usize = 5;
 const SIDEBAR_WIDTH: u16 = 32;
 /// Por debajo de este ancho el panel lateral no se muestra aunque esté activo.
 const SIDEBAR_MIN_WIDTH: u16 = 100;
@@ -26,12 +28,19 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     let composer_width = usize::from(area.width.saturating_sub(4)).max(1);
     let (composer_lines, cursor) = app.composer.layout(composer_width);
     let composer_rows = composer_lines.len().clamp(1, COMPOSER_ROWS);
-    let completions = if app.picker.is_none() { app.completions() } else { Vec::new() };
+    let completions = if app.picker.is_none() && app.permission.is_none() {
+        app.completions()
+    } else {
+        Vec::new()
+    };
+    // El permiso ocupa el sitio del autocompletado: encima del compositor,
+    // sin tapar la conversación (se puede seguir leyendo y subiendo).
+    let permission_rows = app.permission.as_ref().map_or(0, |prompt| prompt.choices().len() + 4);
 
     let [header, body, popup, composer, status] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(1),
-        Constraint::Length(to_u16(completions.len().min(6))),
+        Constraint::Length(to_u16(completions.len().min(6).max(permission_rows))),
         Constraint::Length(to_u16(composer_rows + 2)),
         Constraint::Length(1),
     ])
@@ -51,7 +60,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     if let Some(side) = side {
         draw_sidebar(frame, app, side);
     }
-    draw_completions(frame, &theme, &completions, app.completion, popup);
+    match &app.permission {
+        Some(prompt) => draw_permission(frame, &theme, prompt, popup),
+        None => draw_completions(frame, &theme, &completions, app.completion, popup),
+    }
     draw_composer(frame, app, composer, &composer_lines, cursor);
     draw_status(frame, app, status);
     if let Some(picker) = &app.picker {
@@ -103,8 +115,15 @@ fn transcript(app: &App, width: usize) -> Vec<Line<'static>> {
     if app.items.is_empty() && app.live.is_none() {
         return welcome(app);
     }
-    for item in &app.items {
+    for (index, item) in app.items.iter().enumerate() {
         match item {
+            Item::Tool(tool) => {
+                tool_lines(&mut lines, tool, app, width);
+                // Las acciones seguidas van juntas, sin línea en blanco.
+                if matches!(app.items.get(index + 1), Some(Item::Tool(_))) {
+                    continue;
+                }
+            }
             Item::User(text) => {
                 for (index, line) in
                     wrap(text, width.saturating_sub(2).max(1)).into_iter().enumerate()
@@ -154,17 +173,139 @@ fn transcript(app: &App, width: usize) -> Vec<Line<'static>> {
             }
         }
         lines.extend(markdown(&live.text, width, &theme));
-        if let Some(retry) = &app.retry {
-            lines.push(Line::styled(format!("  ↻ {retry}"), Style::new().fg(theme.warning)));
-        } else if live.text.is_empty() && live.reasoning.is_empty() {
+    }
+    let streaming =
+        app.live.as_ref().is_some_and(|live| !live.text.is_empty() || !live.reasoning.is_empty());
+    if let Some(retry) = &app.retry {
+        lines.push(Line::styled(format!("  ↻ {retry}"), Style::new().fg(theme.warning)));
+    } else if app.is_busy() && app.permission.is_none() && !app.tool_running() {
+        // Qué hace el agente cuando no hay nada escribiéndose.
+        let doing = match &app.pending_tool {
+            Some(name) => Some(format!("preparando {name}")),
+            None if streaming => None,
+            None => Some(state_label(app.state).to_owned()),
+        };
+        if let Some(doing) = doing {
             let frame = SPINNER[app.spinner % SPINNER.len()];
-            lines.push(Line::styled(
-                format!("  {frame} {}…", state_label(app.state)),
-                Style::new().fg(theme.muted),
-            ));
+            lines.push(Line::styled(format!("  {frame} {doing}…"), Style::new().fg(theme.muted)));
         }
     }
     lines
+}
+
+/// 1500 → "1.5 s"; por debajo de un segundo no se muestra.
+fn duration(ms: u64) -> Option<String> {
+    #[allow(clippy::cast_precision_loss)]
+    let seconds = ms as f64 / 1000.0;
+    match ms {
+        0..1000 => None,
+        1000..60_000 => Some(format!("{seconds:.1} s")),
+        _ => Some(format!("{} min {} s", ms / 60_000, ms % 60_000 / 1000)),
+    }
+}
+
+/// Una acción del agente: marca de estado, qué hace y cómo acabó.
+fn tool_lines(lines: &mut Vec<Line<'static>>, tool: &ToolItem, app: &App, width: usize) {
+    let theme = app.theme;
+    let spinner = SPINNER[app.spinner % SPINNER.len()];
+    let (mark, color, note) = match tool.state {
+        ToolState::Pending => ("○", theme.faint, String::new()),
+        ToolState::AwaitingPermission => ("?", theme.warning, "espera tu permiso".to_owned()),
+        ToolState::Running => (spinner, theme.accent, "ejecutando".to_owned()),
+        ToolState::Done(ToolStatus::Ok) => ("✓", theme.success, tool.result.clone()),
+        ToolState::Done(ToolStatus::Error) => ("✗", theme.alarm, tool.result.clone()),
+        ToolState::Done(ToolStatus::Denied) => ("⊘", theme.warning, "sin permiso".to_owned()),
+        ToolState::Done(ToolStatus::Cancelled) => ("⊘", theme.faint, "cancelado".to_owned()),
+    };
+    let mut note = note;
+    if let (ToolState::Done(_), Some(time)) = (tool.state, duration(tool.duration_ms)) {
+        note = if note.is_empty() { time } else { format!("{note} · {time}") };
+    }
+    let room = width.saturating_sub(4).max(1);
+    let note_room = room / 2;
+    let note = truncate(&note, note_room);
+    let label_room = room.saturating_sub(if note.is_empty() { 0 } else { note.width() + 2 });
+    let mut spans = vec![
+        Span::styled(format!("  {mark} "), Style::new().fg(color)),
+        Span::styled(truncate(&tool.label, label_room.max(1)), Style::new().fg(theme.muted)),
+    ];
+    if !note.is_empty() {
+        let note_color = if tool.state == ToolState::Done(ToolStatus::Error) {
+            theme.alarm
+        } else {
+            theme.faint
+        };
+        spans.push(Span::styled(format!("  {note}"), Style::new().fg(note_color)));
+    }
+    lines.push(Line::from(spans));
+
+    // La salida en vivo solo mientras corre: al terminar queda el resumen.
+    if tool.state == ToolState::Running {
+        let output: Vec<&str> =
+            tool.output.lines().filter(|line| !line.trim().is_empty()).collect();
+        for line in output.iter().skip(output.len().saturating_sub(LIVE_OUTPUT_ROWS)) {
+            lines.push(Line::from(vec![
+                Span::styled("    │ ", Style::new().fg(theme.faint)),
+                Span::styled(
+                    truncate(line, width.saturating_sub(8).max(1)),
+                    Style::new().fg(theme.faint),
+                ),
+            ]));
+        }
+    }
+}
+
+/// El diálogo de permiso: qué se va a hacer, su riesgo y las respuestas.
+fn draw_permission(frame: &mut Frame, theme: &Theme, prompt: &PermissionPrompt, area: Rect) {
+    let request = &prompt.request;
+    let color = match request.risk {
+        RiskLevel::High => theme.alarm,
+        RiskLevel::Medium => theme.warning,
+        RiskLevel::Low => theme.accent,
+    };
+    let title = format!(" Permiso · {} · riesgo {} ", request.class.label(), request.risk.label());
+    let block = Block::new()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::new().fg(color))
+        .title(Span::styled(title, Style::new().fg(color).add_modifier(Modifier::BOLD)))
+        .title_bottom(Span::styled(
+            " ↑↓ elige · Enter confirma · Esc detiene el turno ",
+            Style::new().fg(theme.faint),
+        ))
+        .style(Style::new().bg(theme.surface).fg(theme.fg));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+    let room = usize::from(inner.width).saturating_sub(2).max(1);
+
+    let mut lines = vec![Line::from(vec![
+        Span::raw(" "),
+        Span::styled(
+            truncate(&request.summary, room),
+            Style::new().fg(theme.fg).add_modifier(Modifier::BOLD),
+        ),
+    ])];
+    // La ruta o el comando completos, si el resumen no los enseña ya.
+    let detail = request.subject.lines().next().unwrap_or_default();
+    let shown = if request.summary.contains(detail) {
+        format!("herramienta: {}", request.tool)
+    } else {
+        detail.to_owned()
+    };
+    lines.push(Line::from(vec![
+        Span::raw(" "),
+        Span::styled(truncate(&shown, room), Style::new().fg(theme.muted)),
+    ]));
+    for (index, (key, text, _)) in prompt.choices().into_iter().enumerate() {
+        let selected = index == prompt.selected;
+        let line = Line::from(vec![
+            Span::styled(if selected { " › " } else { "   " }, Style::new().fg(color)),
+            Span::styled(format!("{key}  "), Style::new().fg(color)),
+            Span::styled(truncate(&text, room.saturating_sub(6).max(1)), Style::new().fg(theme.fg)),
+        ]);
+        lines.push(if selected { line.style(Style::new().bg(theme.selected)) } else { line });
+    }
+    frame.render_widget(Paragraph::new(lines), inner);
 }
 
 fn welcome(app: &App) -> Vec<Line<'static>> {
@@ -286,7 +427,9 @@ fn draw_composer(
     let text_area = Rect { x: inner.x + 1, width: inner.width.saturating_sub(2), ..inner };
 
     if app.composer.is_empty() {
-        let hint = if app.is_busy() {
+        let hint = if app.permission.is_some() {
+            "Responde arriba: s sí · n no · Esc detiene"
+        } else if app.is_busy() {
             "Escribe para seguir cuando termine · Esc detiene"
         } else {
             "Escribe un mensaje…  ( / comandos )"
@@ -307,7 +450,7 @@ fn draw_composer(
             .collect();
         frame.render_widget(Paragraph::new(visible), text_area);
     }
-    if app.picker.is_none() {
+    if app.picker.is_none() && app.permission.is_none() {
         let rows = usize::from(text_area.height).max(1);
         let offset = (cursor.0 + 1).saturating_sub(rows);
         frame.set_cursor_position(Position::new(
@@ -350,7 +493,10 @@ fn draw_status(frame: &mut Frame, app: &App, area: Rect) {
         AgentState::AwaitingPermission => ("?", theme.warning),
         _ => (SPINNER[app.spinner % SPINNER.len()], theme.accent),
     };
-    let state = format!(" {mark} {}", state_label(app.state));
+    let mut state = format!(" {mark} {}", state_label(app.state));
+    if app.is_busy() && app.step > 1 {
+        state.push_str(&format!(" · paso {}", app.step));
+    }
     let (provider, model) = match app.model.as_deref().map(|id| id.split_once(':')) {
         Some(Some((provider, model))) => (provider.to_owned(), model.to_owned()),
         Some(None) => ("openrouter".to_owned(), app.model.clone().unwrap_or_default()),
@@ -370,6 +516,9 @@ fn draw_status(frame: &mut Frame, app: &App, area: Rect) {
         ));
     }
     candidates.push(app.cwd_label.clone());
+    if app.mode == mayo_protocol::PermissionMode::Auto {
+        candidates.push("modo auto".to_owned());
+    }
     if !provider.is_empty() {
         candidates.push(provider);
     }
@@ -647,5 +796,127 @@ mod tests {
         assert_eq!(age(3_600_000, 0), "hace 1 h");
         assert_eq!(age(90_000_000, 0), "hace 1 d");
         assert_eq!(age(0, 500), "ahora");
+    }
+
+    // ---- herramientas y permisos -------------------------------------------
+
+    use crate::app::tests::{request, tool_call};
+
+    /// Un turno a medias: dos acciones hechas, una fallida y un comando corriendo.
+    fn working() -> App {
+        let mut app = app();
+        app.items = vec![Item::User("Arregla el test que falla".into())];
+        app.on_agent(AgentEvent::State { state: AgentState::Reasoning, detail: None });
+        app.on_agent(AgentEvent::MessageCompleted {
+            message: mayo_protocol::Message::assistant(vec![mayo_protocol::Part::Text {
+                text: "Miro el test y lo corro.".into(),
+            }]),
+        });
+        let finish = |app: &mut App, id: &str, status, summary: &str, duration_ms| {
+            app.on_agent(AgentEvent::ToolFinished {
+                call_id: id.into(),
+                status,
+                summary: summary.into(),
+                duration_ms,
+            });
+        };
+        tool_call(&mut app, "a", "Leer crates/mayo-agent/src/engine.rs");
+        finish(&mut app, "a", ToolStatus::Ok, "757 líneas", 12);
+        tool_call(&mut app, "b", "Buscar «fn turn» en crates");
+        finish(&mut app, "b", ToolStatus::Ok, "3 coincidencias en 2 archivos", 40);
+        tool_call(&mut app, "c", "Editar crates/mayo-agent/src/engine.rs");
+        finish(&mut app, "c", ToolStatus::Error, "No encontré `old_string` en el archivo", 3);
+        tool_call(&mut app, "d", "$ cargo test -p mayo-agent");
+        tool_call(&mut app, "e", "$ git status --short");
+        app.on_agent(AgentEvent::StepStarted { step: 3 });
+        app
+    }
+
+    #[test]
+    fn herramientas_en_curso_con_salida_en_vivo() {
+        let mut app = working();
+        app.on_agent(AgentEvent::State {
+            state: AgentState::Executing,
+            detail: Some("$ cargo test -p mayo-agent".into()),
+        });
+        app.on_agent(AgentEvent::ToolStarted { call_id: "d".into() });
+        app.on_agent(AgentEvent::ToolOutput {
+            call_id: "d".into(),
+            text: "   Compiling mayo-agent v0.1.0\n\nrunning 29 tests\ntest engine::tests::un_turno ... ok\n".into(),
+        });
+        insta::assert_snapshot!(render(&mut app, 80, 20));
+    }
+
+    #[test]
+    fn peticion_de_permiso() {
+        let mut app = working();
+        app.on_agent(AgentEvent::PermissionRequested {
+            request: mayo_protocol::PermissionRequest {
+                call_id: "d".into(),
+                summary: "$ cargo test -p mayo-agent".into(),
+                subject: "cargo test -p mayo-agent".into(),
+                ..request(Some("cargo test *"))
+            },
+        });
+        app.on_agent(AgentEvent::State { state: AgentState::AwaitingPermission, detail: None });
+        app.on_terminal(key(KeyCode::Down));
+        insta::assert_snapshot!(render(&mut app, 80, 22));
+    }
+
+    #[test]
+    fn un_permiso_destructivo_no_ofrece_recordar_y_cabe_en_estrecho() {
+        let mut app = working();
+        app.on_agent(AgentEvent::PermissionRequested {
+            request: mayo_protocol::PermissionRequest {
+                call_id: "d".into(),
+                tool: "sh_run".into(),
+                summary: "$ Remove-Item dist -Recurse".into(),
+                subject: "Remove-Item dist -Recurse".into(),
+                class: mayo_protocol::PermissionClass::Destructive,
+                risk: RiskLevel::High,
+                ..request(None)
+            },
+        });
+        let screen = render(&mut app, 50, 20);
+        assert!(screen.contains("Permiso · destructivo · riesgo alto"), "{screen}");
+        assert!(screen.contains("s  Sí, esta vez"));
+        assert!(screen.contains("n  No"));
+        assert!(!screen.contains("en esta sesión"));
+        assert!(screen.contains("? $ cargo test"), "la acción marca que espera: {screen}");
+    }
+
+    #[test]
+    fn mientras_el_modelo_piensa_entre_pasos_se_ve_que_trabaja() {
+        let mut app = working();
+        app.on_agent(AgentEvent::ToolFinished {
+            call_id: "d".into(),
+            status: ToolStatus::Denied,
+            summary: "La persona no dio permiso.".into(),
+            duration_ms: 0,
+        });
+        app.on_agent(AgentEvent::ToolFinished {
+            call_id: "e".into(),
+            status: ToolStatus::Cancelled,
+            summary: "cancelado".into(),
+            duration_ms: 0,
+        });
+        app.on_agent(AgentEvent::State { state: AgentState::Reasoning, detail: None });
+        let screen = render(&mut app, 80, 20);
+        assert!(screen.contains("pensando…"), "{screen}");
+        assert!(screen.contains("pensando · paso 3"), "la barra dice el paso: {screen}");
+        assert!(screen.contains("⊘ $ cargo test -p mayo-agent  sin permiso"), "{screen}");
+        assert!(screen.contains("⊘ $ git status --short  cancelado"), "{screen}");
+
+        app.on_agent(AgentEvent::ToolCallPending { call_id: "f".into(), name: "fs_edit".into() });
+        assert!(render(&mut app, 80, 20).contains("preparando fs_edit…"));
+        app.on_agent(AgentEvent::ModeChanged { mode: mayo_protocol::PermissionMode::Auto });
+        assert!(render(&mut app, 100, 20).contains("modo auto"));
+    }
+
+    #[test]
+    fn duraciones() {
+        assert_eq!(duration(999), None);
+        assert_eq!(duration(1500).as_deref(), Some("1.5 s"));
+        assert_eq!(duration(125_000).as_deref(), Some("2 min 5 s"));
     }
 }

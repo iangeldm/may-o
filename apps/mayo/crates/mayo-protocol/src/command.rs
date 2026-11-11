@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::tool::{PermissionMode, PermissionReply};
+
 /// Lo que una cara le pide al motor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -19,6 +21,15 @@ pub enum Command {
     /// Abre una conversación guardada.
     OpenThread {
         thread_id: String,
+    },
+    /// La respuesta a un `PermissionRequested`.
+    PermissionReply {
+        request_id: String,
+        reply: PermissionReply,
+    },
+    /// Cuánto pregunta el agente desde ahora.
+    SetMode {
+        mode: PermissionMode,
     },
     /// Pide las conversaciones guardadas de esta carpeta (llega `Threads`).
     ListThreads,

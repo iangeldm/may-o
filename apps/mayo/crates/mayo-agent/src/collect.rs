@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use mayo_protocol::{Message, ModelEvent, Part, StopReason, Usage};
 
 /// Junta los eventos de una respuesta en el mensaje del asistente,
@@ -5,6 +7,8 @@ use mayo_protocol::{Message, ModelEvent, Part, StopReason, Usage};
 #[derive(Debug, Default)]
 pub struct Collector {
     parts: Vec<Part>,
+    /// Firmas que llegaron antes que su llamada.
+    signatures: HashMap<String, String>,
     pub usage: Usage,
     pub stop: Option<StopReason>,
 }
@@ -29,10 +33,14 @@ impl Collector {
                     *slot = Some(signature.clone());
                 }
             }
+            ModelEvent::ToolCallSignature { id, signature } => {
+                self.signatures.insert(id.clone(), signature.clone());
+            }
             ModelEvent::ToolCall { id, name, input } => self.parts.push(Part::ToolCall {
                 id: id.clone(),
                 name: name.clone(),
                 input: input.clone(),
+                signature: self.signatures.remove(id),
             }),
             ModelEvent::Usage { usage } => self.usage = *usage,
             ModelEvent::Finish { reason } => self.stop = Some(reason.clone()),
@@ -67,6 +75,7 @@ mod tests {
             ModelEvent::TextDelta { text: "Ho".into() },
             ModelEvent::TextDelta { text: "la".into() },
             ModelEvent::ToolCallStart { id: "t".into(), name: "x".into() },
+            ModelEvent::ToolCallSignature { id: "t".into(), signature: "g".into() },
             ModelEvent::ToolCall { id: "t".into(), name: "x".into(), input: json!({ "a": 1 }) },
             ModelEvent::TextDelta { text: "fin".into() },
             ModelEvent::Finish { reason: StopReason::End },
@@ -80,7 +89,12 @@ mod tests {
             vec![
                 Part::Reasoning { text: "pienso".into(), signature: Some("f".into()) },
                 Part::Text { text: "Hola".into() },
-                Part::ToolCall { id: "t".into(), name: "x".into(), input: json!({ "a": 1 }) },
+                Part::ToolCall {
+                    id: "t".into(),
+                    name: "x".into(),
+                    input: json!({ "a": 1 }),
+                    signature: Some("g".into()),
+                },
                 Part::Text { text: "fin".into() },
             ]
         );

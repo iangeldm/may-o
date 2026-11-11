@@ -89,7 +89,7 @@ impl Action {
     }
 
     /// Lo que las reglas no pueden dejar pasar sin preguntar.
-    fn is_protected(&self) -> bool {
+    pub fn is_protected(&self) -> bool {
         matches!(
             self,
             Action::Delete { .. }

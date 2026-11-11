@@ -1,7 +1,10 @@
 use serde::{Deserialize, Serialize};
 
+use serde_json::Value;
+
 use crate::message::Message;
 use crate::model::Usage;
+use crate::tool::{PermissionMode, PermissionRequest, ToolStatus};
 
 /// En qué punto del ciclo está el agente. La cara lo muestra en la barra de
 /// estado; el motor lo cambia en cada transición.
@@ -32,6 +35,8 @@ pub enum FinishReason {
     Cancelled,
     /// El modelo se quedó sin tokens de salida.
     Truncated,
+    /// Se alcanzó el tope de pasos del turno (herramientas encadenadas).
+    StepLimit,
     Failed,
 }
 
@@ -66,8 +71,50 @@ pub enum AgentEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         detail: Option<String>,
     },
+    ModeChanged {
+        mode: PermissionMode,
+    },
     TurnStarted {
         turn_id: String,
+    },
+    /// Empieza una llamada al modelo dentro del turno (1 = la primera).
+    StepStarted {
+        step: u32,
+    },
+    /// El modelo empezó a escribir una llamada (aún sin argumentos).
+    ToolCallPending {
+        call_id: String,
+        name: String,
+    },
+    /// El modelo pidió una herramienta. `summary` dice qué hará.
+    ToolCall {
+        call_id: String,
+        name: String,
+        input: Value,
+        summary: String,
+    },
+    /// Hace falta que la persona decida. Llega con el estado `AwaitingPermission`.
+    PermissionRequested {
+        request: PermissionRequest,
+    },
+    /// La petición ya no espera respuesta (respondida o turno detenido).
+    PermissionResolved {
+        request_id: String,
+    },
+    ToolStarted {
+        call_id: String,
+    },
+    /// Salida en vivo (un comando que va escribiendo).
+    ToolOutput {
+        call_id: String,
+        text: String,
+    },
+    ToolFinished {
+        call_id: String,
+        status: ToolStatus,
+        /// El resultado en una línea («120 líneas», «código 1»).
+        summary: String,
+        duration_ms: u64,
     },
     TextDelta {
         text: String,

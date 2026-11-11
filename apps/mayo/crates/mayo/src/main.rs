@@ -28,6 +28,10 @@ struct Cli {
     #[arg(short, long, global = true)]
     model: Option<String>,
 
+    /// Cuánto pregunta antes de actuar: manual (por defecto) o auto.
+    #[arg(long, global = true, value_name = "MODO")]
+    mode: Option<String>,
+
     /// Sigue la última conversación de esta carpeta.
     #[arg(short = 'c', long = "continue")]
     continue_last: bool,
@@ -85,7 +89,7 @@ fn main() -> ExitCode {
 }
 
 async fn run(cli: Cli) -> ExitCode {
-    let context = match Context::load(cli.model.clone()) {
+    let context = match Context::load(cli.model.clone(), cli.mode.clone()) {
         Ok(context) => context,
         Err(error) => {
             eprintln!("mayo: {error}");

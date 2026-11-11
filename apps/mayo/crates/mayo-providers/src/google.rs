@@ -1,8 +1,10 @@
 //! Google Gemini (`models/<id>:streamGenerateContent?alt=sse`).
 //!
-//! Texto, razonamiento y uso están cubiertos. La ida y vuelta de llamadas a
-//! herramientas (firmas de pensamiento de Gemini 3) se completa en la fase 6,
-//! cuando haya herramientas con las que probarla contra la API real.
+//! Las llamadas a herramientas son `functionCall` / `functionResponse`. Los
+//! modelos que razonan firman la llamada (`thoughtSignature`) y exigen la
+//! firma de vuelta en la misma parte: se guarda en `Part::ToolCall`. Gemini
+//! no siempre da id a las llamadas: se numeran aquí y el motor las hace
+//! únicas dentro de la conversación.
 
 use async_trait::async_trait;
 use mayo_protocol::{Message, ModelEvent, Part, Role, StopReason, Usage};
@@ -111,12 +113,17 @@ fn encode_message(message: &Message) -> Option<Value> {
         .iter()
         .filter_map(|part| match part {
             Part::Text { text } if !text.is_empty() => Some(json!({ "text": text })),
-            Part::ToolCall { name, input, .. } => {
-                Some(json!({ "functionCall": { "name": name, "args": input } }))
+            Part::ToolCall { name, input, signature, .. } => {
+                let mut part = json!({ "functionCall": { "name": name, "args": input } });
+                if let Some(signature) = signature {
+                    part["thoughtSignature"] = json!(signature);
+                }
+                Some(part)
             }
-            Part::ToolResult { name, output, .. } => Some(json!({
-                "functionResponse": { "name": name, "response": { "result": output } },
-            })),
+            Part::ToolResult { name, output, is_error, .. } => {
+                let key = if *is_error { "error" } else { "result" };
+                Some(json!({ "functionResponse": { "name": name, "response": { key: output } } }))
+            }
             Part::Image { media_type, data } => {
                 Some(json!({ "inlineData": { "mimeType": media_type, "data": data } }))
             }
@@ -155,9 +162,18 @@ impl Decoder for GoogleDecoder {
         for part in candidate["content"]["parts"].as_array().into_iter().flatten() {
             if let Some(call) = part.get("functionCall") {
                 self.calls += 1;
-                let id = format!("call_{}", self.calls);
+                let id = match call["id"].as_str().filter(|id| !id.is_empty()) {
+                    Some(id) => id.to_owned(),
+                    None => format!("call_{}", self.calls),
+                };
                 let name = call["name"].as_str().unwrap_or_default().to_owned();
                 out.push(Ok(ModelEvent::ToolCallStart { id: id.clone(), name: name.clone() }));
+                if let Some(signature) = part["thoughtSignature"].as_str() {
+                    out.push(Ok(ModelEvent::ToolCallSignature {
+                        id: id.clone(),
+                        signature: signature.to_owned(),
+                    }));
+                }
                 out.push(Ok(ModelEvent::ToolCall {
                     id,
                     name,
@@ -270,6 +286,78 @@ mod tests {
                 },
                 ModelEvent::Finish { reason: StopReason::ToolUse },
             ]
+        );
+    }
+
+    #[test]
+    fn la_firma_de_una_llamada_va_y_vuelve() {
+        let text = concat!(
+            r#"data: {"candidates":[{"content":{"parts":["#,
+            r#"{"functionCall":{"name":"fs_read","args":{"path":"a"}},"thoughtSignature":"FIRMA"},"#,
+            r#"{"functionCall":{"id":"propio","name":"fs_list","args":{}}}"#,
+            r#"]},"finishReason":"STOP"}]}"#,
+            "\n\n",
+        );
+        let events: Vec<ModelEvent> = decode_all(&mut GoogleDecoder::default(), text)
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .expect("sin errores");
+        assert_eq!(
+            events[1],
+            ModelEvent::ToolCallSignature { id: "call_1".into(), signature: "FIRMA".into() }
+        );
+        assert!(matches!(&events[3], ModelEvent::ToolCallStart { id, .. } if id == "propio"));
+
+        let request = ModelRequest {
+            model: "gemini-x".into(),
+            messages: vec![
+                Message::assistant(vec![Part::ToolCall {
+                    id: "call_1".into(),
+                    name: "fs_read".into(),
+                    input: json!({ "path": "a" }),
+                    signature: Some("FIRMA".into()),
+                }]),
+                Message::tool_results(vec![
+                    Part::ToolResult {
+                        call_id: "call_1".into(),
+                        name: "fs_read".into(),
+                        output: json!("hola"),
+                        is_error: false,
+                    },
+                    Part::ToolResult {
+                        call_id: "call_2".into(),
+                        name: "fs_list".into(),
+                        output: json!("no existe"),
+                        is_error: true,
+                    },
+                ]),
+            ],
+            tools: vec![mayo_protocol::ToolSpec {
+                name: "fs_read".into(),
+                description: "Lee".into(),
+                input_schema: json!({ "type": "object" }),
+            }],
+            ..ModelRequest::default()
+        };
+        assert_eq!(
+            encode(&request),
+            json!({
+                "contents": [
+                    { "role": "model", "parts": [{
+                        "functionCall": { "name": "fs_read", "args": { "path": "a" } },
+                        "thoughtSignature": "FIRMA",
+                    }] },
+                    { "role": "user", "parts": [
+                        { "functionResponse": { "name": "fs_read", "response": { "result": "hola" } } },
+                        { "functionResponse": { "name": "fs_list", "response": { "error": "no existe" } } },
+                    ] },
+                ],
+                "tools": [{ "functionDeclarations": [{
+                    "name": "fs_read",
+                    "description": "Lee",
+                    "parametersJsonSchema": { "type": "object" },
+                }] }],
+            })
         );
     }
 

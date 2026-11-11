@@ -10,7 +10,12 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("mayo-permissions", &[]),
     ("mayo-providers", &["mayo-protocol"]),
     ("mayo-store", &["mayo-protocol"]),
-    ("mayo-agent", &["mayo-protocol", "mayo-providers", "mayo-store"]),
+    // Las herramientas conocen los permisos (dicen qué acción piden), no al motor.
+    ("mayo-tools", &["mayo-protocol", "mayo-permissions"]),
+    (
+        "mayo-agent",
+        &["mayo-protocol", "mayo-providers", "mayo-store", "mayo-permissions", "mayo-tools"],
+    ),
     // La cara no conoce proveedores, base ni motor: solo el contrato.
     ("mayo-tui", &["mayo-protocol", "mayo-core"]),
 ];

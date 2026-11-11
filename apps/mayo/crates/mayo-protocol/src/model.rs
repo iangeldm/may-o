@@ -84,6 +84,11 @@ pub enum ModelEvent {
         name: String,
         input: Value,
     },
+    /// La firma opaca de una llamada (Gemini): llega antes que su `ToolCall`.
+    ToolCallSignature {
+        id: String,
+        signature: String,
+    },
     Usage {
         usage: Usage,
     },

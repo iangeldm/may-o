@@ -415,6 +415,7 @@ mod tests {
                         id: "t1".into(),
                         name: "fs_read".into(),
                         input: json!({ "path": "a.rs" }),
+                        signature: None,
                     },
                 ]),
                 Message {

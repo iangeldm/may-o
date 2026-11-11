@@ -123,7 +123,7 @@ fn encode_part(part: &Part) -> Option<Value> {
             Some(json!({ "type": "thinking", "thinking": text, "signature": signature }))
         }
         Part::Reasoning { signature: None, .. } => None,
-        Part::ToolCall { id, name, input } => {
+        Part::ToolCall { id, name, input, .. } => {
             Some(json!({ "type": "tool_use", "id": id, "name": name, "input": input }))
         }
         Part::ToolResult { call_id, output, is_error, .. } => Some(json!({
@@ -386,6 +386,7 @@ data: {"type":"message_stop"}
                         id: "t1".into(),
                         name: "fs_read".into(),
                         input: json!({ "path": "a.rs" }),
+                        signature: None,
                     },
                 ]),
                 Message {

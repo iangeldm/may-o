@@ -392,7 +392,9 @@ pub fn is_blocked(target: &str, system_root: Option<&str>, platform: Platform) -
     BLOCKED_DIRS.iter().any(|dir| is_inside(&value, &format!("{drive}{dir}"), platform))
 }
 
-fn is_sensitive(target: &str, home: &str, platform: Platform) -> bool {
+/// ¿Guarda claves o secretos? Solo mira el texto de la ruta (sirve para
+/// saltarse archivos al recorrer una carpeta sin resolver cada uno).
+pub fn is_sensitive(target: &str, home: &str, platform: Platform) -> bool {
     // Todo con `\` y en minúsculas: una sola lista para los dos sistemas.
     let value = target.replace('/', "\\").to_lowercase();
     if is_agent_spill(&value) {

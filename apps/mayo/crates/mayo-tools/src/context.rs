@@ -1,0 +1,107 @@
+use std::path::Path;
+use std::sync::Arc;
+
+use mayo_permissions::path::{PathContext, Platform, ResolvedPath, is_sensitive, resolve_path};
+
+use crate::shell::ProcessManager;
+
+/// Dónde trabaja el agente. Toda ruta que escribe el modelo pasa por
+/// [`ToolContext::resolve`] antes de tocar el disco.
+#[derive(Debug, Clone)]
+pub struct ToolContext {
+    /// La carpeta de trabajo de la conversación (absoluta).
+    pub workspace: String,
+    /// La carpeta de la persona.
+    pub home: String,
+    /// Carpetas con nombre («escritorio» → su ruta), en minúsculas y sin tildes.
+    pub known: Vec<(String, String)>,
+    /// `C:\Windows`.
+    pub system_root: Option<String>,
+    /// Los procesos en segundo plano de esta sesión.
+    pub processes: Arc<ProcessManager>,
+}
+
+/// Carpetas de la persona y cómo se las nombra.
+const USER_FOLDERS: &[(&str, &[&str])] = &[
+    ("Desktop", &["escritorio", "desktop"]),
+    ("Documents", &["documentos", "documents"]),
+    ("Downloads", &["descargas", "downloads"]),
+    ("Pictures", &["imagenes", "pictures"]),
+    ("Music", &["musica", "music"]),
+    ("Videos", &["videos"]),
+];
+
+impl ToolContext {
+    /// El contexto de este equipo, a partir de las variables de entorno.
+    pub fn detect(workspace: impl Into<String>) -> Self {
+        let env = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+        let home = env("USERPROFILE").or_else(|| env("HOME")).unwrap_or_default();
+        Self::new(workspace, home, env("SystemRoot"))
+    }
+
+    pub fn new(
+        workspace: impl Into<String>,
+        home: impl Into<String>,
+        system_root: Option<String>,
+    ) -> Self {
+        let home = home.into();
+        let mut known = Vec::new();
+        if !home.is_empty() {
+            for (folder, names) in USER_FOLDERS {
+                let path = Path::new(&home).join(folder);
+                if path.is_dir() {
+                    let path = path.to_string_lossy().into_owned();
+                    known.extend(names.iter().map(|name| ((*name).to_owned(), path.clone())));
+                }
+            }
+        }
+        Self {
+            workspace: workspace.into(),
+            home,
+            known,
+            system_root,
+            processes: Arc::new(ProcessManager::default()),
+        }
+    }
+
+    /// La ruta como la escribió el modelo → absoluta y clasificada
+    /// (sigue enlaces: lo que apunta afuera cuenta como afuera).
+    pub fn resolve(&self, raw: &str) -> ResolvedPath {
+        let known: Vec<(&str, &str)> =
+            self.known.iter().map(|(name, path)| (name.as_str(), path.as_str())).collect();
+        resolve_path(
+            raw,
+            &PathContext {
+                workspace: &self.workspace,
+                home: &self.home,
+                known: &known,
+                system_root: self.system_root.as_deref(),
+                platform: Platform::local(),
+                realpath: None,
+                jail: None,
+            },
+        )
+    }
+
+    /// ¿La ruta (ya absoluta) guarda secretos? Sin tocar el disco.
+    pub fn is_sensitive(&self, path: &str) -> bool {
+        is_sensitive(path, &self.home, Platform::local())
+    }
+
+    /// La ruta para mostrar: relativa a la carpeta de trabajo si cuelga de ella.
+    pub fn display(&self, path: &str) -> String {
+        let root = self.workspace.trim_end_matches(['\\', '/']);
+        let same = |a: &str, b: &str| {
+            if cfg!(windows) { a.eq_ignore_ascii_case(b) } else { a == b }
+        };
+        if same(path, root) {
+            return ".".to_owned();
+        }
+        match path.get(..root.len()).zip(path.get(root.len()..)) {
+            Some((head, rest)) if same(head, root) && rest.starts_with(['\\', '/']) => {
+                rest[1..].replace('\\', "/")
+            }
+            _ => path.to_owned(),
+        }
+    }
+}

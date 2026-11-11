@@ -8,7 +8,7 @@ pub mod paths;
 pub mod redact;
 pub mod secrets;
 
-pub use config::{Config, Overrides, ProviderConfig};
+pub use config::{Config, Overrides, ProviderConfig, RuleConfig};
 pub use error::CoreError;
 pub use paths::Home;
 pub use secrets::{MemoryStore, SecretStore, Secrets};

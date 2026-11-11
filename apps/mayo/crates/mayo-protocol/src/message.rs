@@ -28,6 +28,10 @@ pub enum Part {
         id: String,
         name: String,
         input: Value,
+        /// Opaca, como la del razonamiento: Gemini la exige de vuelta junto
+        /// a la llamada (`thoughtSignature`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        signature: Option<String>,
     },
     ToolResult {
         call_id: String,
@@ -58,6 +62,15 @@ impl Message {
         Self { role: Role::Assistant, parts }
     }
 
+    /// Los resultados de las herramientas de un paso (viajan como `User`).
+    pub fn tool_results(parts: Vec<Part>) -> Self {
+        Self { role: Role::User, parts }
+    }
+
+    pub fn has_tool_calls(&self) -> bool {
+        self.tool_calls().next().is_some()
+    }
+
     /// Solo el texto visible (sin razonamiento ni herramientas).
     pub fn text(&self) -> String {
         let mut out = String::new();
@@ -71,7 +84,7 @@ impl Message {
 
     pub fn tool_calls(&self) -> impl Iterator<Item = (&str, &str, &Value)> {
         self.parts.iter().filter_map(|part| match part {
-            Part::ToolCall { id, name, input } => Some((id.as_str(), name.as_str(), input)),
+            Part::ToolCall { id, name, input, .. } => Some((id.as_str(), name.as_str(), input)),
             _ => None,
         })
     }

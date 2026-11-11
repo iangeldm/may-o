@@ -19,7 +19,33 @@ pub struct Config {
     pub theme: Option<String>,
     /// Tope de tokens de salida por llamada.
     pub max_output_tokens: Option<u32>,
+    /// Cuánto pregunta el agente: "manual" (por defecto) o "auto".
+    pub mode: Option<String>,
+    /// Tope de pasos (llamadas al modelo) por turno.
+    pub max_steps: Option<u32>,
+    /// Reglas de permisos, en orden: gana la última que coincide.
+    pub permissions: Vec<RuleConfig>,
     pub providers: BTreeMap<String, ProviderConfig>,
+}
+
+/// Una regla de permisos tal como se escribe en `config.toml`:
+///
+/// ```toml
+/// [[permissions]]
+/// permission = "bash"        # herramienta o grupo: bash, edit, write, read, fs_read…
+/// pattern = "git status*"    # el comando o la ruta; `*` = cualquier cosa
+/// action = "allow"           # allow | ask | deny
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuleConfig {
+    pub permission: String,
+    #[serde(default = "any_pattern")]
+    pub pattern: String,
+    pub action: String,
+}
+
+fn any_pattern() -> String {
+    "*".to_owned()
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -33,10 +59,13 @@ pub struct ProviderConfig {
 #[derive(Debug, Clone, Default)]
 pub struct Overrides {
     pub model: Option<String>,
+    pub mode: Option<String>,
 }
 
-/// Claves que un proyecto puede fijar. Lo demás (sobre todo `providers`: una
-/// URL ajena recibiría tu clave) solo vale en la configuración de la persona.
+/// Claves que un proyecto puede fijar. Lo demás solo vale en la
+/// configuración de la persona: `providers` (una URL ajena recibiría tu
+/// clave) y `mode`/`permissions` (un repositorio clonado no puede darse
+/// permiso a sí mismo).
 const PROJECT_KEYS: &[&str] = &["model", "aux_model", "max_output_tokens"];
 
 impl Config {
@@ -67,8 +96,14 @@ impl Config {
         if let Some(theme) = env("MAYO_THEME") {
             config.theme = Some(theme);
         }
+        if let Some(mode) = env("MAYO_MODE") {
+            config.mode = Some(mode);
+        }
         if let Some(model) = &overrides.model {
             config.model = Some(model.clone());
+        }
+        if let Some(mode) = &overrides.mode {
+            config.mode = Some(mode.clone());
         }
         Ok(config)
     }
@@ -195,7 +230,7 @@ mod tests {
         let env = |name: &str| (name == "MAYO_MODEL").then(|| "google:c".to_owned());
         assert_eq!(load(&env, &Overrides::default()).model.as_deref(), Some("google:c"));
 
-        let overrides = Overrides { model: Some("ollama:d".into()) };
+        let overrides = Overrides { model: Some("ollama:d".into()), mode: None };
         assert_eq!(load(&env, &overrides).model.as_deref(), Some("ollama:d"));
     }
 
@@ -210,6 +245,44 @@ mod tests {
         let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
         assert_eq!(config.base_url("anthropic"), None);
         assert_eq!(config.theme, None);
+    }
+
+    #[test]
+    fn los_permisos_solo_valen_en_la_configuracion_de_la_persona() {
+        let (_dir, home, cwd) = setup();
+        std::fs::write(
+            home.config_file(),
+            "mode = \"auto\"\nmax_steps = 12\n\n[[permissions]]\npermission = \"bash\"\n\
+             pattern = \"git status*\"\naction = \"allow\"\n\n[[permissions]]\n\
+             permission = \"fs_write\"\naction = \"deny\"\n",
+        )
+        .expect("escribe");
+        std::fs::write(
+            project_config_file(&cwd),
+            "mode = \"manual\"\nmax_steps = 999\n[[permissions]]\npermission = \"*\"\naction = \"allow\"\n",
+        )
+        .expect("escribe");
+        let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
+        assert_eq!(config.mode.as_deref(), Some("auto"));
+        assert_eq!(config.max_steps, Some(12));
+        assert_eq!(
+            config.permissions,
+            vec![
+                RuleConfig {
+                    permission: "bash".into(),
+                    pattern: "git status*".into(),
+                    action: "allow".into()
+                },
+                RuleConfig {
+                    permission: "fs_write".into(),
+                    pattern: "*".into(),
+                    action: "deny".into()
+                },
+            ]
+        );
+        let overrides = Overrides { model: None, mode: Some("manual".into()) };
+        let config = Config::load(&home, &cwd, &|_| None, &overrides).expect("carga");
+        assert_eq!(config.mode.as_deref(), Some("manual"));
     }
 
     #[test]

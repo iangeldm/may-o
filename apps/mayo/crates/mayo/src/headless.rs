@@ -1,10 +1,14 @@
 //! `mayo -p`: una pregunta, la respuesta por stdout y nada más. Lo que no
-//! es la respuesta (reintentos, errores) va a stderr.
+//! es la respuesta (herramientas, reintentos, errores) va a stderr.
+//!
+//! No hay nadie para aprobar permisos: lo que preguntaría se niega (y el
+//! modelo se entera). Con `--mode auto` corren solos los comandos normales
+//! dentro de la carpeta; borrar y lo peligroso se niegan igual.
 
 use std::io::{IsTerminal, Read, Write};
 use std::process::ExitCode;
 
-use mayo_protocol::{AgentEvent, Command, FinishReason};
+use mayo_protocol::{AgentEvent, Command, FinishReason, ToolStatus};
 
 use crate::context::Context;
 
@@ -14,7 +18,7 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
         eprintln!("mayo: -p necesita un mensaje.");
         return ExitCode::FAILURE;
     }
-    let mut engine = match context.spawn_engine(continue_last) {
+    let mut engine = match context.spawn_engine(continue_last, false) {
         Ok(engine) => engine,
         Err(error) => {
             eprintln!("mayo: {error:#}");
@@ -55,6 +59,16 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
                     );
                 }
                 AgentEvent::Error { message } => eprintln!("mayo: {message}"),
+                AgentEvent::ToolCall { summary, .. } => eprintln!("mayo: ⏺ {summary}"),
+                AgentEvent::ToolFinished { status, summary, .. } => {
+                    let mark = match status {
+                        ToolStatus::Ok => "✓",
+                        ToolStatus::Error => "✗",
+                        ToolStatus::Denied => "⊘ sin permiso:",
+                        ToolStatus::Cancelled => "⊘",
+                    };
+                    eprintln!("mayo:   {mark} {summary}");
+                }
                 _ => {}
             }
         }
@@ -75,6 +89,7 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
             eprintln!("mayo: la respuesta se cortó por el tope de tokens de salida.");
             ExitCode::SUCCESS
         }
+        FinishReason::StepLimit => ExitCode::from(2),
         FinishReason::Cancelled => ExitCode::from(130),
         FinishReason::Failed => ExitCode::FAILURE,
     }

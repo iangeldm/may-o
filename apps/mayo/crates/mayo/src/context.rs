@@ -2,8 +2,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use mayo_agent::{EngineHandle, EngineOptions, RetryPolicy};
+use mayo_agent::{DEFAULT_MAX_STEPS, EngineHandle, EngineOptions};
 use mayo_core::{Config, Home, Overrides, Secrets, process_env};
+use mayo_permissions::{PermissionRule, RuleAction};
+use mayo_protocol::PermissionMode;
 use mayo_providers::{ProviderError, Resolved};
 use mayo_store::Store;
 
@@ -14,16 +16,51 @@ pub struct Context {
     pub cwd: PathBuf,
     pub config: Config,
     pub secrets: Secrets,
+    pub mode: PermissionMode,
+    pub rules: Vec<PermissionRule>,
+}
+
+/// Las reglas de `config.toml` ya validadas. Una regla mal escrita detiene
+/// el arranque: ignorarla en silencio podría dejar pasar lo que se quiso negar.
+fn permission_rules(config: &Config) -> anyhow::Result<Vec<PermissionRule>> {
+    config
+        .permissions
+        .iter()
+        .map(|rule| {
+            let action = match rule.action.trim().to_lowercase().as_str() {
+                "allow" | "permitir" => RuleAction::Allow,
+                "ask" | "preguntar" => RuleAction::Ask,
+                "deny" | "negar" => RuleAction::Deny,
+                other => anyhow::bail!(
+                    "config.toml: la regla de permisos de «{}» tiene action = \"{other}\"; \
+                     usa allow, ask o deny",
+                    rule.permission
+                ),
+            };
+            if rule.permission.trim().is_empty() {
+                anyhow::bail!(
+                    "config.toml: una regla de permisos no dice a qué `permission` aplica"
+                );
+            }
+            Ok(PermissionRule::new(rule.permission.trim(), &rule.pattern, action))
+        })
+        .collect()
 }
 
 impl Context {
-    pub fn load(model: Option<String>) -> anyhow::Result<Self> {
+    pub fn load(model: Option<String>, mode: Option<String>) -> anyhow::Result<Self> {
         let home = Home::resolve(&process_env)?;
         home.ensure()?;
         mayo_core::log::init(&home, &process_env)?;
         let cwd = std::env::current_dir().context("no pude leer la carpeta actual")?;
-        let config = Config::load(&home, &cwd, &process_env, &Overrides { model })?;
-        Ok(Self { home, cwd, config, secrets: Secrets::system(&process_env) })
+        let config = Config::load(&home, &cwd, &process_env, &Overrides { model, mode })?;
+        let mode = match config.mode.as_deref() {
+            None => PermissionMode::Manual,
+            Some(text) => PermissionMode::parse(text)
+                .with_context(|| format!("el modo «{text}» no existe: usa manual o auto"))?,
+        };
+        let rules = permission_rules(&config)?;
+        Ok(Self { home, cwd, config, secrets: Secrets::system(&process_env), mode, rules })
     }
 
     pub fn project_dir(&self) -> String {
@@ -50,22 +87,30 @@ impl Context {
         }
     }
 
-    pub fn spawn_engine(&self, continue_last: bool) -> anyhow::Result<EngineHandle> {
+    /// `interactive`: ¿hay una persona que pueda aprobar permisos?
+    pub fn spawn_engine(
+        &self,
+        continue_last: bool,
+        interactive: bool,
+    ) -> anyhow::Result<EngineHandle> {
         Ok(mayo_agent::spawn(
             self.open_store()?,
             Arc::new(self.resolver()),
             EngineOptions {
-                project_dir: self.project_dir(),
                 model: self.config.model.clone(),
                 max_output_tokens: self.config.max_output_tokens,
                 continue_last,
-                retry: RetryPolicy::default(),
+                rules: self.rules.clone(),
+                mode: self.mode,
+                interactive,
+                max_steps: self.config.max_steps.unwrap_or(DEFAULT_MAX_STEPS),
+                ..EngineOptions::new(self.project_dir())
             },
         ))
     }
 
     pub async fn run_tui(&self, continue_last: bool) -> anyhow::Result<()> {
-        let EngineHandle { commands, events, task } = self.spawn_engine(continue_last)?;
+        let EngineHandle { commands, events, task } = self.spawn_engine(continue_last, true)?;
         let options = mayo_tui::Options {
             cwd: self.cwd.clone(),
             theme: self.config.theme.clone(),

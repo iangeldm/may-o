@@ -1,4 +1,6 @@
 const IDENTITY: &str = include_str!("../prompts/identity.md");
+const TOOLS: &str = include_str!("../prompts/tools.md");
+const NO_TOOLS: &str = include_str!("../prompts/no-tools.md");
 
 /// Lo que el modelo necesita saber de dónde corre.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -6,22 +8,31 @@ pub struct Environment {
     pub project_dir: String,
     /// "windows", "macos", "linux".
     pub os: &'static str,
+    /// La consola de `sh_run` ("powershell", "bash").
+    pub shell: &'static str,
 }
 
 impl Environment {
     pub fn detect(project_dir: impl Into<String>) -> Self {
-        Self { project_dir: project_dir.into(), os: std::env::consts::OS }
+        Self {
+            project_dir: project_dir.into(),
+            os: std::env::consts::OS,
+            shell: mayo_tools::shell::Shell::local().label(),
+        }
     }
 }
 
 /// El prompt de sistema. Estable dentro de una conversación (sin hora ni
 /// nada que cambie por turno) para que el caché del proveedor sirva.
-pub fn system_prompt(environment: &Environment) -> String {
+pub fn system_prompt(environment: &Environment, has_tools: bool) -> String {
+    let tools = if has_tools { TOOLS } else { NO_TOOLS };
     format!(
-        "{}\n\n# Entorno\n\n- Carpeta de trabajo: {}\n- Sistema: {}\n",
+        "{}\n\n{}\n\n# Entorno\n\n- Carpeta de trabajo: {}\n- Sistema: {}\n- Consola: {}\n",
         IDENTITY.trim_end(),
+        tools.trim_end(),
         environment.project_dir,
-        environment.os
+        environment.os,
+        environment.shell
     )
 }
 
@@ -31,10 +42,15 @@ mod tests {
 
     #[test]
     fn lleva_identidad_y_entorno_y_no_cambia_entre_llamadas() {
-        let environment = Environment { project_dir: "/p".into(), os: "linux" };
-        let prompt = system_prompt(&environment);
+        let environment = Environment { project_dir: "/p".into(), os: "linux", shell: "bash" };
+        let prompt = system_prompt(&environment, true);
         assert!(prompt.starts_with("Eres May-O"));
+        assert!(prompt.contains("# Herramientas"));
         assert!(prompt.contains("- Carpeta de trabajo: /p"));
-        assert_eq!(prompt, system_prompt(&environment));
+        assert!(prompt.contains("- Consola: bash"));
+        assert_eq!(prompt, system_prompt(&environment, true));
+        let without = system_prompt(&environment, false);
+        assert!(without.contains("no tienes herramientas"));
+        assert!(!without.contains("# Herramientas"));
     }
 }

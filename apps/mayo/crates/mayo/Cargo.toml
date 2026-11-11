@@ -15,9 +15,11 @@ path = "src/main.rs"
 [dependencies]
 mayo-agent.workspace = true
 mayo-core.workspace = true
+mayo-permissions.workspace = true
 mayo-protocol.workspace = true
 mayo-providers.workspace = true
 mayo-store.workspace = true
+mayo-tools.workspace = true
 mayo-tui.workspace = true
 anyhow.workspace = true
 clap.workspace = true

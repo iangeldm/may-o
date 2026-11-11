@@ -4,8 +4,10 @@ use crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEvent, MouseEventKind,
 };
 use mayo_protocol::{
-    AgentEvent, AgentState, Command, FinishReason, Message, Part, Role, ThreadSummary, Usage,
+    AgentEvent, AgentState, Command, FinishReason, Message, Part, PermissionMode, PermissionReply,
+    PermissionRequest, Role, ThreadSummary, ToolStatus, Usage,
 };
+use serde_json::Value;
 
 use crate::composer::Composer;
 use crate::files::{self, FileEntry};
@@ -15,9 +17,64 @@ use crate::theme::{self, Theme};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Item {
     User(String),
-    Assistant { reasoning: String, text: String },
+    Assistant {
+        reasoning: String,
+        text: String,
+    },
+    /// Una acción del agente: una llamada a una herramienta.
+    Tool(ToolItem),
     Notice(String),
     Error(String),
+}
+
+/// En qué punto está una llamada.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolState {
+    /// Pedida; aún no corre.
+    Pending,
+    AwaitingPermission,
+    Running,
+    Done(ToolStatus),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolItem {
+    pub call_id: String,
+    pub name: String,
+    /// Qué hace, en una línea («Leer src/main.rs», «$ cargo test»).
+    pub label: String,
+    pub state: ToolState,
+    /// El resultado en una línea («120 líneas», «código 1»).
+    pub result: String,
+    /// Lo último que escribió mientras corre.
+    pub output: String,
+    pub duration_ms: u64,
+}
+
+/// Cuánto se guarda de la salida en vivo de una herramienta.
+const LIVE_OUTPUT_CHARS: usize = 4000;
+
+/// Una petición de permiso abierta sobre el compositor.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PermissionPrompt {
+    pub request: PermissionRequest,
+    pub selected: usize,
+}
+
+impl PermissionPrompt {
+    /// Las respuestas posibles: tecla, texto y qué se manda.
+    pub fn choices(&self) -> Vec<(char, String, PermissionReply)> {
+        let mut choices = vec![('s', "Sí, esta vez".to_owned(), PermissionReply::Once)];
+        if let Some(pattern) = &self.request.remember {
+            choices.push((
+                'a',
+                format!("Sí, y no preguntes más en esta sesión por «{pattern}»"),
+                PermissionReply::Session,
+            ));
+        }
+        choices.push(('n', "No".to_owned(), PermissionReply::Deny));
+        choices
+    }
 }
 
 /// La respuesta que está llegando.
@@ -47,6 +104,7 @@ pub struct SlashCommand {
 pub const COMMANDS: &[SlashCommand] = &[
     SlashCommand { name: "help", args: "", help: "Atajos y comandos" },
     SlashCommand { name: "model", args: "proveedor:modelo", help: "Cambia el modelo" },
+    SlashCommand { name: "mode", args: "manual|auto", help: "Cuánto pregunta antes de actuar" },
     SlashCommand { name: "new", args: "", help: "Conversación nueva" },
     SlashCommand { name: "sessions", args: "", help: "Abre una conversación guardada" },
     SlashCommand { name: "sidebar", args: "", help: "Muestra u oculta el panel lateral" },
@@ -84,6 +142,13 @@ pub struct App {
     pub sidebar: bool,
     pub files: Vec<FileEntry>,
     pub picker: Option<Picker>,
+    /// El permiso que el agente espera, si alguno.
+    pub permission: Option<PermissionPrompt>,
+    pub mode: PermissionMode,
+    /// El paso del turno en curso (llamadas al modelo).
+    pub step: u32,
+    /// La herramienta que el modelo está escribiendo ahora mismo.
+    pub pending_tool: Option<String>,
     /// Fila elegida en el autocompletado de `/`.
     pub completion: usize,
     pub retry: Option<String>,
@@ -114,6 +179,10 @@ impl App {
             sidebar: false,
             files,
             picker: None,
+            permission: None,
+            mode: PermissionMode::Manual,
+            step: 0,
+            pending_tool: None,
             completion: 0,
             retry: None,
             spinner: 0,
@@ -138,6 +207,8 @@ impl App {
         }
         let mut matches: Vec<SlashCommand> =
             COMMANDS.iter().filter(|command| command.name.starts_with(typed)).copied().collect();
+        // Lo escrito entero gana a lo que solo empieza igual (`/mode` no es `/model`).
+        matches.sort_by_key(|command| command.name != typed);
         matches.extend(
             COMMANDS
                 .iter()
@@ -152,8 +223,9 @@ impl App {
         match event {
             AgentEvent::ThreadOpened { title, messages, .. } => {
                 self.title = title;
-                self.items = messages.iter().filter_map(item_from).collect();
+                self.items = items_from(&messages);
                 self.live = None;
+                self.permission = None;
                 self.scroll_back = 0;
                 self.last_usage = Usage::default();
                 self.total_usage = Usage::default();
@@ -172,7 +244,61 @@ impl App {
                     self.retry = None;
                 }
             }
-            AgentEvent::TurnStarted { .. } => self.live = Some(Live::default()),
+            AgentEvent::ModeChanged { mode } => self.mode = mode,
+            AgentEvent::TurnStarted { .. } => {
+                self.live = Some(Live::default());
+                self.step = 0;
+            }
+            AgentEvent::StepStarted { step } => self.step = step,
+            AgentEvent::ToolCallPending { name, .. } => self.pending_tool = Some(name),
+            AgentEvent::ToolCall { call_id, name, summary, .. } => {
+                self.pending_tool = None;
+                self.items.push(Item::Tool(ToolItem {
+                    call_id,
+                    name,
+                    label: summary,
+                    state: ToolState::Pending,
+                    result: String::new(),
+                    output: String::new(),
+                    duration_ms: 0,
+                }));
+            }
+            AgentEvent::PermissionRequested { request } => {
+                if let Some(tool) = self.tool_mut(&request.call_id) {
+                    tool.state = ToolState::AwaitingPermission;
+                }
+                self.permission = Some(PermissionPrompt { request, selected: 0 });
+                self.scroll_back = 0;
+            }
+            AgentEvent::PermissionResolved { request_id } => {
+                if let Some(prompt) = self.permission.take_if(|p| p.request.id == request_id)
+                    && let Some(tool) = self.tool_mut(&prompt.request.call_id)
+                    && tool.state == ToolState::AwaitingPermission
+                {
+                    tool.state = ToolState::Pending;
+                }
+            }
+            AgentEvent::ToolStarted { call_id } => {
+                if let Some(tool) = self.tool_mut(&call_id) {
+                    tool.state = ToolState::Running;
+                }
+            }
+            AgentEvent::ToolOutput { call_id, text } => {
+                if let Some(tool) = self.tool_mut(&call_id) {
+                    tool.output.push_str(&text);
+                    let extra = tool.output.chars().count().saturating_sub(LIVE_OUTPUT_CHARS);
+                    if extra > 0 {
+                        tool.output = tool.output.chars().skip(extra).collect();
+                    }
+                }
+            }
+            AgentEvent::ToolFinished { call_id, status, summary, duration_ms } => {
+                if let Some(tool) = self.tool_mut(&call_id) {
+                    tool.state = ToolState::Done(status);
+                    tool.result = summary;
+                    tool.duration_ms = duration_ms;
+                }
+            }
             AgentEvent::TextDelta { text } => {
                 self.live.get_or_insert_default().text.push_str(&text);
             }
@@ -191,20 +317,40 @@ impl App {
             }
             AgentEvent::MessageCompleted { message } => {
                 self.live = None;
+                self.pending_tool = None;
+                // Las herramientas ya llegan con sus propios eventos.
                 self.items.extend(item_from(&message));
             }
             AgentEvent::TurnFinished { reason, .. } => {
                 self.live = None;
+                self.permission = None;
+                self.pending_tool = None;
                 match reason {
                     FinishReason::Cancelled => self.notice("Detenido."),
                     FinishReason::Truncated => {
                         self.notice("La respuesta se cortó por el tope de tokens de salida.");
                     }
-                    FinishReason::Completed | FinishReason::Failed => {}
+                    // El motor ya explicó el tope de pasos con un error.
+                    FinishReason::Completed | FinishReason::Failed | FinishReason::StepLimit => {}
                 }
             }
             AgentEvent::Error { message } => self.items.push(Item::Error(message)),
         }
+    }
+
+    /// La llamada con ese id (la más reciente).
+    fn tool_mut(&mut self, call_id: &str) -> Option<&mut ToolItem> {
+        self.items.iter_mut().rev().find_map(|item| match item {
+            Item::Tool(tool) if tool.call_id == call_id => Some(tool),
+            _ => None,
+        })
+    }
+
+    /// ¿Hay una herramienta corriendo ahora mismo?
+    pub fn tool_running(&self) -> bool {
+        self.items
+            .iter()
+            .any(|item| matches!(item, Item::Tool(tool) if tool.state == ToolState::Running))
     }
 
     fn notice(&mut self, text: impl Into<String>) {
@@ -236,6 +382,11 @@ impl App {
     fn on_key(&mut self, key: KeyEvent) -> Vec<Effect> {
         if self.picker.is_some() {
             return self.on_picker_key(key);
+        }
+        if self.permission.is_some()
+            && let Some(effects) = self.on_permission_key(key)
+        {
+            return effects;
         }
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
@@ -296,6 +447,39 @@ impl App {
             _ => {}
         }
         Vec::new()
+    }
+
+    /// Las teclas mientras se espera un permiso. `None`: la tecla no es del
+    /// diálogo (subir y bajar la conversación, el panel) y sigue su curso.
+    fn on_permission_key(&mut self, key: KeyEvent) -> Option<Vec<Effect>> {
+        let prompt = self.permission.as_mut()?;
+        let choices = prompt.choices();
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let reply = match key.code {
+            KeyCode::Esc => return Some(vec![Effect::Send(Command::Cancel)]),
+            KeyCode::Char('c') if ctrl => return Some(vec![Effect::Send(Command::Cancel)]),
+            KeyCode::Char('b') if ctrl => return None,
+            KeyCode::PageUp | KeyCode::PageDown => return None,
+            KeyCode::Up => {
+                prompt.selected = prompt.selected.saturating_sub(1);
+                return Some(Vec::new());
+            }
+            KeyCode::Down | KeyCode::Tab => {
+                prompt.selected = (prompt.selected + 1).min(choices.len() - 1);
+                return Some(Vec::new());
+            }
+            KeyCode::Enter => choices.get(prompt.selected).map(|choice| choice.2),
+            KeyCode::Char(c) if !ctrl => {
+                let c = c.to_ascii_lowercase();
+                let c = if c == 'y' { 's' } else { c };
+                choices.iter().find(|choice| choice.0 == c).map(|choice| choice.2)
+            }
+            _ => None,
+        };
+        // Cualquier otra tecla se ignora: nada se aprueba por accidente.
+        let Some(reply) = reply else { return Some(Vec::new()) };
+        let request_id = prompt.request.id.clone();
+        Some(vec![Effect::Send(Command::PermissionReply { request_id, reply })])
     }
 
     fn on_picker_key(&mut self, key: KeyEvent) -> Vec<Effect> {
@@ -397,6 +581,15 @@ impl App {
             "new" => return vec![Effect::Send(Command::NewThread)],
             "sessions" => return vec![Effect::Send(Command::ListThreads)],
             "sidebar" => self.toggle_sidebar(),
+            "mode" => match PermissionMode::parse(argument) {
+                Some(mode) => return vec![Effect::Send(Command::SetMode { mode })],
+                None => self.notice(format!(
+                    "Modo: {}. `/mode manual` pregunta antes de cada comando; `/mode auto` deja \
+                     correr los comandos normales dentro de la carpeta. Borrar y lo peligroso \
+                     preguntan siempre.",
+                    self.mode.label()
+                )),
+            },
             "model" if argument.is_empty() => {
                 let current = self.model.as_deref().unwrap_or("ninguno");
                 self.notice(format!(
@@ -442,9 +635,71 @@ fn help_text() -> String {
          ↑ ↓                        Mensajes anteriores\n  \
          RePág · AvPág · rueda      Sube y baja la conversación\n  \
          Ctrl+B                     Panel lateral\n  \
-         Ctrl+W · Ctrl+U            Borra palabra · borra todo",
+         Ctrl+W · Ctrl+U            Borra palabra · borra todo\n\n\
+         Cuando mayo pide permiso\n  \
+         s · Enter                  Sí, esta vez\n  \
+         a                          Sí, y no preguntes más en esta sesión\n  \
+         n                          No\n  \
+         Esc                        Detiene el turno",
     );
     text
+}
+
+/// Qué hace una llamada guardada, en una línea (al reabrir una conversación
+/// ya no está el resumen que dio la herramienta).
+fn tool_label(name: &str, input: &Value) -> String {
+    let field = |key: &str| input.get(key).and_then(Value::as_str).filter(|text| !text.is_empty());
+    if let Some(command) = field("command") {
+        return format!("$ {}", command.lines().next().unwrap_or_default());
+    }
+    match (field("pattern"), field("path")) {
+        (Some(pattern), Some(path)) => format!("{name} «{pattern}» en {path}"),
+        (Some(pattern), None) => format!("{name} «{pattern}»"),
+        (None, Some(path)) => format!("{name} {path}"),
+        (None, None) => name.to_owned(),
+    }
+}
+
+/// La conversación guardada → lo que se dibuja, con cada herramienta
+/// emparejada con su resultado.
+fn items_from(messages: &[Message]) -> Vec<Item> {
+    let mut items: Vec<Item> = Vec::new();
+    for message in messages {
+        items.extend(item_from(message));
+        for part in &message.parts {
+            match part {
+                Part::ToolCall { id, name, input, .. } => items.push(Item::Tool(ToolItem {
+                    call_id: id.clone(),
+                    name: name.clone(),
+                    label: tool_label(name, input),
+                    // Sin resultado guardado: el turno se cortó antes.
+                    state: ToolState::Done(ToolStatus::Cancelled),
+                    result: String::new(),
+                    output: String::new(),
+                    duration_ms: 0,
+                })),
+                Part::ToolResult { call_id, output, is_error, .. } => {
+                    let tool = items.iter_mut().rev().find_map(|item| match item {
+                        Item::Tool(tool) if tool.call_id == *call_id => Some(tool),
+                        _ => None,
+                    });
+                    if let Some(tool) = tool {
+                        let status = if *is_error { ToolStatus::Error } else { ToolStatus::Ok };
+                        tool.state = ToolState::Done(status);
+                        if *is_error {
+                            let text = match output {
+                                Value::String(text) => text.clone(),
+                                other => other.to_string(),
+                            };
+                            tool.result = text.lines().next().unwrap_or_default().to_owned();
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    items
 }
 
 fn item_from(message: &Message) -> Option<Item> {
@@ -658,5 +913,205 @@ pub(crate) mod tests {
                 Item::Assistant { reasoning: String::new(), text: "respuesta".into() },
             ]
         );
+    }
+
+    // ---- herramientas y permisos -------------------------------------------
+
+    use mayo_protocol::{PermissionClass, RiskLevel};
+    use serde_json::json;
+
+    pub(crate) fn request(remember: Option<&str>) -> PermissionRequest {
+        PermissionRequest {
+            id: "p1".into(),
+            call_id: "c1".into(),
+            tool: "sh_run".into(),
+            summary: "$ npm install".into(),
+            subject: "npm install".into(),
+            input: json!({ "command": "npm install" }),
+            class: PermissionClass::Execute,
+            risk: RiskLevel::Medium,
+            remember: remember.map(str::to_owned),
+        }
+    }
+
+    pub(crate) fn tool_call(app: &mut App, call_id: &str, summary: &str) {
+        app.on_agent(AgentEvent::ToolCall {
+            call_id: call_id.into(),
+            name: "sh_run".into(),
+            input: json!({}),
+            summary: summary.into(),
+        });
+    }
+
+    fn tool(app: &App, call_id: &str) -> ToolItem {
+        app.items
+            .iter()
+            .find_map(|item| match item {
+                Item::Tool(tool) if tool.call_id == call_id => Some(tool.clone()),
+                _ => None,
+            })
+            .expect("la herramienta está en la conversación")
+    }
+
+    fn reply(reply: PermissionReply) -> Vec<Effect> {
+        vec![Effect::Send(Command::PermissionReply { request_id: "p1".into(), reply })]
+    }
+
+    #[test]
+    fn una_herramienta_pasa_por_sus_estados() {
+        let mut app = app();
+        app.on_agent(AgentEvent::State { state: AgentState::Reasoning, detail: None });
+        app.on_agent(AgentEvent::ToolCallPending { call_id: "c1".into(), name: "sh_run".into() });
+        assert_eq!(app.pending_tool.as_deref(), Some("sh_run"));
+        tool_call(&mut app, "c1", "$ cargo test");
+        assert_eq!(app.pending_tool, None);
+        assert_eq!(tool(&app, "c1").state, ToolState::Pending);
+
+        app.on_agent(AgentEvent::ToolStarted { call_id: "c1".into() });
+        assert!(app.tool_running());
+        app.on_agent(AgentEvent::ToolOutput { call_id: "c1".into(), text: "compilando\n".into() });
+        app.on_agent(AgentEvent::ToolOutput { call_id: "c1".into(), text: "ok\n".into() });
+        assert_eq!(tool(&app, "c1").output, "compilando\nok\n");
+
+        app.on_agent(AgentEvent::ToolFinished {
+            call_id: "c1".into(),
+            status: ToolStatus::Error,
+            summary: "código 101".into(),
+            duration_ms: 2300,
+        });
+        let done = tool(&app, "c1");
+        assert_eq!(done.state, ToolState::Done(ToolStatus::Error));
+        assert_eq!((done.result.as_str(), done.duration_ms), ("código 101", 2300));
+        assert!(!app.tool_running());
+
+        // La salida en vivo no crece sin límite.
+        app.on_agent(AgentEvent::ToolOutput { call_id: "c1".into(), text: "x".repeat(9000) });
+        assert_eq!(tool(&app, "c1").output.chars().count(), LIVE_OUTPUT_CHARS);
+    }
+
+    #[test]
+    fn el_permiso_se_responde_con_una_tecla_o_eligiendo() {
+        let mut app = app();
+        tool_call(&mut app, "c1", "$ npm install");
+        app.on_agent(AgentEvent::PermissionRequested { request: request(Some("npm install *")) });
+        assert_eq!(tool(&app, "c1").state, ToolState::AwaitingPermission);
+
+        assert_eq!(app.on_terminal(key(KeyCode::Char('s'))), reply(PermissionReply::Once));
+        assert_eq!(app.on_terminal(key(KeyCode::Char('y'))), reply(PermissionReply::Once));
+        assert_eq!(app.on_terminal(key(KeyCode::Char('A'))), reply(PermissionReply::Session));
+        assert_eq!(app.on_terminal(key(KeyCode::Char('n'))), reply(PermissionReply::Deny));
+        assert_eq!(app.on_terminal(key(KeyCode::Enter)), reply(PermissionReply::Once));
+        app.on_terminal(key(KeyCode::Down));
+        app.on_terminal(key(KeyCode::Down));
+        app.on_terminal(key(KeyCode::Down));
+        assert_eq!(app.on_terminal(key(KeyCode::Enter)), reply(PermissionReply::Deny));
+        app.on_terminal(key(KeyCode::Up));
+        assert_eq!(app.on_terminal(key(KeyCode::Enter)), reply(PermissionReply::Session));
+
+        // Otra tecla no aprueba nada ni escribe en el compositor.
+        assert_eq!(app.on_terminal(key(KeyCode::Char('x'))), vec![]);
+        assert!(app.composer.is_empty());
+        assert_eq!(app.on_terminal(key(KeyCode::Esc)), vec![Effect::Send(Command::Cancel)]);
+        assert_eq!(app.on_terminal(ctrl('c')), vec![Effect::Send(Command::Cancel)]);
+
+        // El resto de la interfaz sigue viva: se puede subir a leer.
+        app.viewport = 10;
+        app.on_terminal(key(KeyCode::PageUp));
+        assert_eq!(app.scroll_back, 8);
+        app.on_terminal(ctrl('b'));
+        assert!(app.sidebar);
+
+        app.on_agent(AgentEvent::PermissionResolved { request_id: "p1".into() });
+        assert_eq!(app.permission, None);
+        assert_eq!(tool(&app, "c1").state, ToolState::Pending);
+    }
+
+    #[test]
+    fn lo_que_no_se_puede_recordar_no_ofrece_la_sesion() {
+        let mut app = app();
+        app.on_agent(AgentEvent::PermissionRequested { request: request(None) });
+        let prompt = app.permission.clone().expect("abierto");
+        let keys: Vec<char> = prompt.choices().iter().map(|choice| choice.0).collect();
+        assert_eq!(keys, vec!['s', 'n']);
+        assert_eq!(app.on_terminal(key(KeyCode::Char('a'))), vec![]);
+
+        // Al acabar el turno no queda un diálogo colgado.
+        app.on_agent(AgentEvent::TurnFinished {
+            turn_id: "t".into(),
+            reason: FinishReason::Cancelled,
+        });
+        assert_eq!(app.permission, None);
+    }
+
+    #[test]
+    fn cambia_de_modo_con_un_comando() {
+        let mut app = app();
+        type_text(&mut app, "/mode auto");
+        assert_eq!(
+            app.on_terminal(key(KeyCode::Enter)),
+            vec![Effect::Send(Command::SetMode { mode: PermissionMode::Auto })]
+        );
+        app.on_agent(AgentEvent::ModeChanged { mode: PermissionMode::Auto });
+        assert_eq!(app.mode, PermissionMode::Auto);
+        type_text(&mut app, "/mode");
+        app.on_terminal(key(KeyCode::Enter));
+        assert!(
+            matches!(app.items.last(), Some(Item::Notice(text)) if text.starts_with("Modo: auto"))
+        );
+    }
+
+    #[test]
+    fn al_reabrir_una_conversacion_cada_herramienta_lleva_su_resultado() {
+        let call = |id: &str, name: &str, input| Part::ToolCall {
+            id: id.into(),
+            name: name.into(),
+            input,
+            signature: None,
+        };
+        let result = |id: &str, output: &str, is_error| Part::ToolResult {
+            call_id: id.into(),
+            name: "x".into(),
+            output: json!(output),
+            is_error,
+        };
+        let mut app = app();
+        app.on_agent(AgentEvent::ThreadOpened {
+            thread_id: "t".into(),
+            title: None,
+            messages: vec![
+                Message::user("arregla el test"),
+                Message::assistant(vec![
+                    Part::Text { text: "Miro el archivo.".into() },
+                    call("a", "fs_read", json!({ "path": "src/lib.rs" })),
+                    call("b", "sh_run", json!({ "command": "cargo test\n# todo" })),
+                    call("c", "fs_grep", json!({ "pattern": "fn main", "path": "src" })),
+                ]),
+                Message::tool_results(vec![
+                    result("a", "     1\tfn x() {}", false),
+                    result("b", "error[E0308]\nmás", true),
+                ]),
+            ],
+        });
+        let labels: Vec<(String, ToolState, String)> = app
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Tool(tool) => Some((tool.label.clone(), tool.state, tool.result.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            labels,
+            vec![
+                ("fs_read src/lib.rs".into(), ToolState::Done(ToolStatus::Ok), String::new()),
+                ("$ cargo test".into(), ToolState::Done(ToolStatus::Error), "error[E0308]".into()),
+                (
+                    "fs_grep «fn main» en src".into(),
+                    ToolState::Done(ToolStatus::Cancelled),
+                    String::new()
+                ),
+            ]
+        );
+        assert_eq!(app.items.len(), 5, "pregunta, texto y tres herramientas");
     }
 }

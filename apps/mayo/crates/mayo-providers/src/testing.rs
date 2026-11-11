@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use mayo_protocol::{ModelEvent, StopReason, Usage};
+use serde_json::Value;
 
 use crate::error::ProviderError;
 use crate::{EventStream, ModelRequest, Provider};
@@ -31,6 +32,21 @@ impl Script {
             usage: Usage { input_tokens: 10, output_tokens: 5, ..Usage::default() },
         }));
         events.push(Ok(ModelEvent::Finish { reason: StopReason::End }));
+        Script::Events { events, delay: Duration::ZERO }
+    }
+
+    /// Una respuesta que pide herramientas: `(id, nombre, entrada)`.
+    pub fn tool_calls(calls: &[(&str, &str, Value)]) -> Self {
+        let mut events = Vec::new();
+        for (id, name, input) in calls {
+            let (id, name) = ((*id).to_owned(), (*name).to_owned());
+            events.push(Ok(ModelEvent::ToolCallStart { id: id.clone(), name: name.clone() }));
+            events.push(Ok(ModelEvent::ToolCall { id, name, input: input.clone() }));
+        }
+        events.push(Ok(ModelEvent::Usage {
+            usage: Usage { input_tokens: 10, output_tokens: 5, ..Usage::default() },
+        }));
+        events.push(Ok(ModelEvent::Finish { reason: StopReason::ToolUse }));
         Script::Events { events, delay: Duration::ZERO }
     }
 
