@@ -101,8 +101,10 @@ subfase 5.0.
 
 | Área | Pendiente | ¿Bloquea la 5? |
 | --- | --- | --- |
-| Motor | `tainted` siempre `false` (`engine.rs`, `gate`) | **prerrequisito** (5.0) |
-| Permisos | `Action::Network` sin destino: no se puede decidir por URL ni frenar SSRF | **prerrequisito** (5.0) |
+| Motor | `tainted` siempre `false` (`engine.rs`, `gate`); falta el modelo de estados persistente (`tainted`, `exposed`, `visited_hosts`, `thread_egress`; `docs/FASE5.md` §1.4) | **prerrequisito** (5.0) |
+| Permisos | `Action::Network` sin destino: no se puede decidir por URL ni frenar SSRF ni exfiltración (reglas N0–N6 y presupuestos por conversación: `docs/FASE5.md` §1.6) | **prerrequisito** (5.0) |
+| Herramientas | Los procesos hijos heredan todo el entorno de `mayo`, claves incluidas: lista permitida, `pass_env` y ocultar valores secretos en la salida (`docs/FASE5.md` §1.7) | **prerrequisito** (5.0) |
+| Binario | `mayo -p` no informa las negaciones por falta de persona ni tiene código para ellas: stderr y código 4 (`docs/FASE5.md` §1.8, D3) | **prerrequisito** (5.0) |
 | Motor | Respuesta de texto truncada: exit 0 en `-p`, sin continuación (`docs/TRUNCADO.md`) | no; recomendable antes de 5.3 (páginas largas provocan más truncados) |
 | Proveedores | API Responses de OpenAI, `effort`, marcas de caché de Anthropic, cuenta de May-O, precios, modelo auxiliar | no |
 | Motor | encaminar un turno, `AGENTS.md` del proyecto, perfiles, reglas de proyecto que solo restrinjan | no |
