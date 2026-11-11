@@ -65,9 +65,17 @@ Problemas:
 - `Truncated` pasa a ser reanudable: `is_resumable` lo incluye y `/resume`
   usa la misma nota que la continuación automática.
 - Para que se sepa tras reabrir, se guarda el motivo de fin de cada mensaje
-  del asistente (`stop_reason`, migración 3 de `mayo-store`, nula en los
-  viejos). `resumable` acepta un último mensaje del asistente con
-  `stop_reason = max_tokens`.
+  del asistente (`messages.stop_reason`, nula en los viejos). `resumable`
+  acepta un último mensaje del asistente con `stop_reason = max_tokens`.
+- **Migración:** el esquema hoy es la versión 2 (comprobado el 2026-11-11 en
+  `MIGRATIONS`). El número se asigna al implementar (regla en `FASE5.md`
+  §1.5): con el orden de `ROADMAP.md` (5.0 primero), esta es la **versión
+  4** y la 3 es el estado de seguridad de 5.0. Si esto se implementa antes
+  que 5.0, toma la 3 y se corrigen los dos documentos en el mismo cambio.
+
+  ```sql
+  ALTER TABLE messages ADD COLUMN stop_reason TEXT; -- end_turn | tool_use | max_tokens | …; NULL en los viejos
+  ```
 
 ### `mayo -p`
 
@@ -91,7 +99,7 @@ Todas con `ScriptedProvider` (unidad) o el modelo reactivo de
 | T5 | Llamada cortada 2 veces seguidas → `Truncated` y error con `max_output_tokens`; cortada y luego bien → `Completed` | unidad + `behavior.rs` |
 | T6 | Solo razonamiento cortado → nota «responde ya», luego `Completed` | unidad |
 | T7 | `Truncated` → `/resume` continúa; tras cerrar y reabrir (`mayo -c`), también | unidad + `behavior.rs` |
-| T8 | La migración 3 abre una base del esquema 2 sin perder mensajes | `mayo-store` |
+| T8 | La migración de `stop_reason` (4 si 5.0 llegó antes, si no 3) abre una base del esquema anterior sin perder mensajes ni el estado de seguridad | `mayo-store` |
 | T9 | `mayo -p` con respuesta cortada sin continuaciones → exit 2 y aviso en stderr; `--json` con `reason = "truncated"` | `behavior.rs` |
 | T10 | Un proyecto que fija `max_continuations` no cambia nada (no está en `PROJECT_KEYS`) | `mayo-core` |
 | T11 | Con modelo real: `live.rs` sigue verde (la llamada cortada no rompe el historial) | manual, `ROADMAP.md` §5 |
