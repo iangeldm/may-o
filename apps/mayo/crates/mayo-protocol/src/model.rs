@@ -78,7 +78,11 @@ pub enum ModelEvent {
         id: String,
         json: String,
     },
-    /// La llamada completa, con la entrada ya parseada.
+    /// La llamada completa, con la entrada ya parseada (un objeto). Si lo que
+    /// escribió el modelo no era un objeto JSON válido (lo más común: la
+    /// respuesta se cortó por el tope de tokens a mitad de la entrada),
+    /// `input` es ese texto tal cual, como cadena: el motor no la ejecuta y
+    /// se lo dice al modelo, en vez de tumbar el turno.
     ToolCall {
         id: String,
         name: String,

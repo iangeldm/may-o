@@ -354,15 +354,15 @@ entorno. El registro (`<home>/logs/mayo.log`) pasa por `redact`.
 
 Verificado al 2026-11-11, con Rust 1.99.1:
 
-| | Windows 11 (MSVC) | Linux (Ubuntu 24.04, WSL2) | macOS |
+| | Windows 11 (MSVC) | Linux (Ubuntu 26.04, WSL2) | macOS |
 | --- | --- | --- | --- |
-| `cargo test --workspace` | 256 pasan, 0 fallan | 257 pasan, 0 fallan | sin correr (solo CI) |
+| `cargo test --workspace` | 271 pasan, 0 fallan | 272 pasan, 0 fallan | sin correr (el CI aún no lo ha corrido) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | limpio | limpio | sin correr |
 | `cargo fmt --all --check` | limpio | limpio | — |
-| `cargo build --release` + `--version`, `sessions`, `doctor` | sí (9,3 MB) | sí | sin correr |
+| `cargo build --release` + `--version`, `sessions`, `doctor` | sí (8,9 MB) | sí | sin correr |
 
-(3 tests más quedan sin correr en los dos: los de proveedores reales, que
-se piden a mano. Linux tiene uno más que Windows porque los de enlaces
+(5 tests más quedan sin correr en los dos: los de proveedores y del agente
+con un modelo real, que se piden a mano; ver `docs/VALIDACION.md`. Linux tiene uno más que Windows porque los de enlaces
 simbólicos solo corren en Unix y el de `cmd` solo en Windows.)
 
 - Adaptadores: codificación y decodificación con SSE grabado (texto,
@@ -407,6 +407,13 @@ simbólicos solo corren en Unix y el de `cmd` solo en Windows.)
   herramientas a la vez, edita, el motor no acepta el «listo» sin comprobar,
   corre un comando y termina; `-c` sigue la conversación guardada. Y sin
   nadie delante no borra, ni en modo `auto`.
+- **Comportamiento** (`crates/mayo/tests/behavior.rs`, fase 4): el binario
+  real con un modelo simulado **reactivo** que decide leyendo lo que recibe
+  (un dato perdido hace fallar el test) en diez tareas completas: analizar,
+  corregir con `cargo test` real, recuperarse de siete clases de error,
+  continuar tras el tope de pasos y tras matar `mayo` a mitad de un comando,
+  y sesiones largas compactadas con un resumidor fiel, uno pobre y uno
+  caído. Detalle en `docs/VALIDACION.md`.
 - La base: una del esquema 1 se migra al 2 al abrirla sin perder mensajes.
 - De la fase anterior, sin repetir ahora: la TUI en una pseudo-terminal real
   (ConPTY): streaming, panel, permisos con teclas. Los cambios de esta fase
@@ -442,17 +449,20 @@ conversaciones largas, memoria de la TUI en sesiones largas (fase 9).
   grabado, no de la API viva; la `thoughtSignature` de Gemini también.
 - **macOS**: nada corrió allí. El CI lo comprobará (`macos-latest`).
 - **Linux con llavero real** (Secret Service): los tests usan `MAYO_NO_KEYRING=1`.
-- **Calidad del resumen de compactación con un modelo real**: el mecanismo
-  está probado con respuestas guionizadas; qué tan bien resume un modelo, no.
-  Por eso lo que pidió la persona no depende del resumen.
+- **Calidad del resumen de compactación con un modelo real**: probado con
+  tres resumidores simulados (fiel, pobre, caído) y que, aun con uno pobre,
+  las instrucciones siguen textuales y los detalles se recuperan con
+  `ctx_recall`. Qué tan bien resume un modelo real lo mide
+  `live_agent.rs`, sin correr por falta de clave.
 - **La estimación de tokens** contra el conteo real de cada proveedor: la
   calibración está probada con números inventados.
 - **Observado una vez, sin reproducir:** en la primera corrida completa en
   Linux, los dos tests del escenario tardaron más de 60 s (pasaron); en tres
   repeticiones tardaron 0,2 s. Coincidió con la compilación y con el disco
   del equipo al 99 %.
-- Qué tan bien usa un modelo real estas herramientas (descripciones, prompt
-  de `prompts/tools.md`): no hay evals todavía.
+- Qué tan bien usa un modelo real estas herramientas: `live_agent.rs` lo
+  mide en dos tareas (arreglar y comprobar, recordar tras compactar); sin
+  correr por falta de clave. Evals amplios, fase 9.
 
 ## 5. Lo que falta, por fase
 

@@ -222,13 +222,10 @@ impl Decoder for AnthropicDecoder {
             }
             "content_block_stop" => {
                 if let Some(Block::Tool { id, name, json }) = self.blocks.remove(&index) {
-                    let raw = if json.trim().is_empty() { "{}" } else { json.as_str() };
-                    out.push(match serde_json::from_str(raw) {
-                        Ok(input) => Ok(ModelEvent::ToolCall { id, name, input }),
-                        Err(error) => Err(ProviderError::Decode(format!(
-                            "entrada de {name} que no es JSON: {error}"
-                        ))),
-                    });
+                    // Una entrada cortada (tope de tokens) no tumba la
+                    // respuesta: el motor se lo dice al modelo.
+                    let input = crate::tool_input(&json);
+                    out.push(Ok(ModelEvent::ToolCall { id, name, input }));
                 }
             }
             "message_delta" => {
@@ -364,6 +361,31 @@ data: {"type":"message_stop"}
         let events = decode_all(&mut AnthropicDecoder::default(), text);
         assert_eq!(events[0], Err(ProviderError::Api("Overloaded".into())));
         assert!(events[0].as_ref().expect_err("error").is_retryable());
+    }
+
+    #[test]
+    fn una_llamada_cortada_por_el_tope_de_tokens_llega_como_texto() {
+        let text = concat!(
+            "data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":9}}}\n\n",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t1\",\"name\":\"fs_write\",\"input\":{}}}\n\n",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"path\\\":\\\"a.rs\\\",\\\"content\\\":\\\"fn ma\"}}\n\n",
+            "data: {\"type\":\"content_block_stop\",\"index\":0}\n\n",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"},\"usage\":{\"output_tokens\":8192}}\n\n",
+            "data: {\"type\":\"message_stop\"}\n\n",
+        );
+        let events: Vec<ModelEvent> = decode_all(&mut AnthropicDecoder::default(), text)
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .expect("un corte por tokens no es un error del proveedor");
+        assert_eq!(
+            events[2],
+            ModelEvent::ToolCall {
+                id: "t1".into(),
+                name: "fs_write".into(),
+                input: json!("{\"path\":\"a.rs\",\"content\":\"fn ma"),
+            }
+        );
+        assert_eq!(events.last(), Some(&ModelEvent::Finish { reason: StopReason::MaxTokens }));
     }
 
     #[test]

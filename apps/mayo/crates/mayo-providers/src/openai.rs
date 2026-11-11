@@ -186,20 +186,22 @@ pub struct OpenAiDecoder {
     calls: Vec<PendingCall>,
     reason: Option<StopReason>,
     got_anything: bool,
+    /// Llegó `[DONE]`: el servidor cerró la respuesta a propósito.
+    done: bool,
     finished: bool,
 }
 
 impl OpenAiDecoder {
     fn flush_calls(&mut self, out: &mut Decoded) {
         for call in self.calls.drain(..) {
-            let raw = if call.arguments.trim().is_empty() { "{}" } else { call.arguments.as_str() };
-            out.push(match serde_json::from_str(raw) {
-                Ok(input) => Ok(ModelEvent::ToolCall { id: call.id, name: call.name, input }),
-                Err(error) => Err(ProviderError::Decode(format!(
-                    "argumentos de {} que no son JSON: {error}",
-                    call.name
-                ))),
-            });
+            // Un hueco en los índices (un servidor que salta uno) no es una llamada.
+            if call.name.is_empty() && call.arguments.is_empty() {
+                continue;
+            }
+            // Unos argumentos cortados (tope de tokens) no tumban la
+            // respuesta: el motor se lo dice al modelo.
+            let input = crate::tool_input(&call.arguments);
+            out.push(Ok(ModelEvent::ToolCall { id: call.id, name: call.name, input }));
         }
     }
 }
@@ -207,6 +209,7 @@ impl OpenAiDecoder {
 impl Decoder for OpenAiDecoder {
     fn on_event(&mut self, event: &SseEvent) -> Decoded {
         if event.data.trim() == "[DONE]" {
+            self.done = true;
             return self.finish();
         }
         let Ok(json) = serde_json::from_str::<Value>(&event.data) else {
@@ -305,10 +308,19 @@ impl Decoder for OpenAiDecoder {
         self.flush_calls(&mut out);
         match self.reason.take() {
             Some(reason) => out.push(Ok(ModelEvent::Finish { reason })),
-            None if self.got_anything => {
-                out.push(Err(ProviderError::Network("la respuesta se cortó a medias".into())));
-            }
-            None => out.push(Err(ProviderError::Decode("el proveedor no respondió nada".into()))),
+            // Cerró bien (`[DONE]`) sin decir por qué paró: hay servidores
+            // locales que no mandan `finish_reason`. Si no escribió nada, es
+            // una respuesta vacía y el motor le da otra oportunidad.
+            None if self.done => out.push(Ok(ModelEvent::Finish { reason: StopReason::End })),
+            // La conexión se cerró sin `[DONE]`: un corte, se puede reintentar.
+            None => out.push(Err(ProviderError::Network(
+                if self.got_anything {
+                    "la respuesta se cortó a medias"
+                } else {
+                    "el proveedor cerró la conexión sin responder"
+                }
+                .into(),
+            ))),
         }
         out
     }
@@ -400,6 +412,45 @@ mod tests {
             "data: {\"choices\":[{\"delta\":{\"content\":\"a\"}}]}\n\n",
         );
         assert!(cut.last().expect("algo").as_ref().expect_err("corte").is_retryable());
+
+        // Se cerró sin mandar nada ni `[DONE]`: también es un corte.
+        let nothing = decode_all(&mut OpenAiDecoder::default(), "");
+        assert!(nothing[0].as_ref().expect_err("corte").is_retryable());
+    }
+
+    #[test]
+    fn una_respuesta_vacia_bien_cerrada_no_es_un_error() {
+        // Solo `[DONE]`: vacía. El motor decide (reintenta un par de veces).
+        assert_eq!(ok("data: [DONE]\n\n"), vec![ModelEvent::Finish { reason: StopReason::End }]);
+        // Texto y `[DONE]` sin `finish_reason` (pasa con servidores locales).
+        assert_eq!(
+            ok("data: {\"choices\":[{\"delta\":{\"content\":\"hola\"}}]}\n\ndata: [DONE]\n\n"),
+            vec![
+                ModelEvent::TextDelta { text: "hola".into() },
+                ModelEvent::Finish { reason: StopReason::End },
+            ]
+        );
+    }
+
+    #[test]
+    fn unos_argumentos_cortados_por_el_tope_de_tokens_llegan_como_texto() {
+        let events = ok(concat!(
+            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"a\",\"function\":{\"name\":\"fs_write\",\"arguments\":\"{\\\"path\\\":\\\"a.rs\\\",\\\"content\\\":\\\"fn ma\"}}]}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\n",
+            "data: [DONE]\n\n",
+        ));
+        assert_eq!(
+            events[2],
+            ModelEvent::ToolCall {
+                id: "a".into(),
+                name: "fs_write".into(),
+                input: json!("{\"path\":\"a.rs\",\"content\":\"fn ma"),
+            }
+        );
+        assert_eq!(events[3], ModelEvent::Finish { reason: StopReason::MaxTokens });
+        // Un JSON válido que no es un objeto tampoco es una entrada.
+        assert_eq!(crate::tool_input("[1, 2]"), json!("[1, 2]"));
+        assert_eq!(crate::tool_input("  "), json!({}));
     }
 
     #[test]

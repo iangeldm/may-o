@@ -6,7 +6,17 @@ sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Una llamada cortada por el tope de tokens ya no tumba el turno.** Si la respuesta se acababa a mitad de la entrada de una herramienta (un `fs_write` grande), el JSON incompleto era un error de decodificación y el turno fallaba. Ahora la llamada no se ejecuta, vuelve al proveedor con una entrada válida y el modelo recibe por qué no corrió y cómo partirla. Anthropic y Chat Completions.
+- **Respuesta vacía de un servidor compatible con OpenAI:** `[DONE]` sin `finish_reason` (pasa con servidores locales) era «no respondió nada» y fallaba el turno sin reintentar. Ahora es una respuesta vacía (el motor la reintenta) y una conexión cerrada sin `[DONE]` es un corte de red (se reintenta).
+- **Google: petición bloqueada** (`promptFeedback.blockReason`) llegaba como «la respuesta se cortó a medias» y se reintentaba cinco veces para nada. Ahora se explica con el motivo y no se reintenta.
+- **`ctx_recall` encontraba el mensaje pero devolvía el trozo equivocado:** en un resultado largo mostraba los primeros 700 caracteres aunque el dato estuviera al final, y las palabras vacías («de», «la») contaban como coincidencia. Ahora centra el trozo en la palabra más rara con más palabras buscadas cerca, ignora las vacías si hay otras y no distingue tildes («codigo» encuentra «Código»).
+
 ### Added
+
+- **Pruebas de comportamiento** (`crates/mayo/tests/behavior.rs`): el binario real con un modelo simulado **reactivo** (decide cada paso leyendo lo que `mayo` le manda, así que un dato perdido hace fallar el test) en tareas completas: analizar un proyecto sin cambiar nada ni leer secretos, corregir un fallo con `cargo test` de verdad sin aceptar el «listo» antes de verlo en verde, recuperarse de 503/429, respuestas vacías, rutas que no existen, ediciones sin leer, herramientas inexistentes, argumentos inválidos y llamadas cortadas; continuar tras el tope de pasos sin repetir nada; no repetir un comando tras matar a `mayo` a mitad; y sesiones largas que se compactan con un resumidor fiel, uno pobre y uno caído, comprobando que las instrucciones originales siguen a la vista y que los detalles se recuperan (del resumen o con `ctx_recall`).
+- **Pruebas con un modelo real del agente entero** (`crates/mayo/tests/live_agent.rs`, a mano): arreglar un fallo y comprobarlo, y recordar tras compactar. `live.rs` comprueba además una llamada cortada por el tope de tokens. Cómo correrlas: `docs/VALIDACION.md`.
 
 - **Leer antes de cambiar:** `fs_edit`, `fs_write` (sobre un archivo que existe) y `fs_delete` exigen que el agente haya leído el archivo en la sesión y que siga igual que cuando lo leyó. Lo que otra persona o programa cambió mientras tanto no se pisa: la herramienta falla y pide releer.
 - **`fs_delete`:** borra un archivo, un enlace (nunca su destino) o una carpeta vacía. Siempre pide permiso y no hay borrado recursivo.

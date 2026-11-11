@@ -522,15 +522,52 @@ pub fn is_summary(message: &Message) -> bool {
 
 // ---- recuperación -----------------------------------------------------------
 
-/// Busca `query` en los mensajes guardados y devuelve los trozos donde
-/// aparece, del más reciente al más viejo. `seqs` numera cada mensaje.
-pub fn recall(messages: &[(i64, Message)], query: &str, limit: usize) -> String {
-    let terms: Vec<String> = query
-        .to_lowercase()
+/// Palabras que no dicen qué se busca: si la búsqueda trae otras, estas no
+/// cuentan (aparecen en casi todos los mensajes y esconderían lo buscado).
+const STOPWORDS: &[&str] = &[
+    "el", "la", "los", "las", "de", "del", "en", "un", "una", "que", "por", "para", "con", "se",
+    "es", "al", "lo", "su", "the", "of", "to", "and", "in",
+];
+/// Cuánto se muestra antes y en total alrededor de una coincidencia.
+const SNIPPET_BEFORE: usize = 200;
+const SNIPPET_CHARS: usize = 700;
+/// Cuántas apariciones de una palabra se miran en un mismo texto.
+const MAX_OCCURRENCES: usize = 200;
+
+/// Minúsculas y sin tildes, **carácter por carácter** (la posición de cada
+/// letra es la misma que en el original): buscar «codigo» encuentra «Código».
+fn fold(text: &str) -> String {
+    text.chars()
+        .map(|character| match character.to_lowercase().next().unwrap_or(character) {
+            'á' | 'à' | 'ä' | 'â' => 'a',
+            'é' | 'è' | 'ë' | 'ê' => 'e',
+            'í' | 'ì' | 'ï' | 'î' => 'i',
+            'ó' | 'ò' | 'ö' | 'ô' => 'o',
+            'ú' | 'ù' | 'ü' | 'û' => 'u',
+            'ñ' => 'n',
+            other => other,
+        })
+        .collect()
+}
+
+/// Las palabras de una búsqueda, ya plegadas. Las vacías solo cuentan si no
+/// hay otras.
+fn search_terms(query: &str) -> Vec<String> {
+    let all: Vec<String> = fold(query)
         .split_whitespace()
         .filter(|term| term.chars().count() > 1)
         .map(str::to_owned)
         .collect();
+    let meaningful: Vec<String> =
+        all.iter().filter(|term| !STOPWORDS.contains(&term.as_str())).cloned().collect();
+    if meaningful.is_empty() { all } else { meaningful }
+}
+
+/// Busca `query` en los mensajes guardados y devuelve los trozos donde
+/// aparece, del más reciente al más viejo. `seqs` numera cada mensaje.
+/// No distingue mayúsculas ni tildes.
+pub fn recall(messages: &[(i64, Message)], query: &str, limit: usize) -> String {
+    let terms = search_terms(query);
     if terms.is_empty() {
         return "La búsqueda está vacía: da una o varias palabras.".to_owned();
     }
@@ -555,13 +592,29 @@ pub fn recall(messages: &[(i64, Message)], query: &str, limit: usize) -> String 
                 }
                 _ => continue,
             };
-            let lower = text.to_lowercase();
-            let matched = terms.iter().filter(|term| lower.contains(term.as_str())).count();
-            if matched == 0 {
+            let folded = fold(&text);
+            // Dónde aparece cada palabra (las que aparecen).
+            let found: Vec<(&str, Vec<usize>)> = terms
+                .iter()
+                .map(|term| {
+                    let places: Vec<usize> = folded
+                        .match_indices(term.as_str())
+                        .take(MAX_OCCURRENCES)
+                        .map(|(at, _)| at)
+                        .collect();
+                    (term.as_str(), places)
+                })
+                .filter(|(_, places)| !places.is_empty())
+                .collect();
+            if found.is_empty() {
                 continue;
             }
-            let at = terms.iter().filter_map(|term| lower.find(term.as_str())).min().unwrap_or(0);
-            hits.push((matched, *seq, format!("#{seq} {label}: {}", snippet(&text, &lower, at))));
+            let at = best_anchor(&found);
+            hits.push((
+                found.len(),
+                *seq,
+                format!("#{seq} {label}: {}", snippet(&text, &folded, at)),
+            ));
         }
     }
     if hits.is_empty() {
@@ -577,17 +630,38 @@ pub fn recall(messages: &[(i64, Message)], query: &str, limit: usize) -> String 
     out.join("\n\n")
 }
 
-/// Unos 700 caracteres alrededor de la coincidencia. `at` es un índice de
-/// bytes en `lower`, que puede no coincidir con `text` (las minúsculas a
-/// veces cambian de tamaño): se ajusta a un límite de carácter.
-fn snippet(text: &str, lower: &str, at: usize) -> String {
-    let source = if lower.len() == text.len() { text } else { lower };
-    let mut start = at.saturating_sub(200).min(source.len());
-    while !source.is_char_boundary(start) {
-        start -= 1;
+/// Dónde centrar el trozo que se devuelve: en la aparición de la palabra
+/// más rara (la que menos sale; a igualdad, la más larga) que tenga cerca
+/// más de las otras palabras buscadas. En un resultado de miles de líneas,
+/// la primera aparición de cualquier palabra casi nunca es el dato.
+fn best_anchor(found: &[(&str, Vec<usize>)]) -> usize {
+    let Some((_, anchors)) =
+        found.iter().min_by(|a, b| a.1.len().cmp(&b.1.len()).then(b.0.len().cmp(&a.0.len())))
+    else {
+        return 0;
+    };
+    let mut best = (0, anchors.first().copied().unwrap_or(0));
+    for at in anchors {
+        let (from, to) = (at.saturating_sub(SNIPPET_BEFORE), at + SNIPPET_CHARS - SNIPPET_BEFORE);
+        let near = found
+            .iter()
+            .filter(|(_, places)| places.iter().any(|place| (from..to).contains(place)))
+            .count();
+        if near > best.0 {
+            best = (near, *at);
+        }
     }
-    let body: String = source[start..].chars().take(700).collect();
-    let more = source[start..].chars().count() > 700;
+    best.1
+}
+
+/// Unos 700 caracteres del original alrededor de la coincidencia. `at` es
+/// un índice de bytes en `folded`, que tiene las mismas letras que `text`
+/// una a una (ver [`fold`]).
+fn snippet(text: &str, folded: &str, at: usize) -> String {
+    let at = folded.get(..at).map_or(0, |before| before.chars().count());
+    let start = at.saturating_sub(SNIPPET_BEFORE);
+    let body: String = text.chars().skip(start).take(SNIPPET_CHARS).collect();
+    let more = text.chars().nth(start + SNIPPET_CHARS).is_some();
     format!("{}{body}{}", if start > 0 { "…" } else { "" }, if more { "…" } else { "" })
 }
 
@@ -848,5 +922,40 @@ mod tests {
         assert!(recall(&messages, " ", 5).contains("vacía"));
         // Los resúmenes no cuentan: se busca en lo original.
         assert!(!recall(&messages, "4747", 5).contains("#5"));
+    }
+
+    #[test]
+    fn recupera_el_detalle_aunque_este_lejos_o_se_busque_sin_tildes() {
+        // Un resultado largo: el dato está muy lejos del principio, y las
+        // palabras vacías de la búsqueda («de», «la») aparecen desde la
+        // primera línea.
+        let mut log = "línea de la salida del despliegue, sin nada que ver\n".repeat(400);
+        log.push_str("El código de despliegue de producción es DEPLOY-9931.\n");
+        log.push_str(&"más líneas de la salida\n".repeat(50));
+        let messages: Vec<(i64, Message)> = vec![
+            Message::user("Despliega y dime cómo quedó la migración"),
+            call("a", "sh_run", json!({ "command": "./deploy.sh" })),
+            result("a", "sh_run", &log, false),
+            say("Decidí usar el puerto 4747 porque el 8080 estaba ocupado."),
+        ]
+        .into_iter()
+        .zip(1i64..)
+        .map(|(message, seq)| (seq, message))
+        .collect();
+
+        // El trozo devuelto contiene el dato, no las primeras 700 letras.
+        let found = recall(&messages, "el código de la producción", 3);
+        assert!(found.contains("DEPLOY-9931"), "{found}");
+        // Sin tildes y con mayúsculas: como escribe un modelo con prisa.
+        let found = recall(&messages, "CODIGO produccion", 3);
+        assert!(found.contains("DEPLOY-9931"), "{found}");
+        assert!(recall(&messages, "migracion", 3).starts_with("#1 persona"));
+        // Y el texto que vuelve conserva sus tildes.
+        assert!(recall(&messages, "decidi puerto", 3).contains("Decidí usar el puerto 4747"));
+        // Las palabras vacías solas no bastan para «encontrar» algo…
+        let found = recall(&messages, "de la kubernetes", 3);
+        assert!(found.starts_with("Nada en la conversación"), "{found}");
+        // …salvo que sean lo único que se busca.
+        assert!(recall(&messages, "de la", 3).starts_with('#'));
     }
 }

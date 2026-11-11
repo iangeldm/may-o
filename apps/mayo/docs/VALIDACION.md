@@ -1,0 +1,110 @@
+# Validación de `mayo`: qué está comprobado y cómo
+
+Estado al 2026-11-11 (fase 4: fiabilidad). Tres niveles, de menos a más
+real. Lo que no aparece en el tercero **no se ha visto funcionar con un
+modelo de verdad**.
+
+| Nivel | Qué es simulado | Dónde |
+| --- | --- | --- |
+| Unidad | Todo menos la pieza probada (SSE grabado, `ScriptedProvider`, base en memoria) | `cargo test --workspace` |
+| Comportamiento | **Solo el juicio del modelo.** Binario, configuración, base, permisos, herramientas, comandos y disco son los reales | `crates/mayo/tests/{scenario,behavior}.rs`, en `cargo test` |
+| Real | Nada | `crates/mayo-providers/tests/live.rs`, `crates/mayo/tests/live_agent.rs`, a mano |
+
+## Pruebas de comportamiento
+
+El «modelo» es un servidor HTTP local que habla Chat Completions por SSE.
+En `behavior.rs` es **reactivo** (`tests/common/mod.rs`, `Brain`): decide
+cada paso leyendo la petición que `mayo` le mandó y contesta solo con lo que
+tiene delante. Si un resultado no llega, llega cambiado, o la compactación
+pierde un dato, no puede terminar la tarea y el test falla. Se comprobó
+rompiendo a propósito lo textual del resumen y `ctx_recall`: los tres tests
+de sesión larga fallan.
+
+| Escenario | Qué demuestra |
+| --- | --- |
+| `analiza_un_proyecto_sin_cambiar_nada` | Lista, lee en paralelo, busca y lee los fuentes; el informe sale de lo leído. Nada pide permiso ni cambia. El `.env` no llega al modelo |
+| `corrige_un_fallo_y_no_termina_hasta_ver_los_tests_en_verde` | `cargo test` real en rojo (código 101) → lee → edita → el modelo dice «listo» sin probar → el motor le pide comprobar → `cargo test` en verde. Termina solo tras verlo |
+| `se_recupera_de_errores_…` | 503 y 429 con `retry-after` (reintenta), respuesta vacía (reintenta), ruta inexistente, editar sin leer, texto que no está, herramienta inexistente, argumentos inválidos y una llamada cortada por el tope de tokens: los siete vuelven al modelo y la tarea se completa |
+| `continua_donde_quedo_tras_el_tope_de_pasos_…` | Tres procesos `mayo -c` con `max_steps = 2`: cuatro archivos escritos una sola vez cada uno, encargo original a la vista |
+| `tras_morir_a_mitad_de_un_comando_no_lo_repite_a_ciegas` | Se mata `mayo` mientras corre un comando que deja rastro. Al reabrir, la llamada queda «interrumpida», el modelo lo ve, comprueba en vez de repetir: el comando corrió una vez |
+| `una_sesion_larga_…_con_un_buen_resumen` | Ventana de 12.000 tokens, 9 turnos, compactaciones reales. Las reglas del primer mensaje siguen textuales y se cumplen; el código y la decisión (con su porqué) salen del resumen, sin `ctx_recall` |
+| `con_un_resumen_pobre_…_ctx_recall` | El resumidor no conserva datos: el código y el porqué se recuperan con `ctx_recall` (búsqueda sin tildes) |
+| `si_el_modelo_que_resume_falla_…` | El resumidor devuelve 400: resumen de emergencia, la sesión sigue y nada se pierde |
+| `scenario.rs` (2) | Arreglar con lectura previa y comprobación; `-c`; sin persona no se borra ni en `auto` |
+
+Lo que estas pruebas **no** dicen: si un modelo real elige bien las
+herramientas, si escribe buenos resúmenes o si obedece la nota de
+comprobación. Eso es el nivel real.
+
+## Pruebas reales (a mano)
+
+No corren en `cargo test` ni en el CI: gastan dinero. Las claves solo van en
+variables de entorno de la sesión (nunca en el repositorio ni en
+`config.toml`); los tests no las imprimen y comprueban que una clave mala no
+aparece en el error.
+
+### 1. Adaptadores (`live.rs`)
+
+Por proveedor: lista de modelos, texto en streaming con consumo, una
+llamada con argumentos (números como números), dos llamadas en una
+respuesta, la vuelta completa con resultados (uno con error), una llamada
+cortada por el tope de tokens y una clave mala (401/403, sin reintento).
+
+```bash
+cd apps/mayo
+# Lo que tenga clave corre; lo demás dice SALTADO.
+ANTHROPIC_API_KEY=… GEMINI_API_KEY=… OPENAI_API_KEY=… \
+  cargo test -p mayo-providers --test live -- --ignored --nocapture --test-threads 1
+
+# Compatible con OpenAI (OpenRouter, Groq, local…):
+MAYO_LIVE_OPENAI_BASE_URL=https://openrouter.ai/api/v1 MAYO_LIVE_OPENAI_API_KEY=… \
+MAYO_LIVE_OPENAI_MODEL=openai/gpt-5-mini \
+  cargo test -p mayo-providers --test live -- --ignored --nocapture openai
+```
+
+En PowerShell: `$env:ANTHROPIC_API_KEY = '…'` antes del `cargo test`.
+Modelos por defecto (baratos): `claude-haiku-5-5`, `gemini-2.5-flash`,
+`gpt-5-mini`; se cambian con `MAYO_LIVE_{ANTHROPIC,GOOGLE,OPENAI}_MODEL`.
+
+### 2. El agente entero (`live_agent.rs`)
+
+```bash
+MAYO_LIVE_AGENT_MODEL=anthropic:claude-haiku-5-5 ANTHROPIC_API_KEY=… \
+  cargo test -p mayo --test live_agent -- --ignored --nocapture --test-threads 1
+```
+
+- `un_modelo_real_arregla_un_fallo_y_lo_comprueba`: un `media()` que divide
+  mal. Pasa si los tests pasan de verdad, los tests no se tocaron y hubo un
+  `sh_run` después del último cambio.
+- `un_modelo_real_recuerda_tras_compactar`: ventana de 16.000 tokens, seis
+  lecturas grandes, el archivo con los datos borrado. Pasa si hubo
+  compactación y la respuesta trae el código, el puerto y la palabra que la
+  regla del primer mensaje exige.
+
+Repetir cada una 3 veces por modelo: un modelo real no es determinista.
+
+## Resultados
+
+| | Estado |
+| --- | --- |
+| Anthropic | **sin verificar**: no hay clave en este equipo |
+| Google Gemini | **sin verificar**: no hay clave |
+| OpenAI y compatibles | **sin verificar**: no hay clave ni servidor local (no se instaló Ollama ni Docker) |
+| Agente con modelo real | **sin verificar** (necesita una de las anteriores) |
+| Comportamiento (simulado) | 10 escenarios en verde en Windows 11 y Ubuntu 26.04 (WSL2) |
+
+Para cerrar esta fase falta **una sola clave** (cualquiera de las tres) para
+correr `live.rs` y `live_agent.rs`; con las tres, la matriz completa.
+
+## Plataformas
+
+| | Windows 11 (MSVC) | Ubuntu 26.04 (WSL2) | macOS |
+| --- | --- | --- | --- |
+| fmt, clippy `-D warnings`, `cargo test --workspace` | sí | sí | **sin correr** |
+| Release + `--version`, `sessions`, `doctor` | sí | sí | **sin correr** |
+
+macOS solo lo cubre el job `mayo-rust` del CI, que **todavía no ha corrido
+nunca**: `apps/mayo` no está en `origin` (los commits de las fases 1–3 están
+sin subir). Correrá con el primer push que toque `apps/mayo`. Linux con
+llavero real (Secret Service) tampoco se probó: WSL no tiene sesión gráfica
+y los tests usan `MAYO_NO_KEYRING=1`.

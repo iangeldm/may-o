@@ -281,6 +281,32 @@ async fn round_trips_parallel_calls(live: &Live) {
     assert!(second.text.contains("PAPAYA-42"), "no leyó el resultado: {:?}", second.text);
 }
 
+/// Una llamada que no cabe en el tope de tokens de salida: la respuesta no
+/// puede romperse (la entrada llega a medias, como texto, y el motor se lo
+/// dice al modelo).
+async fn survives_a_truncated_tool_call(live: &Live) {
+    let mut request = request(
+        live,
+        vec![Message::user(
+            "Usa fs_read con path igual a la palabra «registro» repetida 300 veces, separadas              por guiones. Hazlo ya, sin explicar nada.",
+        )],
+        true,
+    );
+    request.max_output_tokens = Some(40);
+    let reply = run(live, request).await;
+    println!("  cortada: {:?} · {:?}", reply.stop, reply.calls);
+    // Hay modelos que gastan el tope pensando y no llegan a llamar: vale.
+    assert!(
+        matches!(reply.stop, Some(StopReason::MaxTokens | StopReason::ToolUse | StopReason::End)),
+        "{:?}",
+        reply.stop
+    );
+    for call in &reply.calls {
+        let (_, _, input) = call_parts(call);
+        assert!(input.is_object() || input.is_string(), "{input}");
+    }
+}
+
 async fn rejects_a_bad_key(live: &Live) {
     let Some(bad) = &live.bad_key else {
         println!("  clave mala: este servidor no usa clave; no aplica");
@@ -314,6 +340,7 @@ async fn suite(name: &str, live: Option<Live>) {
     streams_text_with_usage(&live).await;
     calls_one_tool(&live).await;
     round_trips_parallel_calls(&live).await;
+    survives_a_truncated_tool_call(&live).await;
     rejects_a_bad_key(&live).await;
     println!("OK {name}");
 }

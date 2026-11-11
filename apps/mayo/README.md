@@ -91,7 +91,14 @@ necesita un servidor local):
 ```bash
 ANTHROPIC_API_KEY=… GEMINI_API_KEY=… OPENAI_API_KEY=… \
   cargo test -p mayo-providers --test live -- --ignored --nocapture --test-threads 1
+
+# El agente entero con un modelo real: arreglar un fallo, recordar tras compactar.
+MAYO_LIVE_AGENT_MODEL=anthropic:claude-haiku-5-5 ANTHROPIC_API_KEY=… \
+  cargo test -p mayo --test live_agent -- --ignored --nocapture --test-threads 1
 ```
+
+Qué está verificado de verdad, qué con simulaciones y qué falta:
+[`docs/VALIDACION.md`](./docs/VALIDACION.md).
 
 Límites por sistema: [`docs/PLATAFORMAS.md`](./docs/PLATAFORMAS.md).
 

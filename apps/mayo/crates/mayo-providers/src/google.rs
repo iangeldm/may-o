@@ -159,6 +159,14 @@ impl Decoder for GoogleDecoder {
             let message = error["message"].as_str().unwrap_or("error del proveedor");
             return vec![Err(ProviderError::Api(message.to_owned()))];
         }
+        // La petición se bloqueó antes de generar nada: no hay candidatos ni
+        // `finishReason`. No es un corte de red (reintentar daría lo mismo).
+        if let Some(reason) = json["promptFeedback"]["blockReason"].as_str() {
+            self.finished = true;
+            return vec![Err(ProviderError::Api(format!(
+                "Google bloqueó la petición antes de responder ({reason})."
+            )))];
+        }
         let mut out = Vec::new();
         let candidate = &json["candidates"][0];
         for part in candidate["content"]["parts"].as_array().into_iter().flatten() {
@@ -268,6 +276,32 @@ mod tests {
                 ModelEvent::Finish { reason: StopReason::End },
             ]
         );
+    }
+
+    #[test]
+    fn una_peticion_bloqueada_se_explica_y_no_se_reintenta() {
+        let text = "data: {\"promptFeedback\":{\"blockReason\":\"PROHIBITED_CONTENT\"},\"usageMetadata\":{\"promptTokenCount\":12}}\n\n";
+        let events = decode_all(&mut GoogleDecoder::default(), text);
+        assert_eq!(events.len(), 1, "{events:?}");
+        let error = events[0].as_ref().expect_err("bloqueada");
+        assert!(error.to_string().contains("PROHIBITED_CONTENT"), "{error}");
+        assert!(!error.is_retryable(), "repetirla daría lo mismo");
+    }
+
+    #[test]
+    fn una_respuesta_sin_partes_termina_sin_error() {
+        // Sin texto ni llamadas, pero cerrada: una respuesta vacía, que el
+        // motor reintenta; no un corte de red.
+        for reason in ["STOP", "MALFORMED_FUNCTION_CALL"] {
+            let text = format!(
+                "data: {{\"candidates\":[{{\"content\":{{\"role\":\"model\"}},\"finishReason\":\"{reason}\"}}]}}\n\n"
+            );
+            let events: Vec<ModelEvent> = decode_all(&mut GoogleDecoder::default(), &text)
+                .into_iter()
+                .collect::<Result<_, _>>()
+                .expect("sin errores");
+            assert!(matches!(events.as_slice(), [ModelEvent::Finish { .. }]), "{events:?}");
+        }
     }
 
     #[test]

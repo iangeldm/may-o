@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -7,7 +7,7 @@ use futures_util::stream::FuturesUnordered;
 use mayo_permissions::gate::{GateContext, Mode, decide};
 use mayo_permissions::rules::{PermissionRule, RuleAction, evaluate, is_hidden};
 use mayo_protocol::{
-    AgentEvent, AgentState, Command, FinishReason, Message, ModelEvent, PermissionMode,
+    AgentEvent, AgentState, Command, FinishReason, Message, ModelEvent, Part, PermissionMode,
     PermissionReply, PermissionRequest, Role, StopReason, ThreadSummary, ToolStatus, Usage,
 };
 use mayo_providers::{ModelRequest, ProviderError, Resolved, SharedProvider, context_window};
@@ -171,6 +171,7 @@ pub fn spawn(
         call_ids: CallIds::default(),
         session_rules: Vec::new(),
         deadline: None,
+        broken: HashMap::new(),
     };
     EngineHandle { commands: command_tx, events: event_rx, task: tokio::spawn(engine.run()) }
 }
@@ -202,6 +203,9 @@ struct Engine {
     session_rules: Vec<PermissionRule>,
     /// Cuándo se le acaba el tiempo al turno en curso.
     deadline: Option<tokio::time::Instant>,
+    /// Las llamadas del paso en curso cuya entrada no era un objeto JSON
+    /// (la respuesta se cortó a mitad): no corren, y por qué.
+    broken: HashMap<String, String>,
 }
 
 /// Con qué empieza un turno.
@@ -1067,12 +1071,16 @@ impl Engine {
         self.options
             .tools
             .get(&call.name)
+            .filter(|_| !self.broken.contains_key(&call.id))
             .and_then(|tool| tool.plan(&call.input, &self.options.tool_context).ok())
             .map_or_else(|| call.name.clone(), |plan| plan.summary)
     }
 
     /// La herramienta de una llamada y su plan, o el error para el modelo.
     fn plan_of(&self, call: &Call) -> Result<Job, Outcome> {
+        if let Some(why) = self.broken.get(&call.id) {
+            return Err(Outcome::error(why.clone()));
+        }
         let Some(tool) = self.options.tools.get(&call.name).cloned() else {
             return Err(Outcome::error(format!(
                 "No existe la herramienta `{}`. Las que hay: {}.",
@@ -1461,11 +1469,24 @@ impl Engine {
             return Ok(Vec::new());
         }
         let usage = collector.usage;
+        let truncated = collector.stop == Some(StopReason::MaxTokens);
         let mut message = collector.into_message();
         self.call_ids.normalize(&mut message, || {
             let id = uuid::Uuid::now_v7().simple().to_string();
             format!("call_{}", &id[id.len() - 12..])
         });
+        // Una entrada que no es un objeto no se puede ejecutar ni devolver al
+        // proveedor (la rechazaría): se guarda vacía y el modelo recibe el
+        // motivo como resultado de la llamada.
+        self.broken.clear();
+        for part in &mut message.parts {
+            if let Part::ToolCall { id, input, .. } = part
+                && !input.is_object()
+            {
+                self.broken.insert(id.clone(), broken_call_notice(input, truncated));
+                *input = Value::Object(serde_json::Map::new());
+            }
+        }
         let calls = calls_of(&message);
         self.store
             .append_message(thread, &message, (!usage.is_empty()).then_some(&usage))
@@ -1487,6 +1508,22 @@ impl Engine {
         self.set_thread(Some(thread.id.clone()));
         Ok(thread.id)
     }
+}
+
+/// Lo que se le dice al modelo de una llamada cuya entrada no se entendió.
+fn broken_call_notice(input: &Value, truncated: bool) -> String {
+    let written = match input {
+        Value::String(text) => text.chars().count(),
+        other => other.to_string().chars().count(),
+    };
+    let why = if truncated {
+        "la respuesta se cortó por el tope de tokens de salida antes de terminar de escribirla"
+    } else {
+        "no era un objeto JSON válido"
+    };
+    format!(
+        "No se ejecutó: la entrada de esta llamada llegó incompleta ({why}; llegaron {written}          caracteres). Nada cambió. Repítela con la entrada completa y, si era larga (un archivo          grande), hazla más pequeña: escribe el archivo por partes o cambia solo el fragmento          que hace falta con fs_edit."
+    )
 }
 
 /// La primera línea del primer mensaje, recortada.
@@ -2937,6 +2974,58 @@ mod tests {
             event,
             AgentEvent::Error { message } if message.contains("respondió vacío")
         )));
+    }
+
+    #[tokio::test]
+    async fn una_llamada_cortada_por_el_tope_de_tokens_vuelve_al_modelo_y_el_turno_sigue() {
+        // El modelo escribía un archivo grande y se quedó sin tokens a mitad
+        // de la entrada: llega el texto a medias, no un objeto.
+        let cut = Script::events(vec![
+            Ok(ModelEvent::ToolCallStart { id: "w".into(), name: "fs_write".into() }),
+            Ok(ModelEvent::ToolCall {
+                id: "w".into(),
+                name: "fs_write".into(),
+                input: json!("{\"path\":\"grande.rs\",\"content\":\"fn uno() {}\\nfn do"),
+            }),
+            // Otra llamada de la misma respuesta, entera: esa sí corre.
+            Ok(ModelEvent::ToolCall { id: "l".into(), name: "fs_list".into(), input: json!({}) }),
+            Ok(ModelEvent::Finish { reason: StopReason::MaxTokens }),
+        ]);
+        let mut harness = start_tools(
+            vec![
+                cut,
+                Script::tool_calls(&[(
+                    "w2",
+                    "fs_write",
+                    json!({ "path": "grande.rs", "content": "fn uno() {}\n" }),
+                )]),
+                Script::tool_calls(&[("v", "sh_run", json!({ "command": "echo ok" }))]),
+                Script::text(&["Escrito por partes."]),
+            ],
+            |options| options.mode = PermissionMode::Auto,
+        );
+        harness.submit("escribe grande.rs").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed, "{events:?}");
+        assert_eq!(status_of(&events, "w"), ToolStatus::Error);
+        assert_eq!(status_of(&events, "l"), ToolStatus::Ok);
+        assert_eq!(
+            std::fs::read_to_string(harness.path("grande.rs")).expect("lee"),
+            "fn uno() {}\n",
+            "lo cortado no se escribió; lo completo sí"
+        );
+
+        let requests = harness.provider.requests();
+        let sent = &requests[1].messages;
+        // La llamada vuelve al proveedor con una entrada válida (un objeto)…
+        let call = sent[1].tool_calls().next().expect("la llamada");
+        assert_eq!(call.2, &json!({}));
+        // …y su resultado le dice al modelo qué pasó y qué hacer.
+        let results = results_of(&sent[2]);
+        assert!(results[0].1, "es un error");
+        assert!(results[0].0.contains("tope de tokens de salida"), "{}", results[0].0);
+        assert!(results[0].0.contains("por partes"), "{}", results[0].0);
+        assert!(!results[1].1, "la otra llamada corrió");
     }
 
     #[tokio::test]

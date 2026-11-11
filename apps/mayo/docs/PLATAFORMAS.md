@@ -6,10 +6,10 @@ lo dice.
 
 ## Estado
 
-| | Windows 11 | Linux (Ubuntu 24.04) | macOS |
+| | Windows 11 | Linux (Ubuntu 26.04) | macOS |
 | --- | --- | --- | --- |
 | Compila (`cargo build --release`) | comprobado | comprobado | sin comprobar (CI) |
-| `cargo test --workspace` | comprobado (256) | comprobado (257) | sin comprobar (CI) |
+| `cargo test --workspace` | comprobado (271) | comprobado (272) | sin comprobar (CI) |
 | Consola de `sh_run` | PowerShell (`pwsh` si está) o `cmd` | `bash` | `bash` |
 | Matar el árbol de procesos | `taskkill /T /F` | TERM al grupo, luego KILL | igual que Linux |
 | Llavero | Credential Manager | Secret Service (D-Bus) | Keychain |
@@ -82,7 +82,8 @@ rutas sensibles. Todas se cierran al resolver la ruta:
 
 ## Lo que no se pudo comprobar aquí
 
-- **macOS**: no hay equipo. Queda para el CI (`macos-latest`): compilación,
+- **macOS**: no hay equipo, y el job del CI todavía no ha corrido nunca
+  (`apps/mayo` aún no está en `origin`). Queda para el CI (`macos-latest`): compilación,
   llavero, `bash`, señales al grupo de procesos, rutas sin distinción de
   mayúsculas.
 - **Linux con llavero real**: los tests corren con `MAYO_NO_KEYRING=1` (no hay
@@ -90,7 +91,7 @@ rutas sensibles. Todas se cierran al resolver la ruta:
 
 ## Verificación
 
-Windows 11 y Ubuntu 24.04 (WSL2, usuario sin privilegios), Rust 1.99.1, al
+Windows 11 y Ubuntu 26.04 (WSL2, usuario sin privilegios), Rust 1.99.1, al
 2026-11-11: formato, clippy, todos los tests, binario de release y arranque.
 Linux se comprobó en WSL2, que no es un Linux de escritorio: sin sesión
 gráfica ni llavero. El detalle de qué cubre cada test está en

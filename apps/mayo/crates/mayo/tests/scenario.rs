@@ -7,108 +7,11 @@
 //! Lo que el «modelo» hace mal a propósito, y `mayo` tiene que encauzar:
 //! edita sin haber leído, y da la tarea por terminada sin comprobar nada.
 
-use std::path::Path;
-use std::process::{Command, Output, Stdio};
+mod common;
 
-use serde_json::{Value, json};
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
-
-/// Una respuesta SSE que pide herramientas: `(id, nombre, argumentos)`.
-fn tool_calls(calls: &[(&str, &str, Value)]) -> ResponseTemplate {
-    let mut body = String::new();
-    for (index, (id, name, arguments)) in calls.iter().enumerate() {
-        // Los argumentos llegan a trozos, como en la API real.
-        let text = arguments.to_string();
-        let middle = text.len() / 2;
-        let middle = (0..=middle).rev().find(|at| text.is_char_boundary(*at)).unwrap_or(0);
-        let start = json!({ "choices": [{ "delta": { "tool_calls": [{
-            "index": index, "id": id, "type": "function",
-            "function": { "name": name, "arguments": &text[..middle] },
-        }] } }] });
-        let rest = json!({ "choices": [{ "delta": { "tool_calls": [{
-            "index": index, "function": { "arguments": &text[middle..] },
-        }] } }] });
-        body.push_str(&format!("data: {start}\n\ndata: {rest}\n\n"));
-    }
-    let finish = json!({ "choices": [{ "delta": {}, "finish_reason": "tool_calls" }] });
-    body.push_str(&format!("data: {finish}\n\n"));
-    sse(body)
-}
-
-fn text(chunks: &[&str]) -> ResponseTemplate {
-    let mut body = String::new();
-    for chunk in chunks {
-        let delta = json!({ "choices": [{ "delta": { "content": chunk } }] });
-        body.push_str(&format!("data: {delta}\n\n"));
-    }
-    let finish = json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] });
-    body.push_str(&format!("data: {finish}\n\n"));
-    sse(body)
-}
-
-fn sse(mut body: String) -> ResponseTemplate {
-    let usage =
-        json!({ "choices": [], "usage": { "prompt_tokens": 900, "completion_tokens": 20 } });
-    body.push_str(&format!("data: {usage}\n\ndata: [DONE]\n\n"));
-    ResponseTemplate::new(200).set_body_raw(body, "text/event-stream")
-}
-
-/// Las respuestas del modelo, en orden: cada una se usa una vez.
-async fn script(server: &MockServer, replies: Vec<ResponseTemplate>) {
-    for reply in replies {
-        Mock::given(method("POST"))
-            .and(path("/v1/chat/completions"))
-            .respond_with(reply)
-            .up_to_n_times(1)
-            .mount(server)
-            .await;
-    }
-}
-
-/// Corre `mayo` con una carpeta de datos propia y sin llavero.
-fn mayo(home: &Path, project: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_mayo"))
-        .args(args)
-        .current_dir(project)
-        .env("MAYO_HOME", home)
-        .env("MAYO_NO_KEYRING", "1")
-        .env_remove("MAYO_MODEL")
-        .env_remove("MAYO_MODE")
-        .stdin(Stdio::null())
-        .output()
-        .expect("mayo arranca")
-}
-
-/// Los eventos que `mayo -p --json` escribió, uno por línea.
-fn events(output: &Output) -> Vec<Value> {
-    String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .filter_map(|line| serde_json::from_str(line).ok())
-        .collect()
-}
-
-/// Los cuerpos de las peticiones que recibió el «modelo», en orden.
-async fn requests(server: &MockServer) -> Vec<Value> {
-    server
-        .received_requests()
-        .await
-        .expect("el servidor graba")
-        .iter()
-        .map(|request| serde_json::from_slice(&request.body).expect("JSON"))
-        .collect()
-}
-
-/// El contenido de los mensajes `tool` de una petición.
-fn tool_results(request: &Value) -> Vec<String> {
-    request["messages"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|message| message["role"] == "tool")
-        .filter_map(|message| message["content"].as_str().map(str::to_owned))
-        .collect()
-}
+use common::{events, mayo, requests, script, text, tool_calls, tool_results};
+use serde_json::json;
+use wiremock::MockServer;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn arregla_un_fallo_leyendo_antes_y_comprobando_despues() {
