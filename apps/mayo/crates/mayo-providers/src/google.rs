@@ -112,7 +112,9 @@ fn encode_message(message: &Message) -> Option<Value> {
         .parts
         .iter()
         .filter_map(|part| match part {
-            Part::Text { text } if !text.is_empty() => Some(json!({ "text": text })),
+            Part::Text { text } | Part::Notice { text } if !text.is_empty() => {
+                Some(json!({ "text": text }))
+            }
             Part::ToolCall { name, input, signature, .. } => {
                 let mut part = json!({ "functionCall": { "name": name, "args": input } });
                 if let Some(signature) = signature {

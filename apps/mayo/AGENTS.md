@@ -19,19 +19,25 @@ crates/mayo-permissions what the agent may do without asking, pure: split.rs (Po
                        packages/agent/src/permissions with its case tables as tests
 crates/mayo-tools      what the agent can do: Tool/TypedTool (`plan` = validate + say what it
                        will do, touching nothing; `run` = do it), Registry, ToolContext (resolves
-                       every path through mayo-permissions). fs/ (fs_read, fs_write, fs_edit,
-                       fs_list, fs_find, fs_grep, fs_info) and shell/ (sh_run, sh_start, sh_output,
-                       sh_kill; process.rs spawns PowerShell/cmd/bash and kills the process tree)
+                       every path through mayo-permissions; owns the FileTracker and the Spill).
+                       fs/ (fs_read, fs_write, fs_edit, fs_delete, fs_list, fs_find, fs_grep,
+                       fs_info; track.rs = what the agent read, atomic.rs = temp + rename) and
+                       shell/ (sh_run, sh_start, sh_output, sh_kill; process.rs spawns
+                       PowerShell/cmd/bash and kills the process tree). spill.rs: huge outputs
+                       go whole to <home>/data/spill
 crates/mayo-providers  Provider trait + own SSE parser. One adapter per API: anthropic.rs,
                        openai.rs (Chat Completions: OpenAI, OpenRouter, Groq, DeepSeek, Mistral,
                        xAI and local servers), google.rs. Each = `encode` (request → JSON) + a
                        `Decoder` (SSE → ModelEvent), both pure. catalog.rs: PROVIDERS,
                        parse_model_id, resolve. testing.rs: ScriptedProvider
-crates/mayo-store      SQLite (bundled, WAL): threads + messages, numbered migrations
+crates/mayo-store      SQLite (bundled, WAL): threads + messages + summaries, numbered migrations
 crates/mayo-agent      the engine: one actor per session (engine.rs): model → tool calls → plan →
                        permission (decide; asks the face) → run → results → model, until no calls,
-                       Cancel or max_steps. tools.rs (CallIds, RepeatGuard, Outcome), Collector,
-                       RetryPolicy, system prompt (prompts/*.md, embedded)
+                       Cancel or a limit (steps, tool calls, time). context.rs (pure: token
+                       estimate, prune, summary split, verbatim requests, recall), tools.rs
+                       (CallIds, LoopGuard, TurnLog, Outcome), recall.rs (ctx_recall: needs the
+                       store, so it lives here), Collector, RetryPolicy, system prompt
+                       (prompts/*.md, embedded)
 crates/mayo-tui        ratatui: app.rs (state; keys and events → Effects, pure), view.rs
                        (state → screen), composer.rs, wrap.rs, theme.rs, lib.rs (event loop)
 crates/mayo            the binary: clap, Context (config + secrets + store), -p (headless.rs),
@@ -53,10 +59,12 @@ Still to come (see the roadmap): `mayo-computer`, `mayo-server`.
 7. **Never claim what was not run.** A feature is done when its test passes and it was exercised for real; what cannot be verified on this machine (macOS, Linux, a provider without a key) is written down as unverified.
 8. **Permissions fail closed.** In `mayo-permissions`, a pattern that detects danger counts as matched if the regex engine gives up (`re::detects`); one that grants something counts as not matched (`re::grants`). Never weaken a case table to make a test pass.
 9. **Nothing runs ungated.** The engine executes a tool only after `decide` on its `Plan`. A tool's `plan` must describe everything `run` will touch (every path through `ToolContext::resolve`); `run` must honour `ToolIo::cancel`. Every tool call gets a result message, even when denied or cancelled (providers reject a call without one). `mode` and `permissions` are read from the person's config only, never from a project's.
+10. **Files are never overwritten blind.** A tool that changes or deletes an existing file goes through `ToolContext::files` (`require_fresh` / `require_seen`) and writes with `fs::atomic::write_atomic`. Never `std::fs::write` over a file the model named.
+11. **Compaction never loses the conversation.** `mayo-store` messages are never deleted or rewritten: a summary only replaces what is *sent to the model* (`summaries` table, `Engine::history`). What the person asked is kept verbatim (`context::verbatim_requests`), not left to the summarizer. A failed summary falls back to `context::fallback_summary`; it never fails the turn.
 
 ## Tests
 
-`cargo test --workspace`. Tool tests run for real in a temp dir (`fs::testing::Sandbox`), including PowerShell/cmd/bash: a tool is not done until its test executed it. Engine tests use `ScriptedProvider` (`Script::tool_calls`) and `Store::in_memory()`, with the builtin tools on a temp dir (`start_tools`); retries run with paused time (`start_paused`). HTTP tests (`crates/mayo-providers/tests/http.rs`) use a local `wiremock` server. TUI snapshots live in `crates/mayo-tui/src/snapshots/`; after an intended visual change run `INSTA_UPDATE=always cargo test -p mayo-tui` and review the diff.
+`cargo test --workspace`. Tool tests run for real in a temp dir (`fs::testing::Sandbox`), including PowerShell/cmd/bash: a tool is not done until its test executed it. A test that edits a file must read it first (`Sandbox::known` writes a file the agent already "read"). Real providers: `cargo test -p mayo-providers --test live -- --ignored --nocapture` (needs keys or `MAYO_LIVE_OPENAI_BASE_URL` + `MAYO_LIVE_OPENAI_MODEL`; skips what is not configured). Engine tests use `ScriptedProvider` (`Script::tool_calls`) and `Store::in_memory()`, with the builtin tools on a temp dir (`start_tools`); retries run with paused time (`start_paused`). HTTP tests (`crates/mayo-providers/tests/http.rs`) use a local `wiremock` server. TUI snapshots live in `crates/mayo-tui/src/snapshots/`; after an intended visual change run `INSTA_UPDATE=always cargo test -p mayo-tui` and review the diff.
 
 ## Commands
 
@@ -71,4 +79,4 @@ pnpm check | lint | test | prettier:check | build   # the same through the bridg
 
 Windows needs the MSVC toolchain (rustup `stable-x86_64-pc-windows-msvc` + Visual Studio Build Tools with the C++ workload).
 
-Gotchas: in tests call `Tool::plan(&X, …)` (plain `X.plan(…)` is ambiguous between `Tool` and `TypedTool`). PowerShell takes over a second to start: give shell tests generous timeouts. The Bash tool mangles backslash escapes inside heredocs — write code via Write/Edit. `mayo -p` waits 3 s for the first byte of a piped stdin and then goes on without it (a parent that never closes stdin must not hang it).
+Gotchas: the engine runs every tool in its own task and re-plans right before running (a plan must be deterministic for the same input and disk state). `ScriptedProvider` reports 10 input tokens: `Calibration` ignores measurements that far from the estimate. In tests call `Tool::plan(&X, …)` (plain `X.plan(…)` is ambiguous between `Tool` and `TypedTool`). PowerShell takes over a second to start: give shell tests generous timeouts. The Bash tool mangles backslash escapes inside heredocs — write code via Write/Edit. `mayo -p` waits 3 s for the first byte of a piped stdin and then goes on without it (a parent that never closes stdin must not hang it).

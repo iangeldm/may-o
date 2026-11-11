@@ -31,6 +31,11 @@ pub enum Command {
     SetMode {
         mode: PermissionMode,
     },
+    /// Continúa un turno que quedó a medias (tope de pasos, corte, fallo),
+    /// sin un mensaje nuevo de la persona.
+    Resume,
+    /// Compacta ya la conversación (sin esperar a que se llene el contexto).
+    Compact,
     /// Pide las conversaciones guardadas de esta carpeta (llega `Threads`).
     ListThreads,
     Shutdown,

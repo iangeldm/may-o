@@ -20,6 +20,7 @@ mod context;
 pub mod fs;
 mod registry;
 pub mod shell;
+mod spill;
 pub mod text;
 
 use std::future::Future;
@@ -35,6 +36,7 @@ use tokio_util::sync::CancellationToken;
 
 pub use context::ToolContext;
 pub use registry::Registry;
+pub use spill::Spill;
 
 /// Por qué una herramienta no pudo hacer lo pedido. El texto es para el
 /// modelo: tiene que decirle cómo arreglarlo.
@@ -126,6 +128,12 @@ impl Plan {
             Some(Action::Kill | Action::System) => RiskLevel::Medium,
             Some(Action::Delete { .. } | Action::Publish) => RiskLevel::High,
         }
+    }
+
+    /// ¿Puede correr a la vez que otras? Solo lo que únicamente lee del
+    /// disco: no cambia nada ni depende del orden.
+    pub fn is_parallel_safe(&self) -> bool {
+        matches!(self.action, Some(Action::Read { .. }))
     }
 
     /// ¿Se puede aprobar para la sesión? Lo protegido pregunta siempre.

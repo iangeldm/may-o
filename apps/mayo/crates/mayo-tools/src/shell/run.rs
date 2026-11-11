@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::process::{Capture, Shell, drain, kill_tree, prepare, pump_both, spawn};
 use super::{SHELL_HELP, shell_names};
 use crate::fs::object;
-use crate::text::{MAX_OUTPUT_CHARS, count, truncate_middle};
+use crate::text::count;
 use crate::{Plan, ToolContext, ToolError, ToolIo, ToolOutput, TypedTool};
 
 const DEFAULT_TIMEOUT_MS: u64 = 120_000;
@@ -93,7 +93,7 @@ impl TypedTool for RunCommand {
         if dropped > 0 {
             out.push_str(&format!("… [{dropped} bytes del principio descartados] …\n"));
         }
-        out.push_str(truncate_middle(text.trim_end(), MAX_OUTPUT_CHARS).as_str());
+        out.push_str(context.spill.fit(text.trim_end()).as_str());
         let (note, summary, is_error) = match end {
             End::Exit(Some(0)) => {
                 let summary = if lines == 0 {

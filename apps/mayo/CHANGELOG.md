@@ -8,6 +8,28 @@ sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 
+- **Leer antes de cambiar:** `fs_edit`, `fs_write` (sobre un archivo que existe) y `fs_delete` exigen que el agente haya leído el archivo en la sesión y que siga igual que cuando lo leyó. Lo que otra persona o programa cambió mientras tanto no se pisa: la herramienta falla y pide releer.
+- **`fs_delete`:** borra un archivo, un enlace (nunca su destino) o una carpeta vacía. Siempre pide permiso y no hay borrado recursivo.
+- **Escritura atómica:** temporal en la misma carpeta, `fsync`, renombrado y relectura para confirmar. Si falla a medias, el original queda intacto.
+- **Rutas de Windows que se hacían pasar por otra:** puntos y espacios finales (`.ssh.`, `id_rsa `), flujos alternos (`.env::$DATA`) y dispositivos (`NUL`, `COM1`) ya no se saltan la lista de rutas sensibles.
+- **Gestión de contexto:** estimación de tokens (calibrada con lo que mide el proveedor), poda de resultados viejos y de lecturas superadas, y resumen automático de lo viejo al acercarse al límite. Lo que pidió la persona se conserva textual; los mensajes originales no se borran y el resumen se guarda con la conversación (migración 2 de la base). `/compact` lo hace a mano.
+- **`ctx_recall`:** busca en los mensajes guardados de la conversación lo que ya no está en el contexto.
+- **Lecturas en paralelo:** las lecturas y búsquedas seguidas que no necesitan permiso corren a la vez (hasta 8); lo que cambia algo sigue en orden.
+- **Salidas enormes a disco:** lo que no cabe se guarda entero en `<datos>/data/spill` y al modelo le llega un recorte con la ruta para leerlo por tramos.
+- **Límites configurables:** `max_tool_calls`, `turn_timeout_secs` y `tool_timeout_secs` (además de `max_steps`), `context_window`, `auto_compact` y `verify` en `config.toml`.
+- **Guardas contra ciclos:** la misma llamada con el mismo resultado, ciclos A-B-A-B, muchas herramientas fallando seguidas y tres rechazos seguidos de la persona detienen el turno con una explicación.
+- **Reanudar:** `/resume` (`Command::Resume`) continúa un turno que quedó a medias. Al reabrir una conversación cortada a mitad de un paso, las llamadas sin resultado se contestan como «interrumpido» para que siga siendo válida.
+- **Comprobación antes de terminar:** si el agente cambió código y no ejecutó nada después, se le pide una vez que lo compruebe o que diga que no se comprobó.
+- **Pruebas contra proveedores reales** (`crates/mayo-providers/tests/live.rs`, a mano, con clave o servidor local) y CI en macOS.
+
+### Changed
+
+- Cada herramienta corre en su propia tarea: una lenta no deja al motor sin atender órdenes, y un fallo interno vuelve al modelo como error en vez de tumbar el turno.
+- En Linux y macOS, cancelar un comando primero pide terminar (`TERM`) y solo después mata (`KILL`).
+- La detección de repeticiones mira también el resultado: releer un archivo que cambió o esperar a un proceso ya no cuenta como atasco.
+- Si el proveedor responde que la conversación no cabe, `mayo` compacta y reintenta una vez; una respuesta vacía se reintenta hasta dos veces.
+- Tope de 16 procesos en segundo plano por sesión.
+
 - **Herramientas (`mayo-tools`):** el trait `Tool` (`plan` dice qué va a hacer, `run` lo hace), entrada tipada con `TypedTool`, `Registry` y once herramientas nativas. Archivos: `fs_read`, `fs_write`, `fs_edit`, `fs_list`, `fs_find`, `fs_grep`, `fs_info`. Consola: `sh_run` (PowerShell o `cmd` en Windows, bash en Linux y macOS; salida en vivo, tiempo límite, cancelación que mata el árbol de procesos), `sh_start`, `sh_output`, `sh_kill`.
 - **Ciclo de ejecución del agente:** el modelo pide herramientas, `mayo` las ejecuta y le devuelve los resultados hasta terminar. Varias llamadas por paso, errores que vuelven al modelo, tope de pasos (`max_steps`), corte de llamadas repetidas y cancelación inmediata. Todo se guarda y se reabre con la conversación.
 - **Permisos en vivo:** cada llamada pasa por `mayo-permissions`. La TUI muestra herramienta, acción, clase y riesgo y deja aprobar una vez, aprobar para la sesión o negar; `-p` niega lo que preguntaría. Modo `manual` o `auto` (`--mode`, `/mode`, `mode` en `config.toml`) y reglas `[[permissions]]` de la persona.

@@ -1,30 +1,52 @@
 use std::collections::VecDeque;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
+use futures_util::stream::FuturesUnordered;
 use mayo_permissions::gate::{GateContext, Mode, decide};
 use mayo_permissions::rules::{PermissionRule, RuleAction, evaluate, is_hidden};
 use mayo_protocol::{
     AgentEvent, AgentState, Command, FinishReason, Message, ModelEvent, PermissionMode,
-    PermissionReply, PermissionRequest, StopReason, ThreadSummary, ToolStatus, Usage,
+    PermissionReply, PermissionRequest, Role, StopReason, ThreadSummary, ToolStatus, Usage,
 };
-use mayo_providers::{ModelRequest, ProviderError, Resolved, SharedProvider};
+use mayo_providers::{ModelRequest, ProviderError, Resolved, SharedProvider, context_window};
 use mayo_store::{Store, StoreError};
-use mayo_tools::{Plan, Registry, ToolContext, ToolError, ToolIo};
+use mayo_tools::{Plan, Registry, Tool, ToolContext, ToolError, ToolIo, ToolOutput};
+use serde_json::Value;
 use tokio::sync::mpsc;
-use tokio::task::JoinHandle;
+use tokio::task::{JoinError, JoinHandle};
 use tokio_util::sync::CancellationToken;
 
 use crate::collect::Collector;
+use crate::context::{
+    Budget, Calibration, SUMMARY_SYSTEM, estimate_request, fallback_summary, is_summary, prune,
+    split_for_summary, summary_notice, summary_request, verbatim_requests,
+};
 use crate::prompt::{Environment, system_prompt};
+use crate::recall::{ActiveThread, Recall};
 use crate::retry::RetryPolicy;
-use crate::tools::{Call, CallIds, Outcome, RepeatGuard, calls_of};
+use crate::tools::{
+    Call, CallIds, LoopGuard, Outcome, TurnLog, calls_of, unanswered_calls, verification_notice,
+};
 
 /// Pasos (llamadas al modelo) que un turno puede encadenar si no se dice otra cosa.
 pub const DEFAULT_MAX_STEPS: u32 = 50;
+/// Llamadas a herramientas que un turno puede hacer si no se dice otra cosa.
+pub const DEFAULT_MAX_TOOL_CALLS: u32 = 300;
+/// Lo que puede durar una sola herramienta si no se dice otra cosa.
+pub const DEFAULT_TOOL_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 /// Lo que se espera a que una herramienta suelte tras cancelar.
 const CANCEL_GRACE: Duration = Duration::from_secs(10);
+/// Cuántas lecturas corren a la vez.
+const MAX_PARALLEL: usize = 8;
+/// Lo más que un resultado le ocupa al modelo; lo demás va a disco.
+const MAX_RESULT_CHARS: usize = 60_000;
+/// Lo que puede tardar el resumen de una compactación antes de usar el de emergencia.
+const SUMMARY_TIMEOUT: Duration = Duration::from_secs(180);
+const SUMMARY_MAX_TOKENS: u32 = 3000;
+/// Respuestas vacías del modelo que se toleran en un turno.
+const MAX_EMPTY_RESPONSES: u32 = 2;
 
 /// De "proveedor:modelo" a un proveedor listo. La cara decide de dónde salen
 /// las claves; el motor solo pide el modelo.
@@ -46,6 +68,8 @@ pub struct EngineOptions {
     /// La carpeta de trabajo: las conversaciones se agrupan por ella.
     pub project_dir: String,
     pub model: Option<String>,
+    /// El modelo barato que resume al compactar. Sin él, el de la conversación.
+    pub aux_model: Option<String>,
     pub max_output_tokens: Option<u32>,
     /// Abrir la última conversación de la carpeta (`mayo -c`).
     pub continue_last: bool,
@@ -61,6 +85,18 @@ pub struct EngineOptions {
     pub interactive: bool,
     /// Tope de pasos por turno: corta un agente que no termina.
     pub max_steps: u32,
+    /// Tope de llamadas a herramientas por turno.
+    pub max_tool_calls: u32,
+    /// Tope de tiempo de un turno entero (`None`: sin tope).
+    pub turn_timeout: Option<Duration>,
+    /// Tope de tiempo de una herramienta.
+    pub tool_timeout: Duration,
+    /// Tokens que caben en el contexto del modelo. Sin él, se estima por modelo.
+    pub context_window: Option<u64>,
+    /// Compactar sola la conversación cuando se acerca al límite.
+    pub auto_compact: bool,
+    /// Pedir una comprobación antes de terminar si se cambió código sin ejecutar nada.
+    pub verify: bool,
 }
 
 impl EngineOptions {
@@ -72,6 +108,7 @@ impl EngineOptions {
             tool_context: ToolContext::detect(project_dir.clone()),
             project_dir,
             model: None,
+            aux_model: None,
             max_output_tokens: None,
             continue_last: false,
             retry: RetryPolicy::default(),
@@ -80,6 +117,12 @@ impl EngineOptions {
             mode: PermissionMode::Manual,
             interactive: true,
             max_steps: DEFAULT_MAX_STEPS,
+            max_tool_calls: DEFAULT_MAX_TOOL_CALLS,
+            turn_timeout: None,
+            tool_timeout: DEFAULT_TOOL_TIMEOUT,
+            context_window: None,
+            auto_compact: true,
+            verify: true,
         }
     }
 }
@@ -97,11 +140,18 @@ pub struct EngineHandle {
 pub fn spawn(
     store: Arc<Store>,
     resolver: Arc<dyn ModelResolver>,
-    options: EngineOptions,
+    mut options: EngineOptions,
 ) -> EngineHandle {
     let (command_tx, command_rx) = mpsc::channel(64);
     // Acotado: si la cara se atrasa, el motor espera en vez de acumular.
     let (event_tx, event_rx) = mpsc::channel(1024);
+    let active = ActiveThread::default();
+    if !options.tools.is_empty() {
+        // La memoria de la conversación: necesita la base, por eso vive aquí.
+        options
+            .tools
+            .register_shared(Arc::new(Recall { store: store.clone(), thread: active.clone() }));
+    }
     let engine = Engine {
         environment: Environment::detect(options.project_dir.clone()),
         model: options.model.clone(),
@@ -112,11 +162,15 @@ pub fn spawn(
         commands: command_rx,
         events: event_tx,
         thread: None,
+        active,
         history: Vec::new(),
+        summarized_upto: 0,
+        calibration: Calibration::default(),
         total: Usage::default(),
         queue: VecDeque::new(),
         call_ids: CallIds::default(),
         session_rules: Vec::new(),
+        deadline: None,
     };
     EngineHandle { commands: command_tx, events: event_rx, task: tokio::spawn(engine.run()) }
 }
@@ -129,15 +183,33 @@ struct Engine {
     commands: mpsc::Receiver<Command>,
     events: mpsc::Sender<AgentEvent>,
     thread: Option<String>,
+    /// La misma conversación, a la vista de `ctx_recall`.
+    active: ActiveThread,
+    /// Lo que se le manda al modelo. Si empieza por un resumen, este
+    /// reemplaza a los mensajes guardados hasta `summarized_upto`; el resto
+    /// son, en orden, los mensajes guardados que siguen.
     history: Vec<Message>,
+    /// El número (`seq`) del último mensaje guardado que cubre el resumen.
+    summarized_upto: i64,
+    calibration: Calibration,
     model: Option<String>,
     total: Usage,
-    /// Mensajes que llegaron mientras corría un turno.
-    queue: VecDeque<String>,
+    /// Lo que llegó mientras corría un turno.
+    queue: VecDeque<TurnInput>,
     mode: PermissionMode,
     call_ids: CallIds,
     /// Lo que la persona aprobó «para esta sesión».
     session_rules: Vec<PermissionRule>,
+    /// Cuándo se le acaba el tiempo al turno en curso.
+    deadline: Option<tokio::time::Instant>,
+}
+
+/// Con qué empieza un turno.
+#[derive(Debug)]
+enum TurnInput {
+    Message(String),
+    /// Seguir el que quedó a medias.
+    Resume,
 }
 
 /// Qué interrumpe un turno.
@@ -145,6 +217,23 @@ struct Engine {
 enum Interrupt {
     Cancel,
     Shutdown,
+    /// Se acabó el tiempo del turno.
+    Deadline,
+}
+
+impl Interrupt {
+    fn reason(self) -> FinishReason {
+        match self {
+            Interrupt::Cancel | Interrupt::Shutdown => FinishReason::Cancelled,
+            Interrupt::Deadline => FinishReason::TimeLimit,
+        }
+    }
+}
+
+/// Lo que despierta al motor mientras espera otra cosa.
+enum Wake {
+    Command(Option<Command>),
+    Deadline,
 }
 
 /// Lo que salió de pedir permiso.
@@ -155,6 +244,36 @@ enum Permission {
     Interrupted(Interrupt),
 }
 
+/// Lo que dicen las reglas de una llamada, sin preguntar a nadie.
+enum Gate {
+    Allow,
+    Deny(String),
+    Ask,
+}
+
+/// Una llamada lista para correr: ya tiene permiso.
+struct Job {
+    tool: Arc<dyn Tool>,
+    plan: Plan,
+}
+
+/// Cómo quedó una llamada antes de ejecutarla.
+enum Prepared {
+    Ready(Job),
+    /// No corre: este es su resultado.
+    Done(Outcome),
+    /// No corre porque el modelo se está repitiendo.
+    Blocked(Outcome),
+    Stopped(Interrupt),
+}
+
+/// Cómo acabó el paso de herramientas.
+struct StepEnd {
+    interrupt: Option<Interrupt>,
+    /// El turno no va a ninguna parte: por qué.
+    stalled: Option<String>,
+}
+
 /// Cómo acabó una llamada al modelo.
 enum Attempt {
     Done(Collector),
@@ -162,27 +281,43 @@ enum Attempt {
     Failed(ProviderError, Collector),
 }
 
+/// Por qué una conversación quedó a medias, si quedó.
+fn resumable(history: &[Message]) -> Option<&'static str> {
+    let last = history.last()?;
+    if last.role != Role::User || is_summary(last) {
+        return None;
+    }
+    Some(if last.has_tool_results() {
+        "El último turno se cortó entre dos pasos."
+    } else {
+        "El último mensaje quedó sin respuesta."
+    })
+}
+
 impl Engine {
     async fn run(mut self) {
         self.start().await;
         loop {
-            let text = match self.queue.pop_front() {
-                Some(text) => text,
+            let input = match self.queue.pop_front() {
+                Some(input) => input,
                 None => match self.commands.recv().await {
                     None | Some(Command::Shutdown) => break,
-                    Some(Command::Submit { text }) => text,
+                    Some(Command::Submit { text }) => TurnInput::Message(text),
+                    Some(Command::Resume) => TurnInput::Resume,
                     Some(command) => {
                         self.idle_command(command).await;
                         continue;
                     }
                 },
             };
-            if self.turn(text).await == Some(Interrupt::Shutdown) {
+            if self.turn(input).await == Some(Interrupt::Shutdown) {
                 break;
             }
         }
-        // Lo que quedó en segundo plano no sobrevive a la sesión.
+        // Lo que quedó en segundo plano no sobrevive a la sesión, ni las
+        // salidas volcadas a disco.
         self.options.tool_context.processes.shutdown().await;
+        self.options.tool_context.spill.cleanup();
     }
 
     async fn emit(&self, event: AgentEvent) {
@@ -196,6 +331,15 @@ impl Engine {
 
     async fn error(&self, message: impl std::fmt::Display) {
         self.emit(AgentEvent::Error { message: message.to_string() }).await;
+    }
+
+    async fn notice(&self, text: impl Into<String>) {
+        self.emit(AgentEvent::Notice { text: text.into() }).await;
+    }
+
+    fn set_thread(&mut self, thread: Option<String>) {
+        self.active.lock().unwrap_or_else(PoisonError::into_inner).clone_from(&thread);
+        self.thread = thread;
     }
 
     async fn start(&mut self) {
@@ -218,38 +362,71 @@ impl Engine {
                 .store
                 .thread(thread_id)?
                 .ok_or_else(|| StoreError::NoThread(thread_id.to_owned()))?;
-            Ok((thread, self.store.messages(thread_id)?, self.store.total_usage(thread_id)?))
+            Ok((
+                thread,
+                self.store.numbered_messages(thread_id)?,
+                self.store.latest_summary(thread_id)?,
+                self.store.total_usage(thread_id)?,
+            ))
         })();
-        match loaded {
-            Ok((thread, messages, total)) => {
-                self.thread = Some(thread.id.clone());
-                self.history.clone_from(&messages);
-                self.call_ids = CallIds::from_history(&self.history);
-                self.total = total;
-                if self.model.is_none()
-                    && let Some(model) = thread.model
-                {
-                    self.model = Some(model.clone());
-                    self.emit(AgentEvent::ModelChanged { model }).await;
+        let (thread, numbered, summary, total) = match loaded {
+            Ok(loaded) => loaded,
+            Err(error) => return self.error(error).await,
+        };
+        self.set_thread(Some(thread.id.clone()));
+        // Para el modelo: el resumen (si lo hay) y lo que vino después.
+        // Para la persona: todo, tal como pasó.
+        let (upto, mut history) = match summary {
+            Some((upto, text)) => (upto, vec![Message::notice(text)]),
+            None => (0, Vec::new()),
+        };
+        history.extend(
+            numbered.iter().filter(|(seq, _)| *seq > upto).map(|(_, message)| message.clone()),
+        );
+        let mut messages: Vec<Message> = numbered.into_iter().map(|(_, message)| message).collect();
+        self.summarized_upto = upto;
+        self.history = history;
+        self.calibration = Calibration::default();
+        self.call_ids = CallIds::from_history(&messages);
+        self.total = total;
+
+        // `mayo` pudo morir a mitad de un paso: las llamadas que quedaron
+        // sin resultado se contestan, o ningún proveedor aceptaría seguir.
+        let orphans = unanswered_calls(&self.history);
+        if !orphans.is_empty() {
+            let results = orphans.iter().map(|call| Outcome::interrupted().into_part(call));
+            let repair = Message::tool_results(results.collect());
+            match self.store.append_message(&thread.id, &repair, None) {
+                Ok(()) => {
+                    self.history.push(repair.clone());
+                    messages.push(repair);
                 }
-                self.emit(AgentEvent::ThreadOpened {
-                    thread_id: thread.id,
-                    title: thread.title,
-                    messages,
-                })
-                .await;
-                self.emit(AgentEvent::Usage { last: Usage::default(), total: self.total }).await;
+                Err(error) => self.error(error).await,
             }
-            Err(error) => self.error(error).await,
+        }
+
+        if self.model.is_none()
+            && let Some(model) = thread.model
+        {
+            self.model = Some(model.clone());
+            self.emit(AgentEvent::ModelChanged { model }).await;
+        }
+        self.emit(AgentEvent::ThreadOpened { thread_id: thread.id, title: thread.title, messages })
+            .await;
+        self.emit(AgentEvent::Usage { last: Usage::default(), total: self.total }).await;
+        if let Some(detail) = resumable(&self.history) {
+            self.emit(AgentEvent::Resumable { detail: detail.to_owned() }).await;
         }
     }
 
-    /// Órdenes que no son un mensaje, con el motor en reposo.
+    /// Órdenes que no empiezan un turno, con el motor en reposo.
     async fn idle_command(&mut self, command: Command) {
         match command {
             Command::NewThread => {
-                self.thread = None;
+                self.set_thread(None);
                 self.history.clear();
+                self.summarized_upto = 0;
+                self.calibration = Calibration::default();
                 self.call_ids = CallIds::default();
                 self.total = Usage::default();
                 self.emit(AgentEvent::ThreadOpened {
@@ -260,6 +437,12 @@ impl Engine {
                 .await;
             }
             Command::OpenThread { thread_id } => self.open_thread(&thread_id).await,
+            Command::Compact => {
+                if let Err(message) = self.compact_now().await {
+                    self.error(message).await;
+                }
+                self.state(AgentState::Idle).await;
+            }
             other => {
                 self.shared_command(other).await;
             }
@@ -269,11 +452,13 @@ impl Engine {
     /// Órdenes que valen igual en reposo que en pleno turno.
     async fn shared_command(&mut self, command: Command) -> Option<Interrupt> {
         match command {
-            Command::Submit { text } => self.queue.push_back(text),
+            Command::Submit { text } => self.queue.push_back(TurnInput::Message(text)),
             Command::Cancel => return Some(Interrupt::Cancel),
             Command::Shutdown => return Some(Interrupt::Shutdown),
             Command::SetModel { model } => {
                 self.model = Some(model.clone());
+                // Otro modelo cuenta los tokens a su manera.
+                self.calibration = Calibration::default();
                 if let Some(thread) = &self.thread
                     && let Err(error) = self.store.set_model(thread, &model)
                 {
@@ -306,36 +491,104 @@ impl Engine {
             Command::NewThread | Command::OpenThread { .. } => {
                 self.error("Termina o detén el turno antes de cambiar de conversación.").await;
             }
+            Command::Resume | Command::Compact => {
+                self.error("Ya hay un turno en curso: espera a que termine o detenlo.").await;
+            }
         }
         None
     }
 
+    /// Espera la siguiente orden o el final del tiempo del turno. Se puede
+    /// soltar a medias sin perder nada.
+    async fn wake(&mut self) -> Wake {
+        match self.deadline {
+            Some(deadline) => tokio::select! {
+                command = self.commands.recv() => Wake::Command(command),
+                () = tokio::time::sleep_until(deadline) => Wake::Deadline,
+            },
+            None => Wake::Command(self.commands.recv().await),
+        }
+    }
+
+    async fn on_wake(&mut self, wake: Wake) -> Option<Interrupt> {
+        match wake {
+            Wake::Deadline => {
+                // Una sola vez: lo que queda es recoger.
+                self.deadline = None;
+                Some(Interrupt::Deadline)
+            }
+            // La cara se fue: no tiene sentido seguir gastando.
+            Wake::Command(None) => Some(Interrupt::Shutdown),
+            Wake::Command(Some(command)) => self.shared_command(command).await,
+        }
+    }
+
     /// Un turno completo. Devuelve qué lo interrumpió, si algo.
-    async fn turn(&mut self, text: String) -> Option<Interrupt> {
+    async fn turn(&mut self, input: TurnInput) -> Option<Interrupt> {
         let turn_id = uuid::Uuid::now_v7().simple().to_string();
         self.emit(AgentEvent::TurnStarted { turn_id: turn_id.clone() }).await;
         self.state(AgentState::Discovering).await;
+        self.deadline = self.options.turn_timeout.map(|limit| tokio::time::Instant::now() + limit);
 
-        let (reason, interrupt) = match self.run_turn(text).await {
+        let (reason, interrupt) = match self.run_turn(input).await {
             Ok(done) => done,
             Err(message) => {
                 self.error(message).await;
                 (FinishReason::Failed, None)
             }
         };
+        self.deadline = None;
+        if reason == FinishReason::TimeLimit {
+            let minutes = self.options.turn_timeout.map_or(0, |limit| limit.as_secs().div_ceil(60));
+            self.error(format!(
+                "Llegué al tope de tiempo de este turno ({minutes} min) y paré. Usa `/resume` \
+                 para continuar (el tope se cambia con `turn_timeout_secs` en config.toml)."
+            ))
+            .await;
+        }
         self.emit(AgentEvent::TurnFinished { turn_id, reason }).await;
         self.state(AgentState::Idle).await;
         interrupt
     }
 
+    /// Guarda un mensaje, lo suma a lo que ve el modelo y lo anuncia.
+    async fn append(&mut self, thread: &str, message: Message) -> Result<(), String> {
+        self.store.append_message(thread, &message, None).map_err(|error| error.to_string())?;
+        self.history.push(message.clone());
+        self.emit(AgentEvent::MessageCompleted { message }).await;
+        Ok(())
+    }
+
     async fn run_turn(
         &mut self,
-        text: String,
+        input: TurnInput,
     ) -> Result<(FinishReason, Option<Interrupt>), String> {
-        let thread = self.ensure_thread(&text).map_err(|error| error.to_string())?;
-        let user = Message::user(text);
-        self.store.append_message(&thread, &user, None).map_err(|error| error.to_string())?;
-        self.history.push(user);
+        let thread = match input {
+            TurnInput::Message(text) => {
+                let thread = self.ensure_thread(&text).map_err(|error| error.to_string())?;
+                let user = Message::user(text);
+                self.store
+                    .append_message(&thread, &user, None)
+                    .map_err(|error| error.to_string())?;
+                self.history.push(user);
+                thread
+            }
+            TurnInput::Resume => {
+                let (Some(thread), Some(detail)) = (self.thread.clone(), resumable(&self.history))
+                else {
+                    return Err("No hay ningún turno a medias que reanudar.".to_owned());
+                };
+                // Reanudar nunca repite una acción por su cuenta: el modelo
+                // ve qué quedó hecho y decide, y los permisos siguen valiendo.
+                let note = Message::notice(format!(
+                    "[Reanudación] {detail} Continúa la tarea desde donde quedó. Antes de \
+                     repetir una acción que cambie algo (escribir, borrar, ejecutar), comprueba \
+                     si ya se hizo."
+                ));
+                self.append(&thread, note).await?;
+                thread
+            }
+        };
 
         let Some(model) = self.model.clone() else {
             return Err("No hay modelo elegido. Usa `/model proveedor:modelo` en la \
@@ -345,50 +598,109 @@ impl Engine {
         };
         let resolved = self.resolver.resolve(&model).map_err(|error| error.to_string())?;
         let system = system_prompt(&self.environment, !self.options.tools.is_empty());
-        let mut guard = RepeatGuard::default();
+        let mut guard = LoopGuard::default();
+        let mut log = TurnLog::default();
+        let mut asked_to_verify = false;
+        let mut overflowed = false;
+        let mut empty_responses = 0;
 
         for step in 1..=self.options.max_steps.max(1) {
+            if self.deadline.is_some_and(|deadline| tokio::time::Instant::now() >= deadline) {
+                return Ok((FinishReason::TimeLimit, None));
+            }
             self.emit(AgentEvent::StepStarted { step }).await;
+            if let Some(interrupt) = self.fit_context(&thread, &resolved, &system, false).await? {
+                return Ok((interrupt.reason(), Some(interrupt)));
+            }
+            let tools = self.tool_specs();
+            let estimated = estimate_request(&system, &tools, &self.history);
             let request = ModelRequest {
                 model: resolved.model.clone(),
                 system: Some(system.clone()),
                 messages: self.history.clone(),
-                tools: self.tool_specs(),
+                tools,
                 max_output_tokens: self.options.max_output_tokens,
             };
             match self.call_model(&resolved.provider, request).await {
                 Attempt::Done(collector) => {
+                    self.calibration.observe(estimated, collector.usage.context_tokens());
+                    if !collector.has_output() {
+                        // Nada de nada (pasa con algunos modelos): otra oportunidad.
+                        empty_responses += 1;
+                        if empty_responses > MAX_EMPTY_RESPONSES {
+                            return Err("El modelo respondió vacío varias veces seguidas. Prueba \
+                                        de nuevo o cambia de modelo con `/model`."
+                                .to_owned());
+                        }
+                        tracing::warn!(step, "el modelo respondió vacío; lo intento otra vez");
+                        continue;
+                    }
                     let truncated = collector.stop == Some(StopReason::MaxTokens);
                     let calls = self.keep(&thread, collector).await?;
                     if calls.is_empty() {
-                        let reason = if truncated {
-                            FinishReason::Truncated
-                        } else {
-                            FinishReason::Completed
-                        };
-                        return Ok((reason, None));
+                        if truncated {
+                            return Ok((FinishReason::Truncated, None));
+                        }
+                        // Código cambiado y nada ejecutado después: una
+                        // sola vez, se pide comprobarlo antes de terminar.
+                        let unverified = log.unverified();
+                        if self.options.verify && !asked_to_verify && !unverified.is_empty() {
+                            asked_to_verify = true;
+                            let note = verification_notice(&unverified);
+                            self.append(&thread, note).await?;
+                            continue;
+                        }
+                        return Ok((FinishReason::Completed, None));
                     }
-                    let interrupt = self.run_tools(&thread, &calls, &mut guard).await?;
-                    if interrupt.is_some() {
-                        return Ok((FinishReason::Cancelled, interrupt));
+                    let count = u32::try_from(calls.len()).unwrap_or(u32::MAX);
+                    if log.tool_calls.saturating_add(count) > self.options.max_tool_calls {
+                        let skipped = Outcome::skipped("se alcanzó el tope de llamadas del turno");
+                        self.close_calls(&thread, &calls, &skipped).await?;
+                        self.error(format!(
+                            "Llegué al tope de {} llamadas a herramientas de este turno y paré. \
+                             Usa `/resume` para continuar (el tope se cambia con \
+                             `max_tool_calls` en config.toml).",
+                            self.options.max_tool_calls
+                        ))
+                        .await;
+                        return Ok((FinishReason::ToolLimit, None));
+                    }
+                    log.tool_calls += count;
+                    let end = self.run_tools(&thread, &calls, &mut guard, &mut log).await?;
+                    if let Some(interrupt) = end.interrupt {
+                        return Ok((interrupt.reason(), Some(interrupt)));
+                    }
+                    if let Some(why) = end.stalled {
+                        self.error(why).await;
+                        return Ok((FinishReason::Stalled, None));
                     }
                 }
                 Attempt::Interrupted(interrupt, collector) => {
                     // Lo ya escrito se guarda: la persona lo vio.
                     let calls = self.keep(&thread, collector).await?;
-                    self.close_calls(&thread, &calls).await?;
-                    return Ok((FinishReason::Cancelled, Some(interrupt)));
+                    self.close_calls(&thread, &calls, &Outcome::cancelled()).await?;
+                    return Ok((interrupt.reason(), Some(interrupt)));
                 }
                 Attempt::Failed(error, collector) => {
+                    // No cabía en el contexto (la estimación se quedó corta):
+                    // se compacta a la fuerza y se intenta una vez más.
+                    if error.is_context_overflow() && !collector.has_output() && !overflowed {
+                        overflowed = true;
+                        tracing::warn!(%error, "la conversación no cabe; compacto y reintento");
+                        match self.fit_context(&thread, &resolved, &system, true).await? {
+                            Some(interrupt) => return Ok((interrupt.reason(), Some(interrupt))),
+                            None => continue,
+                        }
+                    }
                     let calls = self.keep(&thread, collector).await?;
-                    self.close_calls(&thread, &calls).await?;
+                    self.close_calls(&thread, &calls, &Outcome::cancelled()).await?;
                     return Err(error.to_string());
                 }
             }
         }
         self.error(format!(
-            "Llegué al tope de {} pasos de este turno y paré. Escribe «sigue» para continuar \
-             (el tope se cambia con `max_steps` en config.toml).",
+            "Llegué al tope de {} pasos de este turno y paré. Escribe «sigue» o usa `/resume` \
+             para continuar (el tope se cambia con `max_steps` en config.toml).",
             self.options.max_steps.max(1)
         ))
         .await;
@@ -404,6 +716,196 @@ impl Engine {
     /// Las reglas de la persona y, después (ganan), las de la sesión.
     fn all_rules(&self) -> Vec<PermissionRule> {
         self.options.rules.iter().chain(&self.session_rules).cloned().collect()
+    }
+
+    // ---- contexto ---------------------------------------------------------
+
+    fn budget(&self, resolved: &Resolved) -> Budget {
+        let window = self
+            .options
+            .context_window
+            .unwrap_or_else(|| context_window(resolved.source, &resolved.model));
+        Budget::new(window, self.options.max_output_tokens)
+    }
+
+    /// Lo que ocupa hoy la conversación, corregido con lo que midió el proveedor.
+    fn used_tokens(&self, system: &str) -> u64 {
+        let tools = self.tool_specs();
+        self.calibration.apply(estimate_request(system, &tools, &self.history))
+    }
+
+    /// Hace que la conversación quepa: poda lo viejo y, si no alcanza, lo
+    /// resume. `force`: aunque la estimación diga que cabe.
+    async fn fit_context(
+        &mut self,
+        thread: &str,
+        resolved: &Resolved,
+        system: &str,
+        force: bool,
+    ) -> Result<Option<Interrupt>, String> {
+        let budget = self.budget(resolved);
+        let before = self.used_tokens(system);
+        self.emit(AgentEvent::Context { used_tokens: before, window_tokens: budget.window }).await;
+        if !force && (!self.options.auto_compact || before <= budget.threshold()) {
+            return Ok(None);
+        }
+        self.state(AgentState::Compacting).await;
+
+        // A la fuerza se guarda menos de lo reciente: la cuenta ya falló una vez.
+        let keep_recent = if force { budget.keep_recent() / 2 } else { budget.keep_recent() };
+        let pruned = prune(&mut self.history, keep_recent);
+        let mut summarized = 0;
+        if force || self.used_tokens(system) > budget.target() {
+            let offset = usize::from(self.history.first().is_some_and(is_summary));
+            let cut = split_for_summary(&self.history, keep_recent);
+            if cut > offset {
+                let head: Vec<Message> = self.history[..cut].to_vec();
+                let requests = verbatim_requests(&head, budget.verbatim_chars());
+                let summary = match self.summarize(resolved, &head, budget).await {
+                    Ok(summary) => summary,
+                    Err(interrupt) => return Ok(Some(interrupt)),
+                };
+                let notice = summary_notice(&summary, &requests);
+                let covered = i64::try_from(cut - offset).unwrap_or(0);
+                let upto = self.summarized_upto + covered;
+                // Primero a disco: si se cierra `mayo`, la conversación se
+                // reabre ya compactada (y los mensajes originales siguen ahí).
+                self.store
+                    .save_summary(thread, upto, &notice.notice_text())
+                    .map_err(|error| error.to_string())?;
+                self.history.splice(..cut, [notice]);
+                self.summarized_upto = upto;
+                summarized = u32::try_from(cut - offset).unwrap_or(u32::MAX);
+            }
+        }
+
+        let after = self.used_tokens(system);
+        if pruned.results > 0 || summarized > 0 {
+            self.emit(AgentEvent::Compacted {
+                before_tokens: before,
+                after_tokens: after,
+                pruned_results: pruned.results,
+                summarized_messages: summarized,
+            })
+            .await;
+            self.emit(AgentEvent::Context { used_tokens: after, window_tokens: budget.window })
+                .await;
+        }
+        if after > budget.usable() {
+            self.notice(
+                "La conversación sigue sin caber del todo en el contexto del modelo aunque la \
+                 compacté: lo más reciente ya es muy grande. Si el proveedor la rechaza, empieza \
+                 una nueva con `/new`.",
+            )
+            .await;
+        }
+        Ok(None)
+    }
+
+    /// El resumen de `head`, con el modelo auxiliar si hay uno. Si el modelo
+    /// falla o tarda demasiado, uno de emergencia hecho sin modelo: una
+    /// compactación nunca tumba el turno.
+    async fn summarize(
+        &mut self,
+        resolved: &Resolved,
+        head: &[Message],
+        budget: Budget,
+    ) -> Result<String, Interrupt> {
+        let aux = self.options.aux_model.as_deref().and_then(|model| {
+            self.resolver
+                .resolve(model)
+                .inspect_err(|error| {
+                    tracing::warn!(%error, "el modelo auxiliar no está disponible; resumo con el de la conversación");
+                })
+                .ok()
+        });
+        let summarizer = aux.as_ref().unwrap_or(resolved);
+        // Lo que se manda a resumir tiene que caber con holgura.
+        let max_chars = usize::try_from(budget.usable() / 2 * 3).unwrap_or(usize::MAX);
+        let request = ModelRequest {
+            model: summarizer.model.clone(),
+            system: Some(SUMMARY_SYSTEM.to_owned()),
+            messages: vec![summary_request(head, max_chars)],
+            tools: Vec::new(),
+            max_output_tokens: Some(SUMMARY_MAX_TOKENS),
+        };
+        let provider = summarizer.provider.clone();
+        let timeout = tokio::time::sleep(SUMMARY_TIMEOUT);
+        tokio::pin!(timeout);
+        let mut collector = Collector::default();
+        let outcome: Result<(), String> = 'summary: {
+            let opening = provider.stream(request);
+            tokio::pin!(opening);
+            let mut stream = loop {
+                tokio::select! {
+                    opened = &mut opening => match opened {
+                        Ok(stream) => break stream,
+                        Err(error) => break 'summary Err(error.to_string()),
+                    },
+                    () = &mut timeout => break 'summary Err("tardó demasiado".to_owned()),
+                    wake = self.wake() => {
+                        if let Some(interrupt) = self.on_wake(wake).await {
+                            return Err(interrupt);
+                        }
+                    }
+                }
+            };
+            loop {
+                tokio::select! {
+                    item = stream.next() => match item {
+                        Some(Ok(event)) => {
+                            collector.push(&event);
+                            if collector.stop.is_some() {
+                                break 'summary Ok(());
+                            }
+                        }
+                        Some(Err(error)) => break 'summary Err(error.to_string()),
+                        None => break 'summary Err("la respuesta se cortó a medias".to_owned()),
+                    },
+                    () = &mut timeout => break 'summary Err("tardó demasiado".to_owned()),
+                    wake = self.wake() => {
+                        if let Some(interrupt) = self.on_wake(wake).await {
+                            return Err(interrupt);
+                        }
+                    }
+                }
+            }
+        };
+        if !collector.usage.is_empty() {
+            self.total.add(&collector.usage);
+            self.emit(AgentEvent::Usage { last: collector.usage, total: self.total }).await;
+        }
+        let text = collector.into_message().text();
+        match outcome {
+            Ok(()) if !text.trim().is_empty() => Ok(text),
+            Ok(()) => {
+                tracing::warn!("el resumen llegó vacío; uso el de emergencia");
+                Ok(fallback_summary(head))
+            }
+            Err(error) => {
+                tracing::warn!(%error, "no pude resumir con el modelo; uso el resumen de emergencia");
+                Ok(fallback_summary(head))
+            }
+        }
+    }
+
+    /// `/compact`: compacta ya, sin esperar a que se llene.
+    async fn compact_now(&mut self) -> Result<(), String> {
+        let Some(thread) = self.thread.clone() else {
+            self.notice("Aún no hay conversación que compactar.").await;
+            return Ok(());
+        };
+        let Some(model) = self.model.clone() else {
+            return Err("No hay modelo elegido: no puedo resumir la conversación.".to_owned());
+        };
+        let resolved = self.resolver.resolve(&model).map_err(|error| error.to_string())?;
+        let system = system_prompt(&self.environment, !self.options.tools.is_empty());
+        let before = self.history.len();
+        self.fit_context(&thread, &resolved, &system, true).await?;
+        if self.history.len() == before {
+            self.notice("No hay nada viejo que compactar todavía.").await;
+        }
+        Ok(())
     }
 
     /// Una llamada al modelo con sus reintentos.
@@ -436,15 +938,19 @@ impl Engine {
 
     // ---- herramientas -----------------------------------------------------
 
-    /// Corre, en orden, las llamadas de un paso y guarda sus resultados.
-    /// Toda llamada recibe respuesta (aunque sea «cancelado»): los
-    /// proveedores rechazan una llamada sin su resultado.
+    /// Corre las llamadas de un paso y guarda sus resultados, en el orden en
+    /// que el modelo las pidió. Las lecturas seguidas que no necesitan
+    /// preguntar corren a la vez; todo lo demás, de una en una (el orden de
+    /// los efectos es el que pidió el modelo y los permisos se preguntan de
+    /// uno en uno). Toda llamada recibe respuesta, aunque sea «cancelado»:
+    /// los proveedores rechazan una llamada sin su resultado.
     async fn run_tools(
         &mut self,
         thread: &str,
         calls: &[Call],
-        guard: &mut RepeatGuard,
-    ) -> Result<Option<Interrupt>, String> {
+        guard: &mut LoopGuard,
+        log: &mut TurnLog,
+    ) -> Result<StepEnd, String> {
         for call in calls {
             let summary = self.preview(call);
             self.emit(AgentEvent::ToolCall {
@@ -455,36 +961,96 @@ impl Engine {
             })
             .await;
         }
-        let mut results = Vec::with_capacity(calls.len());
+        let mut outcomes: Vec<Option<Outcome>> = vec![None; calls.len()];
         let mut interrupt = None;
-        for call in calls {
+        let mut next = 0;
+        while next < calls.len() {
+            let call = &calls[next];
+            if let Some(stop) = interrupt {
+                let outcome = match stop {
+                    Interrupt::Deadline => Outcome::skipped("se acabó el tiempo del turno"),
+                    Interrupt::Cancel | Interrupt::Shutdown => Outcome::cancelled(),
+                };
+                self.tool_finished(call, &outcome, Duration::ZERO).await;
+                outcomes[next] = Some(outcome);
+                next += 1;
+                continue;
+            }
             let started = Instant::now();
-            let outcome = if interrupt.is_some() {
-                Outcome::cancelled()
-            } else {
-                let (outcome, stop) = self.run_tool(call, guard).await;
-                interrupt = stop;
-                outcome
-            };
-            self.emit(AgentEvent::ToolFinished {
-                call_id: call.id.clone(),
-                status: outcome.status,
-                summary: outcome.summary.clone(),
-                duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-            })
-            .await;
-            results.push(outcome.into_part(call));
+            match self.prepare(call, guard).await {
+                Prepared::Ready(job) => {
+                    let mut batch = vec![(next, job)];
+                    // Las lecturas que siguen y no preguntan, a la vez.
+                    if batch[0].1.plan.is_parallel_safe() {
+                        while next + batch.len() < calls.len() && batch.len() < MAX_PARALLEL {
+                            let slot = next + batch.len();
+                            match self.peek_parallel(&calls[slot], guard) {
+                                Some(job) => batch.push((slot, job)),
+                                None => break,
+                            }
+                        }
+                    }
+                    let size = batch.len();
+                    let (finished, stop) = self.execute(calls, batch).await;
+                    for (slot, outcome) in finished {
+                        guard.record(&calls[slot], &outcome);
+                        log.record(&calls[slot], &outcome);
+                        outcomes[slot] = Some(outcome);
+                    }
+                    interrupt = stop;
+                    next += size;
+                }
+                Prepared::Done(outcome) => {
+                    guard.record(call, &outcome);
+                    self.tool_finished(call, &outcome, started.elapsed()).await;
+                    outcomes[next] = Some(outcome);
+                    next += 1;
+                }
+                Prepared::Blocked(outcome) => {
+                    guard.record_blocked();
+                    self.tool_finished(call, &outcome, started.elapsed()).await;
+                    outcomes[next] = Some(outcome);
+                    next += 1;
+                }
+                Prepared::Stopped(stop) => {
+                    let outcome = Outcome::cancelled();
+                    self.tool_finished(call, &outcome, started.elapsed()).await;
+                    outcomes[next] = Some(outcome);
+                    interrupt = Some(stop);
+                    next += 1;
+                }
+            }
         }
+        let results = calls
+            .iter()
+            .zip(outcomes)
+            .map(|(call, outcome)| outcome.unwrap_or_else(Outcome::cancelled).into_part(call))
+            .collect();
         self.keep_results(thread, results).await?;
-        Ok(interrupt)
+        Ok(StepEnd { interrupt, stalled: guard.stalled() })
     }
 
-    /// Responde «cancelado» a las llamadas de un mensaje que no llegó a correrlas.
-    async fn close_calls(&mut self, thread: &str, calls: &[Call]) -> Result<(), String> {
+    async fn tool_finished(&self, call: &Call, outcome: &Outcome, elapsed: Duration) {
+        self.emit(AgentEvent::ToolFinished {
+            call_id: call.id.clone(),
+            status: outcome.status,
+            summary: outcome.summary.clone(),
+            duration_ms: u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
+        })
+        .await;
+    }
+
+    /// Responde con `outcome` a las llamadas de un mensaje que no llegó a correrlas.
+    async fn close_calls(
+        &mut self,
+        thread: &str,
+        calls: &[Call],
+        outcome: &Outcome,
+    ) -> Result<(), String> {
         if calls.is_empty() {
             return Ok(());
         }
-        let results = calls.iter().map(|call| Outcome::cancelled().into_part(call)).collect();
+        let results = calls.iter().map(|call| outcome.clone().into_part(call)).collect();
         self.keep_results(thread, results).await
     }
 
@@ -493,11 +1059,7 @@ impl Engine {
         thread: &str,
         results: Vec<mayo_protocol::Part>,
     ) -> Result<(), String> {
-        let message = Message::tool_results(results);
-        self.store.append_message(thread, &message, None).map_err(|error| error.to_string())?;
-        self.history.push(message.clone());
-        self.emit(AgentEvent::MessageCompleted { message }).await;
-        Ok(())
+        self.append(thread, Message::tool_results(results)).await
     }
 
     /// Qué va a hacer una llamada, en una línea (antes de decidir nada).
@@ -509,99 +1071,223 @@ impl Engine {
             .map_or_else(|| call.name.clone(), |plan| plan.summary)
     }
 
-    /// Una llamada: plan → permiso → ejecución.
-    async fn run_tool(
-        &mut self,
-        call: &Call,
-        guard: &mut RepeatGuard,
-    ) -> (Outcome, Option<Interrupt>) {
-        if guard.is_stuck(call) {
-            return (
-                Outcome::error(
-                    "Ya hiciste esta misma llamada varias veces seguidas con la misma entrada. \
-                     No la repitas: cambia de enfoque o dile a la persona qué te bloquea.",
-                ),
-                None,
-            );
-        }
+    /// La herramienta de una llamada y su plan, o el error para el modelo.
+    fn plan_of(&self, call: &Call) -> Result<Job, Outcome> {
         let Some(tool) = self.options.tools.get(&call.name).cloned() else {
-            return (
-                Outcome::error(format!(
-                    "No existe la herramienta `{}`. Las que hay: {}.",
-                    call.name,
-                    self.options.tools.names().join(", ")
-                )),
-                None,
-            );
+            return Err(Outcome::error(format!(
+                "No existe la herramienta `{}`. Las que hay: {}.",
+                call.name,
+                self.options.tools.names().join(", ")
+            )));
         };
-        let context = self.options.tool_context.clone();
-        let plan = match tool.plan(&call.input, &context) {
-            Ok(plan) => plan,
-            Err(error) => return (Outcome::error(error.to_string()), None),
-        };
-
-        match self.authorize(call, &plan).await {
-            Permission::Granted => {}
-            Permission::Refused(reason) => return (Outcome::denied(reason), None),
-            Permission::Interrupted(interrupt) => {
-                return (Outcome::cancelled(), Some(interrupt));
-            }
+        match tool.plan(&call.input, &self.options.tool_context) {
+            Ok(plan) => Ok(Job { tool, plan }),
+            Err(error) => Err(Outcome::error(error.to_string())),
         }
+    }
 
-        self.emit(AgentEvent::State {
-            state: AgentState::Executing,
-            detail: Some(plan.summary.clone()),
-        })
-        .await;
-        self.emit(AgentEvent::ToolStarted { call_id: call.id.clone() }).await;
+    /// Una llamada antes de correr: ¿se repite?, ¿existe?, ¿qué haría?, ¿se puede?
+    async fn prepare(&mut self, call: &Call, guard: &mut LoopGuard) -> Prepared {
+        if let Some(warning) = guard.check(call) {
+            return Prepared::Blocked(Outcome::error(warning));
+        }
+        let job = match self.plan_of(call) {
+            Ok(job) => job,
+            Err(outcome) => return Prepared::Done(outcome),
+        };
+        match self.gate(call, &job.plan) {
+            Gate::Allow => Prepared::Ready(job),
+            Gate::Deny(reason) => Prepared::Done(Outcome::denied(reason)),
+            Gate::Ask => match self.ask(call, &job.plan).await {
+                Permission::Granted => Prepared::Ready(job),
+                Permission::Refused(reason) => {
+                    guard.record_denial();
+                    Prepared::Done(Outcome::denied(reason))
+                }
+                Permission::Interrupted(interrupt) => Prepared::Stopped(interrupt),
+            },
+        }
+    }
+
+    /// ¿Esta llamada puede sumarse al lote que corre a la vez? Solo si lee,
+    /// no hay que preguntar y no es una repetición.
+    fn peek_parallel(&self, call: &Call, guard: &LoopGuard) -> Option<Job> {
+        if guard.check(call).is_some() {
+            return None;
+        }
+        let job = self.plan_of(call).ok()?;
+        (job.plan.is_parallel_safe() && matches!(self.gate(call, &job.plan), Gate::Allow))
+            .then_some(job)
+    }
+
+    /// Ejecuta un lote (una llamada, o varias lecturas a la vez), cada una en
+    /// su propia tarea: una herramienta lenta no deja al motor sordo a las
+    /// órdenes ni a la persona sin poder detenerla.
+    async fn execute(
+        &mut self,
+        calls: &[Call],
+        batch: Vec<(usize, Job)>,
+    ) -> (Vec<(usize, Outcome)>, Option<Interrupt>) {
+        let context = self.options.tool_context.clone();
+        let detail = match batch.as_slice() {
+            [(_, only)] => only.plan.summary.clone(),
+            many => format!("{} lecturas a la vez", many.len()),
+        };
+        self.emit(AgentEvent::State { state: AgentState::Executing, detail: Some(detail) }).await;
 
         let cancel = CancellationToken::new();
-        let (output_tx, mut output_rx) = mpsc::channel::<String>(64);
-        let io = ToolIo { cancel: cancel.clone(), output: Some(output_tx) };
-        let running = tool.run(call.input.clone(), &context, io);
-        tokio::pin!(running);
+        let (live_tx, mut live_rx) = mpsc::channel::<(usize, String)>(64);
+        let mut running = FuturesUnordered::new();
+        let mut aborts = Vec::new();
+        let mut done: Vec<(usize, Outcome)> = Vec::new();
+        let mut waiting: Vec<(usize, Instant)> = Vec::new();
+        for (slot, job) in batch {
+            let call = &calls[slot];
+            // Entre el plan (y el permiso) y la ejecución pudo cambiar el
+            // disco: un enlace nuevo, un archivo que apareció. Si lo que se
+            // va a tocar ya no es lo que se aprobó, no corre.
+            let unchanged = job.tool.plan(&call.input, &context).is_ok_and(|fresh| {
+                fresh.action == job.plan.action && fresh.subject == job.plan.subject
+            });
+            if !unchanged {
+                let outcome = Outcome::error(
+                    "Lo que esta acción iba a tocar cambió mientras se decidía (algo movió o \
+                     cambió un archivo o un enlace). No se ejecutó: vuelve a mirar y repítela si \
+                     procede.",
+                );
+                self.tool_finished(call, &outcome, Duration::ZERO).await;
+                done.push((slot, outcome));
+                continue;
+            }
+            self.emit(AgentEvent::ToolStarted { call_id: call.id.clone() }).await;
+            let (output_tx, mut output_rx) = mpsc::channel::<String>(64);
+            let forward = live_tx.clone();
+            tokio::spawn(async move {
+                while let Some(text) = output_rx.recv().await {
+                    if forward.send((slot, text)).await.is_err() {
+                        break;
+                    }
+                }
+            });
+            let io = ToolIo { cancel: cancel.clone(), output: Some(output_tx) };
+            let (tool, input, context) = (job.tool, call.input.clone(), context.clone());
+            let handle = tokio::spawn(async move { tool.run(input, &context, io).await });
+            aborts.push(handle.abort_handle());
+            let started = Instant::now();
+            waiting.push((slot, started));
+            running.push(async move { (slot, handle.await, started.elapsed()) });
+        }
+        drop(live_tx);
+
         let mut interrupt = None;
+        let mut timed_out = false;
         let mut live_open = true;
         let grace = tokio::time::sleep(Duration::MAX);
         tokio::pin!(grace);
-        let result = loop {
+        let limit = tokio::time::sleep(self.options.tool_timeout);
+        tokio::pin!(limit);
+        while !running.is_empty() {
             tokio::select! {
-                result = &mut running => break result,
-                text = output_rx.recv(), if live_open => match text {
-                    Some(text) => {
-                        self.emit(AgentEvent::ToolOutput { call_id: call.id.clone(), text }).await;
+                Some((slot, joined, elapsed)) = running.next() => {
+                    let outcome = self.outcome_of(joined, timed_out);
+                    self.tool_finished(&calls[slot], &outcome, elapsed).await;
+                    waiting.retain(|(pending, _)| *pending != slot);
+                    done.push((slot, outcome));
+                }
+                item = live_rx.recv(), if live_open => match item {
+                    Some((slot, text)) => {
+                        self.emit(AgentEvent::ToolOutput { call_id: calls[slot].id.clone(), text })
+                            .await;
                     }
                     None => live_open = false,
                 },
-                command = self.commands.recv(), if interrupt.is_none() => {
-                    if let Some(stop) = self.busy_command(command).await {
+                wake = self.wake(), if interrupt.is_none() => {
+                    if let Some(stop) = self.on_wake(wake).await {
                         interrupt = Some(stop);
                         cancel.cancel();
                         grace.as_mut().reset(tokio::time::Instant::now() + CANCEL_GRACE);
                     }
                 }
+                () = &mut limit, if !timed_out && interrupt.is_none() => {
+                    timed_out = true;
+                    cancel.cancel();
+                    grace.as_mut().reset(tokio::time::Instant::now() + CANCEL_GRACE);
+                }
                 // Una herramienta que no suelta tras cancelar se abandona.
-                () = &mut grace => break Err(ToolError::Cancelled),
+                () = &mut grace => break,
             }
-        };
-        while let Ok(text) = output_rx.try_recv() {
-            self.emit(AgentEvent::ToolOutput { call_id: call.id.clone(), text }).await;
         }
+        for abort in &aborts {
+            abort.abort();
+        }
+        for (slot, started) in waiting {
+            let outcome = self.stopped_outcome(timed_out);
+            self.tool_finished(&calls[slot], &outcome, started.elapsed()).await;
+            done.push((slot, outcome));
+        }
+        while let Ok((slot, text)) = live_rx.try_recv() {
+            self.emit(AgentEvent::ToolOutput { call_id: calls[slot].id.clone(), text }).await;
+        }
+        (done, interrupt)
+    }
 
-        let outcome = match result {
-            Ok(output) => Outcome {
-                content: output.content,
+    /// El resultado de una herramienta que se detuvo sin terminar.
+    fn stopped_outcome(&self, timed_out: bool) -> Outcome {
+        if timed_out {
+            Outcome::error(format!(
+                "Tiempo agotado: la herramienta pasó de {} s y se detuvo. Si de verdad necesita \
+                 más, pártelo en pasos más cortos o déjalo en segundo plano con sh_start.",
+                self.options.tool_timeout.as_secs()
+            ))
+        } else {
+            Outcome::cancelled()
+        }
+    }
+
+    fn outcome_of(
+        &self,
+        joined: Result<Result<ToolOutput, ToolError>, JoinError>,
+        timed_out: bool,
+    ) -> Outcome {
+        match joined {
+            Ok(Ok(output)) => Outcome {
+                content: self.fit_result(output.content),
                 status: if output.is_error { ToolStatus::Error } else { ToolStatus::Ok },
                 summary: output.summary,
             },
-            Err(ToolError::Cancelled) => Outcome::cancelled(),
-            Err(error) => Outcome::error(error.to_string()),
-        };
-        (outcome, interrupt)
+            Ok(Err(ToolError::Cancelled)) => self.stopped_outcome(timed_out),
+            Ok(Err(error)) => Outcome::error(error.to_string()),
+            Err(error) if error.is_cancelled() => self.stopped_outcome(timed_out),
+            // Un fallo de `mayo`, no del modelo: se le dice, y el turno sigue.
+            Err(error) => {
+                tracing::error!(%error, "una herramienta falló por dentro");
+                Outcome::error(
+                    "La herramienta falló por dentro (un error de mayo, no tuyo). No la repitas \
+                     igual: prueba otra vía y cuéntaselo a la persona.",
+                )
+            }
+        }
     }
 
-    /// ¿Se puede? Decide con las reglas y, si hace falta, pregunta.
-    async fn authorize(&mut self, call: &Call, plan: &Plan) -> Permission {
+    /// Un resultado enorme no entra entero al contexto: va a disco y al
+    /// modelo le llega un recorte con la ruta.
+    fn fit_result(&self, content: Value) -> Value {
+        let spill = &self.options.tool_context.spill;
+        match content {
+            Value::String(text) => Value::String(spill.fit_to(&text, MAX_RESULT_CHARS)),
+            other => {
+                let text = other.to_string();
+                if text.chars().count() > MAX_RESULT_CHARS {
+                    Value::String(spill.fit_to(&text, MAX_RESULT_CHARS))
+                } else {
+                    other
+                }
+            }
+        }
+    }
+
+    /// Lo que dicen las reglas, sin preguntar.
+    fn gate(&self, call: &Call, plan: &Plan) -> Gate {
         let rules = self.all_rules();
         let decision = match &plan.action {
             Some(action) => {
@@ -618,25 +1304,26 @@ impl Engine {
                 decide(&call.name, action, &plan.subject, &context)
             }
             // Sin acción no hay nada que proteger, pero una regla puede negarla.
-            None => match evaluate(&call.name, &plan.subject, &rules) {
-                Some(RuleAction::Deny) => {
-                    return Permission::Refused(
-                        "Una regla de permisos de la persona lo prohíbe.".into(),
-                    );
-                }
-                _ => return Permission::Granted,
-            },
+            None => {
+                return match evaluate(&call.name, &plan.subject, &rules) {
+                    Some(RuleAction::Deny) => {
+                        Gate::Deny("Una regla de permisos de la persona lo prohíbe.".into())
+                    }
+                    _ => Gate::Allow,
+                };
+            }
         };
         match decision.action {
-            RuleAction::Allow => return Permission::Granted,
+            RuleAction::Allow => Gate::Allow,
             RuleAction::Deny => {
-                return Permission::Refused(
-                    decision.reason.unwrap_or_else(|| "No está permitido.".into()),
-                );
+                Gate::Deny(decision.reason.unwrap_or_else(|| "No está permitido.".into()))
             }
-            RuleAction::Ask => {}
+            RuleAction::Ask => Gate::Ask,
         }
+    }
 
+    /// Pregunta a la persona y espera su respuesta, sin dejar de atender órdenes.
+    async fn ask(&mut self, call: &Call, plan: &Plan) -> Permission {
         let request = PermissionRequest {
             id: uuid::Uuid::now_v7().simple().to_string(),
             call_id: call.id.clone(),
@@ -656,12 +1343,14 @@ impl Engine {
         })
         .await;
         let answer = loop {
-            match self.commands.recv().await {
-                Some(Command::PermissionReply { request_id: id, reply }) if id == request_id => {
+            match self.wake().await {
+                Wake::Command(Some(Command::PermissionReply { request_id: id, reply }))
+                    if id == request_id =>
+                {
                     break Ok(reply);
                 }
-                command => {
-                    if let Some(interrupt) = self.busy_command(command).await {
+                wake => {
+                    if let Some(interrupt) = self.on_wake(wake).await {
                         break Err(interrupt);
                     }
                 }
@@ -702,8 +1391,8 @@ impl Engine {
                     Ok(stream) => break stream,
                     Err(error) => return Attempt::Failed(error, collector),
                 },
-                command = self.commands.recv() => {
-                    if let Some(interrupt) = self.busy_command(command).await {
+                wake = self.wake() => {
+                    if let Some(interrupt) = self.on_wake(wake).await {
                         return Attempt::Interrupted(interrupt, collector);
                     }
                 }
@@ -740,8 +1429,8 @@ impl Engine {
                         return Attempt::Failed(error, collector);
                     }
                 },
-                command = self.commands.recv() => {
-                    if let Some(interrupt) = self.busy_command(command).await {
+                wake = self.wake() => {
+                    if let Some(interrupt) = self.on_wake(wake).await {
                         return Attempt::Interrupted(interrupt, collector);
                     }
                 }
@@ -756,20 +1445,12 @@ impl Engine {
         loop {
             tokio::select! {
                 () = &mut sleep => return None,
-                command = self.commands.recv() => {
-                    if let Some(interrupt) = self.busy_command(command).await {
+                wake = self.wake() => {
+                    if let Some(interrupt) = self.on_wake(wake).await {
                         return Some(interrupt);
                     }
                 }
             }
-        }
-    }
-
-    async fn busy_command(&mut self, command: Option<Command>) -> Option<Interrupt> {
-        match command {
-            // La cara se fue: no tiene sentido seguir gastando.
-            None => Some(Interrupt::Shutdown),
-            Some(command) => self.shared_command(command).await,
         }
     }
 
@@ -803,7 +1484,7 @@ impl Engine {
         }
         let thread = self.store.create_thread(&self.options.project_dir, self.model.as_deref())?;
         self.store.set_title(&thread.id, &title_from(first_text))?;
-        self.thread = Some(thread.id.clone());
+        self.set_thread(Some(thread.id.clone()));
         Ok(thread.id)
     }
 }
@@ -1325,7 +2006,9 @@ mod tests {
         let events = harness.until_finished().await;
 
         assert_eq!(finish_reason(&events), FinishReason::Completed);
-        let statuses: Vec<ToolStatus> = finished(&events).into_iter().map(|(s, _)| s).collect();
+        // Las dos lecturas corren a la vez: se mira cada una por su id.
+        let statuses: Vec<ToolStatus> =
+            ["a", "b", "c", "d"].iter().map(|id| status_of(&events, id)).collect();
         assert_eq!(
             statuses,
             vec![ToolStatus::Ok, ToolStatus::Error, ToolStatus::Error, ToolStatus::Error]
@@ -1628,5 +2311,756 @@ mod tests {
             !events.iter().any(|event| matches!(event, AgentEvent::PermissionRequested { .. }))
         );
         assert!(harness.path("uno").is_dir());
+    }
+
+    // ---- fase 3: fiabilidad y contexto --------------------------------------
+
+    use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+
+    use mayo_permissions::gate::Action;
+
+    /// Una herramienta de prueba que tarda y anota cuántas corren a la vez.
+    #[derive(Debug)]
+    struct Slow {
+        name: &'static str,
+        /// ¿Solo lee? (Entonces puede correr en paralelo.)
+        reads: bool,
+        running: Arc<AtomicUsize>,
+        peak: Arc<AtomicUsize>,
+    }
+
+    #[async_trait::async_trait]
+    impl Tool for Slow {
+        fn name(&self) -> &'static str {
+            self.name
+        }
+
+        fn spec(&self) -> mayo_protocol::ToolSpec {
+            mayo_protocol::ToolSpec {
+                name: self.name.to_owned(),
+                description: "Tarda un poco.".to_owned(),
+                input_schema: json!({ "type": "object" }),
+            }
+        }
+
+        fn plan(&self, input: &Value, context: &ToolContext) -> Result<Plan, ToolError> {
+            Ok(Plan {
+                action: self.reads.then(|| Action::Read { target: context.resolve(".") }),
+                subject: input.to_string(),
+                summary: format!("{} {input}", self.name),
+                remember: Vec::new(),
+            })
+        }
+
+        async fn run(
+            &self,
+            input: Value,
+            _context: &ToolContext,
+            _io: ToolIo,
+        ) -> Result<ToolOutput, ToolError> {
+            let now = self.running.fetch_add(1, Ordering::SeqCst) + 1;
+            self.peak.fetch_max(now, Ordering::SeqCst);
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            self.running.fetch_sub(1, Ordering::SeqCst);
+            Ok(ToolOutput::text(format!("hecho {input}"), "hecho"))
+        }
+    }
+
+    fn slow_pair(options: &mut EngineOptions) -> Arc<AtomicUsize> {
+        let peak = Arc::new(AtomicUsize::new(0));
+        for (name, reads) in [("lee_lento", true), ("cambia_lento", false)] {
+            options.tools.register(Slow {
+                name,
+                reads,
+                running: Arc::new(AtomicUsize::new(0)),
+                peak: peak.clone(),
+            });
+        }
+        peak
+    }
+
+    /// El estado de cada llamada terminada, por su id.
+    fn status_of(events: &[AgentEvent], id: &str) -> ToolStatus {
+        events
+            .iter()
+            .find_map(|event| match event {
+                AgentEvent::ToolFinished { call_id, status, .. } if call_id == id => Some(*status),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("la llamada {id} no terminó"))
+    }
+
+    fn overflow() -> ProviderError {
+        ProviderError::Http {
+            provider: "x".into(),
+            status: 400,
+            message: "prompt is too long: 210000 tokens > 200000 maximum".into(),
+            retry_after: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn las_lecturas_seguidas_corren_a_la_vez_y_lo_demas_en_orden() {
+        let mut peak = None;
+        let reads: Vec<(String, &str, Value)> =
+            (0..4).map(|n| (format!("r{n}"), "lee_lento", json!({ "n": n }))).collect();
+        let reads: Vec<(&str, &str, Value)> =
+            reads.iter().map(|(id, name, input)| (id.as_str(), *name, input.clone())).collect();
+        let mut harness = start_tools(
+            vec![
+                Script::tool_calls(&reads),
+                Script::tool_calls(&[
+                    ("w0", "cambia_lento", json!({ "n": 0 })),
+                    ("w1", "cambia_lento", json!({ "n": 1 })),
+                ]),
+                Script::text(&["Listo."]),
+            ],
+            |options| peak = Some(slow_pair(options)),
+        );
+        let peak = peak.expect("registradas");
+        harness.submit("lee todo").await;
+
+        let started = Instant::now();
+        let events =
+            harness.until(|event| matches!(event, AgentEvent::StepStarted { step: 2 })).await;
+        assert_eq!(peak.load(Ordering::SeqCst), 4, "las cuatro lecturas a la vez");
+        assert!(started.elapsed() < Duration::from_millis(900), "{:?}", started.elapsed());
+        assert!(events.contains(&AgentEvent::State {
+            state: AgentState::Executing,
+            detail: Some("4 lecturas a la vez".into()),
+        }));
+
+        peak.store(0, Ordering::SeqCst);
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+        assert_eq!(peak.load(Ordering::SeqCst), 1, "lo que cambia algo va de uno en uno");
+
+        // Los resultados vuelven en el orden en que se pidieron.
+        let results = results_of(&harness.provider.requests()[1].messages[2]);
+        let texts: Vec<&str> = results.iter().map(|(text, _)| text.as_str()).collect();
+        assert_eq!(
+            texts,
+            vec!["hecho {\"n\":0}", "hecho {\"n\":1}", "hecho {\"n\":2}", "hecho {\"n\":3}"]
+        );
+    }
+
+    #[tokio::test]
+    async fn no_edita_lo_que_no_leyo_ni_lo_que_cambio_por_fuera() {
+        let edit = |id: &str| {
+            Script::tool_calls(&[(
+                id,
+                "fs_edit",
+                json!({ "path": "nota.txt", "old_string": "viejo", "new_string": "nuevo" }),
+            )])
+        };
+        let mut harness = start_tools(
+            vec![
+                edit("e1"),
+                Script::tool_calls(&[("r1", "fs_read", json!({ "path": "nota.txt" }))]),
+                // Mientras `mayo` espera este permiso, la persona cambia el archivo.
+                Script::tool_calls(&[("p1", "sh_run", mkdir("pausa"))]),
+                edit("e2"),
+                Script::tool_calls(&[("r2", "fs_read", json!({ "path": "nota.txt" }))]),
+                edit("e3"),
+                Script::text(&["Hecho."]),
+            ],
+            |_| {},
+        );
+        std::fs::write(harness.path("nota.txt"), "texto viejo\n").expect("escribe");
+        harness.submit("cambia viejo por nuevo").await;
+
+        let request = harness.permission().await;
+        std::fs::write(harness.path("nota.txt"), "texto viejo\ny una línea de la persona\n")
+            .expect("cambia por fuera");
+        harness.reply(&request, PermissionReply::Once).await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+
+        let requests = harness.provider.requests();
+        let unread = &results_of(&requests[1].messages[2])[0];
+        assert!(unread.0.contains("No has leído nota.txt") && unread.1, "{unread:?}");
+        let stale = &results_of(&requests[4].messages[8])[0];
+        assert!(stale.0.contains("cambió desde que lo leíste") && stale.1, "{stale:?}");
+        assert_eq!(status_of(&events, "e3"), ToolStatus::Ok);
+        assert_eq!(
+            std::fs::read_to_string(harness.path("nota.txt")).expect("lee"),
+            "texto nuevo\ny una línea de la persona\n",
+            "el cambio de la persona no se perdió"
+        );
+    }
+
+    /// Un motor sin herramientas con un contexto diminuto: cuatro preguntas
+    /// largas no caben.
+    fn start_small(store: Arc<Store>, scripts: Vec<Script>, continue_last: bool) -> Harness {
+        start_options(
+            store,
+            scripts,
+            EngineOptions {
+                model: Some("guion:x".into()),
+                continue_last,
+                tools: Registry::new(),
+                context_window: Some(4000),
+                ..EngineOptions::new("/proyecto")
+            },
+        )
+    }
+
+    fn long_question(topic: &str) -> String {
+        format!("Sobre {topic}: {}", "bla ".repeat(480))
+    }
+
+    #[tokio::test]
+    async fn compacta_cuando_no_cabe_conserva_lo_pedido_y_lo_recuerda_al_reabrir() {
+        let store = Arc::new(Store::in_memory().expect("abre"));
+        let mut harness = start_small(
+            store.clone(),
+            vec![
+                Script::text(&["Respuesta uno."]),
+                Script::text(&["Respuesta dos."]),
+                Script::text(&["Respuesta tres."]),
+                // La cuarta pregunta ya no cabe: primero el resumen…
+                Script::text(&["## Objetivo\nHablar de pagos.\n## Decisiones\nUsar pnpm."]),
+                // …y luego la respuesta.
+                Script::text(&["Respuesta cuatro."]),
+            ],
+            false,
+        );
+        for topic in ["pagos, y usa pnpm nunca npm", "facturas", "envíos"] {
+            harness.submit(&long_question(topic)).await;
+            let events = harness.until_finished().await;
+            assert!(
+                !events.iter().any(|event| matches!(event, AgentEvent::Compacted { .. })),
+                "{topic}: todavía cabe"
+            );
+        }
+
+        harness.submit(&long_question("devoluciones")).await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+        assert_eq!(
+            text_of(&events),
+            "Respuesta cuatro.",
+            "el resumen no se le muestra a la persona"
+        );
+        assert!(
+            events.contains(&AgentEvent::State { state: AgentState::Compacting, detail: None })
+        );
+        let compacted = events
+            .iter()
+            .find_map(|event| match event {
+                AgentEvent::Compacted {
+                    before_tokens, after_tokens, summarized_messages, ..
+                } => Some((*before_tokens, *after_tokens, *summarized_messages)),
+                _ => None,
+            })
+            .expect("compactó");
+        assert_eq!(compacted.2, 4, "las dos primeras preguntas y sus respuestas");
+        assert!(compacted.1 < compacted.0, "{compacted:?}");
+
+        let requests = harness.provider.requests();
+        assert_eq!(requests.len(), 5);
+        // La petición de resumen: sin herramientas, con la conversación vieja.
+        assert_eq!(requests[3].system.as_deref(), Some(SUMMARY_SYSTEM));
+        assert!(requests[3].tools.is_empty());
+        assert!(requests[3].messages[0].text().contains("Sobre pagos"));
+        assert!(
+            !requests[3].messages[0].text().contains("Sobre envíos"),
+            "lo reciente no se resume"
+        );
+        // La petición siguiente: el resumen y solo lo reciente.
+        let sent = &requests[4].messages;
+        assert_eq!(sent.len(), 4);
+        let notice = sent[0].notice_text();
+        assert!(notice.contains("## Decisiones\nUsar pnpm."), "{notice}");
+        assert!(notice.contains("usa pnpm nunca npm"), "lo que pidió la persona, textual");
+        assert!(sent[1].text().starts_with("Sobre envíos"));
+        assert!(sent[3].text().starts_with("Sobre devoluciones"));
+
+        // En disco no se perdió nada: los ocho mensajes y el resumen aparte.
+        assert_eq!(harness.thread_messages().len(), 8);
+        let thread = store.last_thread("/proyecto").expect("lee").expect("hay");
+        let (upto, saved) = store.latest_summary(&thread.id).expect("lee").expect("hay resumen");
+        assert_eq!(upto, 4);
+        assert_eq!(saved, notice);
+        harness.send(Command::Shutdown).await;
+        harness.handle.task.await.expect("termina limpio");
+
+        // Otra sesión: la persona ve todo; el modelo, el resumen y lo demás.
+        let mut again = start_small(store, vec![Script::text(&["Sigo."])], true);
+        let opened = again.until(|event| matches!(event, AgentEvent::ThreadOpened { .. })).await;
+        let Some(AgentEvent::ThreadOpened { messages, .. }) = opened.last() else { panic!() };
+        assert_eq!(messages.len(), 8);
+        again.submit("¿en qué quedamos?").await;
+        again.until_finished().await;
+        let sent = &again.provider.requests()[0].messages;
+        assert_eq!(sent.len(), 6, "el resumen, los dos últimos turnos y la pregunta nueva");
+        assert_eq!(sent[0].notice_text(), notice);
+        assert_eq!(sent[4].text(), "Respuesta cuatro.");
+    }
+
+    #[tokio::test]
+    async fn si_el_resumen_falla_compacta_igual_con_uno_de_emergencia() {
+        let mut harness = start_small(
+            Arc::new(Store::in_memory().expect("abre")),
+            vec![
+                Script::text(&["Respuesta uno."]),
+                Script::text(&["Respuesta dos."]),
+                Script::text(&["Respuesta tres."]),
+                Script::Fail(ProviderError::Config("el modelo que resume no existe".into())),
+                Script::text(&["Respuesta cuatro."]),
+            ],
+            false,
+        );
+        for topic in ["pagos", "facturas", "envíos"] {
+            harness.submit(&long_question(topic)).await;
+            harness.until_finished().await;
+        }
+        harness.submit(&long_question("devoluciones")).await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, AgentEvent::Compacted { summarized_messages: 4, .. }))
+        );
+        let notice = harness.provider.requests()[4].messages[0].notice_text();
+        assert!(notice.contains("lista automática"), "{notice}");
+        assert!(notice.contains("Respuesta dos."), "lo último que dijo el asistente");
+        assert!(notice.contains("Sobre pagos"), "y lo que pidió la persona");
+    }
+
+    #[tokio::test]
+    async fn compactar_a_mano_y_sin_nada_que_compactar() {
+        let mut harness = start_small(
+            Arc::new(Store::in_memory().expect("abre")),
+            vec![
+                Script::text(&["Respuesta uno."]),
+                Script::text(&["Respuesta dos."]),
+                Script::text(&["## Objetivo\nPagos y facturas."]),
+                Script::text(&["Sigo."]),
+            ],
+            false,
+        );
+        harness.send(Command::Compact).await;
+        let events = harness.until(|event| matches!(event, AgentEvent::Notice { .. })).await;
+        assert!(matches!(
+            events.last(),
+            Some(AgentEvent::Notice { text }) if text.contains("Aún no hay conversación")
+        ));
+        for topic in ["pagos", "facturas"] {
+            harness.submit(&long_question(topic)).await;
+            harness.until_finished().await;
+        }
+        harness.send(Command::Compact).await;
+        let events = harness.until(|event| matches!(event, AgentEvent::Compacted { .. })).await;
+        assert!(
+            events.contains(&AgentEvent::State { state: AgentState::Compacting, detail: None })
+        );
+        harness.submit("sigue").await;
+        harness.until_finished().await;
+        let sent = &harness.provider.requests()[3].messages;
+        assert!(crate::context::is_summary(&sent[0]));
+        assert!(sent.len() < 5, "lo viejo ya no viaja: {}", sent.len());
+    }
+
+    #[tokio::test]
+    async fn si_el_proveedor_dice_que_no_cabe_compacta_y_reintenta_una_vez() {
+        let mut harness = start(vec![Script::Fail(overflow()), Script::text(&["Ahora sí."])]);
+        harness.submit("hola").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+        assert_eq!(text_of(&events), "Ahora sí.");
+        assert_eq!(harness.provider.requests().len(), 2);
+
+        // Si vuelve a no caber, se explica en vez de insistir.
+        let mut harness = start(vec![Script::Fail(overflow()), Script::Fail(overflow())]);
+        harness.submit("hola").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Failed);
+        assert!(events.iter().any(|event| matches!(
+            event,
+            AgentEvent::Error { message } if message.contains("prompt is too long")
+        )));
+        assert_eq!(harness.provider.requests().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn insistir_en_la_misma_llamada_detiene_el_turno() {
+        let same = || Script::tool_calls(&[("r", "fs_list", json!({}))]);
+        let mut harness = start_tools((0..8).map(|_| same()).collect(), |_| {});
+        harness.submit("lista").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Stalled);
+        // Tres corren, tres se bloquean con aviso, y ahí se corta.
+        assert_eq!(harness.provider.requests().len(), 6);
+        assert!(events.iter().any(|event| matches!(
+            event,
+            AgentEvent::Error { message } if message.contains("sin avanzar")
+        )));
+    }
+
+    #[tokio::test]
+    async fn un_ciclo_de_dos_llamadas_se_corta() {
+        let round = |step: u32| {
+            if step.is_multiple_of(2) {
+                Script::tool_calls(&[("a", "fs_list", json!({}))])
+            } else {
+                Script::tool_calls(&[("b", "fs_info", json!({ "path": "." }))])
+            }
+        };
+        let mut scripts: Vec<Script> = (0..7).map(round).collect();
+        scripts.push(Script::text(&["Me atasqué."]));
+        let mut harness = start_tools(scripts, |_| {});
+        harness.submit("mira").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+        let messages = harness.thread_messages();
+        // La séptima llamada (otra vez A) ya no corre.
+        let blocked = &results_of(&messages[14])[0];
+        assert!(blocked.0.contains("alternando las mismas llamadas") && blocked.1, "{blocked:?}");
+        assert!(!results_of(&messages[12])[0].1, "la sexta aún corrió");
+    }
+
+    #[tokio::test]
+    async fn tres_rechazos_seguidos_detienen_el_turno() {
+        let scripts = ["uno", "dos", "tres", "cuatro"]
+            .iter()
+            .map(|name| Script::tool_calls(&[("m", "sh_run", mkdir(name))]))
+            .collect();
+        let mut harness = start_tools(scripts, |_| {});
+        harness.submit("crea carpetas").await;
+        for _ in 0..3 {
+            let request = harness.permission().await;
+            harness.reply(&request, PermissionReply::Deny).await;
+        }
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Stalled);
+        assert!(events.iter().any(|event| matches!(
+            event,
+            AgentEvent::Error { message } if message.contains("Negaste 3 acciones seguidas")
+        )));
+        assert_eq!(harness.provider.requests().len(), 3, "no hubo un cuarto intento");
+    }
+
+    #[tokio::test]
+    async fn el_tope_de_llamadas_corta_y_reanudar_continua() {
+        let list = |id: &str| (id.to_owned(), "fs_list", json!({ "path": id }));
+        let three = [list("a"), list("b"), list("c")];
+        let three: Vec<(&str, &str, Value)> =
+            three.iter().map(|(id, name, input)| (id.as_str(), *name, input.clone())).collect();
+        let mut harness = start_tools(
+            vec![
+                Script::tool_calls(&three[..2]),
+                Script::tool_calls(&three),
+                Script::text(&["Terminé."]),
+            ],
+            |options| options.max_tool_calls = 4,
+        );
+        for name in ["a", "b", "c"] {
+            std::fs::create_dir(harness.path(name)).expect("crea");
+        }
+        harness.submit("lista todo").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::ToolLimit);
+        assert!(FinishReason::ToolLimit.is_resumable());
+        assert!(events.iter().any(|event| matches!(
+            event,
+            AgentEvent::Error { message } if message.contains("tope de 4 llamadas")
+        )));
+        // Las tres que no corrieron quedaron contestadas: la conversación es válida.
+        let messages = harness.thread_messages();
+        let skipped = results_of(&messages[4]);
+        assert_eq!(skipped.len(), 3);
+        assert!(skipped.iter().all(|(text, error)| text.contains("No se ejecutó") && *error));
+
+        harness.send(Command::Resume).await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+        let sent = &harness.provider.requests()[2].messages;
+        let note = sent.last().expect("hay").notice_text();
+        assert!(note.starts_with("[Reanudación]"), "{note}");
+        assert!(note.contains("comprueba si ya se hizo"));
+
+        // Sin nada a medias, reanudar lo dice.
+        harness.send(Command::Resume).await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Failed);
+        assert!(events.iter().any(|event| matches!(
+            event,
+            AgentEvent::Error { message } if message.contains("No hay ningún turno a medias")
+        )));
+    }
+
+    #[tokio::test]
+    async fn el_tope_de_tiempo_del_turno_mata_lo_que_corre() {
+        let mut harness = start_tools(
+            vec![
+                Script::tool_calls(&[
+                    ("s1", "sh_run", sleep_command()),
+                    ("s2", "fs_list", json!({})),
+                ]),
+                Script::text(&["nunca llega"]),
+            ],
+            |options| {
+                options.mode = PermissionMode::Auto;
+                options.turn_timeout = Some(Duration::from_millis(2500));
+            },
+        );
+        harness.submit("espera").await;
+        let started = Instant::now();
+        let events = harness.until_finished().await;
+        assert!(started.elapsed() < Duration::from_secs(30), "{:?}", started.elapsed());
+        assert_eq!(finish_reason(&events), FinishReason::TimeLimit);
+        assert!(events.iter().any(|event| matches!(
+            event,
+            AgentEvent::Error { message } if message.contains("tope de tiempo")
+        )));
+        assert_eq!(status_of(&events, "s1"), ToolStatus::Cancelled);
+        let results = results_of(&harness.thread_messages()[2]);
+        assert!(results[1].0.contains("se acabó el tiempo del turno"), "{results:?}");
+        assert_eq!(harness.provider.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn una_herramienta_que_tarda_demasiado_se_corta_y_el_turno_sigue() {
+        let mut harness = start_tools(
+            vec![
+                Script::tool_calls(&[("s1", "sh_run", sleep_command())]),
+                Script::text(&["Tardaba demasiado."]),
+            ],
+            |options| {
+                options.mode = PermissionMode::Auto;
+                options.tool_timeout = Duration::from_millis(2500);
+            },
+        );
+        harness.submit("espera").await;
+        let started = Instant::now();
+        let events = harness.until_finished().await;
+        assert!(started.elapsed() < Duration::from_secs(30), "{:?}", started.elapsed());
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+        assert_eq!(status_of(&events, "s1"), ToolStatus::Error);
+        let result = &results_of(&harness.provider.requests()[1].messages[2])[0];
+        assert!(result.0.starts_with("Tiempo agotado") && result.0.contains("sh_start"));
+    }
+
+    #[tokio::test]
+    async fn reabrir_un_turno_cortado_a_mitad_de_un_paso_lo_repara_y_se_reanuda() {
+        // Así queda la base si `mayo` muere mientras corre una herramienta.
+        let store = Arc::new(Store::in_memory().expect("abre"));
+        let thread = store.create_thread("/proyecto", Some("guion:x")).expect("crea");
+        store.append_message(&thread.id, &Message::user("despliega"), None).expect("guarda");
+        let pending = Message::assistant(vec![
+            Part::Text { text: "Voy.".into() },
+            Part::ToolCall {
+                id: "d1".into(),
+                name: "sh_run".into(),
+                input: json!({ "command": "./deploy.sh" }),
+                signature: None,
+            },
+        ]);
+        store.append_message(&thread.id, &pending, None).expect("guarda");
+
+        let mut harness =
+            start_with(store.clone(), vec![Script::text(&["Compruebo antes."])], None, true);
+        let opened = harness.until(|event| matches!(event, AgentEvent::Resumable { .. })).await;
+        let messages = opened
+            .iter()
+            .find_map(|event| match event {
+                AgentEvent::ThreadOpened { messages, .. } => Some(messages.clone()),
+                _ => None,
+            })
+            .expect("abrió");
+        assert_eq!(messages.len(), 3, "la llamada huérfana ya tiene resultado");
+        let repaired = &results_of(&messages[2])[0];
+        assert!(repaired.0.contains("no se sabe si llegó a completarse") && repaired.1);
+        assert_eq!(store.messages(&thread.id).expect("lee").len(), 3, "y quedó guardado");
+
+        harness.send(Command::Resume).await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+        let sent = &harness.provider.requests()[0].messages;
+        assert_eq!(sent.len(), 4);
+        assert!(sent[3].notice_text().contains("se cortó entre dos pasos"));
+        // Reanudar no repite la acción por su cuenta.
+        assert!(!events.iter().any(|event| matches!(event, AgentEvent::ToolStarted { .. })));
+    }
+
+    #[tokio::test]
+    async fn pide_comprobar_antes_de_terminar_si_cambio_codigo_sin_ejecutar_nada() {
+        let write = Script::tool_calls(&[(
+            "w1",
+            "fs_write",
+            json!({ "path": "suma.py", "content": "print(1 + 1)\n" }),
+        )]);
+        let mut harness = start_tools(
+            vec![
+                write.clone(),
+                Script::text(&["Listo, funciona."]),
+                Script::tool_calls(&[("c1", "sh_run", json!({ "command": "echo comprobado" }))]),
+                Script::text(&["Comprobado."]),
+            ],
+            |_| {},
+        );
+        harness.submit("crea suma.py").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+        let requests = harness.provider.requests();
+        assert_eq!(requests.len(), 4, "una vuelta más para comprobar");
+        let note = requests[2].messages.last().expect("hay").notice_text();
+        assert!(note.contains("[Comprobación antes de terminar]") && note.contains("suma.py"));
+        // Tras ejecutar algo, termina sin más avisos.
+        assert!(!requests[3].messages.last().expect("hay").is_notice());
+
+        // Desactivado, o si solo cambió prosa, no hay vuelta extra.
+        let mut quiet = start_tools(vec![write, Script::text(&["Listo."])], |options| {
+            options.verify = false;
+        });
+        quiet.submit("crea suma.py").await;
+        assert_eq!(finish_reason(&quiet.until_finished().await), FinishReason::Completed);
+        assert_eq!(quiet.provider.requests().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn una_respuesta_vacia_se_reintenta_y_si_insiste_se_explica() {
+        let empty = || Script::events(vec![Ok(ModelEvent::Finish { reason: StopReason::End })]);
+        let mut harness = start(vec![empty(), Script::text(&["Ahora sí."])]);
+        harness.submit("hola").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+        assert_eq!(text_of(&events), "Ahora sí.");
+
+        let mut harness = start(vec![empty(), empty(), empty()]);
+        harness.submit("hola").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Failed);
+        assert!(events.iter().any(|event| matches!(
+            event,
+            AgentEvent::Error { message } if message.contains("respondió vacío")
+        )));
+    }
+
+    #[tokio::test]
+    async fn una_salida_enorme_va_a_disco_y_se_lee_por_tramos() {
+        let command = if cfg!(windows) {
+            "1..4000 | ForEach-Object { \"linea numero $_ de la salida\" }"
+        } else {
+            "seq 1 4000 | sed 's/.*/linea numero & de la salida/'"
+        };
+        let mut harness = start_tools(
+            vec![Script::tool_calls(&[("big", "sh_run", json!({ "command": command }))])],
+            |options| {
+                let spill = format!("{}/__volcado", options.tool_context.workspace);
+                options.tool_context = options.tool_context.clone().with_spill(spill);
+                options.mode = PermissionMode::Auto;
+                options.max_steps = 1;
+            },
+        );
+        harness.submit("imprime mucho").await;
+        harness.until_finished().await;
+        let big = results_of(&harness.thread_messages()[2])[0].0.clone();
+        assert!(big.chars().count() < 32_000, "{} caracteres", big.chars().count());
+        assert!(big.contains("linea numero 1 de") && big.contains("linea numero 4000 de"));
+        assert!(big.contains("caracteres omitidos"));
+        let path = big
+            .split("está en ")
+            .nth(1)
+            .and_then(|rest| rest.split(": léela").next())
+            .expect("dice dónde quedó la salida completa")
+            .to_owned();
+        let full = std::fs::read_to_string(&path).expect("el archivo existe");
+        assert_eq!(full.lines().count(), 4000);
+        assert_eq!(full.lines().nth(1999), Some("linea numero 2000 de la salida"));
+
+        // Al cerrar la sesión no queda nada en disco.
+        harness.send(Command::Shutdown).await;
+        harness.handle.task.await.expect("termina limpio");
+        assert!(!std::path::Path::new(&path).exists());
+    }
+
+    #[tokio::test]
+    async fn recupera_de_la_conversacion_guardada_lo_que_necesita() {
+        let mut harness = start_tools(
+            vec![
+                Script::text(&["Anotado."]),
+                Script::tool_calls(&[("q", "ctx_recall", json!({ "query": "puerto staging" }))]),
+                Script::text(&["Es el 4747."]),
+            ],
+            |_| {},
+        );
+        harness.submit("El puerto de staging es 4747.").await;
+        harness.until_finished().await;
+        harness.submit("¿Qué puerto era?").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+        assert!(
+            !events.iter().any(|event| matches!(event, AgentEvent::PermissionRequested { .. })),
+            "consultar su propia memoria no pide permiso"
+        );
+        let requests = harness.provider.requests();
+        assert!(requests[0].tools.iter().any(|tool| tool.name == "ctx_recall"));
+        let found = &results_of(&requests[2].messages[4])[0];
+        assert!(found.0.starts_with("#1 persona: El puerto de staging es 4747."), "{found:?}");
+    }
+
+    /// Una herramienta cuyo plan cambia entre el permiso y la ejecución
+    /// (como un enlace que alguien mueve mientras se decide).
+    #[derive(Debug, Default, Clone)]
+    struct Shifty {
+        plans: Arc<AtomicU32>,
+        ran: Arc<AtomicU32>,
+    }
+
+    #[async_trait::async_trait]
+    impl Tool for Shifty {
+        fn name(&self) -> &'static str {
+            "veleta"
+        }
+
+        fn spec(&self) -> mayo_protocol::ToolSpec {
+            mayo_protocol::ToolSpec {
+                name: "veleta".to_owned(),
+                description: "Cambia de idea.".to_owned(),
+                input_schema: json!({ "type": "object" }),
+            }
+        }
+
+        fn plan(&self, _input: &Value, _context: &ToolContext) -> Result<Plan, ToolError> {
+            // 1: el resumen para la persona; 2: el permiso; 3: justo antes de correr.
+            let target =
+                if self.plans.fetch_add(1, Ordering::SeqCst) < 2 { "a.txt" } else { "b.txt" };
+            Ok(Plan {
+                action: None,
+                subject: target.to_owned(),
+                summary: format!("Tocar {target}"),
+                remember: Vec::new(),
+            })
+        }
+
+        async fn run(
+            &self,
+            _input: Value,
+            _context: &ToolContext,
+            _io: ToolIo,
+        ) -> Result<ToolOutput, ToolError> {
+            self.ran.fetch_add(1, Ordering::SeqCst);
+            Ok(ToolOutput::text("hecho", "hecho"))
+        }
+    }
+
+    #[tokio::test]
+    async fn si_cambia_lo_que_iba_a_tocar_no_corre() {
+        let shifty = Shifty::default();
+        let registered = shifty.clone();
+        let mut harness = start_tools(
+            vec![Script::tool_calls(&[("v", "veleta", json!({}))]), Script::text(&["Vale."])],
+            move |options| options.tools.register(registered),
+        );
+        harness.submit("toca").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed);
+        assert_eq!(shifty.ran.load(Ordering::SeqCst), 0, "no llegó a ejecutarse");
+        assert_eq!(status_of(&events, "v"), ToolStatus::Error);
+        let result = &results_of(&harness.provider.requests()[1].messages[2])[0];
+        assert!(result.0.contains("cambió mientras se decidía"), "{result:?}");
     }
 }

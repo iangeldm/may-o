@@ -107,6 +107,8 @@ pub const COMMANDS: &[SlashCommand] = &[
     SlashCommand { name: "mode", args: "manual|auto", help: "Cuánto pregunta antes de actuar" },
     SlashCommand { name: "new", args: "", help: "Conversación nueva" },
     SlashCommand { name: "sessions", args: "", help: "Abre una conversación guardada" },
+    SlashCommand { name: "resume", args: "", help: "Continúa un turno que quedó a medias" },
+    SlashCommand { name: "compact", args: "", help: "Resume lo viejo para liberar contexto" },
     SlashCommand { name: "sidebar", args: "", help: "Muestra u oculta el panel lateral" },
     SlashCommand { name: "theme", args: "nombre", help: "Cambia los colores" },
     SlashCommand { name: "quit", args: "", help: "Sale de mayo" },
@@ -139,6 +141,8 @@ pub struct App {
     pub viewport: usize,
     pub last_usage: Usage,
     pub total_usage: Usage,
+    /// Lo que ocupa la conversación y lo que cabe (tokens, estimado).
+    pub context: Option<(u64, u64)>,
     pub sidebar: bool,
     pub files: Vec<FileEntry>,
     pub picker: Option<Picker>,
@@ -176,6 +180,7 @@ impl App {
             viewport: 10,
             last_usage: Usage::default(),
             total_usage: Usage::default(),
+            context: None,
             sidebar: false,
             files,
             picker: None,
@@ -229,6 +234,7 @@ impl App {
                 self.scroll_back = 0;
                 self.last_usage = Usage::default();
                 self.total_usage = Usage::default();
+                self.context = None;
             }
             AgentEvent::Threads { threads } => {
                 if threads.is_empty() {
@@ -311,6 +317,33 @@ impl App {
                     wait_ms / 1000
                 ));
             }
+            AgentEvent::Context { used_tokens, window_tokens } => {
+                self.context = Some((used_tokens, window_tokens));
+            }
+            AgentEvent::Compacted {
+                before_tokens,
+                after_tokens,
+                pruned_results,
+                summarized_messages,
+            } => {
+                let mut what = Vec::new();
+                if summarized_messages > 0 {
+                    what.push(format!("{summarized_messages} mensajes viejos resumidos"));
+                }
+                if pruned_results > 0 {
+                    what.push(format!("{pruned_results} resultados viejos recortados"));
+                }
+                self.notice(format!(
+                    "Contexto compactado: {} ({} → {} tokens). Lo guardado sigue intacto.",
+                    what.join(", "),
+                    before_tokens,
+                    after_tokens
+                ));
+            }
+            AgentEvent::Resumable { detail } => {
+                self.notice(format!("{detail} Escribe `/resume` para continuarlo."));
+            }
+            AgentEvent::Notice { text } => self.notice(text),
             AgentEvent::Usage { last, total } => {
                 self.last_usage = last;
                 self.total_usage = total;
@@ -330,8 +363,13 @@ impl App {
                     FinishReason::Truncated => {
                         self.notice("La respuesta se cortó por el tope de tokens de salida.");
                     }
-                    // El motor ya explicó el tope de pasos con un error.
-                    FinishReason::Completed | FinishReason::Failed | FinishReason::StepLimit => {}
+                    // El motor ya explicó los topes y los atascos con un error.
+                    FinishReason::Completed
+                    | FinishReason::Failed
+                    | FinishReason::StepLimit
+                    | FinishReason::ToolLimit
+                    | FinishReason::TimeLimit
+                    | FinishReason::Stalled => {}
                 }
             }
             AgentEvent::Error { message } => self.items.push(Item::Error(message)),
@@ -579,6 +617,8 @@ impl App {
             "help" => self.notice(help_text()),
             "quit" | "exit" => return vec![Effect::Quit],
             "new" => return vec![Effect::Send(Command::NewThread)],
+            "resume" => return vec![Effect::Send(Command::Resume)],
+            "compact" => return vec![Effect::Send(Command::Compact)],
             "sessions" => return vec![Effect::Send(Command::ListThreads)],
             "sidebar" => self.toggle_sidebar(),
             "mode" => match PermissionMode::parse(argument) {
@@ -702,8 +742,19 @@ fn items_from(messages: &[Message]) -> Vec<Item> {
     items
 }
 
+/// Una nota del motor al modelo, en una línea para la persona.
+fn notice_label(text: &str) -> String {
+    let line = text.lines().next().unwrap_or_default();
+    let label: String = line.chars().take(160).collect();
+    if label.chars().count() < line.chars().count() { format!("{label}…") } else { label }
+}
+
 fn item_from(message: &Message) -> Option<Item> {
     match message.role {
+        // Lo escribió el motor, no la persona: se muestra como aviso.
+        Role::User if message.is_notice() => {
+            Some(Item::Notice(notice_label(&message.notice_text())))
+        }
         Role::User => {
             let text = message.text();
             (!text.is_empty()).then_some(Item::User(text))
@@ -835,7 +886,7 @@ pub(crate) mod tests {
         let mut app = app();
         type_text(&mut app, "/s");
         let names: Vec<_> = app.completions().iter().map(|command| command.name).collect();
-        assert_eq!(names, vec!["sessions", "sidebar"]);
+        assert_eq!(names, vec!["sessions", "sidebar", "resume"]);
 
         app.on_terminal(key(KeyCode::Down));
         assert!(app.on_terminal(key(KeyCode::Enter)).is_empty());
@@ -1041,6 +1092,54 @@ pub(crate) mod tests {
             reason: FinishReason::Cancelled,
         });
         assert_eq!(app.permission, None);
+    }
+
+    fn run_slash(app: &mut App, text: &str) -> Vec<Effect> {
+        type_text(app, text);
+        app.on_terminal(key(KeyCode::Enter))
+    }
+
+    #[test]
+    fn los_avisos_del_motor_se_muestran_aparte_de_lo_que_escribe_la_persona() {
+        let mut app = app();
+        assert_eq!(run_slash(&mut app, "/resume"), vec![Effect::Send(Command::Resume)]);
+        assert_eq!(run_slash(&mut app, "/compact"), vec![Effect::Send(Command::Compact)]);
+
+        app.on_agent(AgentEvent::Context { used_tokens: 150_000, window_tokens: 200_000 });
+        assert_eq!(app.context, Some((150_000, 200_000)));
+        app.on_agent(AgentEvent::Compacted {
+            before_tokens: 150_000,
+            after_tokens: 40_000,
+            pruned_results: 3,
+            summarized_messages: 12,
+        });
+        app.on_agent(AgentEvent::Resumable { detail: "El último turno se cortó.".into() });
+        app.on_agent(AgentEvent::MessageCompleted {
+            message: Message::notice("[Comprobación antes de terminar] Cambiaste a.rs.\nMás."),
+        });
+        let notices: Vec<&str> = app
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Notice(text) => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(notices.len(), 3);
+        assert!(
+            notices[0].contains("12 mensajes viejos resumidos, 3 resultados viejos recortados")
+        );
+        assert!(notices[0].contains("150000 → 40000"));
+        assert!(notices[1].ends_with("Escribe `/resume` para continuarlo."));
+        assert_eq!(notices[2], "[Comprobación antes de terminar] Cambiaste a.rs.");
+        assert!(!app.items.iter().any(|item| matches!(item, Item::User(_))));
+
+        // Los topes no añaden nada: el motor ya lo explicó con un error.
+        let before = app.items.len();
+        for reason in [FinishReason::ToolLimit, FinishReason::TimeLimit, FinishReason::Stalled] {
+            app.on_agent(AgentEvent::TurnFinished { turn_id: "t".into(), reason });
+        }
+        assert_eq!(app.items.len(), before);
     }
 
     #[test]

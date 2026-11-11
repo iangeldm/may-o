@@ -234,6 +234,22 @@ pub(crate) fn spawn(shell: Shell, command: &str, cwd: &str) -> Result<Child, Too
         .map_err(|error| ToolError::failed(format!("No pude lanzar {}: {error}.", shell.label())))
 }
 
+/// Lo que se espera tras pedirle a un proceso que termine, antes de matarlo.
+#[cfg(not(windows))]
+const TERM_GRACE: std::time::Duration = std::time::Duration::from_millis(1500);
+
+/// Manda una señal al grupo de procesos de `pid`.
+#[cfg(not(windows))]
+async fn signal_group(signal: &str, pid: u32) -> std::io::Result<std::process::ExitStatus> {
+    Command::new("kill")
+        .args([signal, "--", &format!("-{pid}")])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .await
+}
+
 /// Mata el proceso y todo lo que lanzó, y espera a que termine.
 pub(crate) async fn kill_tree(child: &mut Child) {
     if let Some(pid) = child.id() {
@@ -245,6 +261,15 @@ pub(crate) async fn kill_tree(child: &mut Child) {
         };
         #[cfg(not(windows))]
         let mut killer = {
+            // Primero se pide por las buenas (TERM al grupo): un servidor o
+            // una compilación pueden cerrar sus archivos. Si en `TERM_GRACE`
+            // no cayó, KILL.
+            let _ = signal_group("-TERM", pid).await;
+            if tokio::time::timeout(TERM_GRACE, child.wait()).await.is_ok() {
+                // El jefe cayó; lo que quede del grupo, también.
+                let _ = signal_group("-KILL", pid).await;
+                return;
+            }
             let mut killer = Command::new("kill");
             killer.args(["-KILL", "--", &format!("-{pid}")]);
             killer

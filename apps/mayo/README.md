@@ -4,7 +4,9 @@ El agente de May-O en la terminal, reconstruido en Rust: motor, TUI y
 herramientas en un solo binario nativo. **En construcción**: hoy conversa en
 streaming con tu proveedor, guarda las conversaciones y **actúa en el
 equipo**: lee, busca, crea y edita archivos y ejecuta comandos, pidiendo
-permiso cuando toca. Aún no navega ni controla la pantalla. El `mayo` que se
+permiso cuando toca. Cuida lo que toca (lee antes de cambiar, no pisa cambios
+ajenos, escribe de forma atómica), compacta la conversación cuando no cabe y
+se detiene si da vueltas. Aún no navega ni controla la pantalla. El `mayo` que se
 publica sigue siendo [`apps/cli`](../cli).
 
 Diseño, auditoría y hoja de ruta: [`docs/ARQUITECTURA.md`](./docs/ARQUITECTURA.md).
@@ -35,7 +37,9 @@ Con un servidor local no hace falta clave:
 | `mayo doctor` | Comprueba carpeta de datos, base, llavero, modelo y proveedor |
 
 En la TUI: `/` abre los comandos (`/help` los lista), `Ctrl+B` el panel
-lateral, `Esc` detiene el turno, `Alt+Enter` agrega una línea. Cuando `mayo`
+lateral, `Esc` detiene el turno, `Alt+Enter` agrega una línea. `/resume`
+continúa un turno que quedó a medias (tope de pasos, corte, cierre) y
+`/compact` resume lo viejo de la conversación. Cuando `mayo`
 pide permiso: `s` sí esta vez, `a` sí durante la sesión, `n` no.
 
 ## Permisos
@@ -50,8 +54,15 @@ Reglas propias en `config.toml` (gana la última que coincide; no pueden
 quitarle la pregunta a lo peligroso):
 
 ```toml
-mode = "manual"        # o "auto"
-max_steps = 50         # tope de pasos por turno
+mode = "manual"          # o "auto"
+max_steps = 50           # tope de pasos (llamadas al modelo) por turno
+max_tool_calls = 300     # tope de llamadas a herramientas por turno
+tool_timeout_secs = 900  # tope de una sola herramienta
+# turn_timeout_secs = 3600   # tope del turno entero (sin él, no hay)
+# context_window = 200000    # tokens que caben en tu modelo (si no, se estima)
+# aux_model = "anthropic:claude-haiku-5-5"   # el que resume al compactar
+# auto_compact = false       # no compactar sola la conversación
+# verify = false             # no pedir comprobación tras cambiar código
 
 [[permissions]]
 permission = "bash"    # herramienta o grupo: bash, edit, write, read, fs_read…
@@ -62,6 +73,27 @@ action = "allow"       # allow | ask | deny
 permission = "sh_start"
 action = "deny"        # negada del todo: ni se le ofrece al modelo
 ```
+
+## Contexto
+
+`mayo` estima cuánto ocupa la conversación y, antes de que no quepa, la
+compacta: primero recorta resultados viejos de herramientas y lecturas que ya
+quedaron superadas; si no alcanza, resume lo viejo con el modelo (o con
+`aux_model`). Lo que pediste se conserva textual, los mensajes originales
+siguen guardados (el agente los consulta con `ctx_recall`) y el resumen se
+guarda con la conversación: al reabrirla sigue compactada.
+
+## Proveedores reales
+
+Los adaptadores se prueban contra cada API de verdad, a mano (gasta o
+necesita un servidor local):
+
+```bash
+ANTHROPIC_API_KEY=… GEMINI_API_KEY=… OPENAI_API_KEY=… \
+  cargo test -p mayo-providers --test live -- --ignored --nocapture --test-threads 1
+```
+
+Límites por sistema: [`docs/PLATAFORMAS.md`](./docs/PLATAFORMAS.md).
 
 Los datos viven en `%APPDATA%\mayo\v2` (o `MAYO_HOME`), aparte de los del
 `mayo` de TypeScript.

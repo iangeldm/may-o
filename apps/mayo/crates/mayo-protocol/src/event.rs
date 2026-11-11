@@ -19,6 +19,8 @@ pub enum AgentState {
     Executing,
     /// Esperando para reintentar tras un fallo pasajero.
     Retrying,
+    /// Resumiendo lo viejo de la conversación para que quepa en el contexto.
+    Compacting,
 }
 
 impl AgentState {
@@ -37,7 +39,28 @@ pub enum FinishReason {
     Truncated,
     /// Se alcanzó el tope de pasos del turno (herramientas encadenadas).
     StepLimit,
+    /// Se alcanzó el tope de llamadas a herramientas del turno.
+    ToolLimit,
+    /// Se alcanzó el tope de tiempo del turno.
+    TimeLimit,
+    /// El agente daba vueltas sin avanzar (o la persona negó varias acciones
+    /// seguidas) y el motor paró.
+    Stalled,
     Failed,
+}
+
+impl FinishReason {
+    /// ¿El turno quedó a medias y se puede seguir con `Command::Resume`?
+    pub fn is_resumable(&self) -> bool {
+        matches!(
+            self,
+            FinishReason::StepLimit
+                | FinishReason::ToolLimit
+                | FinishReason::TimeLimit
+                | FinishReason::Cancelled
+                | FinishReason::Failed
+        )
+    }
 }
 
 /// Una conversación guardada, para listarla.
@@ -127,6 +150,30 @@ pub enum AgentEvent {
         attempt: u32,
         wait_ms: u64,
         detail: String,
+    },
+    /// Cuánto ocupa la conversación en el contexto del modelo (estimado).
+    Context {
+        used_tokens: u64,
+        window_tokens: u64,
+    },
+    /// La conversación se compactó para caber: lo viejo se recortó o se
+    /// resumió. Lo guardado en disco no se pierde.
+    Compacted {
+        before_tokens: u64,
+        after_tokens: u64,
+        /// Resultados viejos de herramientas que se recortaron.
+        pruned_results: u32,
+        /// Mensajes que pasaron a un resumen (0 si solo se recortó).
+        summarized_messages: u32,
+    },
+    /// La conversación abierta quedó a medias (un turno interrumpido):
+    /// `Command::Resume` la continúa.
+    Resumable {
+        detail: String,
+    },
+    /// Algo que la persona debe saber y no es un error (un aviso del motor).
+    Notice {
+        text: String,
     },
     /// Consumo de la última llamada y acumulado de la conversación.
     Usage {

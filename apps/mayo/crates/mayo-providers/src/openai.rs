@@ -151,7 +151,7 @@ fn encode_message(message: &Message, out: &mut Vec<Value>) {
                         "tool_call_id": call_id,
                         "content": output_text(output),
                     })),
-                    Part::Text { text } if !text.is_empty() => {
+                    Part::Text { text } | Part::Notice { text } if !text.is_empty() => {
                         content.push(json!({ "type": "text", "text": text }));
                     }
                     Part::Image { media_type, data } => content.push(json!({

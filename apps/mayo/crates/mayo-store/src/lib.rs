@@ -13,7 +13,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 /// Cada entrada lleva el esquema de la versión N a la N+1. Nunca se edita
 /// una ya publicada: se agrega otra.
-const MIGRATIONS: &[&str] = &["
+const MIGRATIONS: &[&str] = &[
+    "
     CREATE TABLE threads (
         id          TEXT PRIMARY KEY,
         project_dir TEXT NOT NULL,
@@ -33,7 +34,19 @@ const MIGRATIONS: &[&str] = &["
         created_at INTEGER NOT NULL,
         PRIMARY KEY (thread_id, seq)
     ) STRICT;
-"];
+",
+    "
+    -- El resumen de lo compactado: reemplaza, solo para el modelo, a los
+    -- mensajes hasta `upto_seq`. Los mensajes no se borran.
+    CREATE TABLE summaries (
+        thread_id  TEXT NOT NULL REFERENCES threads (id) ON DELETE CASCADE,
+        upto_seq   INTEGER NOT NULL,
+        summary    TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (thread_id, upto_seq)
+    ) STRICT;
+",
+];
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -203,6 +216,67 @@ impl Store {
             .collect()
     }
 
+    /// Los mensajes con su número de orden (`seq`, desde 1).
+    pub fn numbered_messages(&self, thread_id: &str) -> Result<Vec<(i64, Message)>, StoreError> {
+        let conn = self.conn();
+        let mut statement = conn
+            .prepare("SELECT seq, role, parts FROM messages WHERE thread_id = ?1 ORDER BY seq")?;
+        let rows = statement
+            .query_map([thread_id], |row| {
+                Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        rows.into_iter()
+            .map(|(seq, role, parts)| {
+                Ok((
+                    seq,
+                    Message {
+                        role: if role == "user" { Role::User } else { Role::Assistant },
+                        parts: serde_json::from_str(&parts)?,
+                    },
+                ))
+            })
+            .collect()
+    }
+
+    /// El número del último mensaje (0 si no hay ninguno).
+    pub fn last_seq(&self, thread_id: &str) -> Result<i64, StoreError> {
+        Ok(self.conn().query_row(
+            "SELECT COALESCE(MAX(seq), 0) FROM messages WHERE thread_id = ?1",
+            [thread_id],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Guarda el resumen que reemplaza, para el modelo, a los mensajes
+    /// hasta `upto_seq` (incluido).
+    pub fn save_summary(
+        &self,
+        thread_id: &str,
+        upto_seq: i64,
+        summary: &str,
+    ) -> Result<(), StoreError> {
+        self.conn().execute(
+            "INSERT OR REPLACE INTO summaries (thread_id, upto_seq, summary, created_at)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![thread_id, upto_seq, summary, now_ms()],
+        )?;
+        Ok(())
+    }
+
+    /// El resumen más reciente: hasta qué mensaje cubre y su texto.
+    pub fn latest_summary(&self, thread_id: &str) -> Result<Option<(i64, String)>, StoreError> {
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT upto_seq, summary FROM summaries WHERE thread_id = ?1
+                 ORDER BY upto_seq DESC LIMIT 1",
+                [thread_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?)
+    }
+
     /// Lo gastado en toda la conversación.
     pub fn total_usage(&self, thread_id: &str) -> Result<Usage, StoreError> {
         let conn = self.conn();
@@ -271,7 +345,7 @@ mod tests {
     #[test]
     fn guarda_y_lee_una_conversacion() {
         let store = Store::in_memory().expect("abre");
-        assert_eq!(store.schema_version().expect("versión"), 1);
+        assert_eq!(store.schema_version().expect("versión"), 2);
 
         let thread = store.create_thread("/p", Some("anthropic:x")).expect("crea");
         store.append_message(&thread.id, &Message::user("hola"), None).expect("guarda");
@@ -319,6 +393,60 @@ mod tests {
         store.delete_thread(&first.id).expect("borra");
         assert!(store.messages(&first.id).expect("lee").is_empty());
         assert_eq!(store.thread(&other.id).expect("lee").map(|row| row.id), Some(other.id));
+    }
+
+    #[test]
+    fn los_resumenes_se_guardan_sin_borrar_mensajes() {
+        let store = Store::in_memory().expect("abre");
+        let thread = store.create_thread("/p", None).expect("crea");
+        assert_eq!(store.last_seq(&thread.id).expect("lee"), 0);
+        for text in ["uno", "dos", "tres"] {
+            store.append_message(&thread.id, &Message::user(text), None).expect("guarda");
+        }
+        assert_eq!(store.last_seq(&thread.id).expect("lee"), 3);
+        assert_eq!(store.latest_summary(&thread.id).expect("lee"), None);
+
+        store.save_summary(&thread.id, 1, "primero").expect("guarda");
+        store.save_summary(&thread.id, 2, "segundo").expect("guarda");
+        store.save_summary(&thread.id, 2, "segundo, corregido").expect("reemplaza");
+        assert_eq!(
+            store.latest_summary(&thread.id).expect("lee"),
+            Some((2, "segundo, corregido".to_owned()))
+        );
+        // Los mensajes originales siguen todos, numerados.
+        let numbered = store.numbered_messages(&thread.id).expect("lee");
+        assert_eq!(numbered.iter().map(|(seq, _)| *seq).collect::<Vec<_>>(), vec![1, 2, 3]);
+        assert_eq!(numbered[2].1, Message::user("tres"));
+
+        store.delete_thread(&thread.id).expect("borra");
+        assert_eq!(store.latest_summary(&thread.id).expect("lee"), None);
+    }
+
+    #[test]
+    fn una_base_de_la_version_anterior_se_migra_al_abrirla() {
+        let dir = tempfile::tempdir().expect("carpeta temporal");
+        let path = dir.path().join("mayo.db");
+        {
+            // El esquema 1, tal como lo dejó la versión anterior.
+            let conn = Connection::open(&path).expect("abre");
+            conn.execute_batch(MIGRATIONS[0]).expect("esquema 1");
+            conn.pragma_update(None, "user_version", 1).expect("versión");
+            conn.execute(
+                "INSERT INTO threads (id, project_dir, created_at, updated_at) VALUES ('t', '/p', 1, 1)",
+                [],
+            )
+            .expect("fila");
+            conn.execute(
+                "INSERT INTO messages (thread_id, seq, role, parts, created_at)
+                 VALUES ('t', 1, 'user', '[{\"type\":\"text\",\"text\":\"hola\"}]', 1)",
+                [],
+            )
+            .expect("fila");
+        }
+        let store = Store::open(&path).expect("migra");
+        assert_eq!(store.schema_version().expect("versión"), 2);
+        assert_eq!(store.messages("t").expect("lee"), vec![Message::user("hola")]);
+        store.save_summary("t", 1, "resumen").expect("la tabla nueva existe");
     }
 
     #[test]

@@ -2,7 +2,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use mayo_agent::{DEFAULT_MAX_STEPS, EngineHandle, EngineOptions};
+use mayo_agent::{
+    DEFAULT_MAX_STEPS, DEFAULT_MAX_TOOL_CALLS, DEFAULT_TOOL_TIMEOUT, EngineHandle, EngineOptions,
+};
 use mayo_core::{Config, Home, Overrides, Secrets, process_env};
 use mayo_permissions::{PermissionRule, RuleAction};
 use mayo_protocol::PermissionMode;
@@ -93,18 +95,29 @@ impl Context {
         continue_last: bool,
         interactive: bool,
     ) -> anyhow::Result<EngineHandle> {
+        let seconds = |value: u64| std::time::Duration::from_secs(value.max(1));
+        let defaults = EngineOptions::new(self.project_dir());
         Ok(mayo_agent::spawn(
             self.open_store()?,
             Arc::new(self.resolver()),
             EngineOptions {
                 model: self.config.model.clone(),
+                aux_model: self.config.aux_model.clone(),
                 max_output_tokens: self.config.max_output_tokens,
                 continue_last,
                 rules: self.rules.clone(),
                 mode: self.mode,
                 interactive,
                 max_steps: self.config.max_steps.unwrap_or(DEFAULT_MAX_STEPS),
-                ..EngineOptions::new(self.project_dir())
+                max_tool_calls: self.config.max_tool_calls.unwrap_or(DEFAULT_MAX_TOOL_CALLS),
+                turn_timeout: self.config.turn_timeout_secs.map(seconds),
+                tool_timeout: self.config.tool_timeout_secs.map_or(DEFAULT_TOOL_TIMEOUT, seconds),
+                context_window: self.config.context_window,
+                auto_compact: self.config.auto_compact.unwrap_or(true),
+                verify: self.config.verify.unwrap_or(true),
+                // Las salidas enormes van enteras a `<home>/data/spill`.
+                tool_context: defaults.tool_context.clone().with_spill(self.home.spill_dir()),
+                ..defaults
             },
         ))
     }

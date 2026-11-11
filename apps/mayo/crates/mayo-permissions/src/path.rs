@@ -303,6 +303,13 @@ fn components(path: &str, platform: Platform) -> (String, Vec<&str>) {
                     parts.push("..");
                 }
             }
+            // Windows ignora los puntos y espacios finales de un nombre:
+            // `.ssh.` y `id_rsa ` abren `.ssh` e `id_rsa`. Se clasifica el
+            // nombre que de verdad se abre.
+            other if platform == Platform::Windows => match other.trim_end_matches(['.', ' ']) {
+                "" => parts.push(other),
+                trimmed => parts.push(trimmed),
+            },
             other => parts.push(other),
         }
     }
@@ -384,12 +391,37 @@ pub fn is_blocked(target: &str, system_root: Option<&str>, platform: Platform) -
     if detects(&DRIVE_ROOT, target) {
         return true;
     }
+    if has_windows_alias(target) {
+        return true;
+    }
     let value = key(target, platform);
     if system_root.is_some_and(|root| is_inside(&value, root, platform)) {
         return true;
     }
     let drive: String = value.chars().take(3).collect();
     BLOCKED_DIRS.iter().any(|dir| is_inside(&value, &format!("{drive}{dir}"), platform))
+}
+
+/// Nombres de dispositivo de Windows: existen en cualquier carpeta.
+const WINDOWS_DEVICES: &[&str] = &[
+    "con", "prn", "aux", "nul", "conin$", "conout$", "com0", "com1", "com2", "com3", "com4",
+    "com5", "com6", "com7", "com8", "com9", "lpt0", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6",
+    "lpt7", "lpt8", "lpt9",
+];
+
+/// Formas de nombrar en Windows algo distinto de lo que parece: un flujo
+/// alterno (`notas.txt:oculto`, `.env::$DATA`: el mismo archivo con otro
+/// nombre, que se saltaría la lista de secretos) o un dispositivo (`NUL`,
+/// `COM1`, también con extensión). Nunca se tocan.
+fn has_windows_alias(target: &str) -> bool {
+    let (_, parts) = components(target, Platform::Windows);
+    parts.iter().any(|part| {
+        if part.contains(':') {
+            return true;
+        }
+        let stem = part.split('.').next().unwrap_or(part).trim_end().to_lowercase();
+        WINDOWS_DEVICES.contains(&stem.as_str())
+    })
 }
 
 /// ¿Guarda claves o secretos? Solo mira el texto de la ruta (sirve para
@@ -507,6 +539,27 @@ pub(crate) mod tests {
         }
         assert!(!at(r"C:\Users\ana\Documents").blocked);
         assert!(!at(r"C:\WindowsApps-mias\x").blocked);
+    }
+
+    #[test]
+    fn los_alias_de_windows_no_se_saltan_la_clasificacion() {
+        // Puntos y espacios finales: Windows abre el nombre sin ellos.
+        assert!(at(r"C:\Users\ana\.ssh.\id_rsa").sensitive);
+        assert!(at(r"C:\Users\ana\Proyectos\web\id_rsa ").sensitive);
+        assert!(at(r".env.").sensitive);
+        assert_eq!(at(r"src.\main.rs. ").path, r"C:\Users\ana\Proyectos\web\src\main.rs");
+        assert!(at(r"C:\Windows.\System32").blocked);
+        // Flujos alternos: el mismo archivo con otro nombre.
+        assert!(at(r".env::$DATA").blocked);
+        assert!(at(r"notas.txt:oculto").blocked);
+        // Dispositivos, con o sin extensión, en cualquier carpeta.
+        for device in ["NUL", "con", r"src\COM1", "aux.txt", r"C:\Users\ana\lpt1.log"] {
+            assert!(at(device).blocked, "{device}");
+        }
+        // Nombres parecidos que son archivos normales.
+        for normal in ["console.rs", "nulo.txt", "com10.txt", "auxiliar/x.rs"] {
+            assert!(!at(normal).blocked, "{normal}");
+        }
     }
 
     #[test]

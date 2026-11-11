@@ -21,7 +21,9 @@ use async_trait::async_trait;
 use futures_util::Stream;
 use mayo_protocol::{Message, ModelEvent, ToolSpec};
 
-pub use catalog::{PROVIDERS, ProviderInfo, Resolved, find_provider, parse_model_id, resolve};
+pub use catalog::{
+    PROVIDERS, ProviderInfo, Resolved, context_window, find_provider, parse_model_id, resolve,
+};
 pub use error::ProviderError;
 
 /// Una llamada al modelo.

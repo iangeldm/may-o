@@ -45,6 +45,12 @@ pub enum Part {
         media_type: String,
         data: String,
     },
+    /// Una nota del motor para el modelo (el resumen de lo compactado, un
+    /// aviso de verificación, un turno reanudado). Viaja como texto en un
+    /// mensaje `User`, pero no la escribió la persona: la cara la muestra aparte.
+    Notice {
+        text: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -60,6 +66,32 @@ impl Message {
 
     pub fn assistant(parts: Vec<Part>) -> Self {
         Self { role: Role::Assistant, parts }
+    }
+
+    /// Una nota del motor (viaja como `User`).
+    pub fn notice(text: impl Into<String>) -> Self {
+        Self { role: Role::User, parts: vec![Part::Notice { text: text.into() }] }
+    }
+
+    /// ¿Es solo una nota del motor?
+    pub fn is_notice(&self) -> bool {
+        !self.parts.is_empty() && self.parts.iter().all(|part| matches!(part, Part::Notice { .. }))
+    }
+
+    /// El texto de las notas del motor.
+    pub fn notice_text(&self) -> String {
+        let mut out = String::new();
+        for part in &self.parts {
+            if let Part::Notice { text } = part {
+                out.push_str(text);
+            }
+        }
+        out
+    }
+
+    /// ¿Lleva resultados de herramientas?
+    pub fn has_tool_results(&self) -> bool {
+        self.parts.iter().any(|part| matches!(part, Part::ToolResult { .. }))
     }
 
     /// Los resultados de las herramientas de un paso (viajan como `User`).

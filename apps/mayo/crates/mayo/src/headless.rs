@@ -59,6 +59,20 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
                     );
                 }
                 AgentEvent::Error { message } => eprintln!("mayo: {message}"),
+                AgentEvent::Notice { text } => eprintln!("mayo: {text}"),
+                AgentEvent::Compacted {
+                    before_tokens,
+                    after_tokens,
+                    pruned_results,
+                    summarized_messages,
+                } => eprintln!(
+                    "mayo: contexto compactado: {before_tokens} → {after_tokens} tokens \
+                     ({summarized_messages} mensajes resumidos, {pruned_results} resultados \
+                     recortados)"
+                ),
+                AgentEvent::Resumable { detail } => {
+                    eprintln!("mayo: {detail} Sigue con `mayo -c -p \"sigue\"`.");
+                }
                 AgentEvent::ToolCall { summary, .. } => eprintln!("mayo: ⏺ {summary}"),
                 AgentEvent::ToolFinished { status, summary, .. } => {
                     let mark = match status {
@@ -89,7 +103,10 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
             eprintln!("mayo: la respuesta se cortó por el tope de tokens de salida.");
             ExitCode::SUCCESS
         }
-        FinishReason::StepLimit => ExitCode::from(2),
+        FinishReason::StepLimit | FinishReason::ToolLimit | FinishReason::TimeLimit => {
+            ExitCode::from(2)
+        }
+        FinishReason::Stalled => ExitCode::from(3),
         FinishReason::Cancelled => ExitCode::from(130),
         FinishReason::Failed => ExitCode::FAILURE,
     }

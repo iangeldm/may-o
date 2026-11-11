@@ -113,6 +113,24 @@ pub fn parse_model_id(id: &str) -> (&str, &str) {
     }
 }
 
+/// Cuántos tokens caben en el contexto de un modelo, a ojo: por familia, y
+/// tirando a poco (compactar antes de tiempo solo cuesta un resumen; pasarse
+/// es un error del proveedor). `context_window` en `config.toml` manda.
+pub fn context_window(source: &str, model: &str) -> u64 {
+    let name = model.to_lowercase();
+    let has = |needle: &str| name.contains(needle);
+    if has("gemini") {
+        1_000_000
+    } else if has("claude") || has("gpt-5") || has("gpt-4.1") || has("o3") || has("o4") {
+        200_000
+    } else if find_provider(source).is_some_and(|info| info.kind == Kind::Local) {
+        // Los servidores locales suelen arrancar con ventanas pequeñas.
+        32_000
+    } else {
+        128_000
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Resolved {
     pub provider: SharedProvider,
@@ -180,6 +198,15 @@ mod tests {
         assert_eq!(parse_model_id("ollama:qwen3:8b"), ("ollama", "qwen3:8b"));
         assert_eq!(parse_model_id("google/gemma-4:free"), ("openrouter", "google/gemma-4:free"));
         assert_eq!(parse_model_id("anthropic/claude-x"), ("openrouter", "anthropic/claude-x"));
+    }
+
+    #[test]
+    fn estima_la_ventana_de_contexto_por_familia() {
+        assert_eq!(context_window("google", "gemini-3-pro"), 1_000_000);
+        assert_eq!(context_window("anthropic", "claude-sonnet-5-5"), 200_000);
+        assert_eq!(context_window("openrouter", "anthropic/claude-x"), 200_000);
+        assert_eq!(context_window("ollama", "qwen3:8b"), 32_000);
+        assert_eq!(context_window("groq", "llama-x"), 128_000);
     }
 
     #[test]

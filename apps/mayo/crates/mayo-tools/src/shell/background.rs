@@ -15,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 use super::process::{Capture, Shell, drain, kill_tree, prepare, pump_both, spawn};
 use super::{SHELL_HELP, shell_names};
 use crate::fs::object;
-use crate::text::{MAX_OUTPUT_CHARS, clip, truncate_middle};
+use crate::text::clip;
 use crate::{Plan, ToolContext, ToolError, ToolIo, ToolOutput, TypedTool};
 
 /// Cómo va un proceso: `None` mientras corre; al terminar, su código (o
@@ -46,6 +46,9 @@ impl Background {
         let _ = tokio::time::timeout(limit, exit.wait_for(Option::is_some)).await;
     }
 }
+
+/// Cuántos procesos en segundo plano puede tener vivos una sesión.
+const MAX_BACKGROUND: usize = 16;
 
 /// Los procesos en segundo plano de una sesión.
 #[derive(Debug, Default)]
@@ -79,6 +82,11 @@ impl ProcessManager {
         command: &str,
         cwd: &str,
     ) -> Result<(u32, Option<u32>), ToolError> {
+        if self.running() >= MAX_BACKGROUND {
+            return Err(ToolError::failed(format!(
+                "Ya hay {MAX_BACKGROUND} procesos en segundo plano. Detén alguno con sh_kill                  antes de lanzar otro."
+            )));
+        }
         let mut child = spawn(shell, command, cwd)?;
         let pid = child.id();
         let capture = Arc::new(Capture::default());
@@ -255,11 +263,8 @@ impl TypedTool for ProcessOutput {
         process.read.store(end, Ordering::Relaxed);
         let status = process.status();
         let body = text.trim_end();
-        let body = if body.is_empty() {
-            "(sin salida nueva)".to_owned()
-        } else {
-            truncate_middle(body, MAX_OUTPUT_CHARS)
-        };
+        let body =
+            if body.is_empty() { "(sin salida nueva)".to_owned() } else { context.spill.fit(body) };
         Ok(ToolOutput::text(format!("{body}\n[{status}]"), status))
     }
 }

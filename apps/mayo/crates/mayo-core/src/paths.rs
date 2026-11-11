@@ -44,6 +44,11 @@ impl Home {
         self.0.join("data")
     }
 
+    /// Donde el agente guarda enteras las salidas que no caben en el contexto.
+    pub fn spill_dir(&self) -> PathBuf {
+        self.data_dir().join("spill")
+    }
+
     pub fn db_file(&self) -> PathBuf {
         self.data_dir().join("mayo.db")
     }

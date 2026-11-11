@@ -3,7 +3,7 @@ use std::time::UNIX_EPOCH;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{object, read_plan, read_text, require};
+use super::{object, read_bytes_text, read_plan, read_text, require};
 use crate::text::{clip, count, human_size};
 use crate::{Plan, ToolContext, ToolError, ToolIo, ToolOutput, TypedTool};
 
@@ -55,7 +55,9 @@ impl TypedTool for ReadFile {
         _io: ToolIo,
     ) -> Result<ToolOutput, ToolError> {
         let target = context.resolve(&input.path);
-        let text = read_text(&target.path)?;
+        let (bytes, text) = read_bytes_text(&target.path)?;
+        // Lo visto queda anotado: es lo que permite editarlo después.
+        context.files.record(&target.path, &bytes);
         if text.is_empty() {
             return Ok(ToolOutput::text("(archivo vacío)", "vacío"));
         }
@@ -235,6 +237,8 @@ impl TypedTool for FileInfo {
         let summary = if metadata.is_dir() {
             "carpeta".to_owned()
         } else {
+            // Visto (sin su contenido): alcanza para poder borrarlo.
+            context.files.record_metadata(path, &metadata);
             if metadata.len() <= 5 * 1024 * 1024
                 && let Ok(text) = read_text(path)
             {

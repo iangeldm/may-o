@@ -236,6 +236,7 @@ impl TypedTool for GrepFiles {
             None => None,
         };
         let limit = input.max_results.unwrap_or(DEFAULT_MATCHES).clamp(1, MAX_MATCHES);
+        let spill = context.spill.clone();
         let context = context.clone();
 
         let result = tokio::task::spawn_blocking(move || {
@@ -300,7 +301,7 @@ impl TypedTool for GrepFiles {
             if more { " o más" } else { "" },
             count(files, "archivo", "archivos")
         );
-        Ok(ToolOutput::text(out, summary))
+        Ok(ToolOutput::text(spill.fit(&out), summary))
     }
 }
 

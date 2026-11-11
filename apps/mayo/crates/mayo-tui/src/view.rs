@@ -468,6 +468,7 @@ fn state_label(state: AgentState) -> &'static str {
         AgentState::AwaitingPermission => "espera tu permiso",
         AgentState::Executing => "ejecutando",
         AgentState::Retrying => "reintentando",
+        AgentState::Compacting => "compactando el contexto",
     }
 }
 

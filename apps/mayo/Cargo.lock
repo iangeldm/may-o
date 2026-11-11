@@ -1866,20 +1866,24 @@ dependencies = [
  "mayo-tools",
  "mayo-tui",
  "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
+ "wiremock",
 ]
 
 [[package]]
 name = "mayo-agent"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "futures-util",
  "mayo-permissions",
  "mayo-protocol",
  "mayo-providers",
  "mayo-store",
  "mayo-tools",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",

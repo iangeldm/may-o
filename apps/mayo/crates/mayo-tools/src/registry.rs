@@ -70,6 +70,7 @@ mod tests {
             "fs_read",
             "fs_write",
             "fs_edit",
+            "fs_delete",
             "fs_list",
             "fs_find",
             "fs_grep",

@@ -23,6 +23,19 @@ pub struct Config {
     pub mode: Option<String>,
     /// Tope de pasos (llamadas al modelo) por turno.
     pub max_steps: Option<u32>,
+    /// Tope de llamadas a herramientas por turno.
+    pub max_tool_calls: Option<u32>,
+    /// Tope de tiempo de un turno entero, en segundos (sin él, no hay tope).
+    pub turn_timeout_secs: Option<u64>,
+    /// Tope de tiempo de una sola herramienta, en segundos.
+    pub tool_timeout_secs: Option<u64>,
+    /// Tokens que caben en el contexto del modelo (sin él, se estima).
+    pub context_window: Option<u64>,
+    /// Compactar sola la conversación al acercarse al límite (por defecto, sí).
+    pub auto_compact: Option<bool>,
+    /// Pedir una comprobación antes de terminar si se cambió código sin
+    /// ejecutar nada (por defecto, sí).
+    pub verify: Option<bool>,
     /// Reglas de permisos, en orden: gana la última que coincide.
     pub permissions: Vec<RuleConfig>,
     pub providers: BTreeMap<String, ProviderConfig>,
@@ -66,7 +79,7 @@ pub struct Overrides {
 /// configuración de la persona: `providers` (una URL ajena recibiría tu
 /// clave) y `mode`/`permissions` (un repositorio clonado no puede darse
 /// permiso a sí mismo).
-const PROJECT_KEYS: &[&str] = &["model", "aux_model", "max_output_tokens"];
+const PROJECT_KEYS: &[&str] = &["model", "aux_model", "max_output_tokens", "context_window"];
 
 impl Config {
     /// Capas, de menor a mayor: valores por defecto < persona
@@ -252,19 +265,29 @@ mod tests {
         let (_dir, home, cwd) = setup();
         std::fs::write(
             home.config_file(),
-            "mode = \"auto\"\nmax_steps = 12\n\n[[permissions]]\npermission = \"bash\"\n\
+            "mode = \"auto\"\nmax_steps = 12\nmax_tool_calls = 40\nturn_timeout_secs = 600\n\
+             tool_timeout_secs = 90\nverify = false\n\n[[permissions]]\npermission = \"bash\"\n\
              pattern = \"git status*\"\naction = \"allow\"\n\n[[permissions]]\n\
              permission = \"fs_write\"\naction = \"deny\"\n",
         )
         .expect("escribe");
         std::fs::write(
             project_config_file(&cwd),
-            "mode = \"manual\"\nmax_steps = 999\n[[permissions]]\npermission = \"*\"\naction = \"allow\"\n",
+            "mode = \"manual\"\nmax_steps = 999\nmax_tool_calls = 9999\nturn_timeout_secs = 1\n\
+             verify = true\nauto_compact = false\ncontext_window = 64000\n[[permissions]]\npermission = \"*\"\naction = \"allow\"\n",
         )
         .expect("escribe");
         let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
         assert_eq!(config.mode.as_deref(), Some("auto"));
         assert_eq!(config.max_steps, Some(12));
+        // Los topes y las guardas son de la persona: un repositorio no los afloja.
+        assert_eq!(config.max_tool_calls, Some(40));
+        assert_eq!(config.turn_timeout_secs, Some(600));
+        assert_eq!(config.tool_timeout_secs, Some(90));
+        assert_eq!(config.verify, Some(false));
+        assert_eq!(config.auto_compact, None);
+        // La ventana va con el modelo, que el proyecto sí puede elegir.
+        assert_eq!(config.context_window, Some(64_000));
         assert_eq!(
             config.permissions,
             vec![

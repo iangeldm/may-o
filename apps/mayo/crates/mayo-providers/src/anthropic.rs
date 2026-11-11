@@ -117,7 +117,10 @@ fn encode_part(part: &Part) -> Option<Value> {
     match part {
         // La API rechaza bloques de texto vacíos.
         Part::Text { text } if text.is_empty() => None,
-        Part::Text { text } => Some(json!({ "type": "text", "text": text })),
+        Part::Notice { text } if text.is_empty() => None,
+        Part::Text { text } | Part::Notice { text } => {
+            Some(json!({ "type": "text", "text": text }))
+        }
         // Sin firma no se puede devolver el razonamiento: se omite.
         Part::Reasoning { text, signature: Some(signature) } => {
             Some(json!({ "type": "thinking", "thinking": text, "signature": signature }))

@@ -69,7 +69,7 @@ jobs:
         task: [check, lint, test, "prettier:check", build]
         exclude:
           - project: shared
-          # Rust: tiene su propio job (mayo-rust), en Linux y Windows.
+          # Rust: tiene su propio job (mayo-rust), en Linux, Windows y macOS.
           - project: apps/mayo
           # El escritorio se compila en desktop-dist (con electron-builder).
           - project: apps/desktop
@@ -124,7 +124,7 @@ jobs:
       - run: pnpm ${{ matrix.task }}
         if: contains(fromJSON(needs.changes.outputs.projects), matrix.project)
 
-  # mayo en Rust: formato, clippy y tests en Linux y Windows.
+  # mayo en Rust: formato, clippy, tests y binario de release en Linux, Windows y macOS.
   mayo-rust:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.projects), 'apps/mayo')
@@ -132,7 +132,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
 
     runs-on: ${{ matrix.os }}
 
@@ -163,6 +163,15 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - run: cargo test --workspace --locked
+
+      # El binario que se publicaría: que compile optimizado y arranque.
+      - run: cargo build --release --locked
+
+      - name: El binario arranca
+        shell: bash
+        run: |
+          ./target/release/mayo --version
+          MAYO_HOME="$RUNNER_TEMP/mayo-home" ./target/release/mayo sessions
 
   # Las evals del motor repitiendo las grabaciones (src/evals/recordings): sin
   # red ni costo. En Windows, como se grabaron (PowerShell, rutas).

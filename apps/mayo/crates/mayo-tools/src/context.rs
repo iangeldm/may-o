@@ -3,7 +3,9 @@ use std::sync::Arc;
 
 use mayo_permissions::path::{PathContext, Platform, ResolvedPath, is_sensitive, resolve_path};
 
+use crate::fs::FileTracker;
 use crate::shell::ProcessManager;
+use crate::spill::Spill;
 
 /// Dónde trabaja el agente. Toda ruta que escribe el modelo pasa por
 /// [`ToolContext::resolve`] antes de tocar el disco.
@@ -19,6 +21,10 @@ pub struct ToolContext {
     pub system_root: Option<String>,
     /// Los procesos en segundo plano de esta sesión.
     pub processes: Arc<ProcessManager>,
+    /// Los archivos que el agente leyó en esta sesión y cómo estaban.
+    pub files: Arc<FileTracker>,
+    /// Dónde se guardan enteras las salidas que no caben en el contexto.
+    pub spill: Arc<Spill>,
 }
 
 /// Carpetas de la persona y cómo se las nombra.
@@ -61,7 +67,16 @@ impl ToolContext {
             known,
             system_root,
             processes: Arc::new(ProcessManager::default()),
+            files: Arc::new(FileTracker::default()),
+            spill: Arc::new(Spill::disabled()),
         }
+    }
+
+    /// Guarda las salidas enormes en `dir` (`<home>/data/spill`).
+    #[must_use]
+    pub fn with_spill(mut self, dir: impl Into<std::path::PathBuf>) -> Self {
+        self.spill = Arc::new(Spill::at(dir));
+        self
     }
 
     /// La ruta como la escribió el modelo → absoluta y clasificada
