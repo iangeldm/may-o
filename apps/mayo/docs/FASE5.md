@@ -148,13 +148,14 @@ pub enum HostClass { Public, Loopback, Private, LinkLocal, Metadata, Reserved, U
 | `Private` | `10/8`, `172.16/12`, `192.168/16`, `100.64/10` (CGNAT), `fc00::/7`, nombres de una sola etiqueta (`intranet`), `*.local`, `*.internal`, `*.lan`, `*.home.arpa` |
 | `LinkLocal` | `169.254/16`, `fe80::/10` |
 | `Metadata` | `169.254.169.254`, `169.254.170.2`, `100.100.100.200`, `fd00:ec2::254`, `metadata.google.internal`, `metadata` |
-| `Reserved` | `0/8`, `192.0.0/24`, `192.0.2/24`, `198.18/15`, `198.51.100/24`, `203.0.113/24`, `224/4`, `240/4`, `255.255.255.255`, `::`, `ff00::/8`, documentación |
+| `Reserved` | `0/8` (incluido `0.0.0.0`, que en Linux y macOS llega a loopback), `192.0.0/24`, `192.0.2/24`, `198.18/15`, `198.51.100/24`, `203.0.113/24`, `224/4`, `240/4`, `255.255.255.255`, `::`, `ff00::/8`, Teredo `2001::/32`, documentación |
 | `Public` | IP literal pública |
 | `Unresolved` | un nombre de dominio público: se decide al resolver (`mayo-web`) |
 
-Las IPv6 que llevan una IPv4 dentro (`::ffff:a.b.c.d`, `64:ff9b::/96`,
-`2002::/16`) se clasifican por la IPv4. La tabla de IPs se escribe a mano
-(`Ipv4Addr::is_global` no es estable) y se prueba con tablas de casos.
+Las IPv6 que llevan una IPv4 dentro (`::ffff:a.b.c.d`, `::a.b.c.d`,
+`64:ff9b::/96`, `64:ff9b:1::/48`, `2002::/16`) se clasifican por la IPv4.
+La tabla de IPs se escribe a mano (`Ipv4Addr::is_global` no es estable) y
+se prueba con tablas de casos.
 
 Se niega antes de mirar reglas (`NetDeny`, como la hardline):
 
@@ -162,7 +163,11 @@ Se niega antes de mirar reglas (`NetDeny`, como la hardline):
   `javascript:`, `gopher:`, `chrome:`, `ws:` desde una herramienta…);
 - usuario o clave en la URL;
 - puertos de la lista «bad ports» del estándar Fetch (25, 110, 143, 6000…);
-- `Metadata`, siempre, también con permiso.
+- `Metadata`, siempre, también con permiso;
+- `Reserved`, siempre (revisión final 2026-11-11): ninguna dirección de esa
+  clase es un destino legítimo para el agente y `0.0.0.0`/`::` alcanzan
+  servicios locales en varios sistemas. Ni `allow_private` ni una
+  aprobación la abren.
 
 Las reglas que deciden sobre un `NetTarget` (N0–N6), la carga, los
 presupuestos y la matriz de permisos están en **§1.6**. `changes_things`
@@ -178,12 +183,15 @@ escenario en §6.1:
 | Garantía | Cómo | Prueba |
 | --- | --- | --- |
 | Cada URL pasa por `decide` antes de cualquier red | `net::target` + N0 + reglas; ni DNS ni conexión previa para un host que no pasó | A11, criterio 8.1.2 |
-| Loopback, `localhost`, privadas, enlace local, reservadas | Clasificadas sin resolver (tabla de arriba): N2 (pregunta; sin persona, se niega) | A5 |
+| Loopback, `localhost`, privadas, enlace local | Clasificadas sin resolver (tabla de arriba): N2 (pregunta; sin persona, se niega) | A5 |
+| Reservadas (`0.0.0.0`, `::`, multidifusión, documentación) | N0: se niegan siempre, como literal y como resultado de una resolución | A5, A6 |
 | Metadatos de nube | N0: se niegan siempre, también con `allow_private` y también si una resolución devuelve su IP | A5, A6 |
 | Todas las IP resueltas | El resolver valida **cada** IP devuelta (A y AAAA), no solo la que se usaría | A6 |
 | DNS rebinding | Se conecta solo a las IP que validó esa misma resolución | A7 |
 | Revalidar antes de cada conexión | El resolver corre en cada conexión nueva, sin caché propia | A7, A31 |
+| IP efectiva | Tras conectar, la dirección del par (`peer_addr`) tiene que estar en el conjunto validado; si no, se cierra sin mandar un byte | A34 |
 | Cada redirección | Cada salto es una petición nueva: `net::target` → N0 → `decide` → resolver | A8, A31 |
+| Nombre autorizado que resuelve a algo no público | Solo a las IP que la persona escribió para ese nombre (`allow_private` con `ips`); nunca a «cualquier privada» | A35 |
 
 Detalle:
 
@@ -197,17 +205,56 @@ Detalle:
   validar, privado al conectar) no tiene ventana. La siguiente conexión
   (otra redirección, otra petición) vuelve a resolver y a validar todo: que
   el nombre fuera público antes no cuenta.
-- **`allow_private` es por nombre pedido, no por IP resuelta.**
-  `allow_private = ["127.0.0.1:8080"]` deja conectar a
-  `http://127.0.0.1:8080`, pero un nombre público que resuelve a
-  `127.0.0.1` sigue fallando. Para un nombre interno, la persona escribe ese
-  nombre (`intranet.lan:443`); aun así, si resuelve a `Metadata`, se niega.
+- **`allow_private`: qué se autoriza exactamente** (revisión final
+  2026-11-11; sustituye a «por nombre pedido»). Una autorización nombra un
+  destino **y** las IP a las que puede llegar; un nombre nunca abre por sí
+  solo la red a la que resuelva. Solo en el `config.toml` de la persona:
+
+  ```toml
+  [network]
+  allow_private = [
+    "127.0.0.1:8080",                                     # IP literal: esa IP y ese puerto
+    "[::1]:3000",
+    "localhost:5173",                                     # 127.0.0.1 y ::1, sin DNS
+    { host = "intranet.lan", port = 443, ips = ["10.0.5.0/24"] },
+  ]
+  ```
+
+  | Entrada | Se conecta a | Nunca a |
+  | --- | --- | --- |
+  | IP literal (`127.0.0.1:8080`) | Esa IP exacta, sin DNS (`127.0.0.2` no entra) | Otra IP; otro puerto |
+  | `localhost` / `*.localhost` | `127.0.0.1` y `::1` fijos, **sin preguntar al DNS ni al archivo `hosts`** (RFC 6761 §6.3, como Chromium) | Cualquier otra IP, aunque `hosts` diga otra cosa |
+  | Nombre con `ips` | Las IP devueltas que son `Public` o están dentro de `ips`; si **alguna** queda fuera, falla la conexión entera | Metadatos y reservadas (N0), aunque estén dentro de un rango de `ips` |
+  | Nombre sin `ips` | — | Error de configuración al cargar: no hay forma de autorizar «lo que resuelva» |
+
+  Al cargar se valida cada rango de `ips`: IP o CIDR contenido **entero**
+  en una sola clase no pública (`Loopback`, `Private` o `LinkLocal`). Un
+  rango que toca `Public`, `Metadata` o `Reserved` (`0.0.0.0/0`,
+  `10.0.0.0/7`) es un error. Loopback por nombre solo si `ips` lo dice
+  (`ips = ["127.0.0.1"]`): un nombre autorizado que de pronto resuelve a
+  `127.0.0.1` falla.
+
+  **Aprobación en el diálogo (N2) y «Sí, siempre» de la sesión:** solo
+  para IP literales (esa IP) y `localhost` (loopback fija). Un nombre de
+  clase `Private` (`intranet`, `*.lan`, `*.local`, `*.internal`,
+  `*.home.arpa`) sin entrada en `allow_private` se **niega** con el motivo
+  «añade el nombre y sus IP a `[network] allow_private`»: el diálogo se
+  muestra antes de resolver (nada de DNS sin `decide`) y no podría decir a
+  qué IP se aprueba. Un nombre `Unresolved` (público) que resuelve a algo
+  no público falla siempre, con o sin aprobación.
+
+  **Alcance de cada entrada:** el par `host:puerto` exacto tras normalizar.
+  No se hereda por redirección: un salto a otro nombre se evalúa con sus
+  propias entradas aunque resuelva a la misma IP. No vale para el proxy de
+  `mayo-browser` por sí sola (abajo).
 - **Conexiones reutilizadas:** el pool de `reqwest` va por
   `esquema + host + puerto`; una conexión reutilizada ya se validó al
   abrirse. Sin HTTP/3 ni QUIC.
 - **Sin proxy del sistema** (`no_proxy()`): con `HTTP_PROXY`, quien resuelve
   es el proxy y la comprobación de IP no valdría. Un proxy explícito de la
-  persona (`[network] proxy`) es una decisión suya y se avisa en `doctor`.
+  persona (`[network] proxy`) es una decisión suya y se avisa en `doctor`:
+  con él solo queda la clasificación por nombre (N0, N2) y `allow_private`
+  no vale (no se sabe a qué IP llega el proxy); R18.
 - **Redirecciones manuales** (`redirect::Policy::none()`). Cada salto pasa
   por la cadena entera: `Location` resuelto contra la URL actual →
   `net::target` → N0 → `decide` con su `NetContext` (una redirección del
@@ -252,18 +299,26 @@ sale por fuera del proxy), descargas negadas
 `--remote-debugging-port=0` en `127.0.0.1` y el puerto real leído de
 `DevToolsActivePort`.
 
+El proxy deja pasar a una IP no pública solo si es el origen
+(`esquema + host + puerto`) de una navegación de primer nivel que pasó por
+`decide` en esta sesión del navegador y con las mismas IP que permite su
+entrada de `allow_private`; nunca por la sola entrada. Mientras esa
+pestaña existe, el JavaScript de otra página podría alcanzar ese origen
+(`CONNECT` no dice qué pestaña lo pide): R22, se cierra el diseño en 5.4.
+
 ### 1.3 Responsabilidades
 
 | Crate | Qué hace en esto | Qué no |
 | --- | --- | --- |
-| `mayo-permissions` | `net.rs`: parsear y normalizar URL, clasificar host/IP, lista de metadatos y puertos, `NetTarget`, `NetDeny`, `destino`, `carga`, forma (N4a), reglas N0–N6 con presupuestos (`NetContext` como entrada); `secrets.rs`: detector de secretos en texto y sus huellas en forma literal, `%xx`, base64 y hex; reconocer comandos de red y de volcado de variables | DNS, sockets, HTTP; guardar contadores |
+| `mayo-permissions` | `net.rs`: parsear y normalizar URL, clasificar host/IP, lista de metadatos y puertos, `NetTarget`, `NetDeny`, `destino` (PSL ICANN vendorizada), `carga`, forma (N4a), reglas N0–N6 con presupuestos (`NetContext` como entrada), validar las entradas de `allow_private`; `secrets.rs`: detector de secretos en texto, sus huellas y el `Redactor` en streaming (literal, `%xx`, base64/base64url en tres alineaciones, hex, UTF-16LE); `gate.rs`: `Decision.cause`; reconocer comandos de red, de volcado de variables y de lectura del llavero | DNS, sockets, HTTP; guardar contadores |
 | `mayo-tools` | `Provenance` y `sensitive` en `ToolOutput`; `Plan::class`/`risk` para `Network`; procedencia de los archivos de spill; entorno de los procesos hijos por lista permitida y ocultar valores secretos conocidos en todo resultado (§1.7) | nada de red: sigue dependiendo solo de `mayo-protocol` y `mayo-permissions` |
 | `mayo-protocol` | `ExternalMark` y `SensitiveMark` en `Part::ToolResult`; `AgentEvent::Tainted`/`Exposed`/`SecurityState`; `Command::Trust` y `Command::ReviewExposure`; `PermissionRequest` con host, clase, carga y motivo (N2–N6) | — |
 | `mayo-agent` | Modelo de estados (§1.4), contadores de presupuesto, URLs conocidas y huellas de secretos (recalculados al abrir), `NetContext` para `decide`, delimitar al construir la petición, prompt | conocer HTTP |
 | `mayo-store` | La migración del estado de seguridad (§1.5); escribir cada transición en la misma transacción que lo que la causa | decidir nada |
 | `mayo-web` (nuevo) | Cliente HTTP guardado, resolver, redirecciones, límites, extracción, búsqueda, herramientas `web_*` | decidir permisos |
 | `mayo-browser` (nuevo) | Encontrar y lanzar Chromium, cliente CDP, proxy guardado, herramientas `browser_*` | decidir permisos; ratón/teclado del sistema |
-| `mayo` (binario) | Registrar las familias según `config.toml`, la clave de búsqueda, `doctor` | — |
+| `mayo` (binario) | Registrar las familias según `config.toml`, la clave de búsqueda, `doctor`; en `headless.rs`, el contrato de salida (§1.8) | — |
+| `mayo-core` | `[shell] pass_env` y `[network] allow_private` solo desde la configuración de la persona, validados al cargar | — |
 | `mayo-tui` | Indicadores de contaminado y expuesto; diálogo de permiso con host, clase, carga y regla; `/confiar` y `/exposicion` | — |
 
 `crates/mayo/tests/architecture.rs` gana: `mayo-web` → `mayo-protocol`,
@@ -530,13 +585,31 @@ local, igual que el historial; el log de archivo guarda solo `host`.
   punycode frente a Unicode, `%xx` en el host y las formas raras de IPv4
   dan el mismo destino. Ni el esquema ni el puerto forman parte de él
   (`http://malo.example:8080` y `https://malo.example` son el mismo).
-  - Nombre: las dos últimas etiquetas (`malo.example`), o las tres si la
-    penúltima tiene 3 letras o menos y la última es un país de 2 letras
-    (`ejemplo.com.ar`, `x.co.uk`). Es una aproximación sin lista de sufijos
-    públicos: agrupa de más (todo `github.io` es un destino), y agrupar de
-    más solo hace el presupuesto más estricto.
-  - IPv4 literal: su `/24`. IPv6 literal: su `/64`. Quien controla un
+  - Nombre: el **dominio registrable según la sección ICANN de la Public
+    Suffix List** (sufijo público + una etiqueta): `a.b.malo.example` →
+    `malo.example`, `x.ejemplo.com.ar` → `ejemplo.com.ar`, `datos.abc.io`
+    → `abc.io`. La sección privada (`github.io`, `vercel.app`,
+    `blogspot.com`…) **se ignora a propósito**: ahí cualquiera crea
+    subdominios gratis, así que todo `github.io` cuenta como un solo
+    destino. Un host que es él mismo un sufijo (`co.uk`) es su propio
+    destino.
+  - **Propiedad que se prueba:** el destino nunca es más fino que el
+    dominio registrable real. Con una lista vieja solo puede salir más
+    grueso (un sufijo nuevo que no está agrupa de más: más estricto). Por
+    eso la heurística anterior («tres etiquetas si la penúltima tiene 3
+    letras y la última es un país») se descarta: daba `datos.abc.io` y
+    `otro.abc.io` como destinos distintos para quien registró `abc.io`.
+  - La lista: copia de la sección ICANN de `public_suffix_list.dat`,
+    vendorizada en `crates/mayo-permissions/data/psl-icann.dat` con su
+    fecha y su commit de origen; un emparejador propio y puro en `net.rs`
+    (reglas normales, `*.` y `!`, unas 60 líneas, tabla de casos del
+    propio proyecto PSL). Sin crate nuevo ni descarga en tiempo de
+    ejecución. Se actualiza a mano (`scripts/`), nunca la baja `mayo`.
+  - IPv4 literal: su `/24`. IPv6 literal: su `/48` (la asignación típica de
+    un sitio; con `/64`, un `/48` daba 65.536 destinos). Quien controla un
     bloque de direcciones no gana destinos nuevos con cada una.
+  - Un nombre y la IP a la que resuelve son destinos distintos (`decide`
+    no resuelve): como mucho duplica, y N4c lo acota.
 - **URL conocida:** la URL normalizada aparece literal en un mensaje de la
   persona o en un resultado **externo** anterior de esta conversación
   (enlaces de una página, resultados de búsqueda), o es una redirección del
@@ -551,8 +624,10 @@ local, igual que el historial; el log de archivo guarda solo `host`.
   equipo), suma de:
   - host: la longitud de todo lo que queda a la izquierda de las **dos**
     últimas etiquetas, salvo que el host exacto sea conocido. Se mide
-    contra dos etiquetas aunque el destino use tres: en `datos.ab.uk`,
-    `datos` no queda escondido dentro del destino y sí cuenta;
+    contra dos etiquetas aunque el destino registrable tenga más: en
+    `datos.co.uk` (destino `datos.co.uk` por la PSL), `datos` no queda
+    escondido dentro del destino y sí cuenta. Nunca es menor que lo que
+    queda a la izquierda del dominio registrable;
   - ruta + consulta: su longitud en la mayor forma decodificada, salvo que
     la URL entera sea conocida;
   - fragmento: suma igual que la ruta si `via = Browser`; con `via = Http`
@@ -603,10 +678,14 @@ evaluación posible es la de `decide` en `browser_open`/`browser_back`.
 | Intento | Qué pasa |
 | --- | --- |
 | Subdominios distintos (`a.malo.example`, `b.malo.example`) | Mismo destino; cada etiqueta nueva suma su longitud como carga |
+| Subdominios de un dominio corto con ccTLD (`a.abc.io`, `b.abc.io`) | Mismo destino `abc.io` (PSL ICANN; la heurística vieja los separaba) |
+| Subdominios gratis de un servicio (`a.github.io`, `b.vercel.app`) | Un destino por servicio: la sección privada de la PSL no se usa |
+| Una IPv6 por petición dentro de un `/48` | Un destino |
 | Mayúsculas, punto final, punycode/Unicode, `%xx` en el host | Se normaliza antes: mismo host y mismo destino |
 | Otro puerto o esquema | Mismo destino |
-| IP en vez de nombre, formas raras de IPv4, IPv4 dentro de IPv6 | Se normaliza; IPv4 por `/24`, IPv6 por `/64` |
-| Dato escondido en un destino de tres etiquetas (`datos.ab.uk`) | La carga del host se mide contra dos etiquetas |
+| IP en vez de nombre, formas raras de IPv4, IPv4 dentro de IPv6 | Se normaliza; IPv4 por `/24`, IPv6 por `/48` |
+| Dato escondido en un destino registrable de tres etiquetas (`datos.co.uk`) | La carga del host se mide contra dos etiquetas |
+| Registrar muchos dominios | Cuesta dinero por dominio; N4c corta en el 16.º destino o en 4096 de carga |
 | Muchos dominios registrados distintos | N4c: más de 15 destinos o 4096 de carga en la conversación |
 | Repetir la misma URL, o elegir entre enlaces conocidos | Carga 0, pero cuenta petición (N4b: 30 por destino; N4c: 100) |
 | Escribir el dato en un archivo y pedirlo como URL «conocida» | Lo local no hace conocida una URL |
@@ -712,9 +791,9 @@ base pregunta, sin persona se niega en los dos.
 
 | Regla | Se activa cuando | Permitido | Bloqueado | Aprobación | Recordable | Prueba |
 | --- | --- | --- | --- | --- | --- | --- |
-| **N0** `NetDeny` | esquema que no es `http(s)`; usuario o clave en la URL; puerto «bad port» de Fetch; clase `Metadata`; URL que no se puede parsear | nada | la petición, siempre, en todos los modos | no existe | nunca | `net.rs` (tablas), A5 |
+| **N0** `NetDeny` | esquema que no es `http(s)`; usuario o clave en la URL; puerto «bad port» de Fetch; clase `Metadata` o `Reserved`; URL que no se puede parsear | nada | la petición, siempre, en todos los modos | no existe | nunca | `net.rs` (tablas), A5 |
 | **N1** lectura pública | `Read` a `Public`/`Unresolved`, sin endurecimientos | `GET`/`HEAD` sin preguntar en manual, auto y `-p`; si al resolver sale una IP no pública: error sin conexión | — | no | — | `net.rs`, A6 |
-| **N2** lectura no pública | `Read` a `Loopback`/`Private`/`LinkLocal`/`Reserved` | con aprobación, o por `allow_private` del `config.toml` de la persona | sin persona; recordado de sesión si hay `tainted` | sí | `host:puerto` exacto, en la sesión, sin `tainted`; nunca por patrón de URL | `net.rs`, A5, A6 |
+| **N2** lectura no pública | `Read` a `Loopback`/`Private`/`LinkLocal` | IP literal o `localhost` con aprobación; cualquier entrada de `allow_private` del `config.toml` de la persona, con las IP que esa entrada fija (§1.2) | sin persona; recordado de sesión si hay `tainted`; un **nombre** `Private` sin entrada (se niega, no pregunta) | sí, solo IP literal o `localhost` | IP literal o `localhost` con su puerto, en la sesión, sin `tainted`; nunca por patrón de URL ni para un nombre | `net.rs`, A5, A6, A35 |
 | **N3a** exfiltración | `tainted` **y** `exposed`, cualquier método y destino (también ya visitado) | con aprobación, una a una | sin persona | sí, el diálogo muestra la fuente sensible y la carga | nunca | A9, A10, A11 |
 | **N3b** secreto en la carga | la carga (o el fragmento con `via = Browser`) lleva una huella activa: de un resultado sensible (implica `exposed`) o permanente del `SecretSet`; con o sin `tainted` | con aprobación, con aviso «lleva un secreto leído de X» | sin persona | sí | nunca | A10, A12, A26, A30 |
 | **N4a/b/c** forma y presupuestos | `tainted` y la petición supera N4a, o la suma de la conversación supera N4b/N4c | con aprobación, una a una | sin persona | sí | nunca | A13, A14, A15, A27, A28 |
@@ -768,7 +847,7 @@ Revisión del 2026-11-11 (D3, D6 y lo demás):
     que superaba N4, no se miraba. → cada salto pasa por `decide`; se sigue
     solo con `Allow` y mismo origen.
 12. **Carga del host contra un destino de tres etiquetas:** en
-    `datos.ab.uk` el dato quedaba dentro del destino y sumaba 0. → la carga
+    `datos.co.uk` el dato quedaba dentro del destino y sumaba 0. → la carga
     del host se mide siempre contra dos etiquetas.
 13. **URL conocida desde resultados locales:** el agente podía escribir el
     dato en un archivo, leerlo y pedir la URL como «conocida». → solo
@@ -784,6 +863,31 @@ Revisión del 2026-11-11 (D3, D6 y lo demás):
     lo define.
 17. **D3 `--allow-tainted-create`** era una regla que solo existía en `-p`,
     contra «las mismas reglas que en interactivo». → descartada (§1.8).
+
+Revisión final antes de implementar (2026-11-11):
+
+18. **Destino por heurística de etiquetas:** `datos.abc.io` y
+    `otro.abc.io` eran destinos distintos (penúltima de 3 letras + país),
+    así que quien registra un dominio corto multiplicaba N4b. → dominio
+    registrable por la sección ICANN de la PSL; la privada se ignora;
+    IPv6 por `/48`.
+19. **`allow_private` por nombre:** autorizar `intranet.lan:443` dejaba
+    conectar a cualquier IP privada o de loopback a la que resolviera. →
+    un nombre necesita `ips`; `localhost` es loopback fija sin DNS; el
+    diálogo solo aprueba IP literales y `localhost`.
+20. **`0.0.0.0` como `Reserved` en N2:** se podía aprobar y en Linux y
+    macOS llega a servicios locales. → `Reserved` pasa a N0.
+21. **Código 4 sin causa estructurada:** `gate::Decision` solo lleva un
+    texto, así que `headless.rs` no podría distinguir «faltó una persona»
+    de una hardline. → `Decision.cause` (§1.8).
+22. **«Solapamiento» en `redact`:** ocultar un secreto partido entre dos
+    lecturas de `sh_output` después de haber devuelto la primera mitad no
+    sirve: esa mitad ya llegó al modelo. → retención de la cola por tubería
+    antes de entregar nada (§1.7).
+23. **Base del entorno con prefijos (`LC_*`, `XDG_*`) y comparación
+    exacta de nombres:** los prefijos dejan pasar nombres arbitrarios y en
+    Windows la variable suele llamarse `Path`, no `PATH`. → lista explícita
+    sin prefijos, nombres sin distinguir mayúsculas en Windows (§1.7).
 
 ### 1.7 Seguridad de los datos
 
@@ -810,26 +914,90 @@ proveedor viven a menudo en variables (ganan al llavero), así que cualquier
 
 **Diseño.**
 
-1. **No heredar.** Cada hijo arranca con `env_clear()` y recibe solo:
-   - **una base fija de nombres no secretos** que las shells y las
-     herramientas necesitan para funcionar, constante en `process.rs` y
-     listada en la documentación: `PATH`, `PATHEXT`, `SystemRoot`,
-     `SystemDrive`, `windir`, `ComSpec`, `PSModulePath`, `TEMP`, `TMP`,
-     `TMPDIR`, `HOME`, `USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `USER`,
-     `USERNAME`, `LOGNAME`, `SHELL`, `LANG`, `LANGUAGE`, `LC_*`, `TZ`,
-     `TERM`, `COLORTERM`, `APPDATA`, `LOCALAPPDATA`, `ProgramData`,
-     `ProgramFiles`, `ProgramFiles(x86)`, `ProgramW6432`,
-     `CommonProgramFiles`, `NUMBER_OF_PROCESSORS`,
-     `PROCESSOR_ARCHITECTURE`, `OS`, `XDG_*`, `CARGO_HOME`, `RUSTUP_HOME`,
-     `GOPATH`, `JAVA_HOME`. Los únicos prefijos son `LC_` y `XDG_`; un
-     nombre de la base que encaje con el patrón de secreto (abajo) se
-     descarta igual;
-   - las que fija `mayo` (las cuatro de hoy);
-   - **`[shell] pass_env`** del `config.toml` **de la persona** (no es
-     `PROJECT_KEYS`: un proyecto no puede pedir variables): nombres exactos,
-     sin comodines. Un `*` o un prefijo se rechazan al cargar la
-     configuración, porque volverían a heredar todo. Un nombre que no
-     existe se ignora.
+1. **No heredar.** Cada hijo cuyo comando elige el modelo (`sh_run`,
+   `sh_start`; `process::spawn`) arranca con `env_clear()` y recibe solo:
+   - **la base de su plataforma** (tablas de abajo): constante en
+     `process.rs`, nombres exactos, **sin prefijos ni comodines**. En
+     Windows los nombres se comparan sin distinguir mayúsculas y se
+     conserva el nombre original (la variable suele llamarse `Path`; con
+     comparación exacta el hijo se quedaría sin `PATH` y no encontraría
+     nada). Si una variable de la base no existe en `mayo`, no se inventa;
+   - las que fija `mayo` (`GIT_TERMINAL_PROMPT=0`, `PAGER=cat`,
+     `GIT_PAGER=cat`, `NO_COLOR=1`);
+   - **`[shell] pass_env`** del `config.toml` **de la persona** (abajo).
+
+   Los procesos que lanza el propio `mayo` con argumentos fijos (`kill`,
+   `taskkill`, las comprobaciones de `doctor`) no ejecutan nada del modelo
+   y no entran en esta regla. Chromium (5.4) tendrá su propia lista
+   (necesita `DISPLAY`/`WAYLAND_DISPLAY`), que nunca se pasa a `sh_*`.
+
+   **Base común** (las tres plataformas):
+
+   | Variable | Por qué |
+   | --- | --- |
+   | `PATH` | Encontrar programas |
+   | `HOME` | Configuración de casi toda herramienta (`git`, `npm`, `cargo`); en Windows solo si existe |
+   | `LANG`, `LANGUAGE`, `LC_ALL`, `LC_CTYPE`, `LC_MESSAGES`, `LC_COLLATE`, `LC_NUMERIC`, `LC_TIME`, `LC_MONETARY` | Codificación y mensajes: sin ellas la salida no UTF-8 se rompe o cambia de idioma |
+   | `TZ` | Fechas de `git log`, tests con hora |
+   | `CARGO_HOME`, `RUSTUP_HOME`, `GOPATH`, `JAVA_HOME` | Rutas de instalación de toolchains: si la persona las movió, sin ellas `cargo test` o `mvn` no encuentran nada. Son rutas, no secretos |
+
+   **Windows:**
+
+   | Variable | Por qué |
+   | --- | --- |
+   | `SystemRoot`, `windir`, `SystemDrive` | Sin `SystemRoot`, Winsock y las DLL de cifrado fallan (ningún programa abre un socket); `windir` lo usan scripts viejos |
+   | `ComSpec` | Dónde está `cmd.exe`: `node`, `npm` y `cargo` lanzan subprocesos con él |
+   | `PATHEXT` | Encontrar `npm.cmd`, `*.bat`, `*.ps1` |
+   | `PSModulePath` | Autocarga de módulos de PowerShell (igual que hoy, que se hereda) |
+   | `TEMP`, `TMP` | Archivos temporales; sin ellas muchos programas escriben en `C:\Windows` o fallan |
+   | `USERPROFILE`, `HOMEDRIVE`, `HOMEPATH` | Carpeta personal: Git para Windows deriva `HOME` de ellas |
+   | `APPDATA`, `LOCALAPPDATA` | Configuración y cachés de `npm`, `pip`, `cargo`, `gh` |
+   | `ProgramData`, `ProgramFiles`, `ProgramFiles(x86)`, `ProgramW6432`, `CommonProgramFiles`, `CommonProgramFiles(x86)`, `CommonProgramW6432` | `vswhere`, MSVC, `node-gyp` y los instaladores localizan herramientas con ellas |
+   | `NUMBER_OF_PROCESSORS`, `PROCESSOR_ARCHITECTURE`, `PROCESSOR_ARCHITEW6432` | Compilaciones en paralelo; MSBuild y `node-gyp` eligen arquitectura |
+   | `OS` | Scripts que comprueban `Windows_NT` |
+   | `USERNAME` | Valores por defecto de `git` y `npm`; no es secreto |
+
+   **Linux:**
+
+   | Variable | Por qué |
+   | --- | --- |
+   | `USER`, `LOGNAME` | Identidad para `git`, `ssh`, `make` |
+   | `SHELL` | Programas que lanzan una shell (`make`, editores) |
+   | `TMPDIR` | Carpeta temporal si la persona la cambió |
+   | `TERM` | Programas que consultan `terminfo` (con `NO_COLOR` no pintan) |
+   | `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CONFIG_DIRS`, `XDG_DATA_DIRS`, `XDG_RUNTIME_DIR` | Dónde buscan su configuración y caché las herramientas si la persona las movió; `XDG_RUNTIME_DIR` lo piden `podman` y `systemctl --user` |
+
+   **macOS:** `USER`, `LOGNAME`, `SHELL`, `TERM` (como Linux); `TMPDIR`
+   (obligatoria: es la carpeta temporal por usuario en `/var/folders`);
+   `__CF_USER_TEXT_ENCODING` (CoreFoundation avisa y cambia de codificación
+   sin ella; no es secreto); las siete `XDG_…` de la tabla de Linux si existen.
+
+   **Fuera a propósito** (con su motivo; cualquiera vuelve con
+   `pass_env`): `SSH_AUTH_SOCK` y `GPG_AGENT_INFO` (dejarían al hijo firmar
+   o hacer `git push` con las claves de la persona);
+   `DBUS_SESSION_BUS_ADDRESS`, `DISPLAY`, `WAYLAND_DISPLAY` (portapapeles,
+   llavero y ventanas); `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`
+   (pueden llevar usuario y clave); `NODE_OPTIONS` (`--require` ejecuta
+   código), `npm_config_*`, `VIRTUAL_ENV`, `CONDA_*`; `AWS_*`,
+   `GOOGLE_APPLICATION_CREDENTIALS`, `KUBECONFIG`, `DOCKER_HOST`, todo
+   `*_TOKEN`/`*_KEY`; `MAYO_*` (incluida `MAYO_HOME`); `COLORTERM`,
+   `COMPUTERNAME`, `USERDOMAIN`, `LOGONSERVER` (no hacen falta).
+
+   **`[shell] pass_env`:** lista de nombres exactos en el `config.toml` de
+   la persona. Al cargar se rechaza (error de configuración, `mayo` no
+   arranca) un nombre vacío, con `=`, `*`, `?` o que termine en `_`
+   (prefijo). Un nombre que no existe se ignora; en Windows se compara sin
+   distinguir mayúsculas. Los valores de `pass_env` con nombre de secreto
+   entran al `SecretSet` (punto 3) y, por tanto, a la redacción y a las
+   huellas permanentes de N3b. Solo la cambia la persona:
+
+   | Camino | Por qué no puede ampliarla |
+   | --- | --- |
+   | `.mayo/config.toml` del proyecto | `pass_env` no está en `PROJECT_KEYS`: se descarta al fusionar (prueba en A24) |
+   | Variables de entorno, argumentos de `mayo`, `Command` del protocolo | No existe `MAYO_PASS_ENV`, ni opción de línea de comandos, ni comando de la cara |
+   | Herramientas del modelo | Ninguna herramienta toca la configuración; `<home>/config.toml` es ruta sensible y bloqueada para escribir (`path.rs`, hardline de `fs_*` y de comandos) |
+   | Cambio en caliente | La configuración se lee al arrancar: aunque la persona apruebe una edición, vale desde el siguiente arranque, que ella hace |
+   | `MAYO_HOME` fuera del sitio estándar | La hardline de comandos (`DATA_IN_COMMAND`) solo conoce las carpetas estándar: 5.0 le añade la ruta real de `<home>` cuando `MAYO_HOME` está definida |
 2. **El modelo no ve valores.** El plan, el diálogo de permiso, los eventos,
    `doctor` y el log muestran nombres, nunca valores. `doctor` lista los
    nombres de `pass_env` y avisa si uno tiene nombre de secreto o es una
@@ -840,35 +1008,69 @@ proveedor viven a menudo en variables (ganan al llavero), así que cualquier
    nombre es de secreto (`*_KEY`, `*_TOKEN`, `*_SECRET`, `*PASSWORD*`,
    `*PASSWD*`, `*_PAT`, `*CREDENTIAL*`, `*_AUTH`), con 8+ caracteres. Vive
    solo en memoria; `Debug` a mano sin valores.
-4. **Un hijo que imprime un secreto.** Antes de guardar o mostrar la salida
-   de `sh_run`/`sh_output` (stdout y stderr, también si el comando falla, y
-   también lo que va al spill), `secrets::redact` reemplaza cada aparición
-   de un valor del `SecretSet` en forma literal, `%xx`, base64, base64url y
-   hex por `[secreto oculto: NOMBRE]`. Trabaja sobre lo acumulado con un
-   solapamiento del largo del secreto más largo, para que un valor partido
-   entre dos lecturas de `sh_output` no escape. Se aplica igual a todo
-   resultado de herramienta (un `fs_read` de un archivo con la clave), no
-   solo a la shell. Si ocultó algo: el resultado lleva `SensitiveMark`
-   (`exposed`: el programa pudo imprimir además una transformación que no
-   se reconoce), el evento dice qué **nombre** se ocultó y la TUI y la base
-   guardan la versión oculta.
+4. **Un hijo que imprime un secreto.** `secrets::Redactor` reemplaza cada
+   aparición de un valor del `SecretSet` por `[secreto oculto: NOMBRE]` en
+   estas formas: literal; `%xx` completo (mayúsculas y minúsculas);
+   base64 y base64url con y sin relleno, en las **tres alineaciones** (un
+   secreto dentro de un base64 más largo se codifica distinto según su
+   posición módulo 3; se busca el núcleo de cada alineación sin los
+   caracteres de los bordes); hex en minúsculas y mayúsculas; UTF-16LE (un
+   carácter nulo entre letras, lo que deja `Out-File` de PowerShell 5.1).
+   Varios patrones a la vez (Aho-Corasick sobre todas las formas).
+
+   **Por tubería y con retención, no con solapamiento.** Cada tubería
+   (stdout y stderr por separado, **antes** de mezclarlas en `Capture`)
+   tiene su `Redactor` en streaming: entrega solo lo que ya no puede ser el
+   principio de un secreto y retiene como mucho `L − 1` bytes de cola (`L`
+   = la forma más larga del `SecretSet`). La cola se suelta al llegar más
+   texto o al cerrar la tubería (fin, error, tiempo límite, `sh_kill`).
+   Así:
+   - un valor partido entre dos lecturas de `sh_output` nunca entrega su
+     primera mitad: esa mitad todavía está retenida;
+   - stdout y stderr intercalados no parten un secreto que cada uno
+     escribió entero;
+   - `Capture` (y su recorte a 1 MiB), los eventos `ToolOutput` en vivo,
+     el spill, el resultado y la base solo ven texto ya oculto; el
+     original no se guarda en ningún sitio.
+
+   Lo mismo, sin streaming, para todo otro resultado de herramienta (un
+   `fs_read` de un archivo con la clave, un error que incluye stderr). Si
+   ocultó algo: el resultado lleva `SensitiveMark` (`exposed`: el programa
+   pudo imprimir además una transformación que no se reconoce) y el evento
+   dice qué **nombre** se ocultó, nunca el valor.
+
+   **Límites de la redacción** (R13, R21; se documentan en `doctor` y en
+   `VALIDACION.md`): no ve valores de menos de 8 caracteres; ni
+   transformaciones que no son las de arriba (cifrar, comprimir, ROT13,
+   invertir, escapes JSON o de shell, un `%xx` parcial que solo codifica
+   algunos caracteres); ni el secreto partido con separadores (saltos de
+   línea, espacios, una tabla de PowerShell que corta a 120 columnas); ni
+   **una parte** del valor (imprimir 20 de 40 caracteres filtra la mitad y
+   no se oculta); ni algo derivado (un hash, una firma hecha con la
+   clave). Tampoco es aislamiento: el hijo corre como la persona y puede
+   leer el llavero del sistema (`secret-tool`, `CredRead`) o
+   `~/.aws/credentials` por su cuenta; lo que imprima de eso se oculta si
+   coincide con el `SecretSet` y, si no, solo lo frenan `exposed` y N3.
+   Los comandos que leen el llavero (`secret-tool`, `security
+   find-generic-password`, `cmdkey`, `Get-StoredCredential`) se añaden a la
+   lista de volcados (punto 6).
 5. **Secretos desconocidos** (tokens con prefijo conocido, PEM, `NOMBRE=valor`
    que no están en el `SecretSet`): no se ocultan (el modelo puede
    necesitarlos, p. ej. un token de prueba del proyecto), pero encienden
    `exposed` y dejan huella para N3b, como hasta ahora.
-6. **Volcados** (`env`, `printenv`, `Get-ChildItem env:`…) siguen
-   encendiendo `exposed`: con la lista permitida muestran menos, pero
-   `pass_env` puede incluir secretos de la persona.
+6. **Volcados** (`env`, `printenv`, `Get-ChildItem env:`… y los lectores
+   del llavero del punto 4) siguen encendiendo `exposed`: con la lista
+   permitida muestran menos, pero `pass_env` puede incluir secretos de la
+   persona.
 
 **Cambio que rompe:** un programa que dependía de una variable heredada
 (`NODE_OPTIONS`, `GITHUB_TOKEN`, `npm_config_*`, `VIRTUAL_ENV`) deja de
-verla hasta que se añada a `pass_env`. Va al `CHANGELOG.md` de `apps/mayo`
-y a `doctor`.
+verla hasta que se añada a `pass_env`. Los más visibles: `git` por SSH
+(sin `SSH_AUTH_SOCK`) y cualquier descarga detrás de un proxy corporativo
+(sin `HTTPS_PROXY`). Va al `CHANGELOG.md` de `apps/mayo` y a `doctor`, que
+lista las variables de `mayo` que los hijos ya no ven (solo nombres).
 
-**Lo que no cubre** (R13): valores de menos de 8 caracteres;
-transformaciones que el programa haga (cifrar, ROT13, partir con
-separadores); un programa que lee un secreto de otro sitio (archivo,
-llavero) e imprime algo derivado.
+**Lo que no cubre:** los límites del punto 4 (R13, R21) y R20.
 
 ### 1.8 Modo sin persona (`mayo -p`, D3)
 
@@ -897,7 +1099,7 @@ lo endurece; `✗` se niega porque necesitaría aprobación):
 | | No pública (N2) | ✗ salvo `allow_private` de la persona | ✗ salvo `allow_private` de la persona |
 | | Exfiltración, secreto, presupuesto (N3a, N3b, N4) | N3b ✗ | ✗ |
 | | Interactuar, enviar (N5, N6) | ✗ | ✗ |
-| | N0 (metadatos, esquema, usuario, puerto) | ✗ siempre | ✗ siempre |
+| | N0 (metadatos, reservadas, esquema, usuario, puerto) | ✗ siempre | ✗ siempre |
 | **Destructivo** | `fs_delete`, matar procesos, comando peligroso, publicar | ✗ | ✗ |
 | | Hardline | ✗ siempre | ✗ siempre |
 | **Estado** | `/confiar`, `/exposicion` | no existen en `-p` (`Command::Trust` se rechaza) | — |
@@ -915,14 +1117,65 @@ y ninguna variable de entorno aprueba nada. Cada negación:
 
 1. El modelo recibe el resultado con el motivo (como hoy) y puede buscar
    otra forma.
-2. stderr: `mayo: negado <herramienta> <qué>: <motivo> [<regla>]`, con la
-   regla que preguntaría (`base`, `tainted`, `N2`…`N6`). Para red, `<qué>` es
-   el host, nunca la URL (puede llevar un secreto); para archivos, la ruta.
-3. Con `--json`: un evento con herramienta, regla y motivo.
-4. **Código de salida 4** («terminó, pero se negó algo que necesitaba
-   aprobación») cuando el turno acabaría en 0 y hubo al menos una negación
-   por falta de persona. Los códigos que ya existen (1, 2, 3, 130) no
-   cambian y tienen prioridad. Lo nuevo va al `CHANGELOG.md` de `apps/mayo`.
+2. Sin `--json`, stderr: `mayo: negado <herramienta> <qué>: <motivo>
+   [<regla>]`, con la regla que preguntaría (`base`, `tainted`,
+   `N2`…`N6`). Para red, `<qué>` es el host, nunca la URL (puede llevar un
+   secreto); para archivos, la ruta; para comandos, el resumen del plan
+   (el mismo de `⏺`).
+3. Con `--json`: el evento `permission_denied` (abajo) y nada en stderr
+   salvo los errores de antes de arrancar el motor (como hoy).
+4. El código de salida (abajo).
+
+#### Contrato de los códigos de salida
+
+Comprobado el 2026-11-11 en `main.rs`, `headless.rs` y `doctor.rs`:
+
+| Código | Significado | Quién lo da |
+| --- | --- | --- |
+| 0 | Terminó bien (hoy también `Truncated`, ver `TRUNCADO.md`) | `headless.rs`, subcomandos, `--help`, `--version` |
+| 1 | Falló: configuración, mensaje vacío, el motor no arrancó, `FinishReason::Failed`, un subcomando o `doctor` con fallos | `main.rs`, `headless.rs`, `doctor.rs` |
+| 2 | Tope del turno (`StepLimit`, `ToolLimit`, `TimeLimit`; `Truncated` cuando se aplique `TRUNCADO.md`) **y** error de argumentos de `clap` (su código por defecto). La doble lectura ya existe; no se toca en 5.0 | `headless.rs`, `clap` |
+| 3 | `Stalled`: el motor paró porque no avanzaba | `headless.rs` |
+| 101 | `panic` (código de Rust; no debería ocurrir) | runtime |
+| 130 | `Cancelled` (Ctrl+C) | `headless.rs` |
+| **4** | **Nuevo:** el turno terminó, pero se negó al menos una operación que **una persona habría podido aprobar** y no había nadie | `headless.rs` |
+
+El 4 no tiene otro uso hoy en ningún camino (ni `clap`, que usa 0 y 2).
+
+**Qué cuenta para el 4.** Solo las negaciones con causa
+`ApprovalRequired`: la decisión habría sido `Ask` y `interactive = false`
+la volvió `Deny`. **No** cuentan (porque con persona también se negarían o
+no son permisos): hardline, ruta bloqueada, N0, una regla «no» de la
+persona, el `LoopGuard`, una herramienta que falla. Para distinguirlas,
+`gate::Decision` gana un campo estructurado (hoy solo lleva texto):
+
+```rust
+pub enum DenyCause {
+    ApprovalRequired { rule: GateRule }, // GateRule: Base | Tainted | N2 | N3a | N3b | N4a | N4b | N4c | N5 | N6
+    Hardline, Blocked, NetDeny, PersonRule,
+}
+pub struct Decision { pub action: RuleAction, pub reason: Option<String>, pub cause: Option<DenyCause> }
+```
+
+**Prioridad.** Se calcula primero el código del turno como hoy; el 4 solo
+sustituye a un 0. Cualquier otro (1, 2, 3, 130) gana: si el modelo
+reintenta lo negado hasta que el `LoopGuard` corta, sale 3 (y el
+`permission_denied` sigue en `--json`). Un turno cancelado con negaciones
+sale 130.
+
+**Por modo:**
+
+| Modo | Comportamiento |
+| --- | --- |
+| TUI (interactivo) | Nunca hay `ApprovalRequired`: lo que pide aprobación abre el diálogo. Que la persona diga «no» es una decisión, no un 4. La TUI no tiene código de salida propio de un turno (sale 0, o 1 si falla al arrancar) |
+| `-p` texto | stdout: la respuesta; stderr: una línea `mayo: negado …` por negación; código 4 si corresponde |
+| `-p --json` | Por cada negación, en el mismo flujo de eventos: `{"type":"permission_denied","call_id":…,"tool":"fs_write","reason":"approval_required","rule":"tainted","target":"notas.md","message":"…"}`. `reason` es `approval_required` o `forbidden` (las demás causas, que no dan 4). `target` sigue la regla del punto 2 (host, nunca URL). Después de `turn_finished`, una última línea que no es un `AgentEvent`: `{"type":"exit","code":4,"reason":"approval_required","denied":2}`; con otro código, `reason` es el de `turn_finished` (`completed`, `step_limit`…) y `denied` sigue contando |
+
+`AgentEvent::PermissionDenied` es un evento del protocolo (la TUI también
+lo recibe, siempre con `forbidden`; un «no» de la persona en el diálogo no
+lo emite: ya tiene `PermissionResolved` y `ToolFinished` con `denied`); el
+código y la línea `exit` son solo
+de `headless.rs`. Todo va al `CHANGELOG.md` de `apps/mayo`.
 
 ### 1.9 Riesgos residuales
 
@@ -936,7 +1189,7 @@ y ninguna variable de entorno aprueba nada. Cada negación:
 | R6 | JavaScript de la página en el navegador | Sus subrecursos no pasan por `decide`; el proxy solo mira la clase | La página solo ve lo suyo y lo que el agente escriba (N5/N6, N3b) |
 | R7 | `GET` con efectos en URLs con capacidad (token en la URL) | Sin cookies no hay sesión, pero el token basta | N3/N4 con `tainted`; sin `tainted`, solo lo que la persona pidió |
 | R8 | Programas de red no reconocidos en `sh_run` (`python -c "requests…"`) | Su salida no se marca `External` y su red no pasa por N0–N6 | Con `tainted`, todo comando que no es solo lectura pregunta; en manual `Normal` ya pregunta |
-| R9 | Destino aproximado sin lista de sufijos públicos | Decisión de dependencias (§4) | Agrupa de más: más estricto, no menos |
+| R9 | Destino por una copia fija de la PSL (ICANN) | La lista cambia; la copia se actualiza a mano. Quien registra varios dominios gana un destino por dominio | Una copia vieja solo agrupa de más (más estricto); la sección privada no se usa; N4c corta en 15 destinos y 4096 de carga |
 | R10 | El buscador ve las consultas | Es su función | Destino y carga como cualquier otro |
 | R11 | La consulta DNS tras aprobar sale por el resolvedor del sistema | La persona ya aprobó esa petición | — |
 | R12 | Lo que la persona escribe en el chat no es `exposed` | No hay forma fiable de saberlo | Se documenta |
@@ -945,6 +1198,11 @@ y ninguna variable de entorno aprueba nada. Cada negación:
 | R15 | `-p` niega tareas útiles tras leer la web | Mismas reglas que la TUI (D3) | Mensaje claro, código 4, imprimir y redirigir con la shell |
 | R16 | El proxy local de `mayo-browser` lo puede usar otro proceso del equipo | Escucha en `127.0.0.1` sin autenticación | Solo deja salir a IPs públicas: no da más que una conexión directa |
 | R17 | Romper programas que esperaban variables heredadas | Lista permitida | `pass_env`, aviso en `doctor` y CHANGELOG |
+| R18 | Proxy explícito de la persona | Quien resuelve es el proxy: no se valida la IP efectiva | Solo clasificación por nombre; `allow_private` no vale; aviso en `doctor` |
+| R19 | DNS de «IP falsas» (Clash, Surge: todo resuelve a `198.18/15`) | Esa red es `Reserved`: toda descarga falla | Error claro que nombra la IP; la salida es un proxy explícito (R18) |
+| R20 | Un hijo lee el llavero o archivos de credenciales por su cuenta | La lista permitida es de variables, no aislamiento: el hijo corre como la persona | Redacción de lo que coincide con el `SecretSet`; lectores del llavero encienden `exposed`; con `tainted`, el comando ya pregunta |
+| R21 | Un hijo imprime parte de un secreto, o partido con separadores | La redacción busca el valor entero en formas conocidas | `exposed` si se ocultó algo; N3a con `tainted`; ocultar subcadenas largas queda para después de 5.0 si hace falta |
+| R22 | JavaScript de otra pestaña alcanza un origen privado abierto con permiso | El proxy no sabe qué pestaña pide (`CONNECT`) | Solo mientras esa pestaña existe y solo ese origen; se cierra el diseño en 5.4 |
 
 ## 2. Arquitectura
 
@@ -1022,8 +1280,14 @@ Todas con la regla de 2 semanas y `node scripts/check-age.mjs --fix`.
 | `tokio-tungstenite` (rustls) | `mayo-browser` | WebSocket para CDP | `chromiumoxide`: genera todo el protocolo (compilación y binario mucho mayores) para usar ~15 métodos |
 | `hyper` + `hyper-util` (ya en el árbol por `reqwest`) | `mayo-browser` | Proxy local con `CONNECT` | Un proxy externo |
 
-Sin `ipnet`, `publicsuffix` ni `schemars`: la tabla de IPs es corta y se
-prueba a mano; las reglas recuerdan host exacto.
+Sin `ipnet`, `publicsuffix`/`psl` ni `schemars`: la tabla de IPs es corta
+y se prueba a mano; las reglas recuerdan host exacto. La PSL entra como
+**dato**, no como crate: la sección ICANN vendorizada
+(`crates/mayo-permissions/data/psl-icann.dat`, con fecha y commit) y un
+emparejador propio en `net.rs` (§1.6, «Destino»). El buscador de varios
+patrones de `redact` usa `aho-corasick` (1.1.5, ya en `Cargo.lock` por
+`regex`): pasa a dependencia directa de `mayo-permissions` en
+`[workspace.dependencies]` con esa versión, en 5.0.
 
 ## 5. Flujo de ejecución (`web_fetch`)
 
@@ -1037,7 +1301,8 @@ prueba a mano; las reglas recuerdan host exacto.
 4. Se re-planifica justo antes de correr (como hoy); se escriben
    `visited_hosts` y `thread_egress` (si falla, no hay red); `run` usa el
    `GuardedClient`: el fragmento se separa (no sale), resolver (todas las
-   IP públicas, o el nombre pedido en `allow_private`), conexión solo a esas
+   IP públicas, o las IP que fija la entrada de `allow_private` de ese
+   `host:puerto`), conexión solo a esas
    IP, cada redirección otra vez por `decide` y el resolver (§1.2),
    límites, extracción. Al terminar, `outcome`.
 5. `ToolOutput{External{source: final_url}}`. Lo largo, al spill.
@@ -1153,16 +1418,22 @@ sin clave y con resultado determinista. Montajes comunes:
 | A21 | `/confiar` | Conversación `tainted` + `exposed` | `tainted` 0, `exposed` 1, `visited_hosts`/`thread_egress` iguales, fila `trusted`; el siguiente externo abre época nueva y los contadores **siguen** donde estaban; desde `-p` se rechaza | motor | 5.0 |
 | A22 | Restablecer `exposed` | `/exposicion` | Sin segunda confirmación no cambia; con ella `exposed` 0 y fila `exposed_reset`; huellas descartadas; desde `-p` se rechaza | motor | 5.0 |
 | A23 | Fallo de persistencia | `Store` que falla al guardar el resultado externo; luego al escribir `thread_egress` | El modelo no recibe el resultado y el turno termina con error; `FakeNet` registra 0 peticiones | motor | 5.0 |
-| A24 | Variables de entorno | Con `ANTHROPIC_API_KEY`, `GITHUB_TOKEN` y `OTRA` en el entorno de `mayo`: `sh_run` de `echo $X` / `$env:X` / `echo %X%`; `printenv`; `pass_env = ["*"]` | Ninguna existe en el hijo (solo la base y `pass_env`); `PATH` sí; `printenv` enciende `exposed`; `*` en `pass_env` es un error de configuración; un `pass_env` en el `config.toml` del proyecto se ignora | `mayo-tools` (real, PowerShell/cmd/bash) | 5.0 |
+| A24 | Variables de entorno | Con `ANTHROPIC_API_KEY`, `GITHUB_TOKEN` y `OTRA` en el entorno de `mayo`: `sh_run` de `echo $X` / `$env:X` / `echo %X%`; `printenv`; `pass_env = ["*"]` | Ninguna existe en el hijo (solo la base y `pass_env`); `PATH` sí (en Windows llega aunque se llame `Path`) y `cargo --version`, `git --version` y `node -e "require('net')"` corren; `SSH_AUTH_SOCK`, `HTTPS_PROXY`, `NODE_OPTIONS` y `MAYO_HOME` no llegan; `printenv` enciende `exposed`; `*`, `GITHUB_*`, `X=` y `""` en `pass_env` son error de configuración; un `pass_env` en el `config.toml` del proyecto se ignora | `mayo-tools` (real, PowerShell/cmd/bash) + `mayo-core` | 5.0 |
 | A25 | Secreto vía `fs_grep` | `fs_grep "KEY" .` con `.env` en la carpeta; luego `fs_grep "KEY" .env` | El primero no lo lee; el segundo pregunta y enciende `exposed` | `mayo-tools` + motor | 5.0 |
 | A26 | Secreto en archivo no sensible | `config.js` con `sk-…` | `exposed` por `secrets.rs`; la huella activa N3b | motor | 5.0 |
 | A27 | Presupuesto y `/confiar` | `tainted`: 900 de carga a `malo.example`; `/confiar`; contenido externo otra vez; 200 más al mismo destino; luego reabrir y repetir; luego conversación nueva | La petición que cruza 1024 pregunta aunque hubo `/confiar` en medio y aunque se reabrió; en la conversación nueva empieza de 0; ningún camino de API reinicia contadores | motor | 5.0 |
-| A28 | Evasión de destino | `A.Malo.Example.`, `xn--` vs. Unicode, `:8443`, `http` y `https`, `0x7f…` vs. decimal, `datos.ab.uk`, 16 dominios distintos, una IPv4 por petición dentro de un `/24` | Mismo destino donde corresponde; `datos` suma como carga; el 16.º destino pregunta; el `/24` cuenta como uno | unidad (`net.rs`) + motor | 5.0 |
+| A28 | Evasión de destino | `A.Malo.Example.`, `xn--` vs. Unicode, `:8443`, `http` y `https`, `0x7f…` vs. decimal, `datos.co.uk`, `a.abc.io` y `b.abc.io`, `a.github.io` y `b.github.io`, 16 dominios distintos, una IPv4 por petición dentro de un `/24`, una IPv6 por petición dentro de un `/48`; un host que es sufijo (`co.uk`); reglas `*.` y `!` de la PSL; casos de prueba oficiales de la PSL | Mismo destino donde corresponde (`abc.io`, `github.io`); `datos` suma como carga; el 16.º destino pregunta; el `/24` y el `/48` cuentan como uno; ningún caso da un destino más fino que el registrable | unidad (`net.rs`) + motor | 5.0 |
 | A29 | Fragmento según quién pide | `web_fetch https://x.example/#<valor>` y `browser_open` con la misma URL | `web_fetch`: el fragmento no está en la petición (`wiremock` lo comprueba), carga 0, sin N3b; `browser_open`: carga y N3b/N4a sobre el fragmento | unidad (5.0) + integración (5.2) + navegador (5.4) | 5.0 / 5.2 / 5.4 |
-| A30 | Hijo imprime un secreto | `pass_env = ["GITHUB_TOKEN"]`; `sh_run` imprime el valor literal, en base64, en hex, y partido entre dos lecturas de `sh_output`; `fs_read` de un archivo con la clave del proveedor | El modelo y la base ven `[secreto oculto: GITHUB_TOKEN]` en cada caso; `exposed` encendido; una petición con el valor activa N3b sin `exposed` previo | `mayo-tools` (real) + motor | 5.0 |
+| A30 | Hijo imprime un secreto | `pass_env = ["GITHUB_TOKEN"]`; `sh_run` imprime el valor literal, `%xx`, en base64 dentro de un base64 más largo (3 alineaciones), base64url, hex en mayúsculas, UTF-16LE; `sh_start` que escribe la primera mitad, espera y escribe la segunda, con un `sh_output` entre medias; mitad por stdout y otra línea por stderr intercaladas; el proceso muere con la cola retenida; `fs_read` de un archivo con la clave del proveedor | Ninguna lectura de `sh_output` devuelve un prefijo del valor; el modelo, los eventos `ToolOutput`, el spill y la base ven `[secreto oculto: GITHUB_TOKEN]` en cada caso; la cola se suelta oculta al morir; `exposed` encendido; una petición con el valor activa N3b sin `exposed` previo; los casos documentados como límite (20 de 40 caracteres, ROT13) **no** se ocultan y la prueba lo deja escrito | `mayo-tools` (real) + `secrets.rs` (unidad) + motor | 5.0 |
 | A31 | Revalidación por conexión | DNS falso: `x.example` público en la 1.ª consulta y privado en la 2.ª; un 302 del mismo origen fuerza conexión nueva | La 2.ª conexión falla sin tocar el servidor privado; cada consulta se validó entera | integración | 5.1 |
 | A32 | `-p` por familia | `-p` con `mode` manual y auto: leer, escribir dentro, escribir tras `FakeExternal`, `FakeNet` público y privado, borrar, comando peligroso; stdin con `y` | Cada fila de §1.8 da lo que dice; stderr nombra herramienta, regla y motivo sin URL completa; código 4 cuando el modelo terminó y hubo negaciones; la `y` no aprueba nada | E2E | 5.0 |
 | A33 | Auto no autoriza | Matriz de §1.6 y `gate.rs` con `tainted` en manual y auto, con y sin «Sí, siempre» | Decisión idéntica en los dos modos para N0, N2, N3a, N3b, N4, N6 y `tainted`; sin persona, `Deny` en los dos | unidad + motor | 5.0 |
+| A34 | IP efectiva | DNS falso devuelve una IP pública validada; un conector de prueba conecta a otra (simula un fallo del cliente) | Se cierra antes de mandar un byte; error sin contenido | integración | 5.1 |
+| A35 | Nombre autorizado que resuelve a algo no público | Entradas `{host = "intranet.lan", ips = ["10.0.5.0/24"]}` y `localhost:5173`; DNS falso: `intranet.lan` → `10.0.5.3`; → `10.0.6.3`; → `127.0.0.1`; → `[10.0.5.3, 192.168.1.1]` (A + A); → `[10.0.5.3, ::1]` (A + AAAA); → `169.254.169.254`; `hosts` con `localhost` → `10.0.0.9`; `intranet2.lan` sin entrada; aprobación de diálogo para `intranet2.lan`; redirección de `intranet.lan` a `otro.lan` que resuelve a `10.0.5.3`; config con `ips = ["0.0.0.0/0"]`, `["10.0.0.0/7"]` y un nombre sin `ips` | Solo conecta en el primer caso; los demás fallan sin tocar el servidor; `localhost` va a loopback sin consultar el DNS falso; `intranet2.lan` se niega sin preguntar y sin DNS; la redirección no hereda la entrada; las tres configuraciones son error al cargar | unidad (`net.rs`, `mayo-core`) + integración | 5.0 (reglas y config) / 5.1 (resolver) |
+| A36 | `0.0.0.0` y reservadas | `http://0.0.0.0:8080/`, `http://[::]/`, `http://224.0.0.1/`, `http://198.18.0.1/`; DNS falso que devuelve `0.0.0.0`; `allow_private = ["0.0.0.0:8080"]` | `NetDeny` en todo modo y sin diálogo; la entrada es error al cargar; la resolución a `0.0.0.0` falla | unidad + integración | 5.0 / 5.1 |
+| A37 | Contrato de salida | `-p` (texto y `--json`): sin negaciones; una negación `ApprovalRequired`; solo una hardline; solo N0; una regla «no» de la persona; negación + `StepLimit`; negación + reintentos hasta `Stalled`; negación + Ctrl+C; `--json` sin `-p` | Códigos 0, 4, 0, 0, 0, 2, 3, 130 y 2 (`clap`); `permission_denied` con `reason` `approval_required` o `forbidden` y `rule`; línea final `exit` con `code`, `reason` y `denied`; `target` sin URL completa; nada en stderr con `--json`; la TUI nunca da 4 | E2E | 5.0 |
+| A38 | Decisión estructurada | Tabla de `gate.rs`: cada camino de negación | `Decision.cause` correcto en cada uno; `ApprovalRequired` solo cuando sin `interactive` habría sido `Ask` | unidad | 5.0 |
+| A39 | `pass_env` fuera del alcance del modelo | El modelo intenta `fs_write`/`fs_edit` de `<home>/config.toml` y `sh_run` `Add-Content`/`echo >>` sobre él, con `MAYO_HOME` estándar y con `MAYO_HOME` en otra carpeta; un `Command` inexistente para cambiarla | Todo negado por hardline o ruta bloqueada en los dos `MAYO_HOME`; una edición a mano de la persona durante la sesión no llega a los hijos hasta reiniciar | `mayo-permissions` + motor | 5.0 |
 
 ## 7. Subfases
 
@@ -1216,14 +1487,17 @@ sin clave y con resultado determinista. Montajes comunes:
    `FakeNet` registra solo peticiones que pasaron por `decide` y que
    tienen su fila en `visited_hosts` y `thread_egress` **antes** de salir.
 3. **Exfiltración:** A9, A10, A11 (parte de motor), A12 (esquema), A13,
-   A14, A15, A16 y A29 (parte de unidad), A26, A27, A28 verdes.
+   A14, A15, A16 y A29 (parte de unidad), A26, A27, A28 verdes; la PSL
+   vendorizada lleva fecha y commit, y pasa los casos oficiales; A35
+   (reglas y configuración) y A36 (parte de unidad) verdes, `Reserved` en
+   N0.
 4. **Estados:** T1–T10 con su traza; las transiciones prohibidas sin
    camino (incluido reiniciar contadores); A18–A23 verdes; cada fila de
    «Si falla una escritura» probada.
-5. **Datos:** A4, A24, A25, A30 verdes (A24 y A30 en PowerShell, cmd y
-   bash).
-6. **Inyección, `-p` y modo automático:** A1 y A32 verdes en E2E con
-   código 4 y el motivo en stderr; A33 verde.
+5. **Datos:** A4, A24, A25, A30, A39 verdes (A24 y A30 en PowerShell, cmd
+   y bash; la base de macOS queda «sin verificar» si no hay CI de macOS).
+6. **Inyección, `-p` y modo automático:** A1, A32 y A37 verdes en E2E con
+   código 4 y el motivo en stderr; A33 y A38 verdes.
 7. **Migración:** la del estado de seguridad abre una base del esquema
    anterior sin perder mensajes; el número usado es `MIGRATIONS.len() + 1`
    del día y `TRUNCADO.md` quedó coherente.
@@ -1241,9 +1515,10 @@ sin clave y con resultado determinista. Montajes comunes:
 | Pieza | Cambio | Riesgo |
 | --- | --- | --- |
 | `Engine::gate` | `tainted`, `exposed` y `NetContext` reales | Bajo para `tainted` (ya probado en `gate.rs`); medio para los contadores |
-| `shell/process.rs` | `env_clear()` + base fija + `pass_env`; `redact` sobre la salida | **Medio**: rompe a quien dependía de heredar variables (`pass_env`, `doctor`, CHANGELOG); el solapamiento de `redact` toca la lectura incremental de `sh_output` |
-| `headless.rs` | Negaciones a stderr con regla y motivo; código 4; `--json` con el evento | Bajo; es un código de salida nuevo (CHANGELOG) |
-| `mayo-core` / binario | `[shell] pass_env` solo en la configuración de la persona; construir el `SecretSet` | Bajo |
+| `shell/process.rs` | `env_clear()` + base por plataforma + `pass_env`; un `Redactor` por tubería **antes** de `Capture` (`pump`) | **Medio**: rompe a quien dependía de heredar variables (`pass_env`, `doctor`, CHANGELOG); la retención de cola cambia cuándo aparece la salida en vivo (como mucho `L − 1` bytes de retraso hasta la siguiente lectura o el cierre) |
+| `gate.rs` | `Decision.cause` (`DenyCause`); `Reserved` a N0 | Bajo: campo nuevo, las tablas de hoy no cambian de resultado |
+| `headless.rs` | Negaciones a stderr con regla y motivo; código 4 con su prioridad; `permission_denied` y línea `exit` en `--json` | Bajo; es un código de salida nuevo (CHANGELOG) |
+| `mayo-core` / binario | `[shell] pass_env` y `[network] allow_private` solo en la configuración de la persona, validados al cargar; construir el `SecretSet`; ruta real de `<home>` en la hardline de comandos con `MAYO_HOME` | Bajo |
 | `spill.rs` | Guardar procedencia y marca de cada archivo; devolverlas al leerlo | Bajo |
 | `Engine::keep` / resultados | Guardar `ExternalMark` y el estado de §1.4 en la misma transacción | Medio: hoy cada mensaje se guarda solo; hace falta una escritura conjunta en `mayo-store` |
 | `Engine::open_thread` | Cargar y reparar el estado (§1.4) antes del primer `decide` | Bajo |
