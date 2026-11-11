@@ -466,6 +466,12 @@ conversaciones largas, memoria de la TUI en sesiones largas (fase 9).
 
 ## 5. Lo que falta, por fase
 
+> Esta es la numeración original, por áreas. El orden de trabajo y la
+> numeración que usan los commits están en `docs/ROADMAP.md` (fuente única
+> de verdad), con la correspondencia entre ambas. La fase 7 de aquí («web y
+> ordenador») se reparte en la 5 (web y navegador, `docs/FASE5.md`) y la 6
+> (control del equipo) de la hoja de ruta.
+
 0. ~~Toolchain y esqueleto~~ — hecho.
 1. ~~Auditoría y arquitectura~~ — este documento.
 2. ~~Núcleo~~ — hecho.

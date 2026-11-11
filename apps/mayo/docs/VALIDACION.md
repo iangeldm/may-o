@@ -1,6 +1,7 @@
 # Validación de `mayo`: qué está comprobado y cómo
 
-Estado al 2026-11-11 (fase 4: fiabilidad). Tres niveles, de menos a más
+Estado al 2026-11-11 (fase 4: validación; numeración en `docs/ROADMAP.md`,
+que también tiene los comandos para correr cada proveedor por separado). Tres niveles, de menos a más
 real. Lo que no aparece en el tercero **no se ha visto funcionar con un
 modelo de verdad**.
 

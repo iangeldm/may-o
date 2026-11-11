@@ -1,6 +1,6 @@
 # apps/mayo (`may-o-mayo`)
 
-`mayo` rebuilt in Rust: the agent engine, the terminal UI and the tools in one native binary. It will replace `apps/cli` (TypeScript CLI) and `packages/agent` (TypeScript engine, also used by the desktop). Until it reaches parity, **both keep working and are not touched from here**. Read `docs/ARQUITECTURA.md` for the design, the audit of the TypeScript code and the roadmap.
+`mayo` rebuilt in Rust: the agent engine, the terminal UI and the tools in one native binary. It will replace `apps/cli` (TypeScript CLI) and `packages/agent` (TypeScript engine, also used by the desktop). Until it reaches parity, **both keep working and are not touched from here**. Read `docs/ARQUITECTURA.md` for the design and the audit of the TypeScript code, and `docs/ROADMAP.md` for the phase order (the single source of truth: "phase N" always means its numbering).
 Answer the user in Spanish; code comments and UI text are in Spanish too.
 
 ## Layout
