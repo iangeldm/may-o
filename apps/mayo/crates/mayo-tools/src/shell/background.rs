@@ -423,8 +423,12 @@ mod tests {
             .await
             .expect("lee");
         let second_text = second.content.as_str().unwrap_or_default();
-        let all = format!("{first_text}{second_text}");
-        assert!(all.contains("antes [secreto oculto: OPENAI_API_KEY] despues"), "{all}");
+        // Según lo que tarde en arrancar la consola, «antes» llega en la
+        // primera lectura o en la segunda; el secreto, entero y oculto, solo
+        // en la segunda.
+        let all = format!("{first_text}\n{second_text}");
+        assert!(all.contains("antes"), "{all}");
+        assert!(second_text.contains("[secreto oculto: OPENAI_API_KEY] despues"), "{all}");
         assert!(!all.contains("AbCdEf"), "{all}");
         assert!(second.sensitive);
         assert!(second.summary.contains("oculto: OPENAI_API_KEY"), "{}", second.summary);

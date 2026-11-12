@@ -1,6 +1,6 @@
 # SPEC 11 — Secretos y entorno de los procesos hijos (5.0, parte 2)
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** SPEC 10
 > **Fecha:** 2026-11-11
@@ -46,12 +46,12 @@ Diseño: `apps/mayo/docs/FASE5.md` §1.7 (seguridad de los datos, `pass_env`),
 
 ## Criterios de aceptación
 
-- [ ] Un hijo de `sh_run` no ve `ANTHROPIC_API_KEY`, `GITHUB_TOKEN` ni otra variable fuera de la base y `pass_env`; `PATH` sí, y `cargo --version` y `git --version` funcionan (A24).
-- [ ] Un valor del `SecretSet` impreso por un hijo llega oculto al modelo en todas las formas de §1.7, también partido entre dos lecturas y entre stdout y stderr (A30).
-- [ ] `fs_grep "KEY" .` no lee `.env`; `fs_grep "KEY" .env` pregunta y enciende `exposed` (A25).
-- [ ] El modelo no puede cambiar `pass_env` por ningún camino (A39).
-- [ ] La memoria del `Redactor` con los topes de §1.7 está anotada en `VALIDACION.md`.
-- [ ] Las 12 herramientas y los 10 escenarios de la fase 4 siguen verdes; `cargo test --workspace` en Windows y Linux. La base de entorno de macOS queda «sin verificar» si no hay CI de macOS.
+- [x] Un hijo de `sh_run` no ve `ANTHROPIC_API_KEY`, `GITHUB_TOKEN` ni otra variable fuera de la base y `pass_env`; `PATH` sí, y `cargo --version` y `git --version` funcionan (A24).
+- [x] Un valor del `SecretSet` impreso por un hijo llega oculto al modelo en todas las formas de §1.7, también partido entre dos lecturas y entre stdout y stderr (A30).
+- [x] `fs_grep "KEY" .` no lee `.env`; `fs_grep "KEY" .env` pregunta y enciende `exposed` (A25).
+- [x] El modelo no puede cambiar `pass_env` por ningún camino (A39).
+- [x] La memoria del `Redactor` con los topes de §1.7 está anotada en `VALIDACION.md`.
+- [x] Las 12 herramientas y los 10 escenarios de la fase 4 siguen verdes; `cargo test --workspace` en Windows y Linux. La base de entorno de macOS queda «sin verificar» si no hay CI de macOS.
 
 ## Decisiones
 
