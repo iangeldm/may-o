@@ -204,6 +204,9 @@ pub struct App {
     pub state: AgentState,
     pub title: Option<String>,
     pub items: Vec<Item>,
+    /// Llegó la nota de continuación: la próxima respuesta se pinta pegada
+    /// a la anterior, sin aviso entre medias.
+    continuing: bool,
     pub live: Option<Live>,
     pub composer: Composer,
     pub history: Vec<String>,
@@ -251,6 +254,7 @@ impl App {
             state: AgentState::Idle,
             title: None,
             items: Vec::new(),
+            continuing: false,
             live: None,
             composer: Composer::default(),
             history: Vec::new(),
@@ -311,6 +315,7 @@ impl App {
             AgentEvent::ThreadOpened { title, messages, .. } => {
                 self.title = title;
                 self.items = items_from(&messages);
+                self.continuing = false;
                 self.live = None;
                 self.permission = None;
                 self.scroll_back = 0;
@@ -434,7 +439,7 @@ impl App {
                 self.live = None;
                 self.pending_tool = None;
                 // Las herramientas ya llegan con sus propios eventos.
-                self.items.extend(item_from(&message));
+                push_message(&mut self.items, &message, &mut self.continuing);
             }
             AgentEvent::TurnFinished { reason, .. } => {
                 self.live = None;
@@ -443,7 +448,10 @@ impl App {
                 match reason {
                     FinishReason::Cancelled => self.notice("Detenido."),
                     FinishReason::Truncated => {
-                        self.notice("La respuesta se cortó por el tope de tokens de salida.");
+                        self.notice(
+                            "La respuesta se cortó por el tope de tokens de salida. Escribe \
+                             `/resume` para continuarla.",
+                        );
                     }
                     // El motor ya explicó los topes y los atascos con un error.
                     FinishReason::Completed
@@ -878,8 +886,9 @@ fn tool_label(name: &str, input: &Value) -> String {
 /// emparejada con su resultado.
 fn items_from(messages: &[Message]) -> Vec<Item> {
     let mut items: Vec<Item> = Vec::new();
+    let mut continuing = false;
     for message in messages {
-        items.extend(item_from(message));
+        push_message(&mut items, message, &mut continuing);
         for part in &message.parts {
             match part {
                 Part::ToolCall { id, name, input, .. } => items.push(Item::Tool(ToolItem {
@@ -921,6 +930,26 @@ fn notice_label(text: &str) -> String {
     let line = text.lines().next().unwrap_or_default();
     let label: String = line.chars().take(160).collect();
     if label.chars().count() < line.chars().count() { format!("{label}…") } else { label }
+}
+
+/// Agrega lo que se ve de un mensaje. La nota de continuación no se pinta y
+/// la respuesta que la sigue se pega a la anterior: en pantalla, una respuesta
+/// cortada y sus continuaciones se leen como una sola.
+fn push_message(items: &mut Vec<Item>, message: &Message, continuing: &mut bool) {
+    if message.is_continuation() {
+        *continuing = true;
+        return;
+    }
+    let item = item_from(message);
+    if std::mem::take(continuing)
+        && let Some(Item::Assistant { reasoning, text }) = &item
+        && let Some(Item::Assistant { reasoning: before, text: written }) = items.last_mut()
+    {
+        before.push_str(reasoning);
+        written.push_str(text);
+        return;
+    }
+    items.extend(item);
 }
 
 fn item_from(message: &Message) -> Option<Item> {
@@ -1342,6 +1371,55 @@ pub(crate) mod tests {
             reason: FinishReason::Cancelled,
         });
         assert_eq!(app.permission, None);
+    }
+
+    #[test]
+    fn las_continuaciones_se_pintan_seguidas() {
+        let cut = Message::assistant(vec![Part::Text { text: "Primera mi".into() }]);
+        let note =
+            Message::notice(format!("{} Sigue donde quedó.", mayo_protocol::CONTINUATION_TAG));
+        let rest = Message::assistant(vec![
+            Part::Reasoning { text: "sigo".into(), signature: None },
+            Part::Text { text: "tad y fin.".into() },
+        ]);
+        let joined =
+            Item::Assistant { reasoning: "sigo".into(), text: "Primera mitad y fin.".into() };
+
+        // En vivo: sin aviso entre medias.
+        let mut app = app();
+        for message in [Message::user("cuenta"), cut.clone(), note.clone(), rest.clone()] {
+            app.on_agent(AgentEvent::MessageCompleted { message });
+        }
+        assert_eq!(app.items, vec![Item::User("cuenta".into()), joined.clone()]);
+
+        // Al reabrir, igual.
+        let mut app = super::tests::app();
+        app.on_agent(AgentEvent::ThreadOpened {
+            thread_id: "t".into(),
+            title: None,
+            messages: vec![Message::user("cuenta"), cut.clone(), note, rest],
+        });
+        assert_eq!(app.items, vec![Item::User("cuenta".into()), joined]);
+
+        // Otras notas del motor sí se ven, y no pegan respuestas.
+        let mut app = super::tests::app();
+        for message in [cut.clone(), Message::notice("[Comprobación] mira"), cut] {
+            app.on_agent(AgentEvent::MessageCompleted { message });
+        }
+        assert_eq!(app.items.len(), 3);
+    }
+
+    #[test]
+    fn una_respuesta_cortada_ofrece_resume() {
+        let mut app = app();
+        app.on_agent(AgentEvent::TurnFinished {
+            turn_id: "t".into(),
+            reason: FinishReason::Truncated,
+        });
+        assert!(matches!(
+            app.items.last(),
+            Some(Item::Notice(text)) if text.contains("tope de tokens") && text.contains("/resume")
+        ));
     }
 
     fn run_slash(app: &mut App, text: &str) -> Vec<Effect> {

@@ -59,6 +59,7 @@ impl FinishReason {
                 | FinishReason::TimeLimit
                 | FinishReason::Cancelled
                 | FinishReason::Failed
+                | FinishReason::Truncated
         )
     }
 }

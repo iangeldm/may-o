@@ -99,9 +99,14 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
 
     match reason {
         FinishReason::Completed => ExitCode::SUCCESS,
+        // Cortada (y agotadas las continuaciones): no es un éxito, es un tope.
+        // Un script lo distingue por el código, sin `--json`.
         FinishReason::Truncated => {
-            eprintln!("mayo: la respuesta se cortó por el tope de tokens de salida.");
-            ExitCode::SUCCESS
+            eprintln!(
+                "mayo: la respuesta se cortó por el tope de tokens de salida. Sigue con \
+                 `mayo -c -p \"sigue\"`."
+            );
+            ExitCode::from(2)
         }
         FinishReason::StepLimit | FinishReason::ToolLimit | FinishReason::TimeLimit => {
             ExitCode::from(2)

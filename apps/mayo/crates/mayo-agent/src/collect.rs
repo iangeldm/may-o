@@ -54,6 +54,12 @@ impl Collector {
         !self.parts.is_empty()
     }
 
+    /// ¿Llegó texto visible? (Una respuesta cortada solo con razonamiento no
+    /// tiene nada que continuar.)
+    pub fn has_text(&self) -> bool {
+        self.parts.iter().any(|part| matches!(part, Part::Text { text } if !text.is_empty()))
+    }
+
     pub fn into_message(self) -> Message {
         Message::assistant(self.parts)
     }

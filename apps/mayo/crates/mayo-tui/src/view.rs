@@ -700,7 +700,7 @@ fn draw_picker(
 #[cfg(test)]
 mod tests {
     use crossterm::event::KeyCode;
-    use mayo_protocol::{AgentEvent, ThreadSummary, Usage};
+    use mayo_protocol::{AgentEvent, Message, Part, ThreadSummary, Usage};
     use ratatui::Terminal;
     use ratatui::backend::TestBackend;
 
@@ -735,6 +735,30 @@ mod tests {
             FileEntry { name: "README.md".into(), is_dir: false },
         ];
         app
+    }
+
+    /// Una respuesta cortada y su continuación se leen como una sola, sin el
+    /// aviso intermedio (`docs/TRUNCADO.md` §2).
+    #[test]
+    fn respuesta_cortada_y_continuada() {
+        let mut app = app();
+        app.on_agent(AgentEvent::ThreadOpened {
+            thread_id: "t".into(),
+            title: Some("Lista larga".into()),
+            messages: vec![
+                Message::user("Dame los pasos"),
+                Message::assistant(vec![Part::Text {
+                    text: "1. Reúne contexto\n2. Razona y eli".into(),
+                }]),
+                Message::notice(format!("{} Sigue donde quedó.", mayo_protocol::CONTINUATION_TAG)),
+                Message::assistant(vec![Part::Text {
+                    text: "ge herramientas\n3. Verifica".into(),
+                }]),
+            ],
+        });
+        let screen = render(&mut app, 80, 16);
+        assert!(!screen.contains("Continuación"), "{screen}");
+        insta::assert_snapshot!(screen);
     }
 
     #[test]

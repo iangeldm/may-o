@@ -27,8 +27,8 @@ mod tools;
 
 pub use collect::Collector;
 pub use engine::{
-    DEFAULT_MAX_STEPS, DEFAULT_MAX_TOOL_CALLS, DEFAULT_TOOL_TIMEOUT, EngineHandle, EngineOptions,
-    ModelResolver, spawn,
+    DEFAULT_MAX_CONTINUATIONS, DEFAULT_MAX_STEPS, DEFAULT_MAX_TOOL_CALLS, DEFAULT_TOOL_TIMEOUT,
+    EngineHandle, EngineOptions, ModelResolver, spawn,
 };
 pub use prompt::{Environment, system_prompt};
 pub use retry::RetryPolicy;

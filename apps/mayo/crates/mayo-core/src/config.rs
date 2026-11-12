@@ -28,6 +28,10 @@ pub struct Config {
     pub max_steps: Option<u32>,
     /// Tope de llamadas a herramientas por turno.
     pub max_tool_calls: Option<u32>,
+    /// Cuántas veces seguidas se pide sola la continuación de un texto
+    /// cortado por `max_output_tokens` (sin él, 2; 0 lo apaga). Solo de la
+    /// persona: cada continuación es otra llamada que cuesta.
+    pub max_continuations: Option<u8>,
     /// Tope de tiempo de un turno entero, en segundos (sin él, no hay tope).
     pub turn_timeout_secs: Option<u64>,
     /// Tope de tiempo de una sola herramienta, en segundos.
@@ -365,6 +369,21 @@ mod tests {
         let overrides = Overrides { model: None, mode: Some("manual".into()) };
         let config = Config::load(&home, &cwd, &|_| None, &overrides).expect("carga");
         assert_eq!(config.mode.as_deref(), Some("manual"));
+    }
+
+    /// T10 (`docs/TRUNCADO.md` §3): las continuaciones cuestan dinero; un
+    /// proyecto no puede subirlas ni apagarlas.
+    #[test]
+    fn un_proyecto_no_cambia_max_continuations() {
+        let (_dir, home, cwd) = setup();
+        std::fs::write(project_config_file(&cwd), "max_continuations = 50\n").expect("escribe");
+        let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
+        assert_eq!(config.max_continuations, None, "sin la persona, el defecto del motor");
+
+        std::fs::write(home.config_file(), "max_continuations = 0\n").expect("escribe");
+        let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
+        assert_eq!(config.max_continuations, Some(0));
+        assert!(!PROJECT_KEYS.contains(&"max_continuations"));
     }
 
     #[test]

@@ -1,0 +1,20 @@
+---
+source: crates/mayo-tui/src/view.rs
+expression: screen
+---
+" ● mayo  │  Lista larga                                                         "
+" › Dame los pasos                                                               "
+"                                                                                "
+"   1. Reúne contexto                                                            "
+"   2. Razona y elige herramientas                                               "
+"   3. Verifica                                                                  "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"╭──────────────────────────────────────────────────────────────────────────────╮"
+"│ Escribe un mensaje…  ( / comandos )                                          │"
+"╰──────────────────────────────────────────────────────────────────────────────╯"
+" ● listo · claude-x                                      anthropic · ~/proyecto "

@@ -32,6 +32,9 @@ de sesión larga fallan.
 | `con_un_resumen_pobre_…_ctx_recall` | El resumidor no conserva datos: el código y el porqué se recuperan con `ctx_recall` (búsqueda sin tildes) |
 | `si_el_modelo_que_resume_falla_…` | El resumidor devuelve 400: resumen de emergencia, la sesión sigue y nada se pierde |
 | `scenario.rs` (2) | Arreglar con lectura previa y comprobación; `-c`; sin persona no se borra ni en `auto` |
+| `una_respuesta_cortada_sigue_sola` | Texto cortado por el tope de salida (`length`): una continuación y la respuesta sale entera, código 0 (`TRUNCADO.md`) |
+| `sin_continuaciones_sale_con_codigo_2_…` | Con `max_continuations = 0`: código 2 sin `--json` y aviso con `mayo -c -p "sigue"`; otro proceso lo continúa viendo lo ya escrito |
+| `una_llamada_cortada_dos_veces_seguidas_…` | Dos respuestas seguidas con la llamada cortada: código 2, `reason = "truncated"`, error con `max_output_tokens`, sin tercer intento |
 
 Lo que estas pruebas **no** dicen: si un modelo real elige bien las
 herramientas, si escribe buenos resúmenes o si obedece la nota de
@@ -92,6 +95,7 @@ Repetir cada una 3 veces por modelo: un modelo real no es determinista.
 | Google Gemini | **sin verificar**: no hay clave |
 | OpenAI y compatibles | **sin verificar**: no hay clave ni servidor local (no se instaló Ollama ni Docker) |
 | Agente con modelo real | **sin verificar** (necesita una de las anteriores) |
+| Respuestas truncadas con modelo real (T11 de `TRUNCADO.md`) | `live.rs` **en verde** por la cuenta de May-O (`openrouter:openrouter/free`, 2026-11-12, Windows): la respuesta cortada llega como `MaxTokens` y el historial sigue válido. Sin clave propia, los otros tres adaptadores se saltaron. **Sin medir:** si un modelo real repite lo ya escrito al continuar (riesgo del SPEC 02) |
 | Comportamiento (simulado) | 10 escenarios en verde en Windows 11 y Ubuntu 26.04 (WSL2) |
 
 Para cerrar esta fase falta **una sola clave** (cualquiera de las tres) para
