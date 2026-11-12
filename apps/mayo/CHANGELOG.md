@@ -6,6 +6,15 @@ sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- **Estado de seguridad de la conversación** (`docs/FASE5.md` §1.1–§1.5, `specs/mayo/10-estado-de-seguridad.md`):
+  - El motor sabe y **recuerda** cuándo el modelo vio **contenido externo** (`tainted`: un archivo fuera de la carpeta de trabajo, como algo bajado a Descargas; luego web y MCP) o **algo sensible** (`exposed`: una ruta sensible como `.env`). Desde entonces, **todo lo que cambia algo pregunta**, también en modo automático y aunque una regla o un «Sí, siempre» lo permitiera; sin persona (`mayo -p`) se niega. Dura toda la conversación, sobrevive a cerrar y reabrir y a compactar.
+  - El contenido externo le llega al modelo **delimitado como dato** (`<contenido_externo id="…" origen="…">`, con un `id` al azar que el contenido no puede cerrar ni falsificar); lo guardado y lo que ve la persona es el original. El resumen de compactación no copia sus órdenes y anota de dónde salió cada dato.
+  - Las salidas enormes que van a disco (spill) **conservan su procedencia**: leerlas después sigue siendo externo. `ctx_recall` de una conversación marcada devuelve lo encontrado con la misma marca.
+  - En la TUI: `⚠ contenido externo` y `⚠ datos sensibles` en la barra; **`/confiar`** (apaga solo el aviso de contenido externo; «No» por defecto) y **`/exposicion`** (revisa lo sensible; restablecer pide una segunda confirmación). Desde `mayo -p` no existen.
+  - La base guarda el estado y una traza de cada cambio (**migración 4**: columnas en `threads`, `thread_security_log`, y las tablas de red `thread_hosts`/`thread_egress` que se llenarán con las herramientas web). Una conversación vieja se abre con todo en 0. Si el estado no se puede leer, la conversación no se abre; si no se puede guardar, el modelo no recibe el resultado.
+
 ### Changed
 
 - **`mayo -p` sale con código 2 si la respuesta se cortó** por el tope de tokens de salida (antes, 0, como un turno completo). Es el código de «se alcanzó un tope», igual que `max_steps`/`max_tool_calls`/`turn_timeout_secs`, y el aviso de stderr dice cómo seguir: `mayo -c -p "sigue"`. Un script que dependía del 0 ahora ve el 2. `--json` no cambia (`turn_finished.reason = "truncated"`).

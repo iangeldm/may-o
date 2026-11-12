@@ -35,7 +35,8 @@ crates/mayo-providers  Provider trait + own SSE parser. One adapter per API: ant
                        parse_model_id, resolve / resolve_with_account (local · own key ·
                        account). testing.rs: ScriptedProvider
 crates/mayo-store      SQLite (bundled, WAL): threads + messages (with `stop_reason`, why each reply
-                       ended: migration 3) + summaries, numbered migrations
+                       ended: migration 3) + summaries, numbered migrations; security.rs: the
+                       security state of each thread + its trace (migration 4, `docs/FASE5.md` §1.5)
 crates/mayo-agent      the engine: one actor per session (engine.rs): model → tool calls → plan →
                        permission (decide; asks the face) → run → results → model, until no calls,
                        Cancel or a limit (steps, tool calls, time). A reply cut by
@@ -74,6 +75,7 @@ Still to come (see the roadmap): `mayo-computer`, `mayo-server`.
 9. **Nothing runs ungated.** The engine executes a tool only after `decide` on its `Plan`. A tool's `plan` must describe everything `run` will touch (every path through `ToolContext::resolve`); `run` must honour `ToolIo::cancel`. Every tool call gets a result message, even when denied or cancelled (providers reject a call without one). `mode` and `permissions` are read from the person's config only, never from a project's.
 10. **Files are never overwritten blind.** A tool that changes or deletes an existing file goes through `ToolContext::files` (`require_fresh` / `require_seen`) and writes with `fs::atomic::write_atomic`. Never `std::fs::write` over a file the model named.
 11. **Compaction never loses the conversation.** `mayo-store` messages are never deleted or rewritten: a summary only replaces what is *sent to the model* (`summaries` table, `Engine::history`). What the person asked is kept verbatim (`context::verbatim_requests`), not left to the summarizer. A failed summary falls back to `context::fallback_summary`; it never fails the turn.
+12. **Every tool result declares its provenance** (`docs/FASE5.md` §1.1, §1.4). A tool whose output was written by someone other than the person (a web page, a downloaded file, anything outside the workspace, MCP) returns `ToolOutput::external(source)`; one that read a sensitive path returns `.sensitive()`. Whatever goes to the spill keeps those marks (`Spill::fit_marked`), and reading a spill file returns them (`ToolContext::read_marks`). The engine turns them into `ExternalMark`/`SensitiveMark` on the stored result and raises `tainted`/`exposed` in the same transaction (`Store::append_with_security`); only the person lowers them (`/confiar`, `/exposicion`, never from `-p`). External content reaches the model only wrapped by `context::delimit`.
 
 ## Tests
 
