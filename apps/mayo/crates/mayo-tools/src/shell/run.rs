@@ -4,10 +4,13 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::process::{Capture, Shell, drain, kill_tree, prepare, pump_both, spawn};
+use super::process::{
+    Capture, Shell, child_env, drain, kill_tree, parent_env, prepare, pump_both, spawn,
+};
 use super::{SHELL_HELP, shell_names};
 use crate::fs::object;
-use crate::text::count;
+use crate::spill::SpillMarks;
+use crate::text::{MAX_OUTPUT_CHARS, count};
 use crate::{Plan, ToolContext, ToolError, ToolIo, ToolOutput, TypedTool};
 
 const DEFAULT_TIMEOUT_MS: u64 = 120_000;
@@ -60,9 +63,10 @@ impl TypedTool for RunCommand {
         let timeout = Duration::from_millis(
             input.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS).clamp(1000, MAX_TIMEOUT_MS),
         );
-        let mut child = spawn(prepared.shell, &input.command, &prepared.cwd.path)?;
+        let env = child_env(&parent_env(), &context.pass_env);
+        let mut child = spawn(prepared.shell, &input.command, &prepared.cwd.path, &env)?;
         let capture = Arc::new(Capture::default());
-        let pumps = pump_both(&mut child, &capture, io.output.as_ref());
+        let pumps = pump_both(&mut child, &capture, io.output.as_ref(), &context.secrets);
 
         enum End {
             Exit(Option<i32>),
@@ -88,12 +92,16 @@ impl TypedTool for RunCommand {
         }
 
         let (text, dropped) = capture.snapshot();
+        let hidden = capture.hidden();
         let lines = text.lines().count();
         let mut out = String::new();
         if dropped > 0 {
             out.push_str(&format!("… [{dropped} bytes del principio descartados] …\n"));
         }
-        out.push_str(context.spill.fit(text.trim_end()).as_str());
+        // Lo que va al spill ya está oculto; si se ocultó algo, el archivo
+        // guarda la marca de sensible.
+        let marks = SpillMarks { sensitive: hidden.hits > 0, ..SpillMarks::default() };
+        out.push_str(&context.spill.fit_marked(text.trim_end(), MAX_OUTPUT_CHARS, &marks));
         let (note, summary, is_error) = match end {
             End::Exit(Some(0)) => {
                 let summary = if lines == 0 {
@@ -129,7 +137,14 @@ impl TypedTool for RunCommand {
             }
             out.push_str(&note);
         }
-        Ok(ToolOutput { is_error, ..ToolOutput::json(Value::String(out), summary) })
+        // Se ocultó un secreto: el programa pudo imprimir además una
+        // transformación que no se reconoce (`docs/FASE5.md` §1.7).
+        let summary = match hidden.note() {
+            Some(note) => format!("{summary} · {note}"),
+            None => summary,
+        };
+        let output = ToolOutput { is_error, ..ToolOutput::json(Value::String(out), summary) };
+        Ok(if hidden.hits > 0 { output.sensitive() } else { output })
     }
 }
 
@@ -251,6 +266,187 @@ mod tests {
         let dangerous = json!({ "command": "echo a & del /q x.txt", "shell": "cmd" });
         let plan = Tool::plan(&RunCommand, &dangerous, &sandbox.context).expect("plan");
         assert_eq!(risk(&plan), CommandRisk::Dangerous);
+    }
+
+    /// Las consolas de este sistema.
+    fn shells() -> &'static [&'static str] {
+        if cfg!(windows) { &["powershell", "cmd"] } else { &["bash"] }
+    }
+
+    /// Un comando que imprime una variable entre corchetes.
+    fn print_var(shell: &str, name: &str) -> String {
+        match shell {
+            "powershell" => format!("Write-Output \"[$env:{name}]\""),
+            "cmd" => format!("echo [%{name}%]"),
+            _ => format!("echo \"[${name}]\""),
+        }
+    }
+
+    /// A24: un hijo de `sh_run` no ve las variables de `mayo` fuera de la
+    /// base y `pass_env` (`CARGO_PKG_NAME` la pone `cargo test` en este
+    /// proceso); `PATH` sí, y `cargo` y `git` funcionan.
+    #[tokio::test]
+    async fn a24_el_hijo_no_hereda_el_entorno() {
+        let package = std::env::var("CARGO_PKG_NAME").expect("cargo test la define");
+        let sandbox = Sandbox::new();
+        for shell in shells() {
+            let text = sandbox
+                .text(
+                    &RunCommand,
+                    json!({ "command": print_var(shell, "CARGO_PKG_NAME"), "shell": shell }),
+                )
+                .await;
+            assert!(!text.contains(&package), "{shell}: {text}");
+            let path = sandbox
+                .text(&RunCommand, json!({ "command": print_var(shell, "PATH"), "shell": shell }))
+                .await;
+            assert!(path.len() > 4, "{shell}: sin PATH: {path}");
+            let separator = if *shell == "cmd" { " & " } else { "; " };
+            let tools = sandbox
+                .run(
+                    &RunCommand,
+                    json!({ "command": format!("cargo --version{separator}git --version"), "shell": shell }),
+                )
+                .await
+                .expect("corre");
+            let text = tools.content.as_str().unwrap_or_default();
+            assert!(!tools.is_error, "{shell}: {text}");
+            assert!(text.contains("cargo ") && text.contains("git version"), "{shell}: {text}");
+        }
+
+        // Con `pass_env` sí (en Windows, sin distinguir mayúsculas).
+        let asked = if cfg!(windows) { "cargo_pkg_name" } else { "CARGO_PKG_NAME" };
+        let sandbox = Sandbox::new().with_secrets(&[], &[asked]);
+        for shell in shells() {
+            let text = sandbox
+                .text(
+                    &RunCommand,
+                    json!({ "command": print_var(shell, "CARGO_PKG_NAME"), "shell": shell }),
+                )
+                .await;
+            assert!(text.contains(&format!("[{package}]")), "{shell}: {text}");
+        }
+    }
+
+    const SECRET: &str = "sk-test-AbCdEf0123456789xyz";
+    const MARK: &str = "[secreto oculto: OPENAI_API_KEY]";
+
+    fn with_key() -> Sandbox {
+        Sandbox::new().with_secrets(&[("OPENAI_API_KEY", SECRET)], &[])
+    }
+
+    fn assert_hidden(label: &str, output: &ToolOutput, marks: usize) {
+        let text = output.content.as_str().unwrap_or_default();
+        assert_eq!(text.matches(MARK).count(), marks, "{label}: {text}");
+        assert!(!text.contains("AbCdEf"), "{label}: se filtró: {text}");
+        assert!(output.sensitive, "{label}: debe encender exposed");
+        assert!(output.summary.contains("oculto: OPENAI_API_KEY"), "{label}: {}", output.summary);
+    }
+
+    /// A30: un valor del `SecretSet` impreso por el hijo llega oculto, también
+    /// en la salida en vivo.
+    #[tokio::test]
+    async fn a30_un_secreto_impreso_llega_oculto() {
+        let sandbox = with_key();
+        for shell in shells() {
+            let (sender, mut receiver) = mpsc::channel(64);
+            let io = ToolIo { output: Some(sender), ..ToolIo::default() };
+            let input = json!({ "command": format!("echo {SECRET}"), "shell": shell });
+            let output = Tool::run(&RunCommand, input, &sandbox.context, io).await.expect("corre");
+            assert_hidden(shell, &output, 1);
+            let mut live = String::new();
+            while let Ok(chunk) = receiver.try_recv() {
+                live.push_str(&chunk);
+            }
+            assert!(live.contains(MARK) && !live.contains("AbCdEf"), "{shell} en vivo: {live}");
+        }
+        // Sin secretos que ocultar, nada cambia.
+        let plain =
+            Sandbox::new().text(&RunCommand, json!({ "command": format!("echo {SECRET}") })).await;
+        assert_eq!(plain, SECRET);
+    }
+
+    /// A30: partido entre dos escrituras y entre stdout y stderr.
+    #[tokio::test]
+    async fn a30_partido_entre_escrituras_y_tuberias() {
+        let sandbox = with_key();
+        let (a, b) = SECRET.split_at(14);
+        for shell in shells() {
+            let split = match *shell {
+                "powershell" => format!(
+                    "[Console]::Out.Write('{a}'); [Console]::Out.Flush(); Start-Sleep -Milliseconds 400; [Console]::Out.Write('{b}')"
+                ),
+                "cmd" => format!(
+                    "<nul set /p =\"{a}\" & ping -n 2 127.0.0.1 >nul & <nul set /p =\"{b}\""
+                ),
+                _ => format!("printf '{a}'; sleep 0.4; printf '{b}'"),
+            };
+            let output = sandbox
+                .run(&RunCommand, json!({ "command": split, "shell": shell }))
+                .await
+                .expect("corre");
+            assert_hidden(&format!("{shell} partido"), &output, 1);
+
+            let mixed = match *shell {
+                "powershell" => format!(
+                    "[Console]::Out.Write('{a}'); [Console]::Out.Flush(); [Console]::Error.WriteLine('{SECRET}'); [Console]::Error.Flush(); Start-Sleep -Milliseconds 300; [Console]::Out.WriteLine('{b}')"
+                ),
+                "cmd" => format!("<nul set /p =\"{a}\" & echo {SECRET} 1>&2 & echo {b}"),
+                _ => format!("printf '{a}'; echo '{SECRET}' >&2; sleep 0.3; echo '{b}'"),
+            };
+            let output = sandbox
+                .run(&RunCommand, json!({ "command": mixed, "shell": shell }))
+                .await
+                .expect("corre");
+            assert_hidden(&format!("{shell} intercalado"), &output, 2);
+        }
+    }
+
+    /// A30: formas codificadas que imprime el propio hijo.
+    #[tokio::test]
+    async fn a30_formas_codificadas_por_el_hijo() {
+        let sandbox = with_key();
+        let commands: Vec<(&str, String)> = if cfg!(windows) {
+            vec![
+                (
+                    "base64",
+                    format!(
+                        "[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{SECRET}'))"
+                    ),
+                ),
+                (
+                    "hex",
+                    format!(
+                        "([Text.Encoding]::UTF8.GetBytes('{SECRET}') | ForEach-Object {{ $_.ToString('x2') }}) -join ''"
+                    ),
+                ),
+                (
+                    "url",
+                    format!(
+                        "([Text.Encoding]::UTF8.GetBytes('{SECRET}') | ForEach-Object {{ '%' + $_.ToString('X2') }}) -join ''"
+                    ),
+                ),
+                (
+                    "utf-16le",
+                    format!(
+                        "$b = [Text.Encoding]::Unicode.GetBytes('{SECRET}'); $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush()"
+                    ),
+                ),
+            ]
+        } else {
+            vec![
+                ("base64", format!("printf '%s' '{SECRET}' | base64")),
+                ("hex", format!("printf '%s' '{SECRET}' | od -An -tx1 | tr -d ' \\n'")),
+                ("utf-16le", format!("printf '%s' '{SECRET}' | iconv -f UTF-8 -t UTF-16LE")),
+            ]
+        };
+        for (label, command) in commands {
+            let output =
+                sandbox.run(&RunCommand, json!({ "command": command })).await.expect("corre");
+            let text = output.content.as_str().unwrap_or_default();
+            assert!(text.contains(MARK), "{label}: {text:?}");
+            assert!(output.sensitive, "{label}");
+        }
     }
 
     #[test]

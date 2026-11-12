@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use mayo_permissions::command::{CommandRisk, classify_command, is_compound_command};
 use mayo_permissions::gate::Action;
 use mayo_permissions::path::ResolvedPath;
+use mayo_permissions::secrets::{Redactor, SecretSet};
 use mayo_permissions::split::{Dialect, command_prefix};
 use serde::Deserialize;
 use tokio::io::{AsyncRead, AsyncReadExt};
@@ -205,8 +206,152 @@ fn build(shell: Shell, command: &str) -> Command {
     }
 }
 
-/// Lanza el comando con su salida entubada y sin entrada.
-pub(crate) fn spawn(shell: Shell, command: &str, cwd: &str) -> Result<Child, ToolError> {
+// ---- Entorno de los hijos (`docs/FASE5.md` §1.7, `pass_env`) -------------
+//
+// Un hijo cuyo comando eligió el modelo no hereda el entorno de `mayo` (las
+// claves de proveedor suelen vivir en variables): recibe solo la base de su
+// plataforma, `[shell] pass_env` de la persona y lo que fija `mayo`. Nombres
+// exactos, sin prefijos ni comodines: una variable nueva con una clave no se
+// cuela. Fuera a propósito (vuelven con `pass_env`): `SSH_AUTH_SOCK`,
+// `GPG_AGENT_INFO`, `DBUS_SESSION_BUS_ADDRESS`, `DISPLAY`, `WAYLAND_DISPLAY`,
+// `*_PROXY`, `NODE_OPTIONS`, `npm_config_*`, `VIRTUAL_ENV`, `CONDA_*`,
+// `AWS_*`, `GOOGLE_APPLICATION_CREDENTIALS`, `KUBECONFIG`, `DOCKER_HOST`,
+// `*_TOKEN`/`*_KEY`, `MAYO_*`, `COLORTERM`, `COMPUTERNAME`, `USERDOMAIN`,
+// `LOGONSERVER`.
+
+/// Las tres plataformas.
+const BASE_COMMON: &[&str] = &[
+    "PATH",
+    "HOME",
+    "LANG",
+    "LANGUAGE",
+    "LC_ALL",
+    "LC_CTYPE",
+    "LC_MESSAGES",
+    "LC_COLLATE",
+    "LC_NUMERIC",
+    "LC_TIME",
+    "LC_MONETARY",
+    "TZ",
+    "CARGO_HOME",
+    "RUSTUP_HOME",
+    "GOPATH",
+    "JAVA_HOME",
+];
+
+#[cfg(windows)]
+const BASE_PLATFORM: &[&str] = &[
+    "SystemRoot",
+    "windir",
+    "SystemDrive",
+    "ComSpec",
+    "PATHEXT",
+    "PSModulePath",
+    "TEMP",
+    "TMP",
+    "USERPROFILE",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "ProgramData",
+    "ProgramFiles",
+    "ProgramFiles(x86)",
+    "ProgramW6432",
+    "CommonProgramFiles",
+    "CommonProgramFiles(x86)",
+    "CommonProgramW6432",
+    "NUMBER_OF_PROCESSORS",
+    "PROCESSOR_ARCHITECTURE",
+    "PROCESSOR_ARCHITEW6432",
+    "OS",
+    "USERNAME",
+];
+
+#[cfg(target_os = "macos")]
+const BASE_PLATFORM: &[&str] = &[
+    "USER",
+    "LOGNAME",
+    "SHELL",
+    "TERM",
+    "TMPDIR",
+    "__CF_USER_TEXT_ENCODING",
+    "XDG_CONFIG_HOME",
+    "XDG_CACHE_HOME",
+    "XDG_DATA_HOME",
+    "XDG_STATE_HOME",
+    "XDG_CONFIG_DIRS",
+    "XDG_DATA_DIRS",
+    "XDG_RUNTIME_DIR",
+];
+
+#[cfg(not(any(windows, target_os = "macos")))]
+const BASE_PLATFORM: &[&str] = &[
+    "USER",
+    "LOGNAME",
+    "SHELL",
+    "TMPDIR",
+    "TERM",
+    "XDG_CONFIG_HOME",
+    "XDG_CACHE_HOME",
+    "XDG_DATA_HOME",
+    "XDG_STATE_HOME",
+    "XDG_CONFIG_DIRS",
+    "XDG_DATA_DIRS",
+    "XDG_RUNTIME_DIR",
+];
+
+/// Lo que fija `mayo`: nada que espere a una persona (sin paginador ni
+/// preguntas de git) y sin colores. Gana a `pass_env`.
+const FIXED: &[(&str, &str)] =
+    &[("GIT_TERMINAL_PROMPT", "0"), ("PAGER", "cat"), ("GIT_PAGER", "cat"), ("NO_COLOR", "1")];
+
+/// ¿Es la misma variable? En Windows sin distinguir mayúsculas (suele
+/// llamarse `Path`).
+fn same_name(a: &str, b: &str) -> bool {
+    if cfg!(windows) { a.eq_ignore_ascii_case(b) } else { a == b }
+}
+
+/// Las variables de `mayo` (nombre, valor).
+pub(crate) fn parent_env() -> Vec<(String, String)> {
+    std::env::vars_os()
+        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
+        .collect()
+}
+
+/// El entorno de un hijo: la base de la plataforma y `pass_env` tomados de
+/// `parent` (con su nombre original; lo que no existe no se inventa) y lo
+/// que fija `mayo`.
+pub(crate) fn child_env(parent: &[(String, String)], pass_env: &[String]) -> Vec<(String, String)> {
+    let mut env: Vec<(String, String)> = Vec::new();
+    let mut add = |name: &str, value: &str| {
+        if let Some(slot) = env.iter_mut().find(|(key, _)| same_name(key, name)) {
+            *slot = (slot.0.clone(), value.to_owned());
+        } else {
+            env.push((name.to_owned(), value.to_owned()));
+        }
+    };
+    let wanted =
+        BASE_COMMON.iter().chain(BASE_PLATFORM).copied().chain(pass_env.iter().map(String::as_str));
+    for name in wanted {
+        if let Some((key, value)) = parent.iter().find(|(key, _)| same_name(key, name)) {
+            add(key, value);
+        }
+    }
+    for (name, value) in FIXED {
+        add(name, value);
+    }
+    env
+}
+
+/// Lanza el comando con su salida entubada, sin entrada y con solo el
+/// entorno `env` (ver [`child_env`]).
+pub(crate) fn spawn(
+    shell: Shell,
+    command: &str,
+    cwd: &str,
+    env: &[(String, String)],
+) -> Result<Child, ToolError> {
     match std::fs::metadata(cwd) {
         Ok(metadata) if metadata.is_dir() => {}
         Ok(_) => return Err(ToolError::failed(format!("{cwd} no es una carpeta."))),
@@ -218,11 +363,8 @@ pub(crate) fn spawn(shell: Shell, command: &str, cwd: &str) -> Result<Child, Too
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        // Nada que espere a una persona: sin paginador ni preguntas de git.
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .env("PAGER", "cat")
-        .env("GIT_PAGER", "cat")
-        .env("NO_COLOR", "1")
+        .env_clear()
+        .envs(env.iter().map(|(name, value)| (name, value)))
         .kill_on_drop(true);
     #[cfg(windows)]
     process.creation_flags(CREATE_NO_WINDOW);
@@ -289,6 +431,24 @@ struct CaptureInner {
     text: String,
     /// Bytes ya descartados del principio (la salida más vieja).
     dropped: usize,
+    /// Nombres de los secretos ocultados (nunca valores), sin repetir.
+    hidden: Vec<String>,
+    /// Cuántas veces se ocultó algo, entre las dos tuberías.
+    hits: usize,
+}
+
+/// Lo que se ocultó en una salida.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Hidden {
+    pub names: Vec<String>,
+    pub hits: usize,
+}
+
+impl Hidden {
+    /// Para el resumen de la persona: «oculto: OPENAI_API_KEY».
+    pub(crate) fn note(&self) -> Option<String> {
+        (self.hits > 0).then(|| format!("oculto: {}", self.names.join(", ")))
+    }
 }
 
 /// Lo que un proceso ha escrito (stdout y stderr, en orden de llegada).
@@ -311,6 +471,24 @@ impl Capture {
         }
     }
 
+    /// Anota lo que un `Redactor` ocultó (antes de guardar su texto: quien
+    /// lea el texto ve también la marca).
+    fn note_hidden(&self, names: &[String], new_hits: usize) {
+        let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        for name in names {
+            if !inner.hidden.contains(name) {
+                inner.hidden.push(name.clone());
+            }
+        }
+        inner.hits += new_hits;
+    }
+
+    /// Lo que se ocultó hasta ahora.
+    pub(crate) fn hidden(&self) -> Hidden {
+        let inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        Hidden { names: inner.hidden.clone(), hits: inner.hits }
+    }
+
     /// Todo lo guardado y cuántos bytes se perdieron del principio.
     pub(crate) fn snapshot(&self) -> (String, usize) {
         let inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
@@ -330,11 +508,16 @@ impl Capture {
     }
 }
 
-/// Lee un extremo de la tubería hasta que se cierra.
+/// Lee un extremo de la tubería hasta que se cierra. Cada trozo pasa por
+/// el `Redactor` de esta tubería **antes** de decodificarse y llegar a
+/// `Capture` o a la salida en vivo (`docs/FASE5.md` §1.7, punto 4): el
+/// original no se guarda en ningún sitio. Al cerrar, la cola retenida se
+/// trata antes de dar la salida por terminada.
 pub(crate) fn pump<R>(
     mut reader: R,
     capture: Arc<Capture>,
     live: Option<mpsc::Sender<String>>,
+    mut redactor: Redactor,
 ) -> JoinHandle<()>
 where
     R: AsyncRead + Unpin + Send + 'static,
@@ -342,12 +525,15 @@ where
     tokio::spawn(async move {
         let mut decoder = Utf8Stream::default();
         let mut buffer = vec![0u8; 8192];
+        let mut hits = 0;
         loop {
-            let text = match reader.read(&mut buffer).await {
+            let safe = match reader.read(&mut buffer).await {
                 Ok(0) | Err(_) => break,
-                // Los finales de línea de Windows no le sirven al modelo.
-                Ok(read) => decoder.push(&buffer[..read]).replace("\r\n", "\n"),
+                Ok(read) => redactor.push(&buffer[..read]),
             };
+            note(&capture, &redactor, &mut hits);
+            // Los finales de línea de Windows no le sirven al modelo.
+            let text = decoder.push(&safe).replace("\r\n", "\n");
             if text.is_empty() {
                 continue;
             }
@@ -356,25 +542,43 @@ where
                 let _ = live.send(text).await;
             }
         }
-        let rest = decoder.finish();
+        let tail = redactor.finish();
+        note(&capture, &redactor, &mut hits);
+        let mut rest = decoder.push(&tail).replace("\r\n", "\n");
+        rest.push_str(&decoder.finish());
         if !rest.is_empty() {
             capture.push(&rest);
+            if let Some(live) = &live {
+                let _ = live.send(rest).await;
+            }
         }
     })
 }
 
-/// Empieza a leer stdout y stderr de un proceso recién lanzado.
+/// Pasa a `Capture` lo nuevo que ocultó el `Redactor`.
+fn note(capture: &Capture, redactor: &Redactor, seen: &mut usize) {
+    if redactor.hits() > *seen {
+        capture.note_hidden(redactor.hidden(), redactor.hits() - *seen);
+        *seen = redactor.hits();
+    }
+}
+
+/// Empieza a leer stdout y stderr de un proceso recién lanzado, cada una
+/// con su `Redactor` (un secreto que cada una escribió entero no se parte
+/// al intercalarlas).
 pub(crate) fn pump_both(
     child: &mut Child,
     capture: &Arc<Capture>,
     live: Option<&mpsc::Sender<String>>,
+    secrets: &SecretSet,
 ) -> Vec<JoinHandle<()>> {
+    let redactor = || Redactor::new(secrets.redaction().clone());
     let mut pumps = Vec::new();
     if let Some(stdout) = child.stdout.take() {
-        pumps.push(pump(stdout, capture.clone(), live.cloned()));
+        pumps.push(pump(stdout, capture.clone(), live.cloned(), redactor()));
     }
     if let Some(stderr) = child.stderr.take() {
-        pumps.push(pump(stderr, capture.clone(), live.cloned()));
+        pumps.push(pump(stderr, capture.clone(), live.cloned(), redactor()));
     }
     pumps
 }
@@ -400,6 +604,94 @@ mod tests {
         assert_eq!(split_cmd("a && b || c | d"), vec!["a", "b", "c", "d"]);
         assert_eq!(split_cmd(r#"echo "a & b" & c"#), vec![r#"echo "a & b""#, "c"]);
         assert_eq!(split_cmd("echo a ^& b"), vec!["echo a & b"]);
+    }
+
+    fn vars(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+    }
+
+    fn names(env: &[(String, String)]) -> Vec<&str> {
+        env.iter().map(|(name, _)| name.as_str()).collect()
+    }
+
+    /// A24: lista permitida, no lista negada.
+    #[test]
+    fn el_hijo_solo_recibe_la_base_pass_env_y_lo_fijo() {
+        let parent = vars(&[
+            (if cfg!(windows) { "Path" } else { "PATH" }, "/bin"),
+            ("LANG", "es_CO.UTF-8"),
+            ("CARGO_HOME", "/opt/cargo"),
+            ("ANTHROPIC_API_KEY", "sk-ant-x"),
+            ("GITHUB_TOKEN", "ghp_x"),
+            ("SSH_AUTH_SOCK", "/tmp/agent"),
+            ("HTTPS_PROXY", "http://usuario:clave@proxy"),
+            ("NODE_OPTIONS", "--require x.js"),
+            ("AWS_SECRET_ACCESS_KEY", "aws"),
+            ("MAYO_HOME", "/datos"),
+            ("COMPUTERNAME", "PC"),
+            ("PAGER", "less"),
+        ]);
+        let env = child_env(&parent, &[]);
+        let got = names(&env);
+        assert!(got.contains(&(if cfg!(windows) { "Path" } else { "PATH" })), "{got:?}");
+        assert!(got.contains(&"LANG") && got.contains(&"CARGO_HOME"), "{got:?}");
+        for blocked in [
+            "ANTHROPIC_API_KEY",
+            "GITHUB_TOKEN",
+            "SSH_AUTH_SOCK",
+            "HTTPS_PROXY",
+            "NODE_OPTIONS",
+            "AWS_SECRET_ACCESS_KEY",
+            "MAYO_HOME",
+            "COMPUTERNAME",
+        ] {
+            assert!(!got.contains(&blocked), "{blocked} no debe pasar: {got:?}");
+        }
+        // Lo que fija `mayo` gana; lo que no existe no se inventa.
+        assert!(env.contains(&("PAGER".to_owned(), "cat".to_owned())));
+        assert!(env.contains(&("NO_COLOR".to_owned(), "1".to_owned())));
+        assert!(!got.contains(&"TZ") && !got.contains(&"HOME"), "{got:?}");
+
+        // `pass_env` devuelve lo que la persona eligió, con su nombre original.
+        let asked = if cfg!(windows) { "github_token" } else { "GITHUB_TOKEN" };
+        let env = child_env(&parent, &[asked.to_owned(), "NO_EXISTE".to_owned()]);
+        assert!(env.contains(&("GITHUB_TOKEN".to_owned(), "ghp_x".to_owned())), "{env:?}");
+        assert!(!names(&env).contains(&"NO_EXISTE"));
+        let unix_case = child_env(&parent, &["github_token".to_owned()]);
+        assert_eq!(names(&unix_case).contains(&"GITHUB_TOKEN"), cfg!(windows));
+    }
+
+    /// A24 con un proceso de verdad: una clave del entorno de `mayo` no
+    /// llega al hijo y `PATH` sí (se encuentran `cargo` y `git`).
+    #[tokio::test]
+    async fn un_hijo_real_no_ve_las_claves() {
+        let mut parent = parent_env();
+        parent.push(("ANTHROPIC_API_KEY".to_owned(), "sk-ant-no-debe-verse".to_owned()));
+        let env = child_env(&parent, &[]);
+        let cwd = std::env::temp_dir().to_string_lossy().into_owned();
+        let shells: &[(Shell, &str)] = if cfg!(windows) {
+            &[
+                (
+                    Shell::Powershell,
+                    "Write-Output \"[$env:ANTHROPIC_API_KEY]\"; cargo --version; git --version",
+                ),
+                (Shell::Cmd, "echo [%ANTHROPIC_API_KEY%] & cargo --version & git --version"),
+            ]
+        } else {
+            &[(Shell::Bash, "echo \"[$ANTHROPIC_API_KEY]\"; cargo --version; git --version")]
+        };
+        for (shell, command) in shells {
+            let mut child = spawn(*shell, command, &cwd, &env).expect("lanza");
+            let capture = Arc::new(Capture::default());
+            let pumps = pump_both(&mut child, &capture, None, &SecretSet::empty());
+            let status = child.wait().await.expect("espera");
+            drain(pumps).await;
+            let (text, _) = capture.snapshot();
+            assert!(status.success(), "{shell:?}: {text}");
+            assert!(!text.contains("sk-ant-no-debe-verse"), "{shell:?}: {text}");
+            assert!(text.contains("cargo "), "{shell:?}: {text}");
+            assert!(text.contains("git version"), "{shell:?}: {text}");
+        }
     }
 
     #[test]

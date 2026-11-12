@@ -605,6 +605,7 @@ impl Redaction {
             for owner in &found.owners {
                 state.note(&self.names[*owner]);
             }
+            state.hits += 1;
             out.extend_from_slice(
                 format!("[secreto oculto: {}]", self.names[found.owners[0]]).as_bytes(),
             );
@@ -618,6 +619,7 @@ impl Redaction {
                 Some(owner) if tail.len() >= PARTIAL_MIN => {
                     let name = &self.names[owner];
                     state.note(name);
+                    state.hits += 1;
                     state.partial = true;
                     out.extend_from_slice(format!("[secreto parcial oculto: {name}]").as_bytes());
                 }
@@ -771,6 +773,8 @@ struct State {
     keep_from: usize,
     hidden: Vec<String>,
     partial: bool,
+    /// Cuántas veces se ocultó algo (para saber si una lectura trae algo nuevo).
+    hits: usize,
 }
 
 impl State {
@@ -866,6 +870,11 @@ impl Redactor {
     /// ¿Se ocultó una cola como secreto parcial?
     pub fn partial(&self) -> bool {
         self.state.partial
+    }
+
+    /// Cuántas veces se ocultó algo hasta ahora (secretos enteros y colas).
+    pub fn hits(&self) -> usize {
+        self.state.hits
     }
 }
 

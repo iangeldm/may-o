@@ -128,6 +128,21 @@ pub(crate) mod testing {
             Self { context: ToolContext::new(root, home, None), dir }
         }
 
+        /// Con estos secretos (nombre, valor) y este `pass_env`.
+        pub(crate) fn with_secrets(mut self, values: &[(&str, &str)], pass_env: &[&str]) -> Self {
+            let set = mayo_permissions::secrets::SecretSet::new(
+                values
+                    .iter()
+                    .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+                    .collect(),
+            );
+            self.context = self.context.clone().with_secrets(
+                std::sync::Arc::new(set),
+                pass_env.iter().map(|name| (*name).to_owned()).collect(),
+            );
+            self
+        }
+
         pub(crate) fn write(&self, name: &str, content: &str) {
             let path = self.dir.path().join(name);
             if let Some(parent) = path.parent() {
