@@ -24,6 +24,8 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+mayo-store = { workspace = true, features = ["testing"] }
+mayo-tools = { workspace = true, features = ["testing"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 

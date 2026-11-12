@@ -3,9 +3,10 @@ use std::sync::Arc;
 
 use mayo_permissions::path::{PathContext, Platform, ResolvedPath, is_sensitive, resolve_path};
 
+use crate::Provenance;
 use crate::fs::FileTracker;
 use crate::shell::ProcessManager;
-use crate::spill::Spill;
+use crate::spill::{Spill, SpillMarks};
 
 /// Dónde trabaja el agente. Toda ruta que escribe el modelo pasa por
 /// [`ToolContext::resolve`] antes de tocar el disco.
@@ -96,6 +97,24 @@ impl ToolContext {
                 jail: None,
             },
         )
+    }
+
+    /// De dónde viene lo que se lee de `target` (`docs/FASE5.md` §1.1): un
+    /// archivo de spill trae las marcas de la salida que guarda; fuera de la
+    /// carpeta de trabajo (Descargas, lo bajado) es externo; una ruta
+    /// sensible enciende `exposed`.
+    pub fn read_marks(&self, target: &ResolvedPath) -> SpillMarks {
+        if let Some(marks) = self.spill.marks_of(&target.path) {
+            return SpillMarks { sensitive: marks.sensitive || target.sensitive, ..marks };
+        }
+        SpillMarks {
+            provenance: if target.inside {
+                Provenance::Local
+            } else {
+                Provenance::External { source: target.path.clone() }
+            },
+            sensitive: target.sensitive,
+        }
     }
 
     /// ¿La ruta (ya absoluta) guarda secretos? Sin tocar el disco.

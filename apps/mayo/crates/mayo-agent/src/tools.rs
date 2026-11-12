@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeSet, HashSet, VecDeque};
 
-use mayo_protocol::{Message, Part, ToolStatus};
+use mayo_protocol::{ExternalMark, Message, Part, SensitiveMark, ToolStatus};
 use serde_json::Value;
 
 /// Una llamada que el modelo pidió.
@@ -47,13 +47,23 @@ pub(crate) struct Outcome {
     pub content: Value,
     pub status: ToolStatus,
     pub summary: String,
+    /// El contenido vino de afuera (con su `nonce` ya creado).
+    pub external: Option<ExternalMark>,
+    /// El contenido puede ser sensible.
+    pub sensitive: Option<SensitiveMark>,
 }
 
 impl Outcome {
     pub fn error(message: impl Into<String>) -> Self {
         let message = message.into();
         let summary = message.lines().next().unwrap_or_default().to_owned();
-        Self { content: Value::String(message), status: ToolStatus::Error, summary }
+        Self {
+            content: Value::String(message),
+            status: ToolStatus::Error,
+            summary,
+            external: None,
+            sensitive: None,
+        }
     }
 
     pub fn denied(message: impl Into<String>) -> Self {
@@ -67,6 +77,8 @@ impl Outcome {
             ),
             status: ToolStatus::Cancelled,
             summary: "cancelado".into(),
+            external: None,
+            sensitive: None,
         }
     }
 
@@ -76,6 +88,8 @@ impl Outcome {
             content: Value::String(format!("No se ejecutó: {why}.")),
             status: ToolStatus::Cancelled,
             summary: "sin ejecutar".into(),
+            external: None,
+            sensitive: None,
         }
     }
 
@@ -89,6 +103,8 @@ impl Outcome {
             ),
             status: ToolStatus::Cancelled,
             summary: "interrumpido".into(),
+            external: None,
+            sensitive: None,
         }
     }
 
@@ -98,8 +114,8 @@ impl Outcome {
             name: call.name.clone(),
             output: self.content,
             is_error: self.status != ToolStatus::Ok,
-            external: None,
-            sensitive: None,
+            external: self.external,
+            sensitive: self.sensitive,
         }
     }
 }
@@ -372,7 +388,13 @@ mod tests {
     }
 
     fn ok(text: &str) -> Outcome {
-        Outcome { content: json!(text), status: ToolStatus::Ok, summary: String::new() }
+        Outcome {
+            content: json!(text),
+            status: ToolStatus::Ok,
+            summary: String::new(),
+            external: None,
+            sensitive: None,
+        }
     }
 
     #[test]

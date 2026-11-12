@@ -365,6 +365,37 @@ impl Store {
             .collect()
     }
 
+    /// Los mensajes con su `seq` y cuándo se guardaron (milisegundos desde
+    /// 1970): para leer las marcas de seguridad con su fecha.
+    pub fn timed_messages(&self, thread_id: &str) -> Result<Vec<(i64, i64, Message)>, StoreError> {
+        let conn = self.conn();
+        let mut statement = conn.prepare(
+            "SELECT seq, created_at, role, parts FROM messages WHERE thread_id = ?1 ORDER BY seq",
+        )?;
+        let rows = statement
+            .query_map([thread_id], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        rows.into_iter()
+            .map(|(seq, at, role, parts)| {
+                Ok((
+                    seq,
+                    at,
+                    Message {
+                        role: if role == "user" { Role::User } else { Role::Assistant },
+                        parts: serde_json::from_str(&parts)?,
+                    },
+                ))
+            })
+            .collect()
+    }
+
     /// El número del último mensaje (0 si no hay ninguno).
     pub fn last_seq(&self, thread_id: &str) -> Result<i64, StoreError> {
         Ok(self.conn().query_row(

@@ -76,6 +76,12 @@ impl ScriptedProvider {
         }
     }
 
+    /// Agrega una respuesta al final del guion (para lo que depende de algo
+    /// que solo se sabe al correr, como la ruta de un spill).
+    pub fn push(&self, script: Script) {
+        self.scripts.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push_back(script);
+    }
+
     /// Lo que el motor le pidió, en orden.
     pub fn requests(&self) -> Vec<ModelRequest> {
         self.requests.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()

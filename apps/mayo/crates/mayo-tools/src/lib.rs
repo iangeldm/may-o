@@ -21,6 +21,8 @@ pub mod fs;
 mod registry;
 pub mod shell;
 mod spill;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 pub mod text;
 
 use std::future::Future;
@@ -36,7 +38,7 @@ use tokio_util::sync::CancellationToken;
 
 pub use context::ToolContext;
 pub use registry::Registry;
-pub use spill::Spill;
+pub use spill::{Spill, SpillMarks};
 
 /// Por qué una herramienta no pudo hacer lo pedido. El texto es para el
 /// modelo: tiene que decirle cómo arreglarlo.
