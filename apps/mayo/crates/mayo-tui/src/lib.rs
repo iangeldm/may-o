@@ -9,12 +9,14 @@
 pub mod app;
 pub mod composer;
 pub mod files;
+pub mod services;
 pub mod theme;
 pub mod view;
 pub mod wrap;
 
 use std::io::stdout;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crossterm::event::{
@@ -29,7 +31,8 @@ use mayo_protocol::{AgentEvent, Command};
 use ratatui::DefaultTerminal;
 use tokio::sync::mpsc;
 
-use crate::app::{App, Effect, Item};
+use crate::app::{App, Effect, Item, UiEvent};
+use crate::services::Services;
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -37,6 +40,8 @@ pub struct Options {
     pub theme: Option<String>,
     /// Para guardar el modelo y el tema elegidos.
     pub home: Home,
+    /// La cuenta y la lista de modelos (sin ellos, `/login` y `/models` lo dicen).
+    pub services: Option<Arc<dyn Services>>,
 }
 
 /// Toma la terminal hasta que la persona sale. Al volver, la terminal queda
@@ -47,6 +52,7 @@ pub async fn run(
     options: Options,
 ) -> anyhow::Result<()> {
     let mut app = App::new(options.cwd.clone(), options.theme.as_deref());
+    app.account = options.services.as_ref().and_then(|services| services.account());
     let mut terminal = ratatui::try_init()?;
     // La rueda del ratón sube y baja; Shift+arrastrar sigue seleccionando texto.
     let _ = execute!(stdout(), EnableMouseCapture, EnableBracketedPaste);
@@ -67,12 +73,15 @@ async fn event_loop(
     let mut input = EventStream::new();
     let mut ticker = tokio::time::interval(Duration::from_millis(90));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    // Lo que vuelve de `Services` (cada pedido corre en su tarea).
+    let (ui_sender, mut ui_events) = mpsc::channel::<UiEvent>(16);
 
     loop {
         app.now_ms = now_ms();
         terminal.draw(|frame| view::draw(frame, app))?;
 
         let effects = tokio::select! {
+            Some(event) = ui_events.recv() => app.on_ui(event),
             event = input.next() => match event {
                 Some(event) => app.on_terminal(event?),
                 None => return Ok(()),
@@ -102,9 +111,53 @@ async fn event_loop(
                 }
                 Effect::SaveModel(model) => save(app, &options.home, "model", &model),
                 Effect::SaveTheme(theme) => save(app, &options.home, "theme", &theme),
+                Effect::Login | Effect::Logout | Effect::LoadModels => match &options.services {
+                    Some(services) => spawn_service(services, &effect, ui_sender.clone()),
+                    None => app.items.push(Item::Error(
+                        "Esta terminal no tiene cuenta ni lista de modelos.".into(),
+                    )),
+                },
             }
         }
     }
+}
+
+/// Corre un pedido a `Services` sin frenar la pantalla; el resultado vuelve
+/// por `ui`.
+fn spawn_service(services: &Arc<dyn Services>, effect: &Effect, ui: mpsc::Sender<UiEvent>) {
+    let services = Arc::clone(services);
+    let effect = effect.clone();
+    tokio::spawn(async move {
+        let events = match effect {
+            Effect::LoadModels => vec![match services.models().await {
+                Ok(models) => UiEvent::Models(models),
+                Err(error) => UiEvent::Failed(error),
+            }],
+            Effect::Logout => vec![match services.logout().await {
+                Ok(()) => UiEvent::LoggedOut,
+                Err(error) => UiEvent::Failed(error),
+            }],
+            Effect::Login => match services.login().await {
+                Err(error) => vec![UiEvent::Failed(error)],
+                Ok(start) => {
+                    let code = UiEvent::LoginCode { user_code: start.user_code, url: start.url };
+                    if ui.send(code).await.is_err() {
+                        return;
+                    }
+                    vec![match start.wait.await {
+                        Ok(email) => UiEvent::LoggedIn { email },
+                        Err(error) => UiEvent::Failed(error),
+                    }]
+                }
+            },
+            _ => Vec::new(),
+        };
+        for event in events {
+            if ui.send(event).await.is_err() {
+                return;
+            }
+        }
+    });
 }
 
 fn save(app: &mut App, home: &Home, key: &str, value: &str) {

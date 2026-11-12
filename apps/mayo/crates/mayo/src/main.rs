@@ -7,6 +7,7 @@ mod context;
 mod doctor;
 mod headless;
 mod providers;
+mod tui_services;
 
 use std::process::ExitCode;
 

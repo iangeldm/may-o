@@ -24,6 +24,7 @@ mayo-tui.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 crossterm.workspace = true
+futures-util.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true

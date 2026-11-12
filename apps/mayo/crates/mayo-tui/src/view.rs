@@ -8,7 +8,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
 use unicode_width::UnicodeWidthStr;
 
-use crate::app::{App, Item, PermissionPrompt, Picker, SlashCommand, ToolItem, ToolState};
+use crate::app::{
+    App, Item, PermissionPrompt, Picker, PickerKind, SlashCommand, ToolItem, ToolState,
+};
 use crate::theme::Theme;
 use crate::wrap::{truncate, wrap};
 
@@ -67,7 +69,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     draw_composer(frame, app, composer, &composer_lines, cursor);
     draw_status(frame, app, status);
     if let Some(picker) = &app.picker {
-        draw_picker(frame, &theme, picker, app.now_ms, area);
+        draw_picker(frame, &theme, picker, app.model.as_deref(), app.now_ms, area);
     }
 }
 
@@ -326,10 +328,12 @@ fn welcome(app: &App) -> Vec<Line<'static>> {
     ];
     if app.model.is_none() {
         lines.push(Line::default());
-        lines.push(Line::styled(
-            "  Sin modelo: /model proveedor:modelo  (clave: mayo providers set <proveedor>)",
-            Style::new().fg(theme.warning),
-        ));
+        let hint = if app.account.is_some() {
+            "  Sin modelo: /models para elegir uno de tu cuenta"
+        } else {
+            "  Sin modelo: /login para usar tu cuenta de May-O, o /models"
+        };
+        lines.push(Line::styled(hint, Style::new().fg(theme.warning)));
     }
     lines
 }
@@ -620,9 +624,18 @@ fn age(now_ms: i64, then_ms: i64) -> String {
     }
 }
 
-fn draw_picker(frame: &mut Frame, theme: &Theme, picker: &Picker, now_ms: i64, area: Rect) {
+fn draw_picker(
+    frame: &mut Frame,
+    theme: &Theme,
+    picker: &Picker,
+    current_model: Option<&str>,
+    now_ms: i64,
+    area: Rect,
+) {
+    let visible = picker.visible();
     let width = (area.width * 7 / 10).clamp(30.min(area.width), 76.min(area.width));
-    let height = to_u16(picker.threads.len() + 2).min(14).min(area.height);
+    // Una fila para lo tecleado, las de la lista (al menos una) y el borde.
+    let height = to_u16(visible.len().max(1) + 3).min(16).min(area.height);
     let rect = Rect {
         x: area.x + (area.width - width) / 2,
         y: area.y + (area.height - height) / 2,
@@ -634,37 +647,53 @@ fn draw_picker(frame: &mut Frame, theme: &Theme, picker: &Picker, now_ms: i64, a
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::new().fg(theme.accent))
-        .title(" Conversaciones · Enter abre · Esc cierra ")
+        .title(match picker.kind {
+            PickerKind::Threads(_) => " Conversaciones · Enter abre · Esc cierra ",
+            PickerKind::Models(_) => " Modelos · Enter elige · Esc cierra ",
+        })
         .style(Style::new().bg(theme.surface).fg(theme.fg));
     let inner = block.inner(rect);
     frame.render_widget(block, rect);
 
-    let rows = usize::from(inner.height);
     let room = usize::from(inner.width);
+    let mut lines = vec![Line::from(vec![
+        Span::styled(" Buscar: ", Style::new().fg(theme.muted)),
+        Span::raw(format!("{}▏", picker.query)),
+    ])];
+    let rows = usize::from(inner.height).saturating_sub(1);
+    if visible.is_empty() {
+        lines.push(Line::styled(" Nada coincide.", Style::new().fg(theme.muted)));
+    }
     // La ventana sigue a la fila elegida.
     let offset = (picker.selected + 1).saturating_sub(rows);
-    let lines: Vec<Line> = picker
-        .threads
-        .iter()
-        .enumerate()
-        .skip(offset)
-        .take(rows)
-        .map(|(index, thread)| {
-            let when = age(now_ms, thread.updated_at);
-            let title_room = room.saturating_sub(when.width() + 4).max(1);
-            let title = truncate(thread.title.as_deref().unwrap_or("(sin título)"), title_room);
-            let gap = room.saturating_sub(title.width() + when.width() + 2);
-            let line = Line::from(vec![
-                Span::raw(format!(" {title}{}", " ".repeat(gap))),
-                Span::styled(format!("{when} "), Style::new().fg(theme.muted)),
-            ]);
-            if index == picker.selected {
-                line.style(Style::new().bg(theme.selected))
-            } else {
-                line
+    for (row, &index) in visible.iter().enumerate().skip(offset).take(rows) {
+        let line = match &picker.kind {
+            PickerKind::Threads(threads) => {
+                let thread = &threads[index];
+                let when = age(now_ms, thread.updated_at);
+                let title_room = room.saturating_sub(when.width() + 4).max(1);
+                let title = truncate(thread.title.as_deref().unwrap_or("(sin título)"), title_room);
+                let gap = room.saturating_sub(title.width() + when.width() + 2);
+                Line::from(vec![
+                    Span::raw(format!(" {title}{}", " ".repeat(gap))),
+                    Span::styled(format!("{when} "), Style::new().fg(theme.muted)),
+                ])
             }
-        })
-        .collect();
+            PickerKind::Models(models) => {
+                let model = &models[index];
+                let mark = if current_model == Some(model.as_str()) { "✓ " } else { "  " };
+                Line::from(vec![
+                    Span::styled(format!(" {mark}"), Style::new().fg(theme.accent)),
+                    Span::raw(truncate(model, room.saturating_sub(4).max(1))),
+                ])
+            }
+        };
+        lines.push(if row == picker.selected {
+            line.style(Style::new().bg(theme.selected))
+        } else {
+            line
+        });
+    }
     frame.render_widget(Paragraph::new(lines), inner);
 }
 
@@ -765,6 +794,18 @@ mod tests {
             ],
         });
         app.on_terminal(key(KeyCode::Down));
+        insta::assert_snapshot!(render(&mut app, 80, 18));
+    }
+
+    #[test]
+    fn lista_de_modelos_filtrada() {
+        let mut app = conversation();
+        app.on_ui(crate::app::UiEvent::Models(vec![
+            "anthropic:claude-x".into(),
+            "anthropic:claude-haiku".into(),
+            "google:gemini-3-pro".into(),
+        ]));
+        type_text(&mut app, "claude");
         insta::assert_snapshot!(render(&mut app, 80, 18));
     }
 

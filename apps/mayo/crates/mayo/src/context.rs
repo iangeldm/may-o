@@ -132,6 +132,7 @@ impl Context {
             cwd: self.cwd.clone(),
             theme: self.config.theme.clone(),
             home: self.home.clone(),
+            services: Some(std::sync::Arc::new(crate::tui_services::TuiServices::new(self))),
         };
         let result = mayo_tui::run(commands, events, options).await;
         // La TUI ya mandó `Shutdown`; el motor termina de guardar.

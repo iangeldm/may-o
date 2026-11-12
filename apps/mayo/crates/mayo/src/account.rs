@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, bail};
 use mayo_core::Secrets;
+use mayo_providers::account::DeviceStart;
 use mayo_providers::{Account, AuthSession, DevicePoll, SessionStore};
 
 use crate::context::Context;
@@ -44,8 +45,8 @@ pub fn account(context: &Context) -> Arc<Account> {
 
 pub async fn login(context: &Context, open_browser: bool) -> anyhow::Result<()> {
     let account = account(context);
-    let start = account.start_device(&format!("mayo en {}", hostname())).await?;
-    let url = format!("{}/cli?code={}", context.config.web_url(), start.user_code);
+    let start = account.start_device(&device_label()).await?;
+    let url = approval_url(&context.config.web_url(), &start.user_code);
 
     println!("Tu código: {}", start.user_code);
     println!("Ábrelo y autoriza esta terminal: {url}");
@@ -54,6 +55,27 @@ pub async fn login(context: &Context, open_browser: bool) -> anyhow::Result<()> 
     }
     println!("Esperando a que autorices… (Ctrl+C para cancelar)");
 
+    let session = wait_for_approval(&account, &start).await?;
+    let who = session.user.map(|user| user.email).unwrap_or_default();
+    println!(
+        "Listo: entraste a May-O{}.",
+        if who.is_empty() { who } else { format!(" como {who}") }
+    );
+    if context.config.model.is_none() {
+        println!(
+            "Elige un modelo de tu cuenta: `mayo models` y luego `mayo -m <proveedor:modelo>` \
+             (o `/models` dentro de mayo)."
+        );
+    }
+    Ok(())
+}
+
+/// Pregunta a May-O Server hasta que la persona apruebe el código (o lo
+/// niegue, o venza). Al aprobarse, la sesión ya quedó guardada.
+pub async fn wait_for_approval(
+    account: &Account,
+    start: &DeviceStart,
+) -> anyhow::Result<AuthSession> {
     let interval = Duration::from_secs(start.interval.max(2));
     let until = Instant::now() + Duration::from_secs(start.expires_in);
     while Instant::now() < until {
@@ -64,22 +86,20 @@ pub async fn login(context: &Context, open_browser: bool) -> anyhow::Result<()> 
             DevicePoll::Pending => {}
             DevicePoll::Denied => bail!("cancelaste el código en la web"),
             DevicePoll::Expired => break,
-            DevicePoll::Approved(session) => {
-                let who = session.user.map(|user| user.email).unwrap_or_default();
-                println!(
-                    "Listo: entraste a May-O{}.",
-                    if who.is_empty() { who } else { format!(" como {who}") }
-                );
-                if context.config.model.is_none() {
-                    println!(
-                        "Elige un modelo de tu cuenta: `mayo models` y luego `mayo -m <proveedor:modelo>`."
-                    );
-                }
-                return Ok(());
-            }
+            DevicePoll::Approved(session) => return Ok(session),
         }
     }
-    bail!("el código venció; vuelve a correr `mayo login`")
+    bail!("el código venció; vuelve a pedir otro")
+}
+
+/// La página de la web que aprueba un código.
+pub fn approval_url(web_url: &str, user_code: &str) -> String {
+    format!("{web_url}/cli?code={user_code}")
+}
+
+/// La etiqueta con la que la web dice quién pide entrar.
+pub fn device_label() -> String {
+    format!("mayo en {}", hostname())
 }
 
 pub async fn logout(context: &Context) -> anyhow::Result<()> {
@@ -123,7 +143,7 @@ fn hostname() -> String {
 
 /// Abre la dirección en el navegador sin esperar. Sin navegador (un
 /// servidor), basta con la dirección que ya se mostró.
-fn open_in_browser(url: &str) {
+pub fn open_in_browser(url: &str) {
     let mut command = if cfg!(windows) {
         // `start` de cmd rompe las URL con `&`; rundll32 las abre tal cual.
         let mut command = std::process::Command::new("rundll32");

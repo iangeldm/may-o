@@ -28,6 +28,7 @@ Fuente: `apps/cli/AGENTS.md`, `apps/cli/src/**` (18,8k líneas) y
 | Tres caminos: local · clave propia · cuenta | `models.ts` | `catalog::resolve_with_account` | **hecho** |
 | Lista de modelos de la cuenta (`GET /api/models`) | `catalog.ts` | `mayo models` sin proveedor | **hecho** |
 | `doctor` revisa la cuenta | `doctor.ts` | `doctor.rs` («Cuenta de May-O») | **hecho** |
+| Entrar, salir y elegir modelo dentro de la TUI (`/login`, `/logout`, `/models` con filtro) | `tui/dialogs/` (login, models) | `mayo-tui/src/services.rs`, `mayo/src/tui_services.rs` | **hecho** (tests y fotos de pantalla) |
 | Entrar con correo y contraseña | `account.ts` `signIn` | — | falta |
 | Aviso del límite de gasto (`/api/models/check` → `spendWarning`) | `models.ts` | — | falta |
 | Catálogo con caché, favoritos y recientes | `catalog.ts` | — | falta |
@@ -57,7 +58,7 @@ Nuevo: tampoco lo tiene el de TypeScript. Todo por May-O Server con tu sesión.
 | Historial y búsqueda difusa | `history.ts`, `fuzzy.ts` | falta |
 | Markdown completo | `tui/markdown` | falta |
 | Aprobación, `clarify` y plan en lugar del compositor | `tui/prompts` | parcial (aprobación) |
-| Diálogos: modelos, proveedores, login, sesiones, agentes, skills, servidor | `tui/dialogs/` | falta |
+| Diálogos: modelos, proveedores, login, sesiones, agentes, skills, servidor | `tui/dialogs/` | parcial (modelos con filtro, login, sesiones) |
 | 10 temas con vista previa (`/theme`) | `tui/theme.ts` | parcial |
 | Rueda del ratón, barra lateral (`ctrl+b`), avisos | `tui/mouse.ts`, `chrome` | falta |
 | Texto de una línea por herramienta y diffs | `tool-text.ts` | parcial |

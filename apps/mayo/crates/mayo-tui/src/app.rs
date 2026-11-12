@@ -91,7 +91,29 @@ pub enum Effect {
     /// Guardar como predeterminado en la configuración de la persona.
     SaveModel(String),
     SaveTheme(String),
+    /// Entrar con la cuenta de May-O (ver [`crate::services`]).
+    Login,
+    Logout,
+    /// Pedir la lista de modelos (llega como [`UiEvent::Models`]).
+    LoadModels,
     Quit,
+}
+
+/// Lo que vuelve de [`crate::services::Services`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UiEvent {
+    /// El código de `/login` ya está pedido: falta que la persona lo apruebe.
+    LoginCode {
+        user_code: String,
+        url: String,
+    },
+    LoggedIn {
+        email: String,
+    },
+    LoggedOut,
+    Models(Vec<String>),
+    /// Algo de lo anterior falló; el texto ya es para la persona.
+    Failed(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,6 +126,9 @@ pub struct SlashCommand {
 pub const COMMANDS: &[SlashCommand] = &[
     SlashCommand { name: "help", args: "", help: "Atajos y comandos" },
     SlashCommand { name: "model", args: "proveedor:modelo", help: "Cambia el modelo" },
+    SlashCommand { name: "models", args: "", help: "Elige un modelo de la lista" },
+    SlashCommand { name: "login", args: "", help: "Entra con tu cuenta de May-O" },
+    SlashCommand { name: "logout", args: "", help: "Cierra la sesión de May-O" },
     SlashCommand { name: "mode", args: "manual|auto", help: "Cuánto pregunta antes de actuar" },
     SlashCommand { name: "new", args: "", help: "Conversación nueva" },
     SlashCommand { name: "sessions", args: "", help: "Abre una conversación guardada" },
@@ -114,11 +139,56 @@ pub const COMMANDS: &[SlashCommand] = &[
     SlashCommand { name: "quit", args: "", help: "Sale de mayo" },
 ];
 
-/// La lista de conversaciones guardadas, abierta sobre la pantalla.
+/// Qué lista está abierta.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PickerKind {
+    Threads(Vec<ThreadSummary>),
+    Models(Vec<String>),
+}
+
+/// Una lista abierta sobre la pantalla; lo tecleado la filtra.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Picker {
-    pub threads: Vec<ThreadSummary>,
+    pub kind: PickerKind,
+    /// Posición dentro de lo filtrado ([`Picker::visible`]).
     pub selected: usize,
+    pub query: String,
+}
+
+impl Picker {
+    pub fn new(kind: PickerKind) -> Self {
+        Self { kind, selected: 0, query: String::new() }
+    }
+
+    /// El texto de una fila (lo que se filtra).
+    fn label(&self, index: usize) -> String {
+        match &self.kind {
+            PickerKind::Threads(threads) => {
+                threads[index].title.clone().unwrap_or_else(|| "(sin título)".to_owned())
+            }
+            PickerKind::Models(models) => models[index].clone(),
+        }
+    }
+
+    fn len(&self) -> usize {
+        match &self.kind {
+            PickerKind::Threads(threads) => threads.len(),
+            PickerKind::Models(models) => models.len(),
+        }
+    }
+
+    /// Los índices que casan con lo tecleado: cada palabra debe aparecer
+    /// (sin distinguir mayúsculas).
+    pub fn visible(&self) -> Vec<usize> {
+        let query = self.query.to_lowercase();
+        let words: Vec<&str> = query.split_whitespace().collect();
+        (0..self.len())
+            .filter(|index| {
+                let label = self.label(*index).to_lowercase();
+                words.iter().all(|word| label.contains(word))
+            })
+            .collect()
+    }
 }
 
 #[derive(Debug)]
@@ -146,6 +216,10 @@ pub struct App {
     pub sidebar: bool,
     pub files: Vec<FileEntry>,
     pub picker: Option<Picker>,
+    /// El correo de la cuenta de May-O con sesión, si hay.
+    pub account: Option<String>,
+    /// Hay un `/login` esperando a que la persona apruebe el código.
+    pub login_pending: bool,
     /// El permiso que el agente espera, si alguno.
     pub permission: Option<PermissionPrompt>,
     pub mode: PermissionMode,
@@ -184,6 +258,8 @@ impl App {
             sidebar: false,
             files,
             picker: None,
+            account: None,
+            login_pending: false,
             permission: None,
             mode: PermissionMode::Manual,
             step: 0,
@@ -240,7 +316,7 @@ impl App {
                 if threads.is_empty() {
                     self.notice("No hay conversaciones guardadas en esta carpeta.");
                 } else {
-                    self.picker = Some(Picker { threads, selected: 0 });
+                    self.picker = Some(Picker::new(PickerKind::Threads(threads)));
                 }
             }
             AgentEvent::ModelChanged { model } => self.model = Some(model),
@@ -374,6 +450,54 @@ impl App {
             }
             AgentEvent::Error { message } => self.items.push(Item::Error(message)),
         }
+    }
+
+    /// Lo que vuelve de la cuenta y de la lista de modelos.
+    pub fn on_ui(&mut self, event: UiEvent) -> Vec<Effect> {
+        match event {
+            UiEvent::LoginCode { user_code, url } => {
+                self.login_pending = true;
+                self.notice(format!(
+                    "Tu código: {user_code}\nAutoriza esta terminal en {url}\n(se abrió el \
+                     navegador; si no, abre la dirección en cualquier equipo)."
+                ));
+            }
+            UiEvent::LoggedIn { email } => {
+                self.login_pending = false;
+                let who = if email.is_empty() { String::new() } else { format!(" como {email}") };
+                self.account = Some(email);
+                self.notice(format!(
+                    "Entraste a May-O{who}. Ya puedes usar los modelos de tu cuenta."
+                ));
+                // Sin modelo todavía: se abre la lista para elegir uno.
+                if self.model.is_none() {
+                    return vec![Effect::LoadModels];
+                }
+            }
+            UiEvent::LoggedOut => {
+                self.account = None;
+                self.notice("Sesión de May-O cerrada en esta terminal.");
+            }
+            UiEvent::Models(models) if models.is_empty() => self.notice(
+                "No hay modelos: entra con `/login` para usar los de tu cuenta, o guarda una \
+                 clave con `mayo providers set <proveedor>`.",
+            ),
+            UiEvent::Models(models) => {
+                let current = self
+                    .model
+                    .as_ref()
+                    .and_then(|model| models.iter().position(|candidate| candidate == model));
+                let mut picker = Picker::new(PickerKind::Models(models));
+                // Empieza en el modelo actual.
+                picker.selected = current.unwrap_or(0);
+                self.picker = Some(picker);
+            }
+            UiEvent::Failed(message) => {
+                self.login_pending = false;
+                self.items.push(Item::Error(message));
+            }
+        }
+        Vec::new()
     }
 
     /// La llamada con ese id (la más reciente).
@@ -522,20 +646,40 @@ impl App {
 
     fn on_picker_key(&mut self, key: KeyEvent) -> Vec<Effect> {
         let Some(picker) = &mut self.picker else { return Vec::new() };
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let last = picker.visible().len().saturating_sub(1);
         match key.code {
             KeyCode::Esc => self.picker = None,
-            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                self.picker = None;
-            }
+            KeyCode::Char('c') if ctrl => self.picker = None,
             KeyCode::Up => picker.selected = picker.selected.saturating_sub(1),
-            KeyCode::Down => {
-                picker.selected = (picker.selected + 1).min(picker.threads.len().saturating_sub(1));
+            KeyCode::Down => picker.selected = (picker.selected + 1).min(last),
+            KeyCode::PageUp => picker.selected = picker.selected.saturating_sub(10),
+            KeyCode::PageDown => picker.selected = (picker.selected + 10).min(last),
+            KeyCode::Backspace => {
+                picker.query.pop();
+                picker.selected = 0;
+            }
+            KeyCode::Char(c) if !ctrl => {
+                picker.query.push(c);
+                picker.selected = 0;
             }
             KeyCode::Enter => {
-                let chosen = picker.threads.get(picker.selected).map(|thread| thread.id.clone());
-                self.picker = None;
-                if let Some(thread_id) = chosen {
-                    return vec![Effect::Send(Command::OpenThread { thread_id })];
+                let Some(&index) = picker.visible().get(picker.selected) else {
+                    return Vec::new();
+                };
+                match self.picker.take().map(|picker| picker.kind) {
+                    Some(PickerKind::Threads(threads)) => {
+                        let thread_id = threads[index].id.clone();
+                        return vec![Effect::Send(Command::OpenThread { thread_id })];
+                    }
+                    Some(PickerKind::Models(models)) => {
+                        let model = models[index].clone();
+                        return vec![
+                            Effect::Send(Command::SetModel { model: model.clone() }),
+                            Effect::SaveModel(model),
+                        ];
+                    }
+                    None => {}
                 }
             }
             _ => {}
@@ -630,13 +774,26 @@ impl App {
                     self.mode.label()
                 )),
             },
-            "model" if argument.is_empty() => {
-                let current = self.model.as_deref().unwrap_or("ninguno");
-                self.notice(format!(
-                    "Modelo: {current}. Cambia con `/model proveedor:modelo`; \
-                     los de un proveedor: `mayo models <proveedor>`."
-                ));
+            // Sin argumento, la lista para elegir.
+            "model" | "models" if argument.is_empty() => {
+                self.notice("Buscando modelos…");
+                return vec![Effect::LoadModels];
             }
+            "login" if self.login_pending => {
+                self.notice("Ya hay un código esperando: apruébalo en la web.");
+            }
+            "login" => match &self.account {
+                Some(email) => {
+                    let who =
+                        if email.is_empty() { String::new() } else { format!(" como {email}") };
+                    self.notice(format!("Ya entraste a May-O{who}. `/logout` para salir."));
+                }
+                None => {
+                    self.notice("Pidiendo un código a May-O…");
+                    return vec![Effect::Login];
+                }
+            },
+            "logout" => return vec![Effect::Logout],
             "model" => {
                 return vec![
                     Effect::Send(Command::SetModel { model: argument.to_owned() }),
@@ -886,7 +1043,7 @@ pub(crate) mod tests {
         let mut app = app();
         type_text(&mut app, "/s");
         let names: Vec<_> = app.completions().iter().map(|command| command.name).collect();
-        assert_eq!(names, vec!["sessions", "sidebar", "resume"]);
+        assert_eq!(names, vec!["sessions", "sidebar", "models", "resume"]);
 
         app.on_terminal(key(KeyCode::Down));
         assert!(app.on_terminal(key(KeyCode::Enter)).is_empty());
@@ -903,6 +1060,72 @@ pub(crate) mod tests {
                 Effect::SaveModel("ollama:qwen3".into()),
             ]
         );
+    }
+
+    #[test]
+    fn login_desde_la_tui() {
+        let mut app = app();
+        app.model = None;
+        assert_eq!(run_slash(&mut app, "/login"), vec![Effect::Login]);
+        let effects = app.on_ui(UiEvent::LoginCode {
+            user_code: "ABCD-EFGH".into(),
+            url: "https://may-o.vercel.app/cli?code=ABCD-EFGH".into(),
+        });
+        assert!(effects.is_empty());
+        assert!(matches!(app.items.last(), Some(Item::Notice(text))
+            if text.contains("ABCD-EFGH") && text.contains("/cli?code=")));
+        // Mientras espera, otro `/login` no pide otro código.
+        assert!(run_slash(&mut app, "/login").is_empty());
+
+        // Sin modelo, al entrar se abre la lista.
+        assert_eq!(
+            app.on_ui(UiEvent::LoggedIn { email: "ana@example.com".into() }),
+            vec![Effect::LoadModels]
+        );
+        assert_eq!(app.account.as_deref(), Some("ana@example.com"));
+        assert!(!app.login_pending);
+        assert!(run_slash(&mut app, "/login").is_empty(), "ya entró");
+        assert!(matches!(app.items.last(), Some(Item::Notice(text)) if text.contains("/logout")));
+
+        assert_eq!(run_slash(&mut app, "/logout"), vec![Effect::Logout]);
+        app.on_ui(UiEvent::LoggedOut);
+        assert_eq!(app.account, None);
+
+        app.on_ui(UiEvent::Failed("No entraste: el código venció.".into()));
+        assert!(matches!(app.items.last(), Some(Item::Error(text)) if text.contains("venció")));
+    }
+
+    #[test]
+    fn elegir_modelo_de_la_lista_filtrando() {
+        let mut app = app();
+        assert_eq!(run_slash(&mut app, "/models"), vec![Effect::LoadModels]);
+        assert_eq!(run_slash(&mut app, "/model"), vec![Effect::LoadModels]);
+        app.on_ui(UiEvent::Models(vec![
+            "anthropic:claude-sonnet-5-5".into(),
+            "google:gemini-3-pro".into(),
+            "openai:gpt-5".into(),
+        ]));
+        type_text(&mut app, "gem pro");
+        let picker = app.picker.as_ref().expect("lista abierta");
+        assert_eq!(picker.visible(), vec![1]);
+        assert_eq!(
+            app.on_terminal(key(KeyCode::Enter)),
+            vec![
+                Effect::Send(Command::SetModel { model: "google:gemini-3-pro".into() }),
+                Effect::SaveModel("google:gemini-3-pro".into()),
+            ]
+        );
+        assert_eq!(app.picker, None);
+
+        // Nada coincide: Enter no hace nada.
+        app.on_ui(UiEvent::Models(vec!["openai:gpt-5".into()]));
+        type_text(&mut app, "zzz");
+        assert!(app.on_terminal(key(KeyCode::Enter)).is_empty());
+        app.on_terminal(key(KeyCode::Esc));
+
+        app.on_ui(UiEvent::Models(Vec::new()));
+        assert_eq!(app.picker, None);
+        assert!(matches!(app.items.last(), Some(Item::Notice(text)) if text.contains("/login")));
     }
 
     #[test]

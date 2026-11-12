@@ -43,7 +43,10 @@ crates/mayo-agent      the engine: one actor per session (engine.rs): model → 
                        store, so it lives here), Collector, RetryPolicy, system prompt
                        (prompts/*.md, embedded)
 crates/mayo-tui        ratatui: app.rs (state; keys and events → Effects, pure), view.rs
-                       (state → screen), composer.rs, wrap.rs, theme.rs, lib.rs (event loop)
+                       (state → screen), composer.rs, wrap.rs, theme.rs, lib.rs (event loop),
+                       services.rs (`Services`: what the TUI asks outside the engine — May-O
+                       login/logout and the model list — implemented by the binary in
+                       tui_services.rs; results come back as `UiEvent`)
 crates/mayo            the binary: clap, Context (config + secrets + store), -p (headless.rs),
                        doctor, providers, models, sessions, login/logout/whoami (account.rs:
                        session in the keyring as `account:session`; `api_url`/`web_url` only from
