@@ -2,6 +2,7 @@
 //! cara: la TUI, `-p` sin interfaz o un subcomando.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
+mod account;
 mod context;
 mod doctor;
 mod headless;
@@ -49,8 +50,18 @@ enum Action {
         #[command(subcommand)]
         action: Option<ProviderAction>,
     },
-    /// Los modelos que ofrece un proveedor.
-    Models { provider: String },
+    /// Los modelos de un proveedor (sin proveedor: los de tu cuenta de May-O).
+    Models { provider: Option<String> },
+    /// Entra con tu cuenta de May-O (abre la web para autorizar esta terminal).
+    Login {
+        /// No abrir el navegador: solo mostrar la dirección (SSH, servidores).
+        #[arg(long)]
+        no_browser: bool,
+    },
+    /// Cierra la sesión de May-O en esta terminal.
+    Logout,
+    /// Con qué cuenta de May-O estás.
+    Whoami,
     /// Las conversaciones guardadas de esta carpeta.
     Sessions,
 }
@@ -105,7 +116,10 @@ async fn run(cli: Cli) -> ExitCode {
             }
             ProviderAction::Remove { provider } => providers::remove(&context, &provider),
         },
-        Some(Action::Models { provider }) => providers::models(&context, &provider).await,
+        Some(Action::Models { provider }) => providers::models(&context, provider.as_deref()).await,
+        Some(Action::Login { no_browser }) => account::login(&context, !no_browser).await,
+        Some(Action::Logout) => account::logout(&context).await,
+        Some(Action::Whoami) => account::whoami(&context).await,
         Some(Action::Sessions) => context.print_sessions(),
         None => match cli.print {
             Some(prompt) => {

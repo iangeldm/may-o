@@ -6,6 +6,13 @@ sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- **Tu cuenta de May-O en la terminal:** `mayo login` (abre la web en `/cli?code=…` para autorizar esta terminal con una sesión nueva; `--no-browser` para SSH), `mayo logout` y `mayo whoami`. La sesión vive en el llavero y se renueva sola antes de vencer; si el server dice 401 se borra.
+- **Modelos con tu cuenta:** sin clave propia de un proveedor, `mayo` usa las claves guardadas en la web a través de May-O Server (`/api/models/stream`; la clave nunca sale de allá). Orden: local · clave propia · cuenta. `mayo models` sin proveedor lista los de tu cuenta; `doctor` revisa la sesión.
+- `api_url` y `web_url` en `config.toml` (o `MAYO_API_URL`/`MAYO_WEB_URL`) para usar otro server; un `.mayo/config.toml` de proyecto no puede cambiarlos.
+- `docs/PARIDAD.md`: todo lo que falta para reemplazar al `mayo` de TypeScript.
+
 ### Fixed
 
 - **Una llamada cortada por el tope de tokens ya no tumba el turno.** Si la respuesta se acababa a mitad de la entrada de una herramienta (un `fs_write` grande), el JSON incompleto era un error de decodificación y el turno fallaba. Ahora la llamada no se ejecuta, vuelve al proveedor con una entrada válida y el modelo recibe por qué no corrió y cómo partirla. Anthropic y Chat Completions.

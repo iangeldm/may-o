@@ -206,8 +206,13 @@ resultados son **desconocidos**.
 
 ## 6. Siguiente paso
 
-1. Cerrar la fase 4: correr §5 con la clave que haya; push para que corra
-   el CI en macOS.
+**Decisión del 2026-11-11:** `mayo` en Rust reemplaza por completo al CLI
+de TypeScript. Lo que falta para eso está en `docs/PARIDAD.md` (R1–R9, cada
+etapa con su fase); este orden sigue mandando.
+
+1. Cerrar la fase 4: correr §5 con la clave que haya **o con la cuenta**
+   (`mayo login` y un modelo de la cuenta: ya no hace falta una clave en el
+   equipo); push para que corra el CI en macOS.
 2. Fase 5 según `docs/FASE5.md`, empezando por 5.0 (seguridad).
 3. Decidir el comportamiento de las respuestas truncadas
    (`docs/TRUNCADO.md`) antes de 5.3.

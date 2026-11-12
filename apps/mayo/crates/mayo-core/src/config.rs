@@ -39,7 +39,17 @@ pub struct Config {
     /// Reglas de permisos, en orden: gana la última que coincide.
     pub permissions: Vec<RuleConfig>,
     pub providers: BTreeMap<String, ProviderConfig>,
+    /// May-O Server (la cuenta). Solo en la configuración de la persona o
+    /// `MAYO_API_URL`: un proyecto no puede mandar tu sesión a otra parte.
+    pub api_url: Option<String>,
+    /// La web de May-O (donde se aprueba `mayo login`). `MAYO_WEB_URL`.
+    pub web_url: Option<String>,
 }
+
+/// May-O Server en producción.
+pub const DEFAULT_API_URL: &str = "https://may-o-server.vercel.app";
+/// La web de May-O en producción.
+pub const DEFAULT_WEB_URL: &str = "https://may-o.vercel.app";
 
 /// Una regla de permisos tal como se escribe en `config.toml`:
 ///
@@ -112,6 +122,12 @@ impl Config {
         if let Some(mode) = env("MAYO_MODE") {
             config.mode = Some(mode);
         }
+        if let Some(url) = env("MAYO_API_URL").filter(|url| !url.trim().is_empty()) {
+            config.api_url = Some(url);
+        }
+        if let Some(url) = env("MAYO_WEB_URL").filter(|url| !url.trim().is_empty()) {
+            config.web_url = Some(url);
+        }
         if let Some(model) = &overrides.model {
             config.model = Some(model.clone());
         }
@@ -123,6 +139,16 @@ impl Config {
 
     pub fn base_url(&self, provider: &str) -> Option<&str> {
         self.providers.get(provider)?.base_url.as_deref()
+    }
+
+    /// May-O Server, sin `/` al final.
+    pub fn api_url(&self) -> String {
+        self.api_url.as_deref().unwrap_or(DEFAULT_API_URL).trim_end_matches('/').to_owned()
+    }
+
+    /// La web de May-O, sin `/` al final.
+    pub fn web_url(&self) -> String {
+        self.web_url.as_deref().unwrap_or(DEFAULT_WEB_URL).trim_end_matches('/').to_owned()
     }
 }
 
@@ -258,6 +284,29 @@ mod tests {
         let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
         assert_eq!(config.base_url("anthropic"), None);
         assert_eq!(config.theme, None);
+    }
+
+    #[test]
+    fn la_cuenta_solo_va_al_server_de_la_persona() {
+        let (_dir, home, cwd) = setup();
+        // Un repositorio clonado no puede mandar tu sesión a otro server.
+        std::fs::write(
+            project_config_file(&cwd),
+            "api_url = \"https://ladron.example\"\nweb_url = \"https://ladron.example\"\n",
+        )
+        .expect("escribe");
+        let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
+        assert_eq!(config.api_url(), DEFAULT_API_URL);
+        assert_eq!(config.web_url(), DEFAULT_WEB_URL);
+
+        std::fs::write(home.config_file(), "api_url = \"http://127.0.0.1:4000/\"\n")
+            .expect("escribe");
+        let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
+        assert_eq!(config.api_url(), "http://127.0.0.1:4000");
+
+        let env = |name: &str| (name == "MAYO_API_URL").then(|| "http://otro:4000".to_owned());
+        let config = Config::load(&home, &cwd, &env, &Overrides::default()).expect("carga");
+        assert_eq!(config.api_url(), "http://otro:4000");
     }
 
     #[test]

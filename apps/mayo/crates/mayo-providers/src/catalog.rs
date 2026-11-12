@@ -4,10 +4,12 @@
 use std::sync::Arc;
 
 use crate::SharedProvider;
+use crate::account::SharedAccount;
 use crate::anthropic::Anthropic;
 use crate::error::ProviderError;
 use crate::google::Google;
 use crate::openai::OpenAiCompat;
+use crate::remote::Remote;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -147,6 +149,19 @@ pub fn resolve(
     base_url: impl Fn(&str) -> Option<String>,
     key: impl Fn(&str) -> Option<String>,
 ) -> Result<Resolved, ProviderError> {
+    resolve_with_account(id, base_url, key, None)
+}
+
+/// Como [`resolve`], con tres caminos (como el CLI de TypeScript y el
+/// escritorio): local (directo, sin clave) · clave propia (directo al
+/// proveedor) · si no, con la cuenta de May-O (por May-O Server: su clave y
+/// tu límite de gasto). La sesión se revisa al llamar, no aquí.
+pub fn resolve_with_account(
+    id: &str,
+    base_url: impl Fn(&str) -> Option<String>,
+    key: impl Fn(&str) -> Option<String>,
+    account: Option<SharedAccount>,
+) -> Result<Resolved, ProviderError> {
     let (source, model) = parse_model_id(id.trim());
     if model.is_empty() {
         return Err(ProviderError::Config(format!("«{id}» no es un modelo.")));
@@ -159,8 +174,16 @@ pub fn resolve(
     })?;
     let api_key = key(info.id);
     if api_key.is_none() && info.kind != Kind::Local {
+        if let Some(account) = account {
+            return Ok(Resolved {
+                provider: Arc::new(Remote::new(info.id, account)),
+                id: format!("{}:{model}", info.id),
+                source: info.id,
+                model: model.to_owned(),
+            });
+        }
         return Err(ProviderError::Config(format!(
-            "No hay clave de {}: guárdala con `mayo providers set {}` o define {}_API_KEY.",
+            "No hay clave de {}: entra con `mayo login`, guárdala con `mayo providers set {}` o define {}_API_KEY.",
             info.name,
             info.id,
             info.id.to_uppercase()

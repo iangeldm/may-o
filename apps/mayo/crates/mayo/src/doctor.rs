@@ -19,6 +19,7 @@ pub async fn run(context: &Context) -> ExitCode {
         ("Carpeta de datos", data_dir(context)),
         ("Base de datos", database(context)),
         ("Secretos", secrets(context)),
+        ("Cuenta de May-O", account(context).await),
         ("Modelo", model(context)),
         ("Proveedor", provider(context).await),
         ("git", program("git", &["--version"])),
@@ -69,6 +70,19 @@ fn secrets(context: &Context) -> Check {
     }
 }
 
+/// La sesión guardada, renovada de verdad contra May-O Server.
+async fn account(context: &Context) -> Check {
+    let account = crate::account::account(context);
+    let Some(session) = account.session() else {
+        return Check::Warn("sin sesión (opcional): `mayo login`".into());
+    };
+    let email = session.user.map(|user| user.email).unwrap_or_default();
+    match account.get_json("/profile").await {
+        Ok(_) => Check::Ok(format!("{email} · {}", account.api_url())),
+        Err(error) => Check::Fail(error.to_string()),
+    }
+}
+
 fn model(context: &Context) -> Check {
     match &context.config.model {
         Some(model) => Check::Ok(model.clone()),
@@ -86,14 +100,18 @@ async fn provider(context: &Context) -> Check {
         return Check::Fail(format!("no conozco «{source}»"));
     };
     let key = context.secrets.provider_key(source, &process_env).map(|(key, _)| key);
-    if key.is_none() && info.kind != Kind::Local {
-        return Check::Fail(format!("falta la clave de {}", info.name));
-    }
-    let provider = mayo_providers::catalog::build(
-        info,
-        context.config.base_url(source).map(str::to_owned),
-        key,
-    );
+    let account = crate::account::account(context);
+    let provider: mayo_providers::SharedProvider = if key.is_some() || info.kind == Kind::Local {
+        mayo_providers::catalog::build(
+            info,
+            context.config.base_url(source).map(str::to_owned),
+            key,
+        )
+    } else if account.session().is_some() {
+        std::sync::Arc::new(mayo_providers::remote::Remote::new(info.id, account))
+    } else {
+        return Check::Fail(format!("falta la clave de {} (o `mayo login`)", info.name));
+    };
     match provider.list_models().await {
         Ok(models) if models.is_empty() || models.iter().any(|id| id == model_id) => {
             Check::Ok(format!("{} responde", info.name))

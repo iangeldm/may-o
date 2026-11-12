@@ -5,12 +5,14 @@
 //! proveedor) y un [`sse::Decoder`] (eventos SSE → `ModelEvent`). Las dos
 //! son funciones puras, probadas sin red.
 
+pub mod account;
 pub mod anthropic;
 pub mod catalog;
 pub mod error;
 pub mod google;
 mod http;
 pub mod openai;
+pub mod remote;
 pub mod sse;
 pub mod testing;
 
@@ -21,8 +23,10 @@ use async_trait::async_trait;
 use futures_util::Stream;
 use mayo_protocol::{Message, ModelEvent, ToolSpec};
 
+pub use account::{Account, AuthSession, DevicePoll, SessionStore, SharedAccount};
 pub use catalog::{
     PROVIDERS, ProviderInfo, Resolved, context_window, find_provider, parse_model_id, resolve,
+    resolve_with_account,
 };
 pub use error::ProviderError;
 

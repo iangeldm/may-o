@@ -94,13 +94,34 @@ pub fn remove(context: &Context, id: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub async fn models(context: &Context, id: &str) -> anyhow::Result<()> {
+pub async fn models(context: &Context, id: Option<&str>) -> anyhow::Result<()> {
+    let account = crate::account::account(context);
+    let Some(id) = id else {
+        // Sin proveedor: los de la cuenta (con las claves guardadas en la web).
+        if account.session().is_none() {
+            bail!("sin proveedor necesito tu cuenta: `mayo login`, o `mayo models <proveedor>`");
+        }
+        let models = mayo_providers::remote::account_models(&account).await?;
+        if models.is_empty() {
+            println!(
+                "Tu cuenta no tiene proveedores conectados: agrégalos en la web (Configuración → Proveedores)."
+            );
+        }
+        let mut stdout = std::io::stdout().lock();
+        for model in models {
+            writeln!(stdout, "{model}")?;
+        }
+        return Ok(());
+    };
     let info = known(id)?;
     let key = context.secrets.provider_key(id, &process_env).map(|(key, _)| key);
-    if key.is_none() && info.kind != Kind::Local {
-        bail!("no hay clave de {}: `mayo providers set {id}`", info.name);
-    }
-    let provider = build(info, context.config.base_url(id).map(str::to_owned), key);
+    let provider = if key.is_some() || info.kind == Kind::Local {
+        build(info, context.config.base_url(id).map(str::to_owned), key)
+    } else if account.session().is_some() {
+        std::sync::Arc::new(mayo_providers::remote::Remote::new(info.id, account))
+    } else {
+        bail!("no hay clave de {}: `mayo providers set {id}` o `mayo login`", info.name);
+    };
     let models = provider.list_models().await?;
     let mut stdout = std::io::stdout().lock();
     for model in models {

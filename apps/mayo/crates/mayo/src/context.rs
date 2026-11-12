@@ -80,11 +80,15 @@ impl Context {
     pub fn resolver(&self) -> impl Fn(&str) -> Result<Resolved, ProviderError> + use<> {
         let config = self.config.clone();
         let secrets = self.secrets.clone();
+        // Sin clave propia, por la cuenta de May-O (si hay sesión guardada).
+        let account = crate::account::account(self);
         move |id: &str| {
-            mayo_providers::resolve(
+            let account = account.session().is_some().then(|| account.clone());
+            mayo_providers::resolve_with_account(
                 id,
                 |provider| config.base_url(provider).map(str::to_owned),
                 |provider| secrets.provider_key(provider, &process_env).map(|(key, _)| key),
+                account,
             )
         }
     }

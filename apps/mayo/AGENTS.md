@@ -1,6 +1,6 @@
 # apps/mayo (`may-o-mayo`)
 
-`mayo` rebuilt in Rust: the agent engine, the terminal UI and the tools in one native binary. It will replace `apps/cli` (TypeScript CLI) and `packages/agent` (TypeScript engine, also used by the desktop). Until it reaches parity, **both keep working and are not touched from here**. Read `docs/ARQUITECTURA.md` for the design and the audit of the TypeScript code, and `docs/ROADMAP.md` for the phase order (the single source of truth: "phase N" always means its numbering).
+`mayo` rebuilt in Rust: the agent engine, the terminal UI and the tools in one native binary. It replaces `apps/cli` (TypeScript CLI) and `packages/agent` (TypeScript engine, also used by the desktop): decided 2026-11-11, published on npm as `@may-o/cli` once it reaches full parity. What is missing, row by row: `docs/PARIDAD.md`. Until then **both keep working and are not touched from here**. Read `docs/ARQUITECTURA.md` for the design and the audit of the TypeScript code, and `docs/ROADMAP.md` for the phase order (the single source of truth: "phase N" always means its numbering).
 Answer the user in Spanish; code comments and UI text are in Spanish too.
 
 ## Layout
@@ -27,9 +27,13 @@ crates/mayo-tools      what the agent can do: Tool/TypedTool (`plan` = validate 
                        go whole to <home>/data/spill
 crates/mayo-providers  Provider trait + own SSE parser. One adapter per API: anthropic.rs,
                        openai.rs (Chat Completions: OpenAI, OpenRouter, Groq, DeepSeek, Mistral,
-                       xAI and local servers), google.rs. Each = `encode` (request → JSON) + a
-                       `Decoder` (SSE → ModelEvent), both pure. catalog.rs: PROVIDERS,
-                       parse_model_id, resolve. testing.rs: ScriptedProvider
+                       xAI and local servers), google.rs, remote.rs (a model through the May-O
+                       account: POST /api/models/stream of apps/server, AI SDK v4 call options
+                       out, NDJSON stream parts back). Each = `encode` (request → JSON) + a
+                       `Decoder` (SSE/lines → ModelEvent), both pure. account.rs: May-O account
+                       (device-code login, refresh, SessionStore). catalog.rs: PROVIDERS,
+                       parse_model_id, resolve / resolve_with_account (local · own key ·
+                       account). testing.rs: ScriptedProvider
 crates/mayo-store      SQLite (bundled, WAL): threads + messages + summaries, numbered migrations
 crates/mayo-agent      the engine: one actor per session (engine.rs): model → tool calls → plan →
                        permission (decide; asks the face) → run → results → model, until no calls,
@@ -41,7 +45,9 @@ crates/mayo-agent      the engine: one actor per session (engine.rs): model → 
 crates/mayo-tui        ratatui: app.rs (state; keys and events → Effects, pure), view.rs
                        (state → screen), composer.rs, wrap.rs, theme.rs, lib.rs (event loop)
 crates/mayo            the binary: clap, Context (config + secrets + store), -p (headless.rs),
-                       doctor, providers, models, sessions
+                       doctor, providers, models, sessions, login/logout/whoami (account.rs:
+                       session in the keyring as `account:session`; `api_url`/`web_url` only from
+                       the person's config or MAYO_API_URL/MAYO_WEB_URL)
 ```
 
 Still to come (see the roadmap): `mayo-computer`, `mayo-server`.

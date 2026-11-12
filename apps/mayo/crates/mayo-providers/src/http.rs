@@ -113,6 +113,47 @@ pub(crate) fn sse_stream(response: reqwest::Response, mut decoder: impl Decoder)
     }))
 }
 
+/// Como [`sse_stream`], pero con una parte por línea (NDJSON de May-O
+/// Server): cada línea llega al decodificador como `data` de un evento.
+pub(crate) fn line_stream(response: reqwest::Response, mut decoder: impl Decoder) -> EventStream {
+    let (sender, receiver) = mpsc::channel(64);
+    tokio::spawn(async move {
+        let mut buffer: Vec<u8> = Vec::new();
+        let mut bytes = response.bytes_stream();
+        let event = |line: &[u8]| crate::sse::SseEvent {
+            event: None,
+            data: String::from_utf8_lossy(line).trim_end_matches('\r').to_owned(),
+        };
+        while let Some(chunk) = bytes.next().await {
+            let chunk = match chunk {
+                Ok(chunk) => chunk,
+                Err(error) => {
+                    let _ = sender.send(Err(network(error))).await;
+                    return;
+                }
+            };
+            buffer.extend_from_slice(&chunk);
+            while let Some(end) = buffer.iter().position(|byte| *byte == b'\n') {
+                let line: Vec<u8> = buffer.drain(..=end).collect();
+                for item in decoder.on_event(&event(&line[..line.len() - 1])) {
+                    if sender.send(item).await.is_err() {
+                        return;
+                    }
+                }
+            }
+        }
+        let rest = if buffer.is_empty() { Vec::new() } else { decoder.on_event(&event(&buffer)) };
+        for item in rest.into_iter().chain(decoder.finish()) {
+            if sender.send(item).await.is_err() {
+                return;
+            }
+        }
+    });
+    Box::pin(futures_util::stream::unfold(receiver, |mut receiver| async move {
+        receiver.recv().await.map(|item| (item, receiver))
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::error_message;
