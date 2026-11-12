@@ -131,6 +131,7 @@ impl Context {
         let options = mayo_tui::Options {
             cwd: self.cwd.clone(),
             theme: self.config.theme.clone(),
+            mouse: self.config.mouse.unwrap_or(false),
             home: self.home.clone(),
             services: Some(std::sync::Arc::new(crate::tui_services::TuiServices::new(self))),
         };

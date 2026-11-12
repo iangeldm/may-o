@@ -91,6 +91,8 @@ pub enum Effect {
     /// Guardar como predeterminado en la configuración de la persona.
     SaveModel(String),
     SaveTheme(String),
+    /// Capturar el ratón (rueda) o soltarlo (seleccionar texto); se guarda.
+    SetMouse(bool),
     /// Entrar con la cuenta de May-O (ver [`crate::services`]).
     Login,
     Logout,
@@ -135,6 +137,7 @@ pub const COMMANDS: &[SlashCommand] = &[
     SlashCommand { name: "resume", args: "", help: "Continúa un turno que quedó a medias" },
     SlashCommand { name: "compact", args: "", help: "Resume lo viejo para liberar contexto" },
     SlashCommand { name: "sidebar", args: "", help: "Muestra u oculta el panel lateral" },
+    SlashCommand { name: "mouse", args: "", help: "Rueda del ratón o seleccionar texto" },
     SlashCommand { name: "theme", args: "nombre", help: "Cambia los colores" },
     SlashCommand { name: "quit", args: "", help: "Sale de mayo" },
 ];
@@ -216,6 +219,8 @@ pub struct App {
     pub sidebar: bool,
     pub files: Vec<FileEntry>,
     pub picker: Option<Picker>,
+    /// ¿La TUI captura el ratón? (rueda sí, selección con Shift+arrastrar).
+    pub mouse: bool,
     /// El correo de la cuenta de May-O con sesión, si hay.
     pub account: Option<String>,
     /// Hay un `/login` esperando a que la persona apruebe el código.
@@ -258,6 +263,7 @@ impl App {
             sidebar: false,
             files,
             picker: None,
+            mouse: false,
             account: None,
             login_pending: false,
             permission: None,
@@ -794,6 +800,17 @@ impl App {
                 }
             },
             "logout" => return vec![Effect::Logout],
+            "mouse" => {
+                self.mouse = !self.mouse;
+                self.notice(if self.mouse {
+                    "Ratón activado: la rueda sube y baja. Para seleccionar texto usa \
+                     Shift+arrastrar, o `/mouse` otra vez."
+                } else {
+                    "Ratón desactivado: selecciona y copia texto como siempre. Sube y baja con \
+                     RePág y AvPág."
+                });
+                return vec![Effect::SetMouse(self.mouse)];
+            }
             "model" => {
                 return vec![
                     Effect::Send(Command::SetModel { model: argument.to_owned() }),
@@ -830,7 +847,7 @@ fn help_text() -> String {
          Alt+Enter · Ctrl+J         Línea nueva\n  \
          Esc · Ctrl+C               Detiene el turno (Ctrl+C sin texto: sale)\n  \
          ↑ ↓                        Mensajes anteriores\n  \
-         RePág · AvPág · rueda      Sube y baja la conversación\n  \
+         RePág · AvPág              Sube y baja la conversación (rueda: /mouse)\n  \
          Ctrl+B                     Panel lateral\n  \
          Ctrl+W · Ctrl+U            Borra palabra · borra todo\n\n\
          Cuando mayo pide permiso\n  \
@@ -1043,7 +1060,7 @@ pub(crate) mod tests {
         let mut app = app();
         type_text(&mut app, "/s");
         let names: Vec<_> = app.completions().iter().map(|command| command.name).collect();
-        assert_eq!(names, vec!["sessions", "sidebar", "models", "resume"]);
+        assert_eq!(names, vec!["sessions", "sidebar", "models", "resume", "mouse"]);
 
         app.on_terminal(key(KeyCode::Down));
         assert!(app.on_terminal(key(KeyCode::Enter)).is_empty());
@@ -1093,6 +1110,16 @@ pub(crate) mod tests {
 
         app.on_ui(UiEvent::Failed("No entraste: el código venció.".into()));
         assert!(matches!(app.items.last(), Some(Item::Error(text)) if text.contains("venció")));
+    }
+
+    #[test]
+    fn el_raton_se_suelta_para_seleccionar_texto() {
+        let mut app = app();
+        assert!(!app.mouse, "por defecto la terminal selecciona texto");
+        assert_eq!(run_slash(&mut app, "/mouse"), vec![Effect::SetMouse(true)]);
+        assert!(app.mouse);
+        assert_eq!(run_slash(&mut app, "/mouse"), vec![Effect::SetMouse(false)]);
+        assert!(matches!(app.items.last(), Some(Item::Notice(text)) if text.contains("copia")));
     }
 
     #[test]

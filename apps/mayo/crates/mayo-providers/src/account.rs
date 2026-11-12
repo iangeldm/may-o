@@ -201,7 +201,11 @@ impl Account {
             .map_err(|error| ProviderError::Decode(error.to_string()))?;
         Ok(match parse_poll(&body) {
             DevicePoll::Approved(session) => {
-                self.store.save(&session).map_err(ProviderError::Config)?;
+                self.store.save(&session).map_err(|error| {
+                    ProviderError::Config(format!(
+                        "no pude guardar la sesión en el llavero: {error}"
+                    ))
+                })?;
                 DevicePoll::Approved(session)
             }
             other => other,

@@ -6,6 +6,11 @@ sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`mayo login` decía «el código venció» después de aprobarlo** en Windows: el Administrador de credenciales rechaza valores de más de 1280 caracteres y la sesión los pasa; el error al guardarla se perdía y la siguiente pregunta al server ya encontraba el código usado. Ahora los valores largos del llavero se guardan en trozos (`nombre#0`, `nombre#1`…, el mismo formato que el `mayo` de TypeScript) y un fallo al guardar se dice tal cual en vez de seguir preguntando. Probado con el llavero real de Windows.
+- **La TUI no dejaba seleccionar texto:** capturaba el ratón para la rueda. Ahora no lo captura por defecto (seleccionas y copias como siempre; RePág/AvPág para subir y bajar). `/mouse` activa la rueda (y se guarda como `mouse = true`).
+
 ### Added
 
 - **Tu cuenta de May-O en la terminal:** `mayo login` (abre la web en `/cli?code=…` para autorizar esta terminal con una sesión nueva; `--no-browser` para SSH), `mayo logout` y `mayo whoami`. La sesión vive en el llavero y se renueva sola antes de vencer; si el server dice 401 se borra.

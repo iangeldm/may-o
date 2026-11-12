@@ -80,8 +80,15 @@ pub async fn wait_for_approval(
     let until = Instant::now() + Duration::from_secs(start.expires_in);
     while Instant::now() < until {
         tokio::time::sleep(interval).await;
-        // Sin red un momento: se vuelve a preguntar.
-        let Ok(poll) = account.poll_device(&start.device_code).await else { continue };
+        let poll = match account.poll_device(&start.device_code).await {
+            Ok(poll) => poll,
+            // Sin red un momento (o el server falló): se vuelve a preguntar.
+            Err(error) if error.is_retryable() => continue,
+            // Cualquier otro error es definitivo. Ojo: la sesión se entrega una
+            // sola vez, así que si no se pudo guardar hay que decirlo, no
+            // seguir preguntando (la próxima respuesta sería «venció»).
+            Err(error) => bail!("no pude completar la entrada: {error}"),
+        };
         match poll {
             DevicePoll::Pending => {}
             DevicePoll::Denied => bail!("cancelaste el código en la web"),

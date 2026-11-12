@@ -17,6 +17,9 @@ pub struct Config {
     /// El modelo barato (resumir, titular). Sin él, el de la conversación.
     pub aux_model: Option<String>,
     pub theme: Option<String>,
+    /// La TUI usa el ratón (rueda para subir y bajar). Apagado por defecto:
+    /// así la terminal deja seleccionar y copiar texto como siempre.
+    pub mouse: Option<bool>,
     /// Tope de tokens de salida por llamada.
     pub max_output_tokens: Option<u32>,
     /// Cuánto pregunta el agente: "manual" (por defecto) o "auto".
@@ -177,6 +180,13 @@ pub fn set_global_string(home: &Home, key: &str, value: Option<&str>) -> Result<
         None => {
             table.remove(key);
         }
+    })
+}
+
+/// Guarda un sí/no en la configuración de la persona.
+pub fn set_global_bool(home: &Home, key: &str, value: bool) -> Result<(), CoreError> {
+    update_global(home, |table| {
+        table.insert(key.to_owned(), Value::Boolean(value));
     })
 }
 

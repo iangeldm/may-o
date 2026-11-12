@@ -26,7 +26,7 @@ use crossterm::event::{
 use crossterm::execute;
 use futures_util::StreamExt;
 use mayo_core::Home;
-use mayo_core::config::set_global_string;
+use mayo_core::config::{set_global_bool, set_global_string};
 use mayo_protocol::{AgentEvent, Command};
 use ratatui::DefaultTerminal;
 use tokio::sync::mpsc;
@@ -38,6 +38,8 @@ use crate::services::Services;
 pub struct Options {
     pub cwd: PathBuf,
     pub theme: Option<String>,
+    /// Capturar el ratón (rueda). Sin captura, la terminal selecciona texto.
+    pub mouse: bool,
     /// Para guardar el modelo y el tema elegidos.
     pub home: Home,
     /// La cuenta y la lista de modelos (sin ellos, `/login` y `/models` lo dicen).
@@ -53,9 +55,14 @@ pub async fn run(
 ) -> anyhow::Result<()> {
     let mut app = App::new(options.cwd.clone(), options.theme.as_deref());
     app.account = options.services.as_ref().and_then(|services| services.account());
+    app.mouse = options.mouse;
     let mut terminal = ratatui::try_init()?;
-    // La rueda del ratón sube y baja; Shift+arrastrar sigue seleccionando texto.
-    let _ = execute!(stdout(), EnableMouseCapture, EnableBracketedPaste);
+    // Sin capturar el ratón, la terminal deja seleccionar y copiar. Con
+    // `/mouse`, la rueda sube y baja (y se selecciona con Shift+arrastrar).
+    let _ = execute!(stdout(), EnableBracketedPaste);
+    if app.mouse {
+        let _ = execute!(stdout(), EnableMouseCapture);
+    }
     let result = event_loop(&mut terminal, &mut app, &commands, &mut events, &options).await;
     let _ = execute!(stdout(), DisableMouseCapture, DisableBracketedPaste);
     ratatui::restore();
@@ -111,6 +118,16 @@ async fn event_loop(
                 }
                 Effect::SaveModel(model) => save(app, &options.home, "model", &model),
                 Effect::SaveTheme(theme) => save(app, &options.home, "theme", &theme),
+                Effect::SetMouse(on) => {
+                    let _ = if on {
+                        execute!(stdout(), EnableMouseCapture)
+                    } else {
+                        execute!(stdout(), DisableMouseCapture)
+                    };
+                    if let Err(error) = set_global_bool(&options.home, "mouse", on) {
+                        tracing::warn!(%error, "no pude guardar la preferencia del ratón");
+                    }
+                }
                 Effect::Login | Effect::Logout | Effect::LoadModels => match &options.services {
                     Some(services) => spawn_service(services, &effect, ui_sender.clone()),
                     None => app.items.push(Item::Error(
