@@ -1,3 +1,5 @@
+use mayo_protocol::Message;
+
 const IDENTITY: &str = include_str!("../prompts/identity.md");
 const TOOLS: &str = include_str!("../prompts/tools.md");
 const NO_TOOLS: &str = include_str!("../prompts/no-tools.md");
@@ -33,6 +35,15 @@ pub fn system_prompt(environment: &Environment, has_tools: bool) -> String {
         environment.project_dir,
         environment.os,
         environment.shell
+    )
+}
+
+/// La nota que pide seguir un texto cortado por el tope de salida
+/// (`docs/TRUNCADO.md` §2). Va como mensaje nuevo: nada guardado se reescribe.
+pub(crate) fn continuation_notice() -> Message {
+    Message::notice(
+        "[Continuación] Tu respuesta se cortó por el tope de salida. Sigue exactamente donde \
+         quedó, sin repetir lo ya escrito.",
     )
 }
 

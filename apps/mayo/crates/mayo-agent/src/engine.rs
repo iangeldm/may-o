@@ -23,7 +23,7 @@ use crate::context::{
     Budget, Calibration, SUMMARY_SYSTEM, estimate_request, fallback_summary, is_summary, prune,
     split_for_summary, summary_notice, summary_request, verbatim_requests,
 };
-use crate::prompt::{Environment, system_prompt};
+use crate::prompt::{Environment, continuation_notice, system_prompt};
 use crate::recall::{ActiveThread, Recall};
 use crate::retry::RetryPolicy;
 use crate::tools::{
@@ -32,6 +32,9 @@ use crate::tools::{
 
 /// Pasos (llamadas al modelo) que un turno puede encadenar si no se dice otra cosa.
 pub const DEFAULT_MAX_STEPS: u32 = 50;
+/// Continuaciones seguidas de un texto cortado por el tope de salida si no
+/// se dice otra cosa (`max_continuations`; 0 las apaga).
+pub const DEFAULT_MAX_CONTINUATIONS: u8 = 2;
 /// Llamadas a herramientas que un turno puede hacer si no se dice otra cosa.
 pub const DEFAULT_MAX_TOOL_CALLS: u32 = 300;
 /// Lo que puede durar una sola herramienta si no se dice otra cosa.
@@ -87,6 +90,9 @@ pub struct EngineOptions {
     pub max_steps: u32,
     /// Tope de llamadas a herramientas por turno.
     pub max_tool_calls: u32,
+    /// Cuántas veces seguidas se pide sola la continuación de un texto
+    /// cortado por el tope de salida (0: termina `Truncated` a la primera).
+    pub max_continuations: u8,
     /// Tope de tiempo de un turno entero (`None`: sin tope).
     pub turn_timeout: Option<Duration>,
     /// Tope de tiempo de una herramienta.
@@ -118,6 +124,7 @@ impl EngineOptions {
             interactive: true,
             max_steps: DEFAULT_MAX_STEPS,
             max_tool_calls: DEFAULT_MAX_TOOL_CALLS,
+            max_continuations: DEFAULT_MAX_CONTINUATIONS,
             turn_timeout: None,
             tool_timeout: DEFAULT_TOOL_TIMEOUT,
             context_window: None,
@@ -607,6 +614,9 @@ impl Engine {
         let mut asked_to_verify = false;
         let mut overflowed = false;
         let mut empty_responses = 0;
+        // Continuaciones seguidas de un texto cortado (vuelve a 0 en cuanto
+        // una respuesta no se corta o trae llamadas).
+        let mut continuations: u8 = 0;
 
         for step in 1..=self.options.max_steps.max(1) {
             if self.deadline.is_some_and(|deadline| tokio::time::Instant::now() >= deadline) {
@@ -640,11 +650,20 @@ impl Engine {
                         continue;
                     }
                     let truncated = collector.stop == Some(StopReason::MaxTokens);
+                    let has_text = collector.has_text();
                     let calls = self.keep(&thread, collector).await?;
                     if calls.is_empty() {
                         if truncated {
+                            // Texto cortado sin llamadas: se pide seguir (un
+                            // paso más) hasta el tope de continuaciones.
+                            if has_text && continuations < self.options.max_continuations {
+                                continuations += 1;
+                                self.append(&thread, continuation_notice()).await?;
+                                continue;
+                            }
                             return Ok((FinishReason::Truncated, None));
                         }
+                        continuations = 0;
                         // Código cambiado y nada ejecutado después: una
                         // sola vez, se pide comprobarlo antes de terminar.
                         let unverified = log.unverified();
@@ -656,6 +675,8 @@ impl Engine {
                         }
                         return Ok((FinishReason::Completed, None));
                     }
+                    // Con llamadas no se continúa nada: corren y el modelo sigue.
+                    continuations = 0;
                     let count = u32::try_from(calls.len()).unwrap_or(u32::MAX);
                     if log.tool_calls.saturating_add(count) > self.options.max_tool_calls {
                         let skipped = Outcome::skipped("se alcanzó el tope de llamadas del turno");
@@ -3038,14 +3059,51 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn un_texto_cortado_se_guarda_con_su_motivo() {
-        let cut = Script::events(vec![
-            Ok(ModelEvent::TextDelta { text: "Primera parte".into() }),
-            Ok(ModelEvent::Finish { reason: StopReason::MaxTokens }),
-        ]);
-        let mut harness = start(vec![cut]);
+    async fn un_texto_cortado_continua_solo_y_nada_se_reescribe() {
+        // T1 (`docs/TRUNCADO.md` §3).
+        let mut harness =
+            start_continuations(vec![cut_text("Primera parte"), Script::text(&[" y fin."])], 2);
         harness.submit("cuenta algo largo").await;
-        harness.until_finished().await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed, "{events:?}");
+
+        let requests = harness.provider.requests();
+        assert_eq!(requests.len(), 2, "una continuación");
+        let note = requests[1].messages.last().expect("la nota");
+        assert!(note.is_notice());
+        assert!(note.notice_text().starts_with("[Continuación]"), "{}", note.notice_text());
+
+        // En la base: lo cortado, la nota y la continuación, como mensajes nuevos.
+        let messages = harness.thread_messages();
+        let assistants = messages.iter().filter(|m| m.role == Role::Assistant).count();
+        let notes = messages.iter().filter(|m| m.is_notice()).count();
+        assert_eq!((messages.len(), assistants, notes), (4, 2, 1), "{messages:?}");
+        assert_eq!(messages[1].parts, vec![Part::Text { text: "Primera parte".into() }]);
+    }
+
+    #[tokio::test]
+    async fn las_continuaciones_tienen_tope() {
+        // T2: cortado 3 veces con `max_continuations = 2`.
+        let mut harness = start_continuations(
+            vec![cut_text("uno"), cut_text("dos"), cut_text("tres"), Script::text(&["nunca"])],
+            2,
+        );
+        harness.submit("cuenta algo larguísimo").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Truncated, "{events:?}");
+        assert_eq!(harness.provider.requests().len(), 3, "tres llamadas al modelo");
+        assert_eq!(harness.thread_messages().iter().filter(|m| m.is_notice()).count(), 2);
+    }
+
+    #[tokio::test]
+    async fn sin_continuaciones_se_corta_como_antes() {
+        // T3: `max_continuations = 0` → el comportamiento de antes.
+        let mut harness = start_continuations(vec![cut_text("Primera parte")], 0);
+        harness.submit("cuenta algo largo").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Truncated, "{events:?}");
+        assert_eq!(harness.provider.requests().len(), 1);
+        assert!(!harness.thread_messages().iter().any(Message::is_notice));
         let thread = harness
             .store
             .last_thread(&harness.project_dir)
@@ -3056,6 +3114,50 @@ mod tests {
             Some(StopReason::MaxTokens),
             "tras reabrir se sabe que se cortó"
         );
+    }
+
+    #[tokio::test]
+    async fn texto_cortado_con_una_llamada_entera_corre_la_llamada_sin_continuar() {
+        // T4: la llamada completa corre; no hay nota de continuación.
+        let cut = Script::events(vec![
+            Ok(ModelEvent::TextDelta { text: "Miro la carpeta y te cue".into() }),
+            Ok(ModelEvent::ToolCall { id: "l".into(), name: "fs_list".into(), input: json!({}) }),
+            Ok(ModelEvent::Finish { reason: StopReason::MaxTokens }),
+        ]);
+        let mut harness = start_tools(vec![cut, Script::text(&["Está vacía."])], |options| {
+            options.mode = PermissionMode::Auto;
+        });
+        harness.submit("¿qué hay aquí?").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed, "{events:?}");
+        assert_eq!(status_of(&events, "l"), ToolStatus::Ok);
+        let requests = harness.provider.requests();
+        assert_eq!(requests.len(), 2);
+        assert!(
+            !requests[1].messages.iter().any(|m| m.notice_text().contains("[Continuación]")),
+            "no se pidió continuar"
+        );
+    }
+
+    /// Una respuesta de solo texto cortada por el tope de salida.
+    fn cut_text(text: &str) -> Script {
+        Script::events(vec![
+            Ok(ModelEvent::TextDelta { text: text.into() }),
+            Ok(ModelEvent::Finish { reason: StopReason::MaxTokens }),
+        ])
+    }
+
+    fn start_continuations(scripts: Vec<Script>, max_continuations: u8) -> Harness {
+        start_options(
+            Arc::new(Store::in_memory().expect("abre")),
+            scripts,
+            EngineOptions {
+                model: Some("guion:x".into()),
+                tools: Registry::new(),
+                max_continuations,
+                ..EngineOptions::new("/proyecto")
+            },
+        )
     }
 
     #[tokio::test]
