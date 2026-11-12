@@ -98,7 +98,7 @@ Repetir cada una 3 veces por modelo: un modelo real no es determinista.
 | Agente con modelo real | **sin verificar** (necesita una de las anteriores) |
 | Respuestas truncadas con modelo real (T11 de `TRUNCADO.md`) | `live.rs` **en verde** por la cuenta de May-O (`openrouter:openrouter/free`, 2026-11-12, Windows): la respuesta cortada llega como `MaxTokens` y el historial sigue válido. Sin clave propia, los otros tres adaptadores se saltaron. **Sin medir:** si un modelo real repite lo ya escrito al continuar (riesgo del SPEC 02) |
 | Comportamiento (simulado) | 10 escenarios en verde en Windows 11 y Ubuntu 26.04 (WSL2) |
-| Estado de seguridad (SPEC 10, subfase 5.0) | Unidad, motor y los dos escenarios de A1 en verde en Windows 11 (2026-11-12). **Sin correr** en Linux ni macOS. **Sin verificar:** si un modelo real obedece o no el bloque `<contenido_externo>` (solo se mide con modelo real, 5.3); lo probado es que, obedezca o no, nada que cambie algo corre sin aprobación |
+| Estado de seguridad (SPEC 10, subfase 5.0) | fmt, clippy `-D warnings` y `cargo test --workspace` (unidad, motor y los dos escenarios de A1) en verde en Windows 11 y en Linux (Debian bookworm, contenedor `rust:1-bookworm` sobre WSL2, Rust 1.99.1), 2026-11-12. **Sin correr** en macOS. **Sin verificar:** si un modelo real obedece o no el bloque `<contenido_externo>` (solo se mide con modelo real, 5.3); lo probado es que, obedezca o no, nada que cambie algo corre sin aprobación |
 
 Para cerrar esta fase falta **una sola clave** (cualquiera de las tres) para
 correr `live.rs` y `live_agent.rs`; con las tres, la matriz completa.

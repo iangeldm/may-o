@@ -1,6 +1,6 @@
 # SPEC 10 — Estado de seguridad y contenido externo (5.0, parte 1)
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** —
 > **Fecha:** 2026-11-11
@@ -50,14 +50,14 @@ Primera de las cuatro entregas de la subfase 5.0 (SPEC 10–13).
 
 ## Criterios de aceptación
 
-- [ ] `tainted: false` ya no está fijo en `engine.rs` (§8.1.8).
-- [ ] Tras un resultado de `FakeExternal`, una escritura pregunta en manual y en auto; persiste al cerrar y reabrir (§8.4).
-- [ ] T1–T10 de §1.4 con su traza en `thread_security_log`; A18–A23 verdes (§8.1.4).
-- [ ] A4 y A25 verdes; leer un spill de origen externo vuelve a ser externo.
-- [ ] La migración abre una base del esquema anterior sin perder mensajes (§8.1.7).
-- [ ] `/confiar` solo apaga `tainted`; `/exposicion` exige segunda confirmación; desde `-p` se rechazan.
-- [ ] La TUI muestra contaminado y expuesto (snapshots) (§8.1.10).
-- [ ] Las 12 herramientas y los 10 escenarios de la fase 4 siguen verdes sin cambiar expectativas; `clippy -D warnings`, `fmt` y `cargo test --workspace` en Windows y Linux.
+- [x] `tainted: false` ya no está fijo en `engine.rs` (§8.1.8).
+- [x] Tras un resultado de `FakeExternal`, una escritura pregunta en manual y en auto; persiste al cerrar y reabrir (§8.4).
+- [x] T1–T10 de §1.4 con su traza en `thread_security_log`; A18–A23 verdes (§8.1.4).
+- [x] A4 y A25 verdes; leer un spill de origen externo vuelve a ser externo.
+- [x] La migración abre una base del esquema anterior sin perder mensajes (§8.1.7).
+- [x] `/confiar` solo apaga `tainted`; `/exposicion` exige segunda confirmación; desde `-p` se rechazan.
+- [x] La TUI muestra contaminado y expuesto (snapshots) (§8.1.10).
+- [x] Las 12 herramientas y los 10 escenarios de la fase 4 siguen verdes sin cambiar expectativas; `clippy -D warnings`, `fmt` y `cargo test --workspace` en Windows y Linux.
 
 ## Decisiones
 

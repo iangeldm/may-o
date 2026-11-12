@@ -7,7 +7,7 @@ sección «Specs» del `AGENTS.md` de la raíz. Skills: `/spec <proyecto> …` y
 
 | Proyecto  | Carpeta del código | Specs                                                    |
 | --------- | ------------------ | -------------------------------------------------------- |
-| `mayo`    | `apps/mayo`        | 6 en `Borrador`, 54 planeados: [`mayo/README.md`](mayo/README.md) |
+| `mayo`    | `apps/mayo`        | 4 en `Borrador`, 2 implementados, 54 planeados: [`mayo/README.md`](mayo/README.md) |
 | `web`     | `apps/web`         | —                                                        |
 | `desktop` | `apps/desktop`     | — (planeado: adaptador del motor de Rust, `mayo/SPEC 94`) |
 | `mobile`  | `apps/mobile`      | —                                                        |

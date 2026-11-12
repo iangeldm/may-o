@@ -55,7 +55,8 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 ```
 
 - **Ya se puede empezar:** 01 (necesita una clave o la cuenta y el push de la
-  persona dueña), 02 y 10 (solo código, sin modelo real).
+  persona dueña) y 11 (solo código, sin modelo real). 02 y 10 están
+  implementados.
 - **Camino a la 1.0.0:** 01, 02, 10–13, 2x, 3x, 4x, 50, 52, 6x, 8x, 90–92.
 - **Fuera del camino** (no los tiene el CLI de TypeScript): 14–18, 51, 53,
   7x. Se intercalan cuando convenga; `ROADMAP.md` los pone antes (fases 5 y
@@ -76,7 +77,7 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 
 | SPEC | Qué | Depende de | Estado |
 | --- | --- | --- | --- |
-| [10](10-estado-de-seguridad.md) | Contenido externo marcado y delimitado; `tainted`/`exposed` reales y persistentes; `/confiar`, `/exposicion` | — | Borrador |
+| [10](10-estado-de-seguridad.md) | Contenido externo marcado y delimitado; `tainted`/`exposed` reales y persistentes; `/confiar`, `/exposicion` | — | Implementado |
 | [11](11-secretos-y-entorno-de-hijos.md) | Detector de secretos, `Redactor`, entorno de procesos hijos por lista permitida (`pass_env`) | 10 | Borrador |
 | [12](12-reglas-de-red.md) | `Action::Network` con destino, N0–N6, presupuestos, PSL, `Decision` estructurada | 10, 11 | Borrador |
 | [13](13-modo-sin-persona.md) | `mayo -p`: negaciones a stderr, código 4, evento `exit`; cierre de 5.0 | 12 | Borrador |
