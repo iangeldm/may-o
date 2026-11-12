@@ -8,11 +8,11 @@ import { PROFILES, SUBAGENT_BLOCKED } from "../profiles/profiles"
 import type { AgentRuntime } from "../runtime"
 import { invalidTool } from "../session/repair"
 import {
-  OUTWARD,
   PERSISTENT,
   defaultModelOutput,
   isExternalOutput,
   isExternalTool,
+  isOutward,
   markExternal,
   outwardName
 } from "./external"
@@ -151,7 +151,7 @@ function wrap(
       if (
         !ask &&
         runtime.tainted.value &&
-        (OUTWARD.test(outwardName(name, input)) || PERSISTENT.test(name))
+        (isOutward(outwardName(name, input)) || PERSISTENT.test(name))
       ) {
         ask = true
       }

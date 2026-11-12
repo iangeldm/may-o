@@ -12,7 +12,17 @@ versiones con [SemVer](https://semver.org/lang/es/).
   Como `needsApproval` solo devuelve `true` con «ask», una decisión
   `deny` (regla «no» de la persona, o algo que pediría permiso sin nadie
   presente: `.env` en `mayo -p` o en una tarea) se ejecutaba igual. Ahora
-  vuelven a decidir al ejecutarse, como las demás; `work-gate.test.ts`.
+  vuelven a decidir al ejecutarse, como las demás; `work-gate.test.ts`
+  recorre todas las herramientas con permiso (una nueva sin entrada en su
+  tabla hace fallar la prueba).
+- **Conectores que mandan algo con turno contaminado (`external.ts`):**
+  `OUTWARD` exigía que el nombre de la herramienta empezara por el verbo
+  (`gmail__send_message`), así que `slack__slack_send_message`,
+  `notion__notion-create-pages`, `github__merge_pull_request` o
+  `calendar__events_update` corrían sin preguntar después de leer una página
+  o un correo. `isOutward` busca el verbo como palabra en cualquier parte del
+  nombre (también en camelCase) y suma verbos (`merge`, `submit`, `publish`,
+  `comment`, `save`…); `external.test.ts`.
 
 ### Agregado
 

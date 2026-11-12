@@ -22,11 +22,41 @@ const NOTE =
 const BRIDGE = new Set(["tool_call", "tool_search", "tool_describe"])
 
 /**
- * Lo que cambia algo o sale del equipo: con turno contaminado, pregunta. En
- * `tool_call` se mira el nombre de la herramienta de conector que llama.
+ * Las del computador que cambian algo o salen del equipo. Los conectores se
+ * miran por los verbos de su nombre (`isOutward`).
  */
 export const OUTWARD =
-  /^(pc_(type_text|press_keys|power|empty_recycle_bin|close_window|open_url)|browser_(click|click_point|type|dialog|connect)|.*__(send|create|delete|update|post|write|reply|forward|share|move|trash|add|remove|insert|upload|invite|draft)[a-z_]*)$/i
+  /^(pc_(type_text|press_keys|power|empty_recycle_bin|close_window|open_url)|browser_(click|click_point|type|dialog|connect))$/i
+
+/*
+ * Verbos de un conector que cambian algo o mandan algo afuera. Se buscan como
+ * palabra en cualquier parte del nombre de la herramienta (`slack_send_message`,
+ * `notion-create-pages`, `createIssue`), con -s, -es, -d, -ed o -ing.
+ */
+const OUTWARD_VERBS =
+  /^(send|create|delete|update|post|write|reply|forward|share|move|trash|add|remove|insert|upload|invite|draft|submit|publish|comment|edit|modify|set|merge|push|archive|pay|transfer|cancel|patch|put|upsert|rename|assign|schedule|book|execute|run|react|star|follow|subscribe|unsubscribe|approve|reject|close|mark|label|save|import|copy)(s|es|d|ed|ing)?$/
+
+/**
+ * ¿Cambia algo o sale del equipo? Con turno contaminado, pregunta. En
+ * `tool_call` se mira el nombre de la herramienta de conector que llama
+ * (`outwardName`). Ante la duda pregunta: un conector de solo lectura con un
+ * verbo de estos en su nombre también pregunta, y eso es aceptable.
+ */
+export function isOutward(name: string): boolean {
+  if (OUTWARD.test(name)) return true
+  const at = name.indexOf("__")
+  if (at < 0) return false
+  return toolWords(name.slice(at + 2)).some((word) => OUTWARD_VERBS.test(word))
+}
+
+/** "slack_sendMessage-v2" → ["slack", "send", "message", "v2"]. */
+function toolWords(tool: string): string[] {
+  return tool
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+}
 
 /**
  * Lo que queda para las próximas conversaciones (memoria, skills, trabajos
@@ -53,7 +83,7 @@ export function isExternalOutput(output: unknown): boolean {
   )
 }
 
-/** El nombre que cuenta para OUTWARD: en `tool_call`, el de adentro. */
+/** El nombre que cuenta para `isOutward`: en `tool_call`, el de adentro. */
 export function outwardName(name: string, input: unknown): string {
   if (name !== "tool_call") return name
   const inner = (input as { name?: unknown } | null)?.name
