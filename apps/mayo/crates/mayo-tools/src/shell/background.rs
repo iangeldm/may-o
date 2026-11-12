@@ -12,10 +12,13 @@ use serde_json::{Value, json};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
-use super::process::{Capture, Shell, drain, kill_tree, prepare, pump_both, spawn};
+use super::process::{
+    Capture, Shell, child_env, drain, kill_tree, parent_env, prepare, pump_both, spawn,
+};
 use super::{SHELL_HELP, shell_names};
 use crate::fs::object;
-use crate::text::clip;
+use crate::spill::SpillMarks;
+use crate::text::{MAX_OUTPUT_CHARS, clip};
 use crate::{Plan, ToolContext, ToolError, ToolIo, ToolOutput, TypedTool};
 
 /// Cómo va un proceso: `None` mientras corre; al terminar, su código (o
@@ -28,6 +31,10 @@ struct Background {
     capture: Arc<Capture>,
     /// Hasta dónde leyó ya el modelo.
     read: AtomicUsize,
+    /// Cuántos ocultamientos de secretos ya se informaron en una lectura.
+    reported_hits: AtomicUsize,
+    /// Vuelca variables o lee el llavero: toda salida nueva es sensible.
+    reads_secrets: bool,
     exit: watch::Receiver<Exit>,
     kill: CancellationToken,
 }
@@ -81,16 +88,19 @@ impl ProcessManager {
         shell: Shell,
         command: &str,
         cwd: &str,
+        reads_secrets: bool,
+        context: &ToolContext,
     ) -> Result<(u32, Option<u32>), ToolError> {
         if self.running() >= MAX_BACKGROUND {
             return Err(ToolError::failed(format!(
                 "Ya hay {MAX_BACKGROUND} procesos en segundo plano. Detén alguno con sh_kill                  antes de lanzar otro."
             )));
         }
-        let mut child = spawn(shell, command, cwd)?;
+        let env = child_env(&parent_env(), &context.pass_env);
+        let mut child = spawn(shell, command, cwd, &env)?;
         let pid = child.id();
         let capture = Arc::new(Capture::default());
-        let pumps = pump_both(&mut child, &capture, None);
+        let pumps = pump_both(&mut child, &capture, None, &context.secrets);
         let kill = CancellationToken::new();
         let (exit_tx, exit_rx) = watch::channel(None);
         let stop = kill.clone();
@@ -112,6 +122,8 @@ impl ProcessManager {
                 command: command.to_owned(),
                 capture,
                 read: AtomicUsize::new(0),
+                reported_hits: AtomicUsize::new(0),
+                reads_secrets,
                 exit: exit_rx,
                 kill,
             }),
@@ -194,8 +206,13 @@ impl TypedTool for StartProcess {
         _io: ToolIo,
     ) -> Result<ToolOutput, ToolError> {
         let prepared = prepare(&input.command, input.cwd.as_deref(), input.shell, true, context)?;
-        let (id, pid) =
-            context.processes.start(prepared.shell, &input.command, &prepared.cwd.path)?;
+        let (id, pid) = context.processes.start(
+            prepared.shell,
+            &input.command,
+            &prepared.cwd.path,
+            prepared.reads_secrets,
+            context,
+        )?;
         Ok(ToolOutput::json(
             json!({ "process": id, "pid": pid, "status": "en ejecución" }),
             format!("proceso {id}"),
@@ -261,11 +278,24 @@ impl TypedTool for ProcessOutput {
         }
         let (text, end) = process.capture.since(process.read.load(Ordering::Relaxed));
         process.read.store(end, Ordering::Relaxed);
+        // Después del texto: lo que se ocultó en él ya está anotado.
+        let hidden = process.capture.hidden();
+        let new_hits = hidden.hits > process.reported_hits.swap(hidden.hits, Ordering::Relaxed);
+        let sensitive = new_hits || (process.reads_secrets && !text.trim().is_empty());
         let status = process.status();
         let body = text.trim_end();
-        let body =
-            if body.is_empty() { "(sin salida nueva)".to_owned() } else { context.spill.fit(body) };
-        Ok(ToolOutput::text(format!("{body}\n[{status}]"), status))
+        let marks = SpillMarks { sensitive, ..SpillMarks::default() };
+        let body = if body.is_empty() {
+            "(sin salida nueva)".to_owned()
+        } else {
+            context.spill.fit_marked(body, MAX_OUTPUT_CHARS, &marks)
+        };
+        let summary = match hidden.note().filter(|_| new_hits) {
+            Some(note) => format!("{status} · {note}"),
+            None => status.clone(),
+        };
+        let output = ToolOutput::text(format!("{body}\n[{status}]"), summary);
+        Ok(if sensitive { output.sensitive() } else { output })
     }
 }
 
@@ -365,6 +395,47 @@ mod tests {
         // Lo ya leído no se repite.
         let again = sandbox.text(&ProcessOutput, json!({ "process": 1 })).await;
         assert_eq!(again, "(sin salida nueva)\n[terminó con código 4]");
+    }
+
+    /// A30: un secreto partido entre dos lecturas de `sh_output` nunca
+    /// entrega su primera mitad (sigue retenida hasta que se completa).
+    #[tokio::test]
+    async fn a30_partido_entre_dos_lecturas() {
+        let secret = "sk-test-AbCdEf0123456789xyz";
+        let (a, b) = secret.split_at(14);
+        let sandbox = Sandbox::new().with_secrets(&[("OPENAI_API_KEY", secret)], &[]);
+        let command = if cfg!(windows) {
+            format!(
+                "[Console]::Out.Write('antes {a}'); [Console]::Out.Flush(); Start-Sleep -Milliseconds 2500; [Console]::Out.Write('{b} despues')"
+            )
+        } else {
+            format!("printf 'antes {a}'; sleep 2.5; printf '{b} despues'")
+        };
+        sandbox.run(&StartProcess, json!({ "command": command })).await.expect("arranca");
+        tokio::time::sleep(Duration::from_millis(1800)).await;
+        let first = sandbox.run(&ProcessOutput, json!({ "process": 1 })).await.expect("lee");
+        let first_text = first.content.as_str().unwrap_or_default().to_owned();
+        assert!(!first_text.contains("sk-test"), "primera lectura: {first_text}");
+        assert!(!first.sensitive);
+
+        let second = sandbox
+            .run(&ProcessOutput, json!({ "process": 1, "wait_ms": 20000 }))
+            .await
+            .expect("lee");
+        let second_text = second.content.as_str().unwrap_or_default();
+        // Según lo que tarde en arrancar la consola, «antes» llega en la
+        // primera lectura o en la segunda; el secreto, entero y oculto, solo
+        // en la segunda.
+        let all = format!("{first_text}\n{second_text}");
+        assert!(all.contains("antes"), "{all}");
+        assert!(second_text.contains("[secreto oculto: OPENAI_API_KEY] despues"), "{all}");
+        assert!(!all.contains("AbCdEf"), "{all}");
+        assert!(second.sensitive);
+        assert!(second.summary.contains("oculto: OPENAI_API_KEY"), "{}", second.summary);
+
+        // Lo ya informado no vuelve a marcar la siguiente lectura.
+        let third = sandbox.run(&ProcessOutput, json!({ "process": 1 })).await.expect("lee");
+        assert!(!third.sensitive);
     }
 
     #[tokio::test]

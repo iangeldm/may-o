@@ -109,6 +109,7 @@ pub struct ListInput {
 
 impl TypedTool for ListDirectory {
     const NAME: &'static str = "fs_list";
+    const SCANS_CONTENT: bool = false;
     const DESCRIPTION: &'static str = "Lista el contenido de una carpeta: primero las \
         subcarpetas (terminan en /), luego los archivos con su tamaño. No baja a las \
         subcarpetas; para buscar por nombre en todo el árbol usa fs_find.";
@@ -183,6 +184,7 @@ pub struct InfoInput {
 
 impl TypedTool for FileInfo {
     const NAME: &'static str = "fs_info";
+    const SCANS_CONTENT: bool = false;
     const DESCRIPTION: &'static str = "Metadatos de un archivo o carpeta sin leer su contenido: \
         si existe, tipo, tamaño, fecha de modificación, si es de solo lectura y, en archivos de \
         texto, cuántas líneas tiene.";

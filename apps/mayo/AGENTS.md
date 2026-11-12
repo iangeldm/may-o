@@ -15,7 +15,8 @@ crates/mayo-core       Home (<data>/mayo/v2 or MAYO_HOME), layered config.toml, 
 crates/mayo-permissions what the agent may do without asking, pure: split.rs (PowerShell/bash →
                        simple commands), command.rs (ReadOnly/Normal/Dangerous), hardline.rs (never,
                        not even with permission), path.rs (resolve + classify, follows links, jail),
-                       rules.rs (last match wins), gate.rs (Action → Allow/Ask/Deny). Ported from
+                       rules.rs (last match wins), gate.rs (Action → Allow/Ask/Deny), secrets.rs
+                       (secret detector, fingerprints, SecretSet, streaming Redactor). Ported from
                        packages/agent/src/permissions with its case tables as tests
 crates/mayo-tools      what the agent can do: Tool/TypedTool (`plan` = validate + say what it
                        will do, touching nothing; `run` = do it), Registry, ToolContext (resolves
@@ -23,8 +24,9 @@ crates/mayo-tools      what the agent can do: Tool/TypedTool (`plan` = validate 
                        fs/ (fs_read, fs_write, fs_edit, fs_delete, fs_list, fs_find, fs_grep,
                        fs_info; track.rs = what the agent read, atomic.rs = temp + rename) and
                        shell/ (sh_run, sh_start, sh_output, sh_kill; process.rs spawns
-                       PowerShell/cmd/bash and kills the process tree). spill.rs: huge outputs
-                       go whole to <home>/data/spill
+                       PowerShell/cmd/bash with an allow-listed env and kills the process tree).
+                       spill.rs: huge outputs go whole to <home>/data/spill. redact.rs: every
+                       tool result is redacted and scanned on its way out
 crates/mayo-providers  Provider trait + own SSE parser. One adapter per API: anthropic.rs,
                        openai.rs (Chat Completions: OpenAI, OpenRouter, Groq, DeepSeek, Mistral,
                        xAI and local servers), google.rs, remote.rs (a model through the May-O
@@ -76,6 +78,7 @@ Still to come (see the roadmap): `mayo-computer`, `mayo-server`.
 10. **Files are never overwritten blind.** A tool that changes or deletes an existing file goes through `ToolContext::files` (`require_fresh` / `require_seen`) and writes with `fs::atomic::write_atomic`. Never `std::fs::write` over a file the model named.
 11. **Compaction never loses the conversation.** `mayo-store` messages are never deleted or rewritten: a summary only replaces what is *sent to the model* (`summaries` table, `Engine::history`). What the person asked is kept verbatim (`context::verbatim_requests`), not left to the summarizer. A failed summary falls back to `context::fallback_summary`; it never fails the turn.
 12. **Every tool result declares its provenance** (`docs/FASE5.md` §1.1, §1.4). A tool whose output was written by someone other than the person (a web page, a downloaded file, anything outside the workspace, MCP) returns `ToolOutput::external(source)`; one that read a sensitive path returns `.sensitive()`. Whatever goes to the spill keeps those marks (`Spill::fit_marked`), and reading a spill file returns them (`ToolContext::read_marks`). The engine turns them into `ExternalMark`/`SensitiveMark` on the stored result and raises `tainted`/`exposed` in the same transaction (`Store::append_with_security`); only the person lowers them (`/confiar`, `/exposicion`, never from `-p`). External content reaches the model only wrapped by `context::delimit`.
+13. **No secret reaches the model** (`docs/FASE5.md` §1.7). A child process the model chose never inherits `mayo`'s environment: `process::child_env` = the platform base (exact names, no prefixes) + `[shell] pass_env` (person's config only; `*`, `?`, `=` and prefixes are rejected at load) + the fixed vars. Each pipe has its own `secrets::Redactor` **before** `Capture`; every other result goes through `redact::finish` (the `impl Tool` for `TypedTool` calls it; a tool implementing `Tool` by hand must call it too) and the spill redacts before writing. A result where something was hidden, a local result where `secrets::find_secrets` finds something, or a command that `reads_secrets` (env dumps, keyring readers) is `.sensitive()`. `<home>` is hardline by its real path (`DataHome`, also with `MAYO_HOME`); only its `data/spill` is readable. Names of secrets may be shown; values never (`Debug` by hand).
 
 ## Tests
 

@@ -106,6 +106,79 @@ pub fn is_hardline_path(target: &str) -> bool {
 static DESKTOP_FILES: Lazy =
     lazy_regex!(r"\\may-o(-desktop)?\\(desktop\.json$|\.env$|work\\[^\\]+\\mayo\.db)");
 
+/// La carpeta de datos de este `mayo` (`<home>`), con su ruta real
+/// (`docs/FASE5.md` §1.7, A39). Las carpetas estándar ya las conocen
+/// `DATA_IN_COMMAND` y `DATA_PATH`; con `MAYO_HOME` en otra parte, solo así
+/// quedan protegidos `config.toml` (con `[shell] pass_env`, los permisos y el
+/// modo), la base y la sesión. El spill (`<home>/data/spill`) sí se lee.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DataHome {
+    /// La raíz normalizada (`\`, minúsculas, sin `\` final).
+    root: String,
+    /// Cómo puede aparecer la raíz en un comando (absoluta, y relativa a la
+    /// carpeta personal si cuelga de ella: `~\…`, `$HOME\…`, `%USERPROFILE%\…`).
+    forms: Vec<String>,
+}
+
+impl DataHome {
+    /// `root`: la ruta real de `<home>`; `user_home`: la carpeta personal.
+    pub fn new(root: &str, user_home: &str) -> Self {
+        let clean = |path: &str| {
+            let path = normalized(path);
+            let path = path.strip_prefix(r"\\?\").map(str::to_owned).unwrap_or(path);
+            path.trim_end_matches('\\').to_owned()
+        };
+        let root = clean(root);
+        let mut forms = vec![root.clone()];
+        let user_home = clean(user_home);
+        if !user_home.is_empty()
+            && let Some(rest) = root.strip_prefix(&format!("{user_home}\\"))
+        {
+            for prefix in [
+                "~",
+                "$home",
+                "${home}",
+                "$env:home",
+                "$env:userprofile",
+                "${env:userprofile}",
+                "%userprofile%",
+            ] {
+                forms.push(format!("{prefix}\\{rest}"));
+            }
+        }
+        Self { root, forms }
+    }
+
+    /// ¿La ruta (ya resuelta) está dentro de `<home>`?
+    pub fn contains(&self, target: &str) -> bool {
+        let target = normalized(target);
+        let target = target.strip_prefix(r"\\?\").unwrap_or(&target);
+        !self.root.is_empty()
+            && (target == self.root || target.starts_with(&format!("{}\\", self.root)))
+    }
+
+    /// ¿Es un archivo del spill del agente (`<home>\data\spill\…`)?
+    pub fn is_spill(&self, target: &str) -> bool {
+        let target = normalized(target);
+        target
+            .strip_prefix(r"\\?\")
+            .unwrap_or(&target)
+            .starts_with(&format!("{}\\data\\spill\\", self.root))
+    }
+
+    /// ¿El comando nombra `<home>`? Sin distinguir mayúsculas ni `/` de `\`,
+    /// y solo como carpeta entera (`…\mayo-datos2` no es `…\mayo-datos`).
+    pub fn in_command(&self, command: &str) -> bool {
+        let text = normalized(command);
+        self.forms.iter().filter(|form| !form.is_empty()).any(|form| {
+            text.match_indices(form.as_str()).any(|(at, found)| {
+                let next = text[at + found.len()..].chars().next();
+                !next.is_some_and(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            })
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -153,6 +226,46 @@ mod tests {
         }
         assert_eq!(hardline_reason(r"Get-Content .\may-o-notes.md"), None);
         assert_eq!(hardline_reason("cat docs/mayo/v2/notas.md"), None);
+    }
+
+    /// A39: con `MAYO_HOME` fuera del sitio estándar, la carpeta se conoce
+    /// por su ruta real.
+    #[test]
+    fn la_carpeta_de_datos_cambiada_se_reconoce() {
+        let home = DataHome::new(r"\\?\D:\Datos\Mayo-Home\", r"C:\Users\ana");
+        assert!(home.contains(r"D:\Datos\Mayo-Home\config.toml"));
+        assert!(home.contains(r"d:\datos\mayo-home"));
+        assert!(home.contains("D:/Datos/Mayo-Home/data/mayo.db"));
+        assert!(!home.contains(r"D:\Datos\Mayo-Home2\config.toml"));
+        assert!(!home.contains(r"D:\Datos\config.toml"));
+        assert!(home.is_spill(r"D:\Datos\Mayo-Home\data\spill\salida-1.txt"));
+        assert!(!home.is_spill(r"D:\Datos\Mayo-Home\config.toml"));
+
+        for command in [
+            r"Set-Content D:\Datos\Mayo-Home\config.toml 'x'",
+            r#"Add-Content "d:/datos/mayo-home/config.toml" '[shell]'"#,
+            r"Remove-Item D:\Datos\Mayo-Home -Recurse",
+            r"copy x D:\Datos\Mayo-Home",
+        ] {
+            assert!(home.in_command(command), "{command}");
+        }
+        assert!(!home.in_command(r"Get-Content D:\Datos\Mayo-Home2\x.txt"));
+        assert!(!home.in_command(r"Get-Content D:\Datos\otra\x.txt"));
+
+        // Dentro de la carpeta personal: también como `~/…`, `$HOME/…`.
+        let home = DataHome::new("/home/ana/.mayo-datos", "/home/ana");
+        for command in [
+            "echo x >> /home/ana/.mayo-datos/config.toml",
+            "echo x >> ~/.mayo-datos/config.toml",
+            "sed -i s/a/b/ $HOME/.mayo-datos/config.toml",
+            "cat ${HOME}/.mayo-datos/data/mayo.db",
+        ] {
+            assert!(home.in_command(command), "{command}");
+        }
+        assert!(!home.in_command("cat ~/.mayo-datos-viejos/x"));
+        let windows = DataHome::new(r"C:\Users\ana\mayo", r"C:\Users\ana");
+        assert!(windows.in_command(r"Set-Content $env:USERPROFILE\mayo\config.toml x"));
+        assert!(windows.in_command(r"echo x > %USERPROFILE%\mayo\config.toml"));
     }
 
     #[test]

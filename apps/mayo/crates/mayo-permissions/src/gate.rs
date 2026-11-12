@@ -33,7 +33,7 @@
 //! ```
 
 use crate::command::{CommandRisk, is_compound_command};
-use crate::hardline::{hardline_reason, is_hardline_path, is_hardline_read_path};
+use crate::hardline::{DataHome, hardline_reason, is_hardline_path, is_hardline_read_path};
 use crate::path::ResolvedPath;
 use crate::rules::{PermissionRule, RuleAction, evaluate};
 use crate::split::{Dialect, split_command};
@@ -140,6 +140,9 @@ pub struct GateContext<'a> {
     pub interactive: bool,
     /// ¿Entró contenido externo en este turno (web, correo, MCP)?
     pub tainted: bool,
+    /// La carpeta de datos de este `mayo` (`<home>`), también fuera del
+    /// sitio estándar (`MAYO_HOME`): nunca se lee ni se escribe.
+    pub data_home: Option<&'a DataHome>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -157,7 +160,7 @@ impl Decision {
 
 /// `subject` es lo que se compara con las reglas: el comando o la ruta.
 pub fn decide(tool: &str, action: &Action, subject: &str, context: &GateContext<'_>) -> Decision {
-    if let Some(hard) = hardline_for(action, subject) {
+    if let Some(hard) = hardline_for(action, subject, context.data_home) {
         return Decision::deny(format!("Nunca hago esto: {hard}."));
     }
     if action.paths().iter().any(|path| path.blocked) {
@@ -224,14 +227,30 @@ fn evaluate_command(
     None
 }
 
-fn hardline_for(action: &Action, subject: &str) -> Option<&'static str> {
+fn hardline_for(
+    action: &Action,
+    subject: &str,
+    data_home: Option<&DataHome>,
+) -> Option<&'static str> {
+    let in_home = |path: &str| data_home.is_some_and(|home| home.contains(path));
     match action {
-        Action::Command { .. } => hardline_reason(subject),
-        Action::Read { target } if is_hardline_read_path(&target.path) => {
+        Action::Command { .. } => hardline_reason(subject).or_else(|| {
+            data_home
+                .is_some_and(|home| home.in_command(subject))
+                .then_some("tocar los datos de May-O")
+        }),
+        Action::Read { target }
+            if is_hardline_read_path(&target.path)
+                || (in_home(&target.path)
+                    && !data_home.is_some_and(|home| home.is_spill(&target.path))) =>
+        {
             Some("leer los datos de May-O (tu sesión y tus ajustes)")
         }
         Action::Write { .. } | Action::Create { .. } | Action::Delete { .. }
-            if action.paths().iter().any(|target| is_hardline_path(&target.path)) =>
+            if action
+                .paths()
+                .iter()
+                .any(|target| is_hardline_path(&target.path) || in_home(&target.path)) =>
         {
             Some("cambiar llaves SSH o los datos de May-O")
         }
@@ -262,7 +281,13 @@ mod tests {
     const NO_RULES: &[PermissionRule] = &[];
 
     fn gate(rules: &[PermissionRule]) -> GateContext<'_> {
-        GateContext { rules, mode: Mode::Manual, interactive: true, tainted: false }
+        GateContext {
+            rules,
+            mode: Mode::Manual,
+            interactive: true,
+            tainted: false,
+            data_home: None,
+        }
     }
 
     fn run(text: &str, context: &GateContext<'_>) -> RuleAction {
@@ -429,6 +454,40 @@ mod tests {
         assert_eq!(decide("fs_write", &ssh, "~/.ssh/config", &context).action, Deny);
         let data = Action::Read { target: at(r"C:\Users\ana\AppData\Roaming\mayo\v2\config.toml") };
         assert_eq!(decide("fs_read", &data, "config.toml", &context).action, Deny);
+    }
+
+    /// A39: con `MAYO_HOME` en otra carpeta, `config.toml` (donde vive
+    /// `pass_env`) no se lee ni se escribe por ningún camino, ni en Auto con
+    /// «Sí, siempre» a todo; el spill sí se lee.
+    #[test]
+    fn la_carpeta_de_datos_cambiada_es_hardline() {
+        let allow_all = [PermissionRule::new("*", "*", Allow)];
+        let data_home = DataHome::new(r"D:\Datos\Mayo", r"C:\Users\ana");
+        let context =
+            GateContext { mode: Mode::Auto, data_home: Some(&data_home), ..gate(&allow_all) };
+        let config = at(r"D:\Datos\Mayo\config.toml");
+        for action in [
+            Action::Read { target: config.clone() },
+            Action::Write { targets: vec![config.clone()] },
+            Action::Create { target: at(r"D:\Datos\Mayo\nuevo.toml") },
+            Action::Delete { target: config.clone() },
+        ] {
+            let decision = decide("fs_x", &action, "config.toml", &context);
+            assert_eq!(decision.action, Deny, "{action:?}");
+            assert!(decision.reason.is_some_and(|reason| reason.starts_with("Nunca hago esto")));
+        }
+        let text = r"Add-Content D:\Datos\Mayo\config.toml '[shell]'";
+        assert_eq!(decide("sh_run", &command(text), text, &context).action, Deny);
+
+        let spill = Action::Read { target: at(r"D:\Datos\Mayo\data\spill\salida-1.txt") };
+        assert_ne!(decide("fs_read", &spill, "salida-1.txt", &context).action, Deny);
+        let spill_write = Action::Write { targets: vec![at(r"D:\Datos\Mayo\data\spill\x.txt")] };
+        assert_eq!(decide("fs_write", &spill_write, "x.txt", &context).action, Deny);
+
+        // Sin `data_home`, esa carpeta no es especial (por eso el binario la pasa).
+        let plain = GateContext { mode: Mode::Auto, ..gate(&allow_all) };
+        let read = Action::Read { target: config };
+        assert_ne!(decide("fs_read", &read, "config.toml", &plain).action, Deny);
     }
 
     #[test]

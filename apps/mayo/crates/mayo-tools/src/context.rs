@@ -1,7 +1,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use mayo_permissions::hardline::DataHome;
 use mayo_permissions::path::{PathContext, Platform, ResolvedPath, is_sensitive, resolve_path};
+use mayo_permissions::secrets::SecretSet;
 
 use crate::Provenance;
 use crate::fs::FileTracker;
@@ -26,6 +28,15 @@ pub struct ToolContext {
     pub files: Arc<FileTracker>,
     /// Dónde se guardan enteras las salidas que no caben en el contexto.
     pub spill: Arc<Spill>,
+    /// Los valores secretos que `mayo` conoce: se ocultan en toda salida
+    /// (`docs/FASE5.md` §1.7). Solo lectura.
+    pub secrets: Arc<SecretSet>,
+    /// `[shell] pass_env` de la persona: variables que los hijos ven además
+    /// de la base de su plataforma.
+    pub pass_env: Arc<[String]>,
+    /// La carpeta de datos de este `mayo` (`<home>`, también con
+    /// `MAYO_HOME`): ni se lee ni se escribe, salvo el spill.
+    pub data_home: Option<Arc<DataHome>>,
 }
 
 /// Carpetas de la persona y cómo se las nombra.
@@ -70,13 +81,35 @@ impl ToolContext {
             processes: Arc::new(ProcessManager::default()),
             files: Arc::new(FileTracker::default()),
             spill: Arc::new(Spill::disabled()),
+            secrets: Arc::new(SecretSet::empty()),
+            pass_env: Arc::from([]),
+            data_home: None,
         }
     }
 
     /// Guarda las salidas enormes en `dir` (`<home>/data/spill`).
     #[must_use]
     pub fn with_spill(mut self, dir: impl Into<std::path::PathBuf>) -> Self {
-        self.spill = Arc::new(Spill::at(dir));
+        self.spill = Arc::new(Spill::at(dir).with_redaction(self.secrets.redaction().clone()));
+        self
+    }
+
+    /// La carpeta de datos de `mayo` (`<home>`): su ruta real.
+    #[must_use]
+    pub fn with_data_home(mut self, root: &str) -> Self {
+        self.data_home = Some(Arc::new(DataHome::new(root, &self.home)));
+        self
+    }
+
+    /// Los secretos que se ocultan y las variables que pasan a los hijos.
+    #[must_use]
+    pub fn with_secrets(mut self, secrets: Arc<SecretSet>, pass_env: Vec<String>) -> Self {
+        self.secrets = secrets;
+        self.pass_env = Arc::from(pass_env);
+        // El spill oculta los mismos secretos (se arma de nuevo: aún vacío).
+        if let Some(dir) = self.spill.dir().map(Path::to_path_buf) {
+            self.spill = Arc::new(Spill::at(dir).with_redaction(self.secrets.redaction().clone()));
+        }
         self
     }
 

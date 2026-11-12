@@ -10,7 +10,7 @@ mod process;
 mod run;
 
 pub use background::{KillProcess, ProcessManager, ProcessOutput, StartProcess};
-pub use process::Shell;
+pub use process::{Shell, child_env};
 pub use run::RunCommand;
 
 use crate::Registry;

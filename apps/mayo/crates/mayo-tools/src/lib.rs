@@ -18,6 +18,7 @@
 
 mod context;
 pub mod fs;
+mod redact;
 mod registry;
 pub mod shell;
 mod spill;
@@ -253,6 +254,11 @@ pub trait TypedTool: Send + Sync + std::fmt::Debug + 'static {
     const DESCRIPTION: &'static str;
     type Input: DeserializeOwned + Send + 'static;
 
+    /// ¿Se pasa el detector de secretos por lo que devuelve? No en los
+    /// listados de nombres (`fs_list`, `fs_find`, `fs_info`): un nombre de
+    /// archivo no es un secreto (`docs/FASE5.md` §1.4).
+    const SCANS_CONTENT: bool = true;
+
     /// El JSON Schema de `Input` (un objeto con `properties` y `required`).
     fn schema() -> Value;
 
@@ -294,6 +300,8 @@ impl<T: TypedTool> Tool for T {
         context: &ToolContext,
         io: ToolIo,
     ) -> Result<ToolOutput, ToolError> {
-        TypedTool::run(self, parse::<T::Input>(&input)?, context, io).await
+        let result = TypedTool::run(self, parse::<T::Input>(&input)?, context, io).await;
+        // Todo resultado sale oculto y marcado (`docs/FASE5.md` §1.7).
+        redact::finish(result, context, T::SCANS_CONTENT)
     }
 }

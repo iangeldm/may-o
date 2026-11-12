@@ -101,9 +101,9 @@ subfase 5.0.
 
 | Área | Pendiente | ¿Bloquea la 5? |
 | --- | --- | --- |
-| Motor | ~~`tainted` siempre `false`; falta el modelo de estados persistente~~ **Hecho el 2026-11-12** (SPEC 10): `tainted`/`exposed` reales y persistentes, contenido externo delimitado, `/confiar` y `/exposicion`, migración 4. Quedan para 11–13: llenar `visited_hosts`/`thread_egress` (red, SPEC 12) y encender `exposed` por secretos en texto (SPEC 11) | **prerrequisito** (5.0), parte 1 hecha |
+| Motor | ~~`tainted` siempre `false`; falta el modelo de estados persistente~~ **Hecho el 2026-11-12** (SPEC 10): `tainted`/`exposed` reales y persistentes, contenido externo delimitado, `/confiar` y `/exposicion`, migración 4. `exposed` por secretos en texto, volcados de variables y lectores del llavero: **hecho el 2026-11-12** (SPEC 11). Queda para 12: llenar `visited_hosts`/`thread_egress` | **prerrequisito** (5.0), partes 1 y 2 hechas |
 | Permisos | `Action::Network` sin destino: no se puede decidir por URL ni frenar SSRF ni exfiltración (reglas N0–N6 y presupuestos por conversación: `docs/FASE5.md` §1.6) | **prerrequisito** (5.0) |
-| Herramientas | Los procesos hijos heredan todo el entorno de `mayo`, claves incluidas: lista permitida, `pass_env` y ocultar valores secretos en la salida (`docs/FASE5.md` §1.7) | **prerrequisito** (5.0) |
+| Herramientas | ~~Los procesos hijos heredan todo el entorno de `mayo`, claves incluidas~~ **Hecho el 2026-11-12** (SPEC 11): entorno por lista permitida y `[shell] pass_env`, `Redactor` por tubería y en todo resultado (también spill y errores), hardline de `<home>` también con `MAYO_HOME`, `doctor`. Sin correr en macOS (`docs/VALIDACION.md`) | **prerrequisito** (5.0), hecho |
 | Binario | `mayo -p` no informa las negaciones por falta de persona ni tiene código para ellas: stderr y código 4 (`docs/FASE5.md` §1.8, D3) | **prerrequisito** (5.0) |
 | Proveedores | API Responses de OpenAI, `effort`, marcas de caché de Anthropic, cuenta de May-O, precios, modelo auxiliar | no |
 | Motor | encaminar un turno, `AGENTS.md` del proyecto, perfiles, reglas de proyecto que solo restrinjan | no |
@@ -214,8 +214,9 @@ etapa con su fase); este orden sigue mandando.
    equipo); push para que corra el CI en macOS.
 2. Fase 5 según `docs/FASE5.md`, empezando por 5.0 (seguridad). La 5.0 va
    en cuatro entregas (`specs/mayo/README.md`, SPEC 10–13): la 1 (SPEC 10,
-   estado de seguridad) está hecha el 2026-11-12; siguen 11 (secretos y
-   entorno de los hijos), 12 (reglas de red) y 13 (`mayo -p`, código 4).
+   estado de seguridad) y la 2 (SPEC 11, secretos y entorno de los hijos)
+   están hechas el 2026-11-12; siguen 12 (reglas de red) y 13 (`mayo -p`,
+   código 4).
 3. ~~Decidir el comportamiento de las respuestas truncadas antes de 5.3.~~
    Hecho el 2026-11-12 (SPEC 02, `docs/TRUNCADO.md`): continuación
    automática (`max_continuations`), reanudable con `/resume` y `mayo -c`,

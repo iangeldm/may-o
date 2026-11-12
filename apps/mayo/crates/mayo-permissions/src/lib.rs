@@ -11,6 +11,7 @@
 //! - [`path`]: una ruta escrita por el modelo → absoluta y clasificada.
 //! - [`rules`]: reglas de la persona por patrón (gana la última que coincide).
 //! - [`gate`]: la decisión final (`Allow`, `Ask`, `Deny`).
+//! - [`secrets`]: secretos en texto (detector y huellas).
 //!
 //! Es una ayuda para decidir cuándo preguntar, no un aislamiento: un
 //! programa aprobado corre el código que sea.
@@ -21,11 +22,12 @@ pub mod hardline;
 pub mod path;
 mod re;
 pub mod rules;
+pub mod secrets;
 pub mod split;
 
-pub use command::{CommandRisk, classify_command, is_compound_command};
+pub use command::{CommandRisk, classify_command, is_compound_command, reads_secrets};
 pub use gate::{Action, Decision, GateContext, Mode, decide, needs_approval};
-pub use hardline::hardline_reason;
+pub use hardline::{DataHome, hardline_reason};
 pub use path::{PathContext, Platform, ResolvedPath, resolve_path};
 pub use rules::{PermissionRule, RuleAction};
 pub use split::{Dialect, command_prefix, split_command};
