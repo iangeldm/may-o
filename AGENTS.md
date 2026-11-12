@@ -103,6 +103,78 @@ siempre (`pnpm dev`, `pnpm test`, `pnpm dist`…).
    construye, `apps/cli` y `packages/agent` siguen siendo los que se publican:
    ahí solo arreglos, las funciones nuevas van al Rust.
 
+## Specs (desarrollo guiado por specs)
+
+Las funciones grandes se definen antes de programarse, con las skills `/spec`
+y `/spec-impl` (`.claude/skills/spec*`, adaptadas de `klerith/fernando-skills`,
+MIT). Un spec es el contrato: si es vago, el código improvisa.
+
+**Estructura.** Un spec pertenece a **un solo proyecto** y vive en su carpeta:
+
+```text
+specs/
+├── .spec-config.yml        # AutoCreateBranch, AutoCommitSteps y Projects: (proyecto → carpeta)
+├── README.md               # índice de specs por proyecto y estado
+├── web/  desktop/  mobile/  server/  cli/  agent/  config/
+└── mayo/
+    ├── README.md           # mapa del proyecto: bloques, dependencias, estado y lo planeado
+    ├── 01-cerrar-fase-4.md # NN-slug.md; la numeración es independiente por proyecto
+    └── …
+```
+
+Proyectos válidos (claves de `Projects:`): `web`, `desktop`, `mobile`,
+`server`, `cli`, `mayo`, `agent`, `config`. Para otro proyecto nuevo, agrega su
+carpeta en `specs/` y su clave en `.spec-config.yml`.
+
+**Mapa por proyecto.** Un proyecto con muchos specs lleva
+`specs/<proyecto>/README.md` (hoy, `mayo`): numeración por bloques (la decena
+es el área), dependencias, estado y lo **planeado**. Un spec solo tiene
+archivo cuando está escrito de verdad; lo planeado vive en el mapa. Un spec
+nuevo toma el número que le da el mapa (o el siguiente libre de su bloque) y
+se anota ahí. Un spec = una rama = 3 a 7 pasos; si no cabe, se parte.
+
+**Filtro por proyecto.** `/spec <proyecto> <descripción>` y
+`/spec-impl <proyecto> <NN-slug>`: el primer argumento elige la carpeta; solo
+se leen, numeran e implementan specs de `specs/<proyecto>/`, y solo se tocan
+archivos de la carpeta de ese proyecto. Una función que cruza proyectos se parte
+en un spec por proyecto, enlazados en `Depende de:` (`server/SPEC 02`); el
+contrato compartido (ruta del server, `AgentEvent`) lo define el spec del dueño.
+
+**Formato de cada spec** (en español, como el resto del repo):
+
+```markdown
+# SPEC NN — Título corto
+
+> **Estado:** Borrador | En revisión | Aprobado | Implementado | Obsoleto
+> **Proyecto:** mayo (apps/mayo)
+> **Depende de:** SPEC 01, server/SPEC 02
+> **Fecha:** AAAA-MM-DD
+> **Objetivo:** Una sola frase.
+```
+
+Secciones, en este orden: **Alcance** (`Entra` y `Fuera de alcance`, ambos
+obligatorios) · **Modelo de datos** (o «no introduce estructuras nuevas») ·
+**Plan de implementación** (pasos numerados; cada uno deja el sistema
+funcionando) · **Criterios de aceptación** (casillas verificables, sí/no) ·
+**Decisiones** (sí/no con razón) · **Riesgos** (opcional) · **Qué no entra**.
+Sin TODOs, nombres concretos de archivos, sin código largo.
+
+**Flujo.**
+
+1. `/spec <proyecto> …` hace preguntas, escribe `specs/<proyecto>/NN-slug.md` en
+   `Borrador` y se detiene. Nunca escribe código ni lo marca `Aprobado`.
+2. La persona dueña lo relee y cambia el estado a `Aprobado` a mano.
+3. `/spec-impl <proyecto> NN-slug` solo corre con `Aprobado`: crea la rama
+   `spec-<proyecto>-NN-slug`, muestra objetivo/alcance/plan/criterios e
+   implementa **un paso a la vez**, pausando para revisar el diff.
+4. Al terminar, se verifican los criterios uno por uno y la persona dueña pone
+   `Implementado`.
+
+**Compatibilidad con las reglas comunes.** `AutoCommitSteps` queda en `false`:
+la persona dueña hace los commits y el push (regla 6). Si algún día se activa,
+cada paso es un commit `spec-<proyecto>-NN-step-MM`, sin push. Lo que un spec
+deja fuera va a otro spec, no a la misma rama.
+
 ## CI y despliegue
 
 - `.github/workflows/ci.yml`: corre por proyecto solo lo que cambió (o lo que
