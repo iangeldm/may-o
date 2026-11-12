@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use mayo_protocol::{Message, Role, Usage};
+use mayo_protocol::{Message, Role, StopReason, Usage};
 use rusqlite::{Connection, OptionalExtension, params};
 
 /// Cada entrada lleva el esquema de la versión N a la N+1. Nunca se edita
@@ -45,6 +45,12 @@ const MIGRATIONS: &[&str] = &[
         created_at INTEGER NOT NULL,
         PRIMARY KEY (thread_id, upto_seq)
     ) STRICT;
+",
+    "
+    -- Por qué dejó de escribir el modelo en cada mensaje del asistente
+    -- (end_turn | tool_use | max_tokens | refusal | otro). NULL en los
+    -- mensajes del usuario y en los guardados antes de esta versión.
+    ALTER TABLE messages ADD COLUMN stop_reason TEXT;
 ",
 ];
 
@@ -175,12 +181,25 @@ impl Store {
         message: &Message,
         usage: Option<&Usage>,
     ) -> Result<(), StoreError> {
+        self.append_reply(thread_id, message, usage, None)
+    }
+
+    /// Como `append_message`, guardando además por qué dejó de escribir el
+    /// modelo (`messages.stop_reason`): tras reabrir se sabe si se cortó.
+    pub fn append_reply(
+        &self,
+        thread_id: &str,
+        message: &Message,
+        usage: Option<&Usage>,
+        stop: Option<&StopReason>,
+    ) -> Result<(), StoreError> {
         let role = match message.role {
             Role::User => "user",
             Role::Assistant => "assistant",
         };
         let parts = serde_json::to_string(&message.parts)?;
         let usage = usage.map(serde_json::to_string).transpose()?;
+        let stop = stop.map(stop_text);
         let now = now_ms();
         let mut conn = self.conn();
         let transaction = conn.transaction()?;
@@ -190,13 +209,28 @@ impl Store {
             return Err(StoreError::NoThread(thread_id.to_owned()));
         }
         transaction.execute(
-            "INSERT INTO messages (thread_id, seq, role, parts, usage, created_at)
+            "INSERT INTO messages (thread_id, seq, role, parts, usage, created_at, stop_reason)
              VALUES (?1, (SELECT COALESCE(MAX(seq), 0) + 1 FROM messages WHERE thread_id = ?1),
-                     ?2, ?3, ?4, ?5)",
-            params![thread_id, role, parts, usage, now],
+                     ?2, ?3, ?4, ?5, ?6)",
+            params![thread_id, role, parts, usage, now, stop],
         )?;
         transaction.commit()?;
         Ok(())
+    }
+
+    /// Por qué dejó de escribir el modelo en el último mensaje de la
+    /// conversación. `None` si no hay mensajes, si el último es del usuario o
+    /// si se guardó sin motivo (los anteriores a la versión 3).
+    pub fn last_stop_reason(&self, thread_id: &str) -> Result<Option<StopReason>, StoreError> {
+        let stop: Option<Option<String>> = self
+            .conn()
+            .query_row(
+                "SELECT stop_reason FROM messages WHERE thread_id = ?1 ORDER BY seq DESC LIMIT 1",
+                [thread_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(stop.flatten().map(|text| stop_from_text(&text)))
     }
 
     pub fn messages(&self, thread_id: &str) -> Result<Vec<Message>, StoreError> {
@@ -312,6 +346,27 @@ fn thread_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ThreadRow> {
     })
 }
 
+/// El motivo como texto plano, legible con `sqlite3` (`max_tokens`, no JSON).
+fn stop_text(stop: &StopReason) -> String {
+    match stop {
+        StopReason::End => "end_turn".to_owned(),
+        StopReason::ToolUse => "tool_use".to_owned(),
+        StopReason::MaxTokens => "max_tokens".to_owned(),
+        StopReason::Refusal => "refusal".to_owned(),
+        StopReason::Other(other) => other.clone(),
+    }
+}
+
+fn stop_from_text(text: &str) -> StopReason {
+    match text {
+        "end_turn" => StopReason::End,
+        "tool_use" => StopReason::ToolUse,
+        "max_tokens" => StopReason::MaxTokens,
+        "refusal" => StopReason::Refusal,
+        other => StopReason::Other(other.to_owned()),
+    }
+}
+
 fn migrate(conn: &mut Connection) -> Result<(), StoreError> {
     let known = u32::try_from(MIGRATIONS.len()).unwrap_or(u32::MAX);
     let found: u32 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
@@ -345,7 +400,7 @@ mod tests {
     #[test]
     fn guarda_y_lee_una_conversacion() {
         let store = Store::in_memory().expect("abre");
-        assert_eq!(store.schema_version().expect("versión"), 2);
+        assert_eq!(store.schema_version().expect("versión"), 3);
 
         let thread = store.create_thread("/p", Some("anthropic:x")).expect("crea");
         store.append_message(&thread.id, &Message::user("hola"), None).expect("guarda");
@@ -444,9 +499,86 @@ mod tests {
             .expect("fila");
         }
         let store = Store::open(&path).expect("migra");
-        assert_eq!(store.schema_version().expect("versión"), 2);
+        assert_eq!(store.schema_version().expect("versión"), 3);
         assert_eq!(store.messages("t").expect("lee"), vec![Message::user("hola")]);
         store.save_summary("t", 1, "resumen").expect("la tabla nueva existe");
+    }
+
+    /// T8 (`docs/TRUNCADO.md` §3): una base del esquema 2 se migra a la 3 sin
+    /// perder mensajes ni resúmenes; los viejos quedan sin motivo (NULL).
+    #[test]
+    fn la_migracion_de_stop_reason_conserva_los_mensajes() {
+        let dir = tempfile::tempdir().expect("carpeta temporal");
+        let path = dir.path().join("mayo.db");
+        let answer = Message::assistant(vec![Part::Text { text: "a medias".into() }]);
+        {
+            // El esquema 2, tal como lo dejó la versión anterior.
+            let conn = Connection::open(&path).expect("abre");
+            conn.execute_batch(MIGRATIONS[0]).expect("esquema 1");
+            conn.execute_batch(MIGRATIONS[1]).expect("esquema 2");
+            conn.pragma_update(None, "user_version", 2).expect("versión");
+            conn.execute(
+                "INSERT INTO threads (id, project_dir, created_at, updated_at) VALUES ('t', '/p', 1, 1)",
+                [],
+            )
+            .expect("fila");
+            conn.execute(
+                "INSERT INTO messages (thread_id, seq, role, parts, created_at)
+                 VALUES ('t', 1, 'user', '[{\"type\":\"text\",\"text\":\"hola\"}]', 1)",
+                [],
+            )
+            .expect("fila");
+            conn.execute(
+                "INSERT INTO messages (thread_id, seq, role, parts, created_at) VALUES ('t', 2, 'assistant', ?1, 1)",
+                [serde_json::to_string(&answer.parts).expect("json")],
+            )
+            .expect("fila");
+            conn.execute(
+                "INSERT INTO summaries (thread_id, upto_seq, summary, created_at) VALUES ('t', 1, 'r', 1)",
+                [],
+            )
+            .expect("fila");
+        }
+        let store = Store::open(&path).expect("migra");
+        assert_eq!(store.schema_version().expect("versión"), 3);
+        assert_eq!(store.messages("t").expect("lee"), vec![Message::user("hola"), answer.clone()]);
+        assert_eq!(store.latest_summary("t").expect("lee"), Some((1, "r".to_owned())));
+        assert_eq!(store.last_stop_reason("t").expect("lee"), None, "los viejos no tienen motivo");
+
+        store
+            .append_reply("t", &answer, None, Some(&StopReason::MaxTokens))
+            .expect("guarda con motivo");
+        assert_eq!(store.last_stop_reason("t").expect("lee"), Some(StopReason::MaxTokens));
+        assert_eq!(store.messages("t").expect("lee").len(), 3);
+    }
+
+    #[test]
+    fn el_motivo_de_fin_se_guarda_por_mensaje() {
+        let store = Store::in_memory().expect("abre");
+        let thread = store.create_thread("/p", None).expect("crea");
+        assert_eq!(store.last_stop_reason(&thread.id).expect("lee"), None, "sin mensajes");
+
+        let answer = Message::assistant(vec![Part::Text { text: "x".into() }]);
+        for stop in [
+            StopReason::End,
+            StopReason::ToolUse,
+            StopReason::MaxTokens,
+            StopReason::Refusal,
+            StopReason::Other("content_filter".into()),
+        ] {
+            store.append_reply(&thread.id, &answer, None, Some(&stop)).expect("guarda");
+            assert_eq!(store.last_stop_reason(&thread.id).expect("lee"), Some(stop));
+        }
+        // Texto plano, legible fuera de mayo.
+        let raw: String = store
+            .conn()
+            .query_row("SELECT stop_reason FROM messages WHERE seq = 3", [], |row| row.get(0))
+            .expect("lee");
+        assert_eq!(raw, "max_tokens");
+
+        // Un mensaje del usuario detrás: el último ya no tiene motivo.
+        store.append_message(&thread.id, &Message::user("sigue"), None).expect("guarda");
+        assert_eq!(store.last_stop_reason(&thread.id).expect("lee"), None);
     }
 
     #[test]

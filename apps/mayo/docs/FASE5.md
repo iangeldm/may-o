@@ -621,16 +621,13 @@ libre (`MIGRATIONS.len() + 1` ese día) y la segunda, la consecutiva. Nunca se
 reutiliza un número ni se edita una migración publicada. Antes de escribir
 una, se mira `MIGRATIONS` en `main`; no se asume que un número está libre.
 
-**Asignación prevista** (orden de `ROADMAP.md`: 5.0 va primero; truncado,
-antes de 5.3):
+**Asignación** (truncado llegó antes que 5.0, SPEC 02, 2026-11-12: tomó la 3
+y la seguridad pasa a la 4):
 
 | Versión | Funcionalidad | Contenido | Documento |
 | --- | --- | --- | --- |
-| **3** | Estado de seguridad (subfase 5.0) | columnas de `threads`; `thread_hosts`, `thread_egress`, `thread_security_log` | este, §1.4 |
-| **4** | Respuestas truncadas | `messages.stop_reason` | `TRUNCADO.md` §2 |
-
-Si truncado se implementa antes que 5.0, se intercambian (truncado = 3,
-seguridad = 4) y se corrigen los dos documentos en el mismo cambio.
+| **3** | Respuestas truncadas (hecha) | `messages.stop_reason` | `TRUNCADO.md` §2 |
+| **4** | Estado de seguridad (subfase 5.0) | columnas de `threads`; `thread_hosts`, `thread_egress`, `thread_security_log` | este, §1.4 |
 
 Esquema propuesto (las marcas por mensaje van en `messages.parts`, JSON,
 sin columna nueva):
@@ -1931,7 +1928,7 @@ sin clave y con resultado determinista. Montajes comunes:
 
 | | Qué | Depende de | Hecho cuando |
 | --- | --- | --- | --- |
-| **5.0** | Seguridad base: `net.rs` (N0–N6, carga efectiva, destino, fragmento, presupuestos de conversación), `secrets.rs` (detector, huellas, `redact`), `SecretSet`, `Action::Network{NetTarget}`, `Provenance` y `sensitive`, marcas, modelo de estados (§1.4) con `/confiar` y `/exposicion`, su migración (versión 3 si llega antes que truncado, §1.5), entorno de los hijos por lista permitida, procedencia del spill, delimitación, prompt, eventos, TUI, `-p` (§1.8: stderr y código 4) | — | §8.1 |
+| **5.0** | Seguridad base: `net.rs` (N0–N6, carga efectiva, destino, fragmento, presupuestos de conversación), `secrets.rs` (detector, huellas, `redact`), `SecretSet`, `Action::Network{NetTarget}`, `Provenance` y `sensitive`, marcas, modelo de estados (§1.4) con `/confiar` y `/exposicion`, su migración (versión 4: truncado tomó la 3, §1.5), entorno de los hijos por lista permitida, procedencia del spill, delimitación, prompt, eventos, TUI, `-p` (§1.8: stderr y código 4) | — | §8.1 |
 | **5.1** | `mayo-web`: `GuardedClient` (resolver, capa de IP efectiva o conector propio según D7, proxy explícito solo para lo público, redirecciones, límites), sin herramientas expuestas | 5.0, **D7 decidida** | Integración de red y resolver verdes en Windows y Linux, A34 y A41 incluidas |
 | **5.2** | `web_fetch` + extracción | 5.1, **fase 4 cerrada** | Unidad + integración + escenario de inyección verdes; probado con 5 páginas reales a mano y anotado |
 | **5.3** | `web_search` + buscadores; escenarios de punta a punta; decisión de `TRUNCADO.md` aplicada | 5.2 | E2E verdes; `web_search` con una clave real; `live_agent` web 3 corridas anotadas |

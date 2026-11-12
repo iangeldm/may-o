@@ -1469,7 +1469,8 @@ impl Engine {
             return Ok(Vec::new());
         }
         let usage = collector.usage;
-        let truncated = collector.stop == Some(StopReason::MaxTokens);
+        let stop = collector.stop.clone();
+        let truncated = stop == Some(StopReason::MaxTokens);
         let mut message = collector.into_message();
         self.call_ids.normalize(&mut message, || {
             let id = uuid::Uuid::now_v7().simple().to_string();
@@ -1489,7 +1490,7 @@ impl Engine {
         }
         let calls = calls_of(&message);
         self.store
-            .append_message(thread, &message, (!usage.is_empty()).then_some(&usage))
+            .append_reply(thread, &message, (!usage.is_empty()).then_some(&usage), stop.as_ref())
             .map_err(|error| error.to_string())?;
         self.history.push(message.clone());
         self.total.add(&usage);
@@ -3026,6 +3027,35 @@ mod tests {
         assert!(results[0].0.contains("tope de tokens de salida"), "{}", results[0].0);
         assert!(results[0].0.contains("por partes"), "{}", results[0].0);
         assert!(!results[1].1, "la otra llamada corrió");
+
+        // La respuesta guarda por qué terminó (`messages.stop_reason`).
+        let thread = harness
+            .store
+            .last_thread(&harness.project_dir)
+            .expect("lee")
+            .expect("hay conversación");
+        assert_eq!(harness.store.last_stop_reason(&thread.id).expect("lee"), Some(StopReason::End));
+    }
+
+    #[tokio::test]
+    async fn un_texto_cortado_se_guarda_con_su_motivo() {
+        let cut = Script::events(vec![
+            Ok(ModelEvent::TextDelta { text: "Primera parte".into() }),
+            Ok(ModelEvent::Finish { reason: StopReason::MaxTokens }),
+        ]);
+        let mut harness = start(vec![cut]);
+        harness.submit("cuenta algo largo").await;
+        harness.until_finished().await;
+        let thread = harness
+            .store
+            .last_thread(&harness.project_dir)
+            .expect("lee")
+            .expect("hay conversación");
+        assert_eq!(
+            harness.store.last_stop_reason(&thread.id).expect("lee"),
+            Some(StopReason::MaxTokens),
+            "tras reabrir se sabe que se cortó"
+        );
     }
 
     #[tokio::test]
