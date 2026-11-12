@@ -9,7 +9,8 @@ use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
 use unicode_width::UnicodeWidthStr;
 
 use crate::app::{
-    App, Item, PermissionPrompt, Picker, PickerKind, SlashCommand, ToolItem, ToolState,
+    App, Item, PermissionPrompt, Picker, PickerKind, SecurityDialog, SecurityPrompt, SlashCommand,
+    ToolItem, ToolState,
 };
 use crate::theme::Theme;
 use crate::wrap::{truncate, wrap};
@@ -30,19 +31,19 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     let composer_width = usize::from(area.width.saturating_sub(4)).max(1);
     let (composer_lines, cursor) = app.composer.layout(composer_width);
     let composer_rows = composer_lines.len().clamp(1, COMPOSER_ROWS);
-    let completions = if app.picker.is_none() && app.permission.is_none() {
-        app.completions()
-    } else {
-        Vec::new()
-    };
+    let completions =
+        if app.picker.is_none() && !app.dialog_open() { app.completions() } else { Vec::new() };
     // El permiso ocupa el sitio del autocompletado: encima del compositor,
     // sin tapar la conversación (se puede seguir leyendo y subiendo).
     let permission_rows = app.permission.as_ref().map_or(0, |prompt| prompt.choices().len() + 4);
+    let security_rows = app.security_prompt.as_ref().map_or(0, SecurityPrompt::rows);
 
     let [header, body, popup, composer, status] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(1),
-        Constraint::Length(to_u16(completions.len().min(6).max(permission_rows))),
+        Constraint::Length(to_u16(
+            completions.len().min(6).max(permission_rows).max(security_rows),
+        )),
         Constraint::Length(to_u16(composer_rows + 2)),
         Constraint::Length(1),
     ])
@@ -62,9 +63,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     if let Some(side) = side {
         draw_sidebar(frame, app, side);
     }
-    match &app.permission {
-        Some(prompt) => draw_permission(frame, &theme, prompt, popup),
-        None => draw_completions(frame, &theme, &completions, app.completion, popup),
+    match (&app.permission, &app.security_prompt) {
+        (Some(prompt), _) => draw_permission(frame, &theme, prompt, popup),
+        (None, Some(prompt)) => draw_security(frame, &theme, prompt, popup),
+        (None, None) => draw_completions(frame, &theme, &completions, app.completion, popup),
     }
     draw_composer(frame, app, composer, &composer_lines, cursor);
     draw_status(frame, app, status);
@@ -310,6 +312,52 @@ fn draw_permission(frame: &mut Frame, theme: &Theme, prompt: &PermissionPrompt, 
     frame.render_widget(Paragraph::new(lines), inner);
 }
 
+/// `/confiar` y `/exposicion`: qué se revisa y las respuestas (la primera,
+/// la que no cambia nada, viene elegida).
+fn draw_security(frame: &mut Frame, theme: &Theme, prompt: &SecurityPrompt, area: Rect) {
+    let color = match prompt.dialog {
+        SecurityDialog::Trust => theme.warning,
+        SecurityDialog::Exposure | SecurityDialog::ConfirmReset => theme.alarm,
+    };
+    let block = Block::new()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::new().fg(color))
+        .title(Span::styled(prompt.title(), Style::new().fg(color).add_modifier(Modifier::BOLD)))
+        .title_bottom(Span::styled(
+            " ↑↓ elige · Enter confirma · Esc cierra sin cambiar nada ",
+            Style::new().fg(theme.faint),
+        ))
+        .style(Style::new().bg(theme.surface).fg(theme.fg));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+    let room = usize::from(inner.width).saturating_sub(2).max(1);
+
+    let mut lines: Vec<Line> = prompt
+        .lines()
+        .into_iter()
+        .enumerate()
+        .map(|(index, text)| {
+            let style = if index == 0 {
+                Style::new().fg(theme.fg).add_modifier(Modifier::BOLD)
+            } else {
+                Style::new().fg(theme.muted)
+            };
+            Line::from(vec![Span::raw(" "), Span::styled(truncate(&text, room), style)])
+        })
+        .collect();
+    for (index, (key, text)) in prompt.choices().into_iter().enumerate() {
+        let selected = index == prompt.selected;
+        let line = Line::from(vec![
+            Span::styled(if selected { " › " } else { "   " }, Style::new().fg(color)),
+            Span::styled(format!("{key}  "), Style::new().fg(color)),
+            Span::styled(truncate(text, room.saturating_sub(6).max(1)), Style::new().fg(theme.fg)),
+        ]);
+        lines.push(if selected { line.style(Style::new().bg(theme.selected)) } else { line });
+    }
+    frame.render_widget(Paragraph::new(lines), inner);
+}
+
 fn welcome(app: &App) -> Vec<Line<'static>> {
     let theme = app.theme;
     let mut lines = vec![
@@ -433,6 +481,8 @@ fn draw_composer(
     if app.composer.is_empty() {
         let hint = if app.permission.is_some() {
             "Responde arriba: s sí · n no · Esc detiene"
+        } else if app.security_prompt.is_some() {
+            "Responde arriba · Esc cierra sin cambiar nada"
         } else if app.is_busy() {
             "Escribe para seguir cuando termine · Esc detiene"
         } else {
@@ -454,7 +504,7 @@ fn draw_composer(
             .collect();
         frame.render_widget(Paragraph::new(visible), text_area);
     }
-    if app.picker.is_none() && app.permission.is_none() {
+    if app.picker.is_none() && !app.dialog_open() {
         let rows = usize::from(text_area.height).max(1);
         let offset = (cursor.0 + 1).saturating_sub(rows);
         frame.set_cursor_position(Position::new(
@@ -508,9 +558,20 @@ fn draw_status(frame: &mut Frame, app: &App, area: Rect) {
         None => (String::new(), "sin modelo".to_owned()),
     };
 
+    // Los avisos de seguridad van siempre, a la izquierda: no se caen por
+    // falta de sitio.
+    let mut badges: Vec<(String, ratatui::style::Color)> = Vec::new();
+    if app.security.tainted {
+        badges.push(("⚠ contenido externo".to_owned(), theme.warning));
+    }
+    if app.security.exposed {
+        badges.push(("⚠ datos sensibles".to_owned(), theme.alarm));
+    }
+    let badges_width: usize = badges.iter().map(|(text, _)| text.width() + 3).sum();
+
     // Lo de la derecha entra de más a menos importante mientras quepa.
     let mut right: Vec<String> = Vec::new();
-    let mut used = state.width() + 3 + model.width();
+    let mut used = state.width() + 3 + model.width() + badges_width;
     let mut candidates = Vec::new();
     if !app.total_usage.is_empty() {
         candidates.push(format!(
@@ -535,14 +596,19 @@ fn draw_status(frame: &mut Frame, app: &App, area: Rect) {
     }
     right.reverse();
 
-    let left = Line::from(vec![
+    let mut left = vec![
         Span::styled(state, Style::new().fg(color)),
         Span::styled(" · ", Style::new().fg(theme.faint)),
         Span::styled(
             truncate(&model, width.saturating_sub(used - model.width()).max(8)),
             Style::new().fg(if app.model.is_some() { theme.fg } else { theme.warning }),
         ),
-    ]);
+    ];
+    for (text, badge) in badges {
+        left.push(Span::styled(" · ", Style::new().fg(theme.faint)));
+        left.push(Span::styled(text, Style::new().fg(badge).add_modifier(Modifier::BOLD)));
+    }
+    let left = Line::from(left);
     frame.render_widget(Paragraph::new(left), area);
     frame.render_widget(
         Paragraph::new(Line::styled(
@@ -984,5 +1050,27 @@ mod tests {
         assert_eq!(duration(999), None);
         assert_eq!(duration(1500).as_deref(), Some("1.5 s"));
         assert_eq!(duration(125_000).as_deref(), Some("2 min 5 s"));
+    }
+
+    #[test]
+    fn indicadores_y_dialogo_de_confiar() {
+        let mut app = conversation();
+        app.on_agent(AgentEvent::SecurityState { state: crate::app::tests::security(true, true) });
+        app.on_terminal(key(KeyCode::Char('/')));
+        type_text(&mut app, "confiar");
+        app.on_terminal(key(KeyCode::Enter));
+        insta::assert_snapshot!(render(&mut app, 100, 24));
+    }
+
+    #[test]
+    fn dialogo_de_exposicion_y_su_confirmacion() {
+        let mut app = conversation();
+        app.on_agent(AgentEvent::SecurityState { state: crate::app::tests::security(false, true) });
+        type_text(&mut app, "/exposicion");
+        app.on_terminal(key(KeyCode::Enter));
+        let review = render(&mut app, 80, 24);
+        app.on_terminal(key(KeyCode::Char('r')));
+        let confirm = render(&mut app, 80, 24);
+        insta::assert_snapshot!(format!("{review}\n{confirm}"));
     }
 }

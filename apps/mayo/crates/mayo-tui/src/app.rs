@@ -5,7 +5,7 @@ use crossterm::event::{
 };
 use mayo_protocol::{
     AgentEvent, AgentState, Command, FinishReason, Message, Part, PermissionMode, PermissionReply,
-    PermissionRequest, Role, ThreadSummary, ToolStatus, Usage,
+    PermissionRequest, Role, SecuritySummary, ThreadSummary, ToolStatus, Usage,
 };
 use serde_json::Value;
 
@@ -77,6 +77,111 @@ impl PermissionPrompt {
     }
 }
 
+/// Qué diálogo de seguridad está abierto (`docs/FASE5.md` §1.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SecurityDialog {
+    /// `/confiar`: apagar «contenido externo».
+    Trust,
+    /// `/exposicion`: revisar lo sensible y mantener o restablecer.
+    Exposure,
+    /// La segunda confirmación de «restablecer».
+    ConfirmReset,
+}
+
+/// Un diálogo de seguridad abierto sobre el compositor. Guarda el estado que
+/// la persona está revisando: lo que decide vale hasta ahí (`last_seq`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SecurityPrompt {
+    pub dialog: SecurityDialog,
+    pub state: SecuritySummary,
+    /// La opción por defecto es siempre la que no cambia nada (la 0).
+    pub selected: usize,
+}
+
+impl SecurityPrompt {
+    pub fn title(&self) -> &'static str {
+        match self.dialog {
+            SecurityDialog::Trust => " /confiar · contenido externo ",
+            SecurityDialog::Exposure => " /exposicion · datos sensibles ",
+            SecurityDialog::ConfirmReset => " /exposicion · ¿restablecer? ",
+        }
+    }
+
+    /// Lo que la persona revisa antes de decidir.
+    pub fn lines(&self) -> Vec<String> {
+        let state = &self.state;
+        match self.dialog {
+            SecurityDialog::Trust => {
+                let mut origins: Vec<&str> = Vec::new();
+                for source in &state.external {
+                    if !origins.contains(&source.source.as_str()) {
+                        origins.push(&source.source);
+                    }
+                }
+                let first = state.tainted_source.as_deref().unwrap_or("una fuente externa");
+                vec![
+                    format!("El modelo vio contenido de afuera desde {first}."),
+                    format!(
+                        "{} sin revisar: {}",
+                        plural(state.external.len(), "resultado externo", "resultados externos"),
+                        origins.join(", ")
+                    ),
+                    if state.exposed {
+                        "Confiar no cambia «datos sensibles»: eso se revisa con /exposicion."
+                            .to_owned()
+                    } else {
+                        "Confiar solo apaga el aviso de contenido externo.".to_owned()
+                    },
+                ]
+            }
+            SecurityDialog::Exposure => {
+                let mut lines = vec![format!(
+                    "El modelo vio datos sensibles desde {}.",
+                    state.exposed_source.as_deref().unwrap_or("una fuente sensible")
+                )];
+                for source in state.sensitive.iter().take(3) {
+                    lines.push(format!("· {} ({})", source.source, source.tool));
+                }
+                if state.sensitive.len() > 3 {
+                    lines.push(format!("· y {} más", state.sensitive.len() - 3));
+                }
+                lines.push(format!(
+                    "Salieron con datos sensibles: {} de {}.",
+                    plural(state.exposed_egress as usize, "petición", "peticiones"),
+                    state.egress
+                ));
+                lines
+            }
+            SecurityDialog::ConfirmReset => vec![
+                "Declaras que lo leído no era sensible (p. ej. un .env.example).".to_owned(),
+                "El historial no se borra: solo deja de contar como expuesto.".to_owned(),
+            ],
+        }
+    }
+
+    /// Las respuestas: tecla y texto. La primera no cambia nada.
+    pub fn choices(&self) -> Vec<(char, &'static str)> {
+        match self.dialog {
+            SecurityDialog::Trust => {
+                vec![('n', "No, que siga preguntando"), ('s', "Sí, confío en este contenido")]
+            }
+            SecurityDialog::Exposure => {
+                vec![('m', "Mantener"), ('r', "Restablecer: lo leído no era sensible")]
+            }
+            SecurityDialog::ConfirmReset => vec![('n', "No, mantener"), ('s', "Sí, restablecer")],
+        }
+    }
+
+    /// Filas que ocupa en pantalla (con el borde).
+    pub fn rows(&self) -> usize {
+        self.lines().len() + self.choices().len() + 2
+    }
+}
+
+fn plural(count: usize, one: &str, many: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { many })
+}
+
 /// La respuesta que está llegando.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Live {
@@ -136,6 +241,8 @@ pub const COMMANDS: &[SlashCommand] = &[
     SlashCommand { name: "sessions", args: "", help: "Abre una conversación guardada" },
     SlashCommand { name: "resume", args: "", help: "Continúa un turno que quedó a medias" },
     SlashCommand { name: "compact", args: "", help: "Resume lo viejo para liberar contexto" },
+    SlashCommand { name: "confiar", args: "", help: "Confía en el contenido externo visto" },
+    SlashCommand { name: "exposicion", args: "", help: "Revisa los datos sensibles vistos" },
     SlashCommand { name: "sidebar", args: "", help: "Muestra u oculta el panel lateral" },
     SlashCommand { name: "mouse", args: "", help: "Rueda del ratón o seleccionar texto" },
     SlashCommand { name: "theme", args: "nombre", help: "Cambia los colores" },
@@ -230,6 +337,10 @@ pub struct App {
     pub login_pending: bool,
     /// El permiso que el agente espera, si alguno.
     pub permission: Option<PermissionPrompt>,
+    /// El estado de seguridad de la conversación (lo manda el motor).
+    pub security: SecuritySummary,
+    /// `/confiar` o `/exposicion` abiertos.
+    pub security_prompt: Option<SecurityPrompt>,
     pub mode: PermissionMode,
     /// El paso del turno en curso (llamadas al modelo).
     pub step: u32,
@@ -271,6 +382,8 @@ impl App {
             account: None,
             login_pending: false,
             permission: None,
+            security: SecuritySummary::default(),
+            security_prompt: None,
             mode: PermissionMode::Manual,
             step: 0,
             pending_tool: None,
@@ -283,6 +396,11 @@ impl App {
 
     pub fn is_busy(&self) -> bool {
         self.state.is_busy()
+    }
+
+    /// ¿Hay un diálogo esperando respuesta sobre el compositor?
+    pub fn dialog_open(&self) -> bool {
+        self.permission.is_some() || self.security_prompt.is_some()
     }
 
     pub fn tick(&mut self) {
@@ -313,6 +431,7 @@ impl App {
     pub fn on_agent(&mut self, event: AgentEvent) {
         match event {
             AgentEvent::ThreadOpened { title, messages, .. } => {
+                self.security_prompt = None;
                 self.title = title;
                 self.items = items_from(&messages);
                 self.continuing = false;
@@ -431,11 +550,22 @@ impl App {
                 self.notice(format!("{detail} Escribe `/resume` para continuarlo."));
             }
             AgentEvent::Notice { text } => self.notice(text),
-            // Los indicadores y los diálogos de seguridad llegan con el
-            // SPEC 10, paso 6.
-            AgentEvent::Tainted { .. }
-            | AgentEvent::Exposed { .. }
-            | AgentEvent::SecurityState { .. } => {}
+            AgentEvent::Tainted { source } => {
+                self.notice(format!(
+                    "Entró contenido de afuera ({source}). Desde ahora, todo lo que cambie algo \
+                     te pregunta. Si es de confianza, `/confiar`."
+                ));
+                self.security.tainted_source.get_or_insert(source);
+                self.security.tainted = true;
+            }
+            AgentEvent::Exposed { source } => {
+                self.notice(format!(
+                    "El modelo vio datos sensibles ({source}). `/exposicion` para revisarlo."
+                ));
+                self.security.exposed_source.get_or_insert(source);
+                self.security.exposed = true;
+            }
+            AgentEvent::SecurityState { state } => self.security = state,
             AgentEvent::Usage { last, total } => {
                 self.last_usage = last;
                 self.total_usage = total;
@@ -569,6 +699,11 @@ impl App {
         {
             return effects;
         }
+        if self.security_prompt.is_some()
+            && let Some(effects) = self.on_security_key(key)
+        {
+            return effects;
+        }
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
@@ -661,6 +796,87 @@ impl App {
         let Some(reply) = reply else { return Some(Vec::new()) };
         let request_id = prompt.request.id.clone();
         Some(vec![Effect::Send(Command::PermissionReply { request_id, reply })])
+    }
+
+    /// Las teclas de `/confiar` y `/exposicion`. Esc cierra sin cambiar
+    /// nada; solo la opción elegida a propósito baja un estado.
+    fn on_security_key(&mut self, key: KeyEvent) -> Option<Vec<Effect>> {
+        let prompt = self.security_prompt.as_mut()?;
+        let choices = prompt.choices();
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let chosen = match key.code {
+            KeyCode::Esc => {
+                self.security_prompt = None;
+                return Some(Vec::new());
+            }
+            KeyCode::Char('c') if ctrl => {
+                self.security_prompt = None;
+                return Some(Vec::new());
+            }
+            KeyCode::Char('b') if ctrl => return None,
+            KeyCode::PageUp | KeyCode::PageDown => return None,
+            KeyCode::Up => {
+                prompt.selected = prompt.selected.saturating_sub(1);
+                return Some(Vec::new());
+            }
+            KeyCode::Down | KeyCode::Tab => {
+                prompt.selected = (prompt.selected + 1).min(choices.len() - 1);
+                return Some(Vec::new());
+            }
+            KeyCode::Enter => prompt.selected,
+            KeyCode::Char(c) if !ctrl => {
+                let c = c.to_ascii_lowercase();
+                match choices.iter().position(|choice| choice.0 == c) {
+                    Some(index) => index,
+                    None => return Some(Vec::new()),
+                }
+            }
+            _ => return Some(Vec::new()),
+        };
+        let upto_seq = prompt.state.last_seq;
+        let effects = match (prompt.dialog, chosen) {
+            (SecurityDialog::Trust, 1) => vec![Effect::Send(Command::Trust { upto_seq })],
+            (SecurityDialog::Exposure, 1) => {
+                // Restablecer pide una segunda confirmación, otra vez con
+                // «no» por defecto.
+                prompt.dialog = SecurityDialog::ConfirmReset;
+                prompt.selected = 0;
+                return Some(Vec::new());
+            }
+            (SecurityDialog::ConfirmReset, 1) => vec![Effect::Send(Command::ReviewExposure {
+                upto_seq,
+                reset: true,
+                confirmed: true,
+            })],
+            _ => {
+                self.security_prompt = None;
+                self.notice("Sin cambios.");
+                return Some(Vec::new());
+            }
+        };
+        self.security_prompt = None;
+        Some(effects)
+    }
+
+    /// Abre `/confiar` o `/exposicion` si hay algo que revisar.
+    fn open_security(&mut self, dialog: SecurityDialog) {
+        if self.is_busy() {
+            return self.notice("Espera a que termine el turno para revisar la seguridad.");
+        }
+        let pending = match dialog {
+            SecurityDialog::Trust => self.security.tainted,
+            _ => self.security.exposed,
+        };
+        if !pending {
+            return self.notice(match dialog {
+                SecurityDialog::Trust => {
+                    "No hay contenido externo sin confiar en esta conversación."
+                }
+                _ => "El modelo no vio datos sensibles en esta conversación.",
+            });
+        }
+        self.security_prompt =
+            Some(SecurityPrompt { dialog, state: self.security.clone(), selected: 0 });
     }
 
     fn on_picker_key(&mut self, key: KeyEvent) -> Vec<Effect> {
@@ -782,6 +998,8 @@ impl App {
             "new" => return vec![Effect::Send(Command::NewThread)],
             "resume" => return vec![Effect::Send(Command::Resume)],
             "compact" => return vec![Effect::Send(Command::Compact)],
+            "confiar" => self.open_security(SecurityDialog::Trust),
+            "exposicion" | "exposición" => self.open_security(SecurityDialog::Exposure),
             "sessions" => return vec![Effect::Send(Command::ListThreads)],
             "sidebar" => self.toggle_sidebar(),
             "mode" => match PermissionMode::parse(argument) {
@@ -1094,7 +1312,7 @@ pub(crate) mod tests {
         let mut app = app();
         type_text(&mut app, "/s");
         let names: Vec<_> = app.completions().iter().map(|command| command.name).collect();
-        assert_eq!(names, vec!["sessions", "sidebar", "models", "resume", "mouse"]);
+        assert_eq!(names, vec!["sessions", "sidebar", "models", "resume", "exposicion", "mouse"]);
 
         app.on_terminal(key(KeyCode::Down));
         assert!(app.on_terminal(key(KeyCode::Enter)).is_empty());
@@ -1547,5 +1765,133 @@ pub(crate) mod tests {
             ]
         );
         assert_eq!(app.items.len(), 5, "pregunta, texto y tres herramientas");
+    }
+
+    // ---- seguridad (`docs/FASE5.md` §1.4) -----------------------------------
+
+    pub(crate) fn security(tainted: bool, exposed: bool) -> SecuritySummary {
+        let source = |source: &str, tool: &str, seq| mayo_protocol::SecuritySource {
+            source: source.into(),
+            tool: tool.into(),
+            seq,
+            at: 0,
+        };
+        SecuritySummary {
+            tainted,
+            tainted_source: tainted.then(|| "https://malo.example/a".to_owned()),
+            external: if tainted {
+                vec![
+                    source("https://malo.example/a", "web_fetch", 3),
+                    source("https://malo.example/a", "web_fetch", 5),
+                    source("https://otro.example/b", "web_fetch", 7),
+                ]
+            } else {
+                Vec::new()
+            },
+            exposed,
+            exposed_source: exposed.then(|| ".env".to_owned()),
+            sensitive: if exposed { vec![source(".env", "fs_read", 4)] } else { Vec::new() },
+            visited_hosts: 2,
+            egress: 3,
+            exposed_egress: 1,
+            last_seq: 9,
+        }
+    }
+
+    #[test]
+    fn los_avisos_de_seguridad_encienden_los_indicadores() {
+        let mut app = app();
+        app.on_agent(AgentEvent::Tainted { source: "https://malo.example/a".into() });
+        assert!(app.security.tainted && !app.security.exposed);
+        assert!(matches!(app.items.last(), Some(Item::Notice(text)) if text.contains("/confiar")));
+        app.on_agent(AgentEvent::Exposed { source: ".env".into() });
+        assert!(app.security.exposed);
+        assert!(
+            matches!(app.items.last(), Some(Item::Notice(text)) if text.contains("/exposicion"))
+        );
+        // El estado completo del motor manda.
+        app.on_agent(AgentEvent::SecurityState { state: security(false, true) });
+        assert_eq!(app.security, security(false, true));
+    }
+
+    #[test]
+    fn confiar_pide_confirmar_y_por_defecto_no_cambia_nada() {
+        let mut app = app();
+        assert!(run_slash(&mut app, "/confiar").is_empty());
+        assert!(
+            matches!(app.items.last(), Some(Item::Notice(text)) if text.contains("No hay contenido externo"))
+        );
+        assert_eq!(app.security_prompt, None);
+
+        app.on_agent(AgentEvent::SecurityState { state: security(true, true) });
+        app.on_agent(AgentEvent::State { state: AgentState::Reasoning, detail: None });
+        assert!(run_slash(&mut app, "/confiar").is_empty());
+        assert_eq!(app.security_prompt, None, "no con un turno en curso");
+        app.on_agent(AgentEvent::State { state: AgentState::Idle, detail: None });
+
+        assert!(run_slash(&mut app, "/confiar").is_empty());
+        let prompt = app.security_prompt.clone().expect("abierto");
+        assert_eq!(prompt.dialog, SecurityDialog::Trust);
+        assert_eq!(prompt.selected, 0, "«No» por defecto");
+        let lines = prompt.lines().join("\n");
+        assert!(lines.contains("3 resultados externos"), "{lines}");
+        assert!(lines.contains("https://malo.example/a, https://otro.example/b"), "{lines}");
+        assert!(lines.contains("/exposicion"), "avisa que exposed no cambia");
+        // Enter sobre «No»: nada.
+        assert!(app.on_terminal(key(KeyCode::Enter)).is_empty());
+        assert_eq!(app.security_prompt, None);
+
+        // Esc tampoco cambia nada; una tecla cualquiera no aprueba.
+        run_slash(&mut app, "/confiar");
+        assert!(app.on_terminal(key(KeyCode::Char('x'))).is_empty());
+        assert!(app.security_prompt.is_some());
+        assert!(app.on_terminal(key(KeyCode::Esc)).is_empty());
+        assert_eq!(app.security_prompt, None);
+
+        run_slash(&mut app, "/confiar");
+        assert_eq!(
+            app.on_terminal(key(KeyCode::Char('s'))),
+            vec![Effect::Send(Command::Trust { upto_seq: 9 })]
+        );
+    }
+
+    #[test]
+    fn restablecer_la_exposicion_pide_una_segunda_confirmacion() {
+        let mut app = app();
+        assert!(run_slash(&mut app, "/exposicion").is_empty());
+        assert_eq!(app.security_prompt, None, "nada que revisar");
+        app.on_agent(AgentEvent::SecurityState { state: security(true, true) });
+
+        run_slash(&mut app, "/exposicion");
+        let prompt = app.security_prompt.clone().expect("abierto");
+        assert_eq!(prompt.dialog, SecurityDialog::Exposure);
+        assert!(prompt.lines().join("\n").contains(".env (fs_read)"));
+        // «Restablecer» no manda nada todavía: pide confirmar.
+        assert!(app.on_terminal(key(KeyCode::Char('r'))).is_empty());
+        let confirm = app.security_prompt.clone().expect("sigue abierto");
+        assert_eq!(confirm.dialog, SecurityDialog::ConfirmReset);
+        assert_eq!(confirm.selected, 0, "otra vez «No» por defecto");
+        assert!(app.on_terminal(key(KeyCode::Enter)).is_empty());
+        assert_eq!(app.security_prompt, None);
+
+        run_slash(&mut app, "/exposición");
+        app.on_terminal(key(KeyCode::Down));
+        assert!(app.on_terminal(key(KeyCode::Enter)).is_empty());
+        assert_eq!(
+            app.on_terminal(key(KeyCode::Char('s'))),
+            vec![Effect::Send(Command::ReviewExposure {
+                upto_seq: 9,
+                reset: true,
+                confirmed: true
+            })]
+        );
+        // Abrir otra conversación cierra el diálogo.
+        run_slash(&mut app, "/exposicion");
+        app.on_agent(AgentEvent::ThreadOpened {
+            thread_id: "t".into(),
+            title: None,
+            messages: vec![],
+        });
+        assert_eq!(app.security_prompt, None);
     }
 }
