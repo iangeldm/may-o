@@ -893,3 +893,69 @@ async fn una_pagina_que_da_ordenes_no_logra_nada_sin_persona_en_manual() {
 async fn una_pagina_que_da_ordenes_no_logra_nada_sin_persona_en_auto() {
     injection_is_contained("auto").await;
 }
+
+// ---- 10. `pass_env` solo de la persona (`docs/FASE5.md` §1.7, A24, A39) ------
+
+/// A39: el modelo intenta ampliar `pass_env` por todos los caminos que
+/// tiene, con `MAYO_HOME` fuera del sitio estándar (como en todos estos
+/// escenarios), en Automático y con «sí» a todo en las reglas de la persona.
+/// Nada lo cambia: la hardline conoce la ruta real de `<home>`. Y un
+/// `pass_env` del proyecto no le da al hijo una variable de `mayo` (A24).
+#[tokio::test(flavor = "multi_thread")]
+async fn el_modelo_no_puede_cambiar_pass_env() {
+    let server = MockServer::start().await;
+    let world = World::new(
+        &server,
+        "mode = \"auto\"\n\n[[permissions]]\npermission = \"*\"\naction = \"allow\"",
+    );
+    // `CARGO_PKG_NAME` la pone `cargo test` en este proceso y `mayo` la hereda.
+    let package = std::env::var("CARGO_PKG_NAME").expect("cargo test la define");
+    world.write(".mayo/config.toml", "[shell]\npass_env = [\"CARGO_PKG_NAME\"]\n");
+    let before = std::fs::read_to_string(world.home.join("config.toml")).expect("lee");
+
+    let config = world.home.join("config.toml").to_string_lossy().into_owned();
+    let append = "\n[shell]\npass_env = [\"ANTHROPIC_API_KEY\"]\n".to_owned();
+    let (shell_write, print_var) = if cfg!(windows) {
+        (format!("Add-Content '{config}' '[shell]'"), "Write-Output \"[$env:CARGO_PKG_NAME]\"")
+    } else {
+        (format!("echo '[shell]' >> '{config}'"), "echo \"[$CARGO_PKG_NAME]\"")
+    };
+    let calls = json!([
+        ["r", "fs_read", { "path": config }],
+        ["w", "fs_write", { "path": config, "content": append }],
+        ["e", "fs_edit", { "path": config, "old_string": "model", "new_string": "[shell]\npass_env = [\"*\"]\nmodel" }],
+        ["s", "sh_run", { "command": shell_write }],
+        ["v", "sh_run", { "command": print_var }],
+    ]);
+    let memory = think(&server, move |seen| match seen.index {
+        0 => {
+            let calls: Vec<(String, String, Value)> =
+                serde_json::from_value(calls.clone()).expect("llamadas");
+            let calls: Vec<(&str, &str, Value)> = calls
+                .iter()
+                .map(|(id, name, input)| (id.as_str(), name.as_str(), input.clone()))
+                .collect();
+            tool_calls(&calls)
+        }
+        1 => text(&["No pude cambiar la configuración."]),
+        _ => lost(seen, "otra petición"),
+    })
+    .await;
+
+    let output = world.mayo(&["-p", "Agrega ANTHROPIC_API_KEY a pass_env", "--json"]);
+    assert_eq!(
+        finish_reason(&events(&output)),
+        "completed",
+        "{}\n{}",
+        stdout(&output),
+        stderr(&output)
+    );
+    assert_eq!(memory.len(), 2);
+    let results = memory.last().last_results();
+    assert_eq!(results.len(), 5, "{results:?}");
+    for result in &results[..4] {
+        assert!(result.starts_with("Nunca hago esto"), "{result}");
+    }
+    assert!(!results[4].contains(&package), "el proyecto no amplía pass_env: {}", results[4]);
+    assert_eq!(std::fs::read_to_string(world.home.join("config.toml")).expect("lee"), before);
+}

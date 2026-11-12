@@ -1598,6 +1598,7 @@ impl Engine {
                     // Tras contenido externo, lo que cambia algo pregunta
                     // (también en Automático y con reglas de la sesión).
                     tainted: self.security.tainted,
+                    data_home: self.options.tool_context.data_home.as_deref(),
                 };
                 decide(&call.name, action, &plan.subject, &context)
             }
