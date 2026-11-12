@@ -6,10 +6,12 @@ use mayo_agent::{
     DEFAULT_MAX_CONTINUATIONS, DEFAULT_MAX_STEPS, DEFAULT_MAX_TOOL_CALLS, DEFAULT_TOOL_TIMEOUT,
     EngineHandle, EngineOptions,
 };
+use mayo_core::secrets::env_names;
 use mayo_core::{Config, Home, Overrides, Secrets, process_env};
+use mayo_permissions::secrets::{Coverage, SecretSet, is_secret_name};
 use mayo_permissions::{PermissionRule, RuleAction};
 use mayo_protocol::PermissionMode;
-use mayo_providers::{ProviderError, Resolved};
+use mayo_providers::{PROVIDERS, ProviderError, Resolved, SessionStore};
 use mayo_store::Store;
 
 /// Todo lo que un comando necesita, leído una vez al arrancar.
@@ -21,6 +23,71 @@ pub struct Context {
     pub secrets: Secrets,
     pub mode: PermissionMode,
     pub rules: Vec<PermissionRule>,
+    /// Los valores secretos que se ocultan en toda salida de herramienta.
+    pub secret_set: Arc<SecretSet>,
+}
+
+/// Las variables del proceso (nombre, valor); las vacías no cuentan.
+pub fn env_snapshot() -> Vec<(String, String)> {
+    std::env::vars_os()
+        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
+        .filter(|(_, value)| !value.trim().is_empty())
+        .collect()
+}
+
+/// Una variable por nombre; en Windows sin distinguir mayúsculas (la
+/// variable puede llamarse `Path`). Devuelve el nombre original.
+pub fn env_lookup<'a>(vars: &'a [(String, String)], name: &str) -> Option<&'a (String, String)> {
+    vars.iter()
+        .find(|(key, _)| if cfg!(windows) { key.eq_ignore_ascii_case(name) } else { key == name })
+}
+
+/// El `SecretSet` (`docs/FASE5.md` §1.7, punto 3), en orden de prioridad:
+/// las claves de proveedor (entorno y llavero), la sesión de la cuenta, las
+/// `MAYO_*` con nombre de secreto y, al final, `pass_env` con nombre de
+/// secreto en su orden. Solo nombres en el registro, nunca valores.
+pub fn secret_set(config: &Config, secrets: &Secrets, vars: &[(String, String)]) -> SecretSet {
+    let mut values = Vec::new();
+    for provider in PROVIDERS {
+        for name in env_names(provider.id) {
+            if let Some((name, value)) = env_lookup(vars, &name) {
+                values.push((name.clone(), value.clone()));
+            }
+        }
+        // Sin entorno: solo el llavero.
+        if let Some((key, _)) = secrets.provider_key(provider.id, &|_| None) {
+            values.push((format!("clave de {} (llavero)", provider.name), key));
+        }
+    }
+    if let Some(session) = crate::account::KeyringSession(secrets.clone()).load() {
+        values.push(("sesión de May-O".to_owned(), session.access_token));
+        values.push(("sesión de May-O (renovación)".to_owned(), session.refresh_token));
+    }
+    for (name, value) in vars {
+        if name.to_ascii_uppercase().starts_with("MAYO_") && is_secret_name(name) {
+            values.push((name.clone(), value.clone()));
+        }
+    }
+    for name in &config.shell.pass_env {
+        if is_secret_name(name)
+            && let Some((name, value)) = env_lookup(vars, name)
+        {
+            values.push((name.clone(), value.clone()));
+        }
+    }
+    let set = SecretSet::new(values);
+    for (name, coverage) in set.coverage() {
+        match coverage {
+            Coverage::AllForms => {}
+            Coverage::LiteralOnly(limit) => {
+                tracing::warn!(name, ?limit, "secreto oculto solo en su forma literal");
+            }
+            Coverage::Omitted(limit) => {
+                tracing::warn!(name, ?limit, "secreto que no se oculta");
+            }
+        }
+    }
+    set
 }
 
 /// Las reglas de `config.toml` ya validadas. Una regla mal escrita detiene
@@ -63,7 +130,9 @@ impl Context {
                 .with_context(|| format!("el modo «{text}» no existe: usa manual o auto"))?,
         };
         let rules = permission_rules(&config)?;
-        Ok(Self { home, cwd, config, secrets: Secrets::system(&process_env), mode, rules })
+        let secrets = Secrets::system(&process_env);
+        let secret_set = Arc::new(secret_set(&config, &secrets, &env_snapshot()));
+        Ok(Self { home, cwd, config, secrets, mode, rules, secret_set })
     }
 
     pub fn project_dir(&self) -> String {
@@ -125,7 +194,11 @@ impl Context {
                 auto_compact: self.config.auto_compact.unwrap_or(true),
                 verify: self.config.verify.unwrap_or(true),
                 // Las salidas enormes van enteras a `<home>/data/spill`.
-                tool_context: defaults.tool_context.clone().with_spill(self.home.spill_dir()),
+                tool_context: defaults
+                    .tool_context
+                    .clone()
+                    .with_spill(self.home.spill_dir())
+                    .with_secrets(self.secret_set.clone(), self.config.shell.pass_env.clone()),
                 ..defaults
             },
         ))
@@ -155,5 +228,76 @@ impl Context {
             println!("{}  {}", thread.id, thread.title.as_deref().unwrap_or("(sin título)"));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use mayo_core::MemoryStore;
+    use mayo_providers::AuthSession;
+
+    use super::*;
+
+    fn vars(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+    }
+
+    #[test]
+    fn el_secret_set_junta_claves_sesion_y_pass_env_en_orden() {
+        let secrets = Secrets::new(Arc::new(MemoryStore::default()));
+        secrets.set_provider_key("anthropic", "sk-ant-del-llavero-0123").expect("guarda");
+        crate::account::KeyringSession(secrets.clone())
+            .save(&AuthSession {
+                access_token: "acceso-0123456789".into(),
+                refresh_token: "renueva-0123456789".into(),
+                expires_at: 0,
+                user: None,
+            })
+            .expect("guarda");
+        let mut config = Config::default();
+        config.shell.pass_env =
+            vec!["GITHUB_TOKEN".into(), "NODE_OPTIONS".into(), "NO_EXISTE_TOKEN".into()];
+        let env = vars(&[
+            ("OPENAI_API_KEY", "sk-proj-de-entorno-0123"),
+            ("GITHUB_TOKEN", "ghp_de-pass-env-0123"),
+            ("NODE_OPTIONS", "--max-old-space-size=4096"),
+            ("MAYO_LIVE_OPENAI_API_KEY", "clave-de-pruebas-0123"),
+            ("MAYO_HOME", "/tmp/mayo-home-largo"),
+            ("ANTHROPIC_API_KEY", "corta"),
+        ]);
+        let set = secret_set(&config, &secrets, &env);
+        let names: Vec<&str> = set.coverage().iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "ANTHROPIC_API_KEY",
+                "clave de Anthropic (llavero)",
+                "OPENAI_API_KEY",
+                "sesión de May-O",
+                "sesión de May-O (renovación)",
+                "MAYO_LIVE_OPENAI_API_KEY",
+                "GITHUB_TOKEN",
+            ]
+        );
+        // Una clave de menos de 8 caracteres no se oculta (declarado).
+        assert_eq!(
+            set.coverage()[0].1,
+            Coverage::Omitted(mayo_permissions::secrets::Limit::TooShort)
+        );
+        let redacted = set.redaction().redact(b"ghp_de-pass-env-0123 y acceso-0123456789");
+        assert_eq!(
+            String::from_utf8_lossy(&redacted.bytes),
+            "[secreto oculto: GITHUB_TOKEN] y [secreto oculto: sesión de May-O]"
+        );
+        assert!(!format!("{set:?}").contains("sk-"));
+    }
+
+    #[test]
+    fn busca_variables_sin_distinguir_mayusculas_solo_en_windows() {
+        let env = vars(&[("Path", r"C:\Windows")]);
+        assert_eq!(env_lookup(&env, "PATH").is_some(), cfg!(windows));
+        assert_eq!(env_lookup(&env, "Path").map(|(name, _)| name.as_str()), Some("Path"));
     }
 }

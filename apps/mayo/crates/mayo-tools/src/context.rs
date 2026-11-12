@@ -2,6 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use mayo_permissions::path::{PathContext, Platform, ResolvedPath, is_sensitive, resolve_path};
+use mayo_permissions::secrets::SecretSet;
 
 use crate::Provenance;
 use crate::fs::FileTracker;
@@ -26,6 +27,12 @@ pub struct ToolContext {
     pub files: Arc<FileTracker>,
     /// Dónde se guardan enteras las salidas que no caben en el contexto.
     pub spill: Arc<Spill>,
+    /// Los valores secretos que `mayo` conoce: se ocultan en toda salida
+    /// (`docs/FASE5.md` §1.7). Solo lectura.
+    pub secrets: Arc<SecretSet>,
+    /// `[shell] pass_env` de la persona: variables que los hijos ven además
+    /// de la base de su plataforma.
+    pub pass_env: Arc<[String]>,
 }
 
 /// Carpetas de la persona y cómo se las nombra.
@@ -70,6 +77,8 @@ impl ToolContext {
             processes: Arc::new(ProcessManager::default()),
             files: Arc::new(FileTracker::default()),
             spill: Arc::new(Spill::disabled()),
+            secrets: Arc::new(SecretSet::empty()),
+            pass_env: Arc::from([]),
         }
     }
 
@@ -77,6 +86,14 @@ impl ToolContext {
     #[must_use]
     pub fn with_spill(mut self, dir: impl Into<std::path::PathBuf>) -> Self {
         self.spill = Arc::new(Spill::at(dir));
+        self
+    }
+
+    /// Los secretos que se ocultan y las variables que pasan a los hijos.
+    #[must_use]
+    pub fn with_secrets(mut self, secrets: Arc<SecretSet>, pass_env: Vec<String>) -> Self {
+        self.secrets = secrets;
+        self.pass_env = Arc::from(pass_env);
         self
     }
 

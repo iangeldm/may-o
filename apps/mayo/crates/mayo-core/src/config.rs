@@ -51,6 +51,39 @@ pub struct Config {
     pub api_url: Option<String>,
     /// La web de May-O (donde se aprueba `mayo login`). `MAYO_WEB_URL`.
     pub web_url: Option<String>,
+    /// Los procesos que lanza el agente (`[shell]`). Solo de la persona.
+    pub shell: ShellConfig,
+}
+
+/// `[shell]` del `config.toml` de la persona (`docs/FASE5.md` §1.7).
+///
+/// ```toml
+/// [shell]
+/// pass_env = ["NODE_OPTIONS", "HTTPS_PROXY"]
+/// ```
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ShellConfig {
+    /// Variables de `mayo` que también ven los procesos hijos, además de la
+    /// base de cada plataforma. Nombres exactos: sin `*`, `?`, `=` ni
+    /// prefijos (`AWS_`). Ni un proyecto ni una variable de entorno ni el
+    /// modelo pueden cambiarla.
+    pub pass_env: Vec<String>,
+}
+
+/// ¿Por qué un nombre de `pass_env` no vale? `None` si vale.
+pub fn invalid_pass_env(name: &str) -> Option<&'static str> {
+    if name.trim().is_empty() {
+        Some("un nombre vacío")
+    } else if name.contains('=') {
+        Some("lleva `=`")
+    } else if name.contains(['*', '?']) {
+        Some("lleva un comodín (`*` o `?`): pon nombres exactos")
+    } else if name.ends_with('_') {
+        Some("termina en `_` (un prefijo): pon nombres exactos")
+    } else {
+        None
+    }
 }
 
 /// May-O Server en producción.
@@ -119,6 +152,17 @@ impl Config {
             Value::Table(merged).try_into().map_err(|error: toml::de::Error| {
                 CoreError::Config { path: home.config_file(), message: error.to_string() }
             })?;
+
+        // `pass_env` mal escrito detiene el arranque: un comodín pasaría a
+        // los hijos claves que nadie quiso darles.
+        for name in &config.shell.pass_env {
+            if let Some(reason) = invalid_pass_env(name) {
+                return Err(CoreError::Config {
+                    path: home.config_file(),
+                    message: format!("[shell] pass_env: «{name}» no vale: {reason}"),
+                });
+            }
+        }
 
         if let Some(model) = env("MAYO_MODEL") {
             config.model = Some(model);
@@ -384,6 +428,45 @@ mod tests {
         let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
         assert_eq!(config.max_continuations, Some(0));
         assert!(!PROJECT_KEYS.contains(&"max_continuations"));
+    }
+
+    /// A24/A39 (`docs/FASE5.md` §1.7): `pass_env` solo lo fija la persona.
+    #[test]
+    fn un_proyecto_no_puede_fijar_pass_env() {
+        let (_dir, home, cwd) = setup();
+        std::fs::write(
+            project_config_file(&cwd),
+            "[shell]\npass_env = [\"GITHUB_TOKEN\", \"AWS_SECRET_ACCESS_KEY\"]\n",
+        )
+        .expect("escribe");
+        // Ni por variables de entorno: `MAYO_PASS_ENV` no existe.
+        let env = |name: &str| (name == "MAYO_PASS_ENV").then(|| "GITHUB_TOKEN".to_owned());
+        let config = Config::load(&home, &cwd, &env, &Overrides::default()).expect("carga");
+        assert!(config.shell.pass_env.is_empty());
+        assert!(!PROJECT_KEYS.contains(&"shell"));
+
+        std::fs::write(
+            home.config_file(),
+            "[shell]\npass_env = [\"NODE_OPTIONS\", \"HTTPS_PROXY\"]\n",
+        )
+        .expect("escribe");
+        let config = Config::load(&home, &cwd, &env, &Overrides::default()).expect("carga");
+        assert_eq!(config.shell.pass_env, ["NODE_OPTIONS", "HTTPS_PROXY"]);
+    }
+
+    #[test]
+    fn pass_env_rechaza_comodines_y_prefijos() {
+        let (_dir, home, cwd) = setup();
+        for bad in ["*", "AWS_*", "A?B", "AWS_", "", "  ", "A=B"] {
+            std::fs::write(
+                home.config_file(),
+                format!("[shell]\npass_env = [\"OK\", \"{bad}\"]\n"),
+            )
+            .expect("escribe");
+            let error = Config::load(&home, &cwd, &|_| None, &Overrides::default())
+                .expect_err(&format!("«{bad}» debe fallar"));
+            assert!(error.to_string().contains("pass_env"), "{bad}: {error}");
+        }
     }
 
     #[test]

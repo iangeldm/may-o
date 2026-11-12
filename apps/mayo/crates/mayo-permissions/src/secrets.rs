@@ -700,6 +700,65 @@ impl Redaction {
     }
 }
 
+/// Los valores secretos que `mayo` conoce (§1.7, punto 3): las claves que
+/// usa (proveedores, sesión de la cuenta, `MAYO_*` con nombre de secreto;
+/// del llavero o del entorno) y los de `pass_env` con nombre de secreto. Lo
+/// construye el binario al arrancar; vive solo en memoria y lo reciben, de
+/// solo lectura, `ToolContext` y el motor. Su `Debug` muestra nombres, nunca
+/// valores.
+#[derive(Clone, Default)]
+pub struct SecretSet {
+    redaction: Arc<Redaction>,
+    fingerprints: Vec<(String, Fingerprint)>,
+}
+
+impl fmt::Debug for SecretSet {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SecretSet").field("coverage", &self.redaction.coverage()).finish()
+    }
+}
+
+impl SecretSet {
+    /// `values` (nombre, valor) en orden de prioridad: primero las claves de
+    /// `mayo`, después `pass_env` en su orden. Un valor repetido se queda con
+    /// el primer nombre.
+    pub fn new(values: Vec<(String, String)>) -> Self {
+        let mut seen = std::collections::HashSet::new();
+        let values: Vec<(String, String)> =
+            values.into_iter().filter(|(_, value)| seen.insert(value.clone())).collect();
+        let fingerprints = values
+            .iter()
+            .filter_map(|(name, value)| Some((name.clone(), Fingerprint::new(value)?)))
+            .collect();
+        Self { redaction: Arc::new(Redaction::new(&values)), fingerprints }
+    }
+
+    /// Sin secretos (tests, o nadie configuró una clave).
+    pub fn empty() -> Self {
+        Self::default()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.redaction.coverage().is_empty()
+    }
+
+    /// Para crear un [`Redactor`] por tubería o redactar un resultado.
+    pub fn redaction(&self) -> &Arc<Redaction> {
+        &self.redaction
+    }
+
+    /// Qué cubre la redacción de cada valor, por nombre.
+    pub fn coverage(&self) -> &[(String, Coverage)] {
+        self.redaction.coverage()
+    }
+
+    /// Las huellas permanentes de N3b (todos los valores de 8+ caracteres,
+    /// también los que la redacción dejó fuera por los topes).
+    pub fn fingerprints(&self) -> &[(String, Fingerprint)] {
+        &self.fingerprints
+    }
+}
+
 /// Un tramo oculto del texto original.
 struct Hit {
     start: usize,
@@ -1426,6 +1485,26 @@ mod redaction_tests {
             "{kept}"
         );
         assert!(matches!(redaction.coverage()[39].1, Coverage::Omitted(Limit::Budget)));
+    }
+
+    #[test]
+    fn el_secret_set_no_repite_valores_ni_los_muestra() {
+        let set = SecretSet::new(vec![
+            ("OPENAI_API_KEY".to_owned(), VALUE.to_owned()),
+            ("clave de openai (llavero)".to_owned(), VALUE.to_owned()),
+            ("CORTA".to_owned(), "1234".to_owned()),
+            ("GH_TOKEN".to_owned(), "ghp_0123456789abcdef".to_owned()),
+        ]);
+        assert_eq!(
+            set.coverage().iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(),
+            ["OPENAI_API_KEY", "CORTA", "GH_TOKEN"]
+        );
+        assert_eq!(set.fingerprints().len(), 2);
+        let debug = format!("{set:?}");
+        assert!(debug.contains("OPENAI_API_KEY") && !debug.contains("sk-test"), "{debug}");
+        let redacted = set.redaction().redact(format!("x {VALUE} y").as_bytes());
+        assert_eq!(redacted.bytes, b"x [secreto oculto: OPENAI_API_KEY] y");
+        assert!(SecretSet::empty().is_empty());
     }
 
     #[test]
