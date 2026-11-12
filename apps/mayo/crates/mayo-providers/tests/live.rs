@@ -14,6 +14,14 @@
 //! Modelos: `MAYO_LIVE_ANTHROPIC_MODEL`, `MAYO_LIVE_GOOGLE_MODEL` y
 //! `MAYO_LIVE_OPENAI_MODEL` (con valores de serie baratos).
 //!
+//! Por la cuenta de May-O (`mayo login` antes; la sesión se lee del llavero y
+//! solo se aceptan modelos gratuitos, para no gastar créditos):
+//!
+//! ```bash
+//! MAYO_LIVE_ACCOUNT_MODEL=openrouter:openrouter/free \
+//!   cargo test -p mayo-providers --test live -- --ignored --nocapture cuenta
+//! ```
+//!
 //! Cada proveedor pasa por lo mismo: texto en streaming con su consumo, una
 //! llamada a herramienta con argumentos, varias llamadas en una respuesta, la
 //! vuelta completa (resultados, uno de ellos con error, y respuesta final), y
@@ -21,12 +29,19 @@
 //! que es el modelo: los avisos al modelo son tan directos como se puede.
 #![allow(clippy::print_stdout)]
 
+use std::sync::Arc;
+
 use futures_util::StreamExt;
+use mayo_core::Secrets;
 use mayo_protocol::{Message, ModelEvent, Part, StopReason, ToolSpec, Usage};
 use mayo_providers::anthropic::Anthropic;
 use mayo_providers::google::Google;
 use mayo_providers::openai::OpenAiCompat;
-use mayo_providers::{ModelRequest, Provider, ProviderError, find_provider};
+use mayo_providers::remote::Remote;
+use mayo_providers::{
+    Account, AuthSession, ModelRequest, Provider, ProviderError, SessionStore, find_provider,
+    parse_model_id,
+};
 use serde_json::{Value, json};
 
 fn env(name: &str) -> Option<String> {
@@ -85,6 +100,73 @@ fn openai() -> Option<Live> {
         provider: Box::new(OpenAiCompat::new("openai", &url, Some(key))),
         model: env("MAYO_LIVE_OPENAI_MODEL").unwrap_or_else(|| "gpt-5-mini".into()),
         bad_key: Some(Box::new(OpenAiCompat::new("openai", &url, Some("sk-inventada".into())))),
+    })
+}
+
+/// La sesión de la cuenta, en la misma entrada del llavero que usa `mayo`
+/// (`crates/mayo/src/account.rs`): si se renueva, la nueva vuelve ahí.
+#[derive(Debug)]
+struct KeyringSession(Secrets);
+
+const SESSION_KEY: &str = "account:session";
+
+impl SessionStore for KeyringSession {
+    fn load(&self) -> Option<AuthSession> {
+        serde_json::from_str(&self.0.store().get(SESSION_KEY).ok()??).ok()
+    }
+    fn save(&self, session: &AuthSession) -> Result<(), String> {
+        let raw = serde_json::to_string(session).map_err(|error| error.to_string())?;
+        self.0.store().set(SESSION_KEY, &raw).map_err(|error| error.to_string())
+    }
+    fn clear(&self) -> Result<(), String> {
+        self.0.store().delete(SESSION_KEY).map_err(|error| error.to_string())
+    }
+}
+
+/// Una sesión inventada que no toca el llavero: para la «clave mala».
+#[derive(Debug)]
+struct FakeSession;
+
+impl SessionStore for FakeSession {
+    fn load(&self) -> Option<AuthSession> {
+        Some(AuthSession {
+            access_token: "token-inventado".into(),
+            refresh_token: "renovacion-inventada".into(),
+            expires_at: u64::MAX / 2,
+            user: None,
+        })
+    }
+    fn save(&self, _: &AuthSession) -> Result<(), String> {
+        Ok(())
+    }
+    fn clear(&self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// Un modelo que no gasta créditos (el server tampoco los cobra: `spend.ts`).
+fn is_free(model: &str) -> bool {
+    model.ends_with(":free") || model == "openrouter/free"
+}
+
+fn account() -> Option<Live> {
+    let id = env("MAYO_LIVE_ACCOUNT_MODEL")?;
+    let (source, model) = parse_model_id(&id);
+    assert!(is_free(model), "solo modelos gratuitos por la cuenta: {id}");
+    let api_url =
+        env("MAYO_API_URL").unwrap_or_else(|| mayo_core::config::DEFAULT_API_URL.to_owned());
+    let secrets = Secrets::system(&|name| std::env::var(name).ok());
+    let store = KeyringSession(secrets);
+    if store.load().is_none() {
+        println!("SALTADO cuenta: sin sesión en el llavero (corre `mayo login`)");
+        return None;
+    }
+    let account = Arc::new(Account::new(&api_url, Arc::new(store)));
+    let fake = Arc::new(Account::new(&api_url, Arc::new(FakeSession)));
+    Some(Live {
+        provider: Box::new(Remote::new(source, account)),
+        model: model.to_owned(),
+        bad_key: Some(Box::new(Remote::new(source, fake))),
     })
 }
 
@@ -361,4 +443,10 @@ async fn google_de_verdad() {
 #[ignore = "llama a un servidor compatible con OpenAI de verdad: OPENAI_API_KEY o MAYO_LIVE_OPENAI_*"]
 async fn openai_compatible_de_verdad() {
     suite("openai-compatible", openai()).await;
+}
+
+#[tokio::test]
+#[ignore = "llama a un modelo gratuito por la cuenta de May-O: mayo login y MAYO_LIVE_ACCOUNT_MODEL"]
+async fn cuenta_de_verdad() {
+    suite("cuenta", account()).await;
 }

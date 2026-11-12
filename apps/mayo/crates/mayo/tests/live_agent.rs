@@ -8,7 +8,16 @@
 //! ```
 //!
 //! Vale cualquier `proveedor:modelo` cuya clave esté en el entorno
-//! (`<PROVEEDOR>_API_KEY`). Lo que se comprueba es el resultado en disco y
+//! (`<PROVEEDOR>_API_KEY`). Un modelo gratuito (`…:free` u
+//! `openrouter:openrouter/free`) puede ir además por la cuenta de May-O: para
+//! él se usa el llavero de verdad, donde `mayo login` dejó la sesión.
+//!
+//! ```bash
+//! MAYO_LIVE_AGENT_MODEL=openrouter:openrouter/free \
+//!   cargo test -p mayo --test live_agent -- --ignored --nocapture --test-threads 1
+//! ```
+//!
+//! Lo que se comprueba es el resultado en disco y
 //! la conducta (comprobar antes de terminar, recordar tras compactar), no el
 //! texto exacto: un modelo real lo dice a su manera.
 #![allow(clippy::print_stdout)]
@@ -40,10 +49,19 @@ fn run(home: &Path, project: &Path, model: &str, args: &[&str]) -> std::process:
     paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
     let mut all = vec!["-m", model, "--json"];
     all.extend_from_slice(args);
-    mayo_command(home, project, &all)
-        .env("PATH", std::env::join_paths(paths).expect("PATH"))
-        .output()
-        .expect("mayo arranca")
+    let mut command = mayo_command(home, project, &all);
+    command.env("PATH", std::env::join_paths(paths).expect("PATH"));
+    if is_free(model) {
+        // La sesión de la cuenta vive en el llavero; solo para modelos que no
+        // gastan créditos.
+        command.env_remove("MAYO_NO_KEYRING");
+    }
+    command.output().expect("mayo arranca")
+}
+
+/// Un modelo que no gasta créditos (el server tampoco los cobra).
+fn is_free(model: &str) -> bool {
+    model.ends_with(":free") || model.ends_with("openrouter/free")
 }
 
 fn answer(output: &std::process::Output) -> String {

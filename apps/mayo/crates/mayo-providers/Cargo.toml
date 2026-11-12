@@ -20,6 +20,8 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+# Solo para `tests/live.rs`: la sesión de la cuenta de May-O vive en el llavero.
+mayo-core.workspace = true
 wiremock.workspace = true
 
 [lints]

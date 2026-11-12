@@ -1,6 +1,6 @@
 # SPEC 01 — Cerrar la fase 4 con un modelo real
 
-> **Estado:** Borrador
+> **Estado:** Aprobado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** —
 > **Fecha:** 2026-11-11
