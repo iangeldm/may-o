@@ -1,4 +1,4 @@
-use mayo_protocol::Message;
+use mayo_protocol::{CONTINUATION_TAG, Message};
 
 const IDENTITY: &str = include_str!("../prompts/identity.md");
 const TOOLS: &str = include_str!("../prompts/tools.md");
@@ -41,19 +41,19 @@ pub fn system_prompt(environment: &Environment, has_tools: bool) -> String {
 /// La nota que pide seguir un texto cortado por el tope de salida
 /// (`docs/TRUNCADO.md` §2). Va como mensaje nuevo: nada guardado se reescribe.
 pub(crate) fn continuation_notice() -> Message {
-    Message::notice(
-        "[Continuación] Tu respuesta se cortó por el tope de salida. Sigue exactamente donde \
-         quedó, sin repetir lo ya escrito.",
-    )
+    Message::notice(format!(
+        "{CONTINUATION_TAG} Tu respuesta se cortó por el tope de salida. Sigue exactamente \
+         donde quedó, sin repetir lo ya escrito."
+    ))
 }
 
 /// La nota cuando todo el tope de salida se fue en razonamiento, sin texto
 /// ni llamadas: se pide responder ya (una sola vez por racha).
 pub(crate) fn answer_now_notice() -> Message {
-    Message::notice(
-        "[Continuación] Se te acabó el tope de salida razonando, sin llegar a responder. \
-         Responde ya, sin razonar más.",
-    )
+    Message::notice(format!(
+        "{CONTINUATION_TAG} Se te acabó el tope de salida razonando, sin llegar a responder. \
+         Responde ya, sin razonar más."
+    ))
 }
 
 #[cfg(test)]

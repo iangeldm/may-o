@@ -59,6 +59,10 @@ pub struct Message {
     pub parts: Vec<Part>,
 }
 
+/// Con qué empieza la nota que pide seguir una respuesta cortada por el
+/// tope de salida (`docs/TRUNCADO.md` §2).
+pub const CONTINUATION_TAG: &str = "[Continuación]";
+
 impl Message {
     pub fn user(text: impl Into<String>) -> Self {
         Self { role: Role::User, parts: vec![Part::Text { text: text.into() }] }
@@ -76,6 +80,12 @@ impl Message {
     /// ¿Es solo una nota del motor?
     pub fn is_notice(&self) -> bool {
         !self.parts.is_empty() && self.parts.iter().all(|part| matches!(part, Part::Notice { .. }))
+    }
+
+    /// ¿Es la nota con la que el motor pide seguir una respuesta cortada
+    /// por el tope de salida? (Las caras pintan seguida la continuación.)
+    pub fn is_continuation(&self) -> bool {
+        self.is_notice() && self.notice_text().starts_with(CONTINUATION_TAG)
     }
 
     /// El texto de las notas del motor.

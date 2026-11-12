@@ -180,6 +180,7 @@ pub fn spawn(
         session_rules: Vec::new(),
         deadline: None,
         broken: HashMap::new(),
+        cut_reply: false,
     };
     EngineHandle { commands: command_tx, events: event_rx, task: tokio::spawn(engine.run()) }
 }
@@ -214,6 +215,9 @@ struct Engine {
     /// Las llamadas del paso en curso cuya entrada no era un objeto JSON
     /// (la respuesta se cortó a mitad): no corren, y por qué.
     broken: HashMap<String, String>,
+    /// ¿La última respuesta guardada se cortó por el tope de salida?
+    /// (Al reabrir sale de `messages.stop_reason`.)
+    cut_reply: bool,
 }
 
 /// Con qué empieza un turno.
@@ -293,10 +297,17 @@ enum Attempt {
     Failed(ProviderError, Collector),
 }
 
-/// Por qué una conversación quedó a medias, si quedó.
-fn resumable(history: &[Message]) -> Option<&'static str> {
+/// Lo que avisa una respuesta cortada por el tope de salida.
+const CUT_REPLY: &str = "La última respuesta se cortó por el tope de tokens de salida.";
+
+/// Por qué una conversación quedó a medias, si quedó. `cut_reply`: la
+/// última respuesta del asistente se cortó por el tope de salida.
+fn resumable(history: &[Message], cut_reply: bool) -> Option<&'static str> {
     let last = history.last()?;
-    if last.role != Role::User || is_summary(last) {
+    if last.role == Role::Assistant {
+        return cut_reply.then_some(CUT_REPLY);
+    }
+    if is_summary(last) {
         return None;
     }
     Some(if last.has_tool_results() {
@@ -379,9 +390,10 @@ impl Engine {
                 self.store.numbered_messages(thread_id)?,
                 self.store.latest_summary(thread_id)?,
                 self.store.total_usage(thread_id)?,
+                self.store.last_stop_reason(thread_id)?,
             ))
         })();
-        let (thread, numbered, summary, total) = match loaded {
+        let (thread, numbered, summary, total, last_stop) = match loaded {
             Ok(loaded) => loaded,
             Err(error) => return self.error(error).await,
         };
@@ -401,6 +413,7 @@ impl Engine {
         self.calibration = Calibration::default();
         self.call_ids = CallIds::from_history(&messages);
         self.total = total;
+        self.cut_reply = last_stop == Some(StopReason::MaxTokens);
 
         // `mayo` pudo morir a mitad de un paso: las llamadas que quedaron
         // sin resultado se contestan, o ningún proveedor aceptaría seguir.
@@ -426,7 +439,7 @@ impl Engine {
         self.emit(AgentEvent::ThreadOpened { thread_id: thread.id, title: thread.title, messages })
             .await;
         self.emit(AgentEvent::Usage { last: Usage::default(), total: self.total }).await;
-        if let Some(detail) = resumable(&self.history) {
+        if let Some(detail) = resumable(&self.history, self.cut_reply) {
             self.emit(AgentEvent::Resumable { detail: detail.to_owned() }).await;
         }
     }
@@ -441,6 +454,7 @@ impl Engine {
                 self.calibration = Calibration::default();
                 self.call_ids = CallIds::default();
                 self.total = Usage::default();
+                self.cut_reply = false;
                 self.emit(AgentEvent::ThreadOpened {
                     thread_id: String::new(),
                     title: None,
@@ -586,17 +600,24 @@ impl Engine {
                 thread
             }
             TurnInput::Resume => {
-                let (Some(thread), Some(detail)) = (self.thread.clone(), resumable(&self.history))
+                let (Some(thread), Some(detail)) =
+                    (self.thread.clone(), resumable(&self.history, self.cut_reply))
                 else {
                     return Err("No hay ningún turno a medias que reanudar.".to_owned());
                 };
-                // Reanudar nunca repite una acción por su cuenta: el modelo
-                // ve qué quedó hecho y decide, y los permisos siguen valiendo.
-                let note = Message::notice(format!(
-                    "[Reanudación] {detail} Continúa la tarea desde donde quedó. Antes de \
-                     repetir una acción que cambie algo (escribir, borrar, ejecutar), comprueba \
-                     si ya se hizo."
-                ));
+                // Una respuesta cortada sigue con la misma nota que la
+                // continuación automática. Lo demás: reanudar nunca repite una
+                // acción por su cuenta; el modelo ve qué quedó hecho y decide,
+                // y los permisos siguen valiendo.
+                let note = if detail == CUT_REPLY {
+                    continuation_notice()
+                } else {
+                    Message::notice(format!(
+                        "[Reanudación] {detail} Continúa la tarea desde donde quedó. Antes de \
+                         repetir una acción que cambie algo (escribir, borrar, ejecutar), \
+                         comprueba si ya se hizo."
+                    ))
+                };
                 self.append(&thread, note).await?;
                 thread
             }
@@ -1521,6 +1542,7 @@ impl Engine {
         let usage = collector.usage;
         let stop = collector.stop.clone();
         let truncated = stop == Some(StopReason::MaxTokens);
+        self.cut_reply = truncated;
         let mut message = collector.into_message();
         self.call_ids.normalize(&mut message, || {
             let id = uuid::Uuid::now_v7().simple().to_string();
@@ -2971,6 +2993,76 @@ mod tests {
         assert!(sent[3].notice_text().contains("se cortó entre dos pasos"));
         // Reanudar no repite la acción por su cuenta.
         assert!(!events.iter().any(|event| matches!(event, AgentEvent::ToolStarted { .. })));
+    }
+
+    #[tokio::test]
+    async fn una_respuesta_cortada_se_reanuda_con_la_nota_de_continuacion() {
+        // T7, en la misma sesión: sin continuaciones, queda `Truncated` y
+        // `/resume` la sigue.
+        assert!(FinishReason::Truncated.is_resumable());
+        let mut harness =
+            start_continuations(vec![cut_text("Primera mi"), Script::text(&["tad."])], 0);
+        harness.submit("cuenta").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Truncated);
+
+        harness.send(Command::Resume).await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed, "{events:?}");
+        let note = harness.provider.requests()[1].messages.last().expect("nota").clone();
+        assert!(note.is_continuation(), "la misma nota que la automática: {note:?}");
+        assert_eq!(note, continuation_notice());
+        // Nada se reescribió: lo cortado sigue igual y la continuación es aparte.
+        let messages = harness.thread_messages();
+        assert_eq!(messages.len(), 4);
+        assert_eq!(messages[1].parts, vec![Part::Text { text: "Primera mi".into() }]);
+
+        // Ya terminó: no queda nada que reanudar.
+        harness.send(Command::Resume).await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Failed);
+    }
+
+    #[tokio::test]
+    async fn una_respuesta_cortada_se_reanuda_tras_reabrir() {
+        // T7, tras cerrar y reabrir (`mayo -c`): el motivo sale de la base.
+        let store = Arc::new(Store::in_memory().expect("abre"));
+        let thread = store.create_thread("/proyecto", Some("guion:x")).expect("crea");
+        store.append_message(&thread.id, &Message::user("cuenta"), None).expect("guarda");
+        let cut = Message::assistant(vec![Part::Text { text: "Primera mi".into() }]);
+        store.append_reply(&thread.id, &cut, None, Some(&StopReason::MaxTokens)).expect("guarda");
+
+        let mut harness = start_with(store.clone(), vec![Script::text(&["tad."])], None, true);
+        let opened = harness.until(|event| matches!(event, AgentEvent::Resumable { .. })).await;
+        assert!(opened.iter().any(|event| matches!(
+            event,
+            AgentEvent::Resumable { detail } if detail.contains("tope de tokens de salida")
+        )));
+
+        harness.send(Command::Resume).await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed, "{events:?}");
+        let sent = &harness.provider.requests()[0].messages;
+        assert_eq!(sent.len(), 3);
+        assert!(sent[2].is_continuation());
+        assert_eq!(store.messages(&thread.id).expect("lee").len(), 4);
+    }
+
+    #[tokio::test]
+    async fn una_respuesta_completa_vieja_no_se_ofrece_para_reanudar() {
+        // Una base anterior a la versión 3 (sin motivo) o una respuesta que
+        // terminó bien: nada que reanudar.
+        let store = Arc::new(Store::in_memory().expect("abre"));
+        let thread = store.create_thread("/proyecto", Some("guion:x")).expect("crea");
+        store.append_message(&thread.id, &Message::user("hola"), None).expect("guarda");
+        let answer = Message::assistant(vec![Part::Text { text: "¡Hola!".into() }]);
+        store.append_message(&thread.id, &answer, None).expect("guarda");
+
+        let mut harness = start_with(store, Vec::new(), None, true);
+        harness.send(Command::Resume).await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Failed);
+        assert!(!events.iter().any(|event| matches!(event, AgentEvent::Resumable { .. })));
     }
 
     #[tokio::test]

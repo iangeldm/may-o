@@ -15,7 +15,7 @@ pub mod tool;
 
 pub use command::Command;
 pub use event::{AgentEvent, AgentState, FinishReason, ThreadSummary};
-pub use message::{Message, Part, Role};
+pub use message::{CONTINUATION_TAG, Message, Part, Role};
 pub use model::{ModelEvent, StopReason, ToolSpec, Usage};
 pub use tool::{
     PermissionClass, PermissionMode, PermissionReply, PermissionRequest, RiskLevel, ToolStatus,
