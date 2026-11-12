@@ -33,6 +33,8 @@ struct Background {
     read: AtomicUsize,
     /// Cuántos ocultamientos de secretos ya se informaron en una lectura.
     reported_hits: AtomicUsize,
+    /// Vuelca variables o lee el llavero: toda salida nueva es sensible.
+    reads_secrets: bool,
     exit: watch::Receiver<Exit>,
     kill: CancellationToken,
 }
@@ -86,6 +88,7 @@ impl ProcessManager {
         shell: Shell,
         command: &str,
         cwd: &str,
+        reads_secrets: bool,
         context: &ToolContext,
     ) -> Result<(u32, Option<u32>), ToolError> {
         if self.running() >= MAX_BACKGROUND {
@@ -120,6 +123,7 @@ impl ProcessManager {
                 capture,
                 read: AtomicUsize::new(0),
                 reported_hits: AtomicUsize::new(0),
+                reads_secrets,
                 exit: exit_rx,
                 kill,
             }),
@@ -202,8 +206,13 @@ impl TypedTool for StartProcess {
         _io: ToolIo,
     ) -> Result<ToolOutput, ToolError> {
         let prepared = prepare(&input.command, input.cwd.as_deref(), input.shell, true, context)?;
-        let (id, pid) =
-            context.processes.start(prepared.shell, &input.command, &prepared.cwd.path, context)?;
+        let (id, pid) = context.processes.start(
+            prepared.shell,
+            &input.command,
+            &prepared.cwd.path,
+            prepared.reads_secrets,
+            context,
+        )?;
         Ok(ToolOutput::json(
             json!({ "process": id, "pid": pid, "status": "en ejecución" }),
             format!("proceso {id}"),
@@ -272,9 +281,10 @@ impl TypedTool for ProcessOutput {
         // Después del texto: lo que se ocultó en él ya está anotado.
         let hidden = process.capture.hidden();
         let new_hits = hidden.hits > process.reported_hits.swap(hidden.hits, Ordering::Relaxed);
+        let sensitive = new_hits || (process.reads_secrets && !text.trim().is_empty());
         let status = process.status();
         let body = text.trim_end();
-        let marks = SpillMarks { sensitive: new_hits, ..SpillMarks::default() };
+        let marks = SpillMarks { sensitive, ..SpillMarks::default() };
         let body = if body.is_empty() {
             "(sin salida nueva)".to_owned()
         } else {
@@ -285,7 +295,7 @@ impl TypedTool for ProcessOutput {
             None => status.clone(),
         };
         let output = ToolOutput::text(format!("{body}\n[{status}]"), summary);
-        Ok(if new_hits { output.sensitive() } else { output })
+        Ok(if sensitive { output.sensitive() } else { output })
     }
 }
 

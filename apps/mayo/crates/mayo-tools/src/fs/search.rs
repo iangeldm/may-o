@@ -99,6 +99,7 @@ pub struct FindInput {
 
 impl TypedTool for FindFiles {
     const NAME: &'static str = "fs_find";
+    const SCANS_CONTENT: bool = false;
     const DESCRIPTION: &'static str = "Busca archivos por nombre con un patrón glob \
         (`*.rs`, `src/**/*.test.ts`, `Cargo.toml`) en una carpeta y todas sus subcarpetas. \
         Respeta .gitignore. Devuelve las rutas relativas a la carpeta buscada.";

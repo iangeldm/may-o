@@ -100,7 +100,8 @@ impl TypedTool for RunCommand {
         }
         // Lo que va al spill ya está oculto; si se ocultó algo, el archivo
         // guarda la marca de sensible.
-        let marks = SpillMarks { sensitive: hidden.hits > 0, ..SpillMarks::default() };
+        let sensitive = hidden.hits > 0 || prepared.reads_secrets;
+        let marks = SpillMarks { sensitive, ..SpillMarks::default() };
         out.push_str(&context.spill.fit_marked(text.trim_end(), MAX_OUTPUT_CHARS, &marks));
         let (note, summary, is_error) = match end {
             End::Exit(Some(0)) => {
@@ -144,7 +145,7 @@ impl TypedTool for RunCommand {
             None => summary,
         };
         let output = ToolOutput { is_error, ..ToolOutput::json(Value::String(out), summary) };
-        Ok(if hidden.hits > 0 { output.sensitive() } else { output })
+        Ok(if sensitive { output.sensitive() } else { output })
     }
 }
 

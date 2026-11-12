@@ -14,8 +14,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
+
+use mayo_permissions::secrets::Redaction;
 
 use crate::Provenance;
 use crate::text::{MAX_OUTPUT_CHARS, count, human_size, truncate_middle};
@@ -40,6 +42,9 @@ pub struct Spill {
     files: Mutex<Vec<PathBuf>>,
     /// Las marcas de cada archivo guardado, por nombre de archivo.
     marks: Mutex<HashMap<String, SpillMarks>>,
+    /// Los secretos que se ocultan antes de escribir (`docs/FASE5.md` §1.7):
+    /// el archivo nunca guarda un valor del `SecretSet`.
+    redaction: Option<Arc<Redaction>>,
 }
 
 impl Spill {
@@ -65,7 +70,20 @@ impl Spill {
             next: AtomicU32::new(0),
             files: Mutex::new(Vec::new()),
             marks: Mutex::new(HashMap::new()),
+            redaction: None,
         }
+    }
+
+    /// Oculta los valores de `redaction` en todo lo que guarda.
+    #[must_use]
+    pub fn with_redaction(mut self, redaction: Arc<Redaction>) -> Self {
+        self.redaction = (!redaction.is_empty()).then_some(redaction);
+        self
+    }
+
+    /// La carpeta donde guarda, si tiene.
+    pub fn dir(&self) -> Option<&Path> {
+        self.dir.as_deref()
     }
 
     pub fn is_enabled(&self) -> bool {
@@ -81,13 +99,21 @@ impl Spill {
     /// Guarda `text` entero con sus marcas.
     pub fn save_marked(&self, text: &str, marks: &SpillMarks) -> Option<String> {
         let dir = self.dir.as_ref()?;
+        let mut marks = marks.clone();
+        let redacted;
+        let text = match &self.redaction {
+            Some(redaction) => {
+                let result = redaction.redact(text.as_bytes());
+                marks.sensitive |= !result.hidden.is_empty();
+                redacted = String::from_utf8_lossy(&result.bytes).into_owned();
+                redacted.as_str()
+            }
+            None => text,
+        };
         let number = self.next.fetch_add(1, Ordering::Relaxed) + 1;
         let name = format!("salida-{}-{number}.txt", self.session);
         // Las marcas antes que el archivo: nunca hay un archivo sin ellas.
-        self.marks
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(name.clone(), marks.clone());
+        self.marks.lock().unwrap_or_else(PoisonError::into_inner).insert(name.clone(), marks);
         let path = dir.join(name);
         let mut end = text.len().min(MAX_SPILL_BYTES);
         while !text.is_char_boundary(end) {

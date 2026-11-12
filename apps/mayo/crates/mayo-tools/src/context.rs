@@ -85,7 +85,7 @@ impl ToolContext {
     /// Guarda las salidas enormes en `dir` (`<home>/data/spill`).
     #[must_use]
     pub fn with_spill(mut self, dir: impl Into<std::path::PathBuf>) -> Self {
-        self.spill = Arc::new(Spill::at(dir));
+        self.spill = Arc::new(Spill::at(dir).with_redaction(self.secrets.redaction().clone()));
         self
     }
 
@@ -94,6 +94,10 @@ impl ToolContext {
     pub fn with_secrets(mut self, secrets: Arc<SecretSet>, pass_env: Vec<String>) -> Self {
         self.secrets = secrets;
         self.pass_env = Arc::from(pass_env);
+        // El spill oculta los mismos secretos (se arma de nuevo: aún vacío).
+        if let Some(dir) = self.spill.dir().map(Path::to_path_buf) {
+            self.spill = Arc::new(Spill::at(dir).with_redaction(self.secrets.redaction().clone()));
+        }
         self
     }
 

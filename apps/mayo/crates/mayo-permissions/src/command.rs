@@ -632,6 +632,65 @@ fn nested_payload(args: &[String]) -> String {
     text.to_owned()
 }
 
+// ---- Volcados de variables y lecturas del llavero (`docs/FASE5.md` §1.4, §1.7)
+
+/// `Get-ChildItem env:`, `dir Env:\`, `[Environment]::GetEnvironmentVariables()`.
+/// `$env:PATH` (una sola variable) no cuenta.
+static ENV_DRIVE: Lazy = lazy_regex!(r"(?<![\w$])env:(?![\w$])|getenvironmentvariables\s*\(");
+
+/// ¿El comando vuelca las variables de entorno o lee el llavero del
+/// sistema? Su salida enciende `exposed` aunque no se reconozca ningún
+/// secreto en ella: con la lista permitida los hijos ven menos, pero
+/// `pass_env` puede llevar secretos de la persona.
+pub fn reads_secrets(command: &str, dialect: Dialect) -> bool {
+    dumps(&command.trim().to_lowercase(), dialect, 0)
+}
+
+fn dumps(text: &str, dialect: Dialect, depth: u32) -> bool {
+    if text.is_empty() {
+        return false;
+    }
+    if depth > 6 || detects(&ENV_DRIVE, text) {
+        return true;
+    }
+    if blocks(text, dialect).iter().any(|block| dumps(block, dialect, depth + 1)) {
+        return true;
+    }
+    split_command(&without_blocks(text, dialect), dialect).iter().any(|part| {
+        let words = tokens(part);
+        let start = words.iter().take_while(|word| grants(&ENV_ASSIGNMENT, word)).count();
+        let Some(head) = words.get(start).map(|word| command_name(word)) else { return false };
+        let args: Vec<&str> = words[start + 1..].iter().map(|word| strip_one_quote(word)).collect();
+        match head.as_str() {
+            "printenv" | "secret-tool" | "cmdkey" | "get-storedcredential" | "vaultcmd" => true,
+            // Sin un comando detrás, `env` lista todo.
+            "env" => {
+                let rest = skip_options(&words[start + 1..]);
+                rest.is_empty() || dumps(&rest.join(" "), dialect, depth + 1)
+            }
+            "set" => args.is_empty(),
+            "export" | "declare" | "typeset" => {
+                args.is_empty()
+                    || args.iter().all(|arg| matches!(*arg, "-p" | "-x" | "-px" | "-xp"))
+            }
+            "compgen" => args.contains(&"-e") || args.contains(&"-v"),
+            "security" => args.first().is_some_and(|arg| {
+                arg.starts_with("find-") && arg.ends_with("-password") || *arg == "dump-keychain"
+            }),
+            "keyring" => args.first().is_some_and(|arg| *arg == "get"),
+            head if NESTED_SHELLS.contains(&head) => {
+                let payload = nested_payload(&words[start + 1..]);
+                dumps(&payload, nested_dialect(head, dialect), depth + 1)
+            }
+            head if WRAPPERS.contains(&head) && head != "env" => {
+                let rest = skip_options(&words[start + 1..]).join(" ");
+                dumps(&rest, dialect, depth + 1)
+            }
+            _ => false,
+        }
+    })
+}
+
 fn nested_dialect(head: &str, current: Dialect) -> Dialect {
     match head {
         "powershell" | "pwsh" | "start-process" | "saps" | "icm" | "invoke-command"
@@ -939,6 +998,63 @@ mod tests {
         assert_eq!(READ_ONLY_SUB.len(), 18);
         for regex in [&*WRITES, &*SAFE_METHODS, &*SAFE_TYPES, &*PAYLOAD_FLAG, &*FIND_TERMINATOR] {
             assert!(regex.is_match("").is_ok());
+        }
+    }
+
+    #[test]
+    fn reconoce_volcados_de_variables_y_del_llavero() {
+        for command in [
+            "env",
+            "env -0",
+            "env | sort",
+            "printenv",
+            "printenv GITHUB_TOKEN",
+            "set",
+            "export",
+            "export -p",
+            "declare -x",
+            "compgen -e",
+            "FOO=1 env",
+            "env FOO=1 printenv",
+            "nohup printenv",
+            "bash -c 'env'",
+            "secret-tool lookup service github",
+            "security find-generic-password -s x -w",
+            "security dump-keychain",
+            "keyring get servicio usuario",
+            "ls; env",
+        ] {
+            assert!(reads_secrets(command, Dialect::Posix), "{command}");
+        }
+        for command in [
+            "Get-ChildItem env:",
+            "gci Env:",
+            "dir env:\\",
+            "ls env: | Sort-Object Name",
+            "Get-ChildItem -Path Env:",
+            "[Environment]::GetEnvironmentVariables()",
+            "[System.Environment]::GetEnvironmentVariables('User')",
+            "cmdkey /list",
+            "Get-StoredCredential -Target x",
+            "pwsh -c \"gci env:\"",
+            "cmd /c set",
+            "Get-Date; Get-ChildItem env:",
+        ] {
+            assert!(reads_secrets(command, Dialect::PowerShell), "{command}");
+        }
+        for (command, dialect) in [
+            ("env cargo test", Dialect::Posix),
+            ("echo $HOME", Dialect::Posix),
+            ("export FOO=bar", Dialect::Posix),
+            ("set -euo pipefail", Dialect::Posix),
+            ("git status", Dialect::Posix),
+            ("security help", Dialect::Posix),
+            ("Write-Output $env:PATH", Dialect::PowerShell),
+            ("$env:NODE_ENV = 'test'", Dialect::PowerShell),
+            ("Get-ChildItem src", Dialect::PowerShell),
+            ("cargo --version", Dialect::PowerShell),
+        ] {
+            assert!(!reads_secrets(command, dialect), "{command}");
         }
     }
 }

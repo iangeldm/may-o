@@ -4,7 +4,9 @@
 use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use mayo_permissions::command::{CommandRisk, classify_command, is_compound_command};
+use mayo_permissions::command::{
+    CommandRisk, classify_command, is_compound_command, reads_secrets,
+};
 use mayo_permissions::gate::Action;
 use mayo_permissions::path::ResolvedPath;
 use mayo_permissions::secrets::{Redactor, SecretSet};
@@ -54,6 +56,9 @@ pub(crate) struct Prepared {
     pub shell: Shell,
     pub cwd: ResolvedPath,
     pub plan: Plan,
+    /// Vuelca variables de entorno o lee el llavero: su salida enciende
+    /// `exposed` aunque no se reconozca un secreto en ella.
+    pub reads_secrets: bool,
 }
 
 /// Parte una línea de `cmd` en sus comandos (`&`, `&&`, `|`, `||`, saltos),
@@ -131,6 +136,13 @@ pub(crate) fn prepare(
         }
     };
 
+    let reads_secrets = match shell {
+        Shell::Cmd => {
+            split_cmd(command).iter().any(|part| reads_secrets(part, Dialect::PowerShell))
+        }
+        Shell::Powershell | Shell::Bash => reads_secrets(command, dialect),
+    };
+
     let first_line = command.trim().lines().next().unwrap_or_default();
     let mut summary = format!("$ {}", clip(first_line, 120));
     if command.trim().lines().count() > 1 {
@@ -154,6 +166,7 @@ pub(crate) fn prepare(
             remember,
         },
         cwd,
+        reads_secrets,
     })
 }
 
