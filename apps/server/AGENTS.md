@@ -111,7 +111,7 @@ export class ChatModel {
 - Las claves de `provider_keys` nunca salen en una respuesta (el perfil solo trae `keyHint`, los últimos 4). Viven cifradas en Supabase Vault (`20261013120000_provider_keys_vault.sql`): se guardan con la RPC `save_provider_key`, se leen descifradas con `provider_key_secrets()` (solo las propias; el nombre del secreto `provider_key:<user>:<provider>` lo amarra a su dueño) y `ProviderKeyModel.hints` lee `key_hint` sin descifrar. La tabla no acepta INSERT/UPDATE directos ni `api_key` con texto.
 - Límites por minuto: `generalLimit` (por IP, antes de la sesión) y `aiLimit` (por persona). Con `UPSTASH_REDIS_REST_URL` + `_TOKEN` usan `UpstashStore` (`src/libs/upstash-store.ts`: REST, ventana fija con INCR + PEXPIRE NX, cae a memoria si Upstash no responde); sin ellas, en memoria de cada instancia.
 - Errores en texto plano y en español; nunca stack ni SQL (eso va al registro). El registro tapa `Authorization`, cookies y claves.
-- `HOST=127.0.0.1` por defecto. Proveedores locales (`ENABLE_LOCAL_MODELS`) solo en el equipo de la persona (riesgo de SSRF). Leer páginas pasa por `libs/net/network-guard.ts`.
+- `HOST=127.0.0.1` por defecto. Proveedores locales (`ENABLE_LOCAL_MODELS`) solo en el equipo de la persona (riesgo de SSRF). Toda petición hacia afuera con una URL que no es fija (leer páginas, MCP, Skills Hub) pasa por `guardedFetch` (`libs/net/network-guard.ts`): revisa la IP también al conectar (DNS rebinding). `base_url` solo vale en proveedores locales (`apiBaseUrl`).
 - Streams: `abortOnClose(res)` corta el modelo si el cliente se va.
 
 ## Rutas
@@ -136,7 +136,7 @@ Y una ruta por cada server action de la web (chats, proyectos, skills, extension
 
 - **Entrar con Google:** `GET /api/auth/google?returnTo=` → Supabase con `redirectTo=<PUBLIC_URL>/api/auth/callback` (verificador PKCE en la cookie `mayo_oauth`) → `GET /api/auth/callback` → `returnTo#access_token=…&refresh_token=…&expires_at=…` (o `#error=google`). Web: `<web>/auth/callback`; escritorio y teléfono: `mayo://auth/callback` (Expo Go: `exp://…`).
 - **Conectores MCP:** el cliente manda `x-app-return`; el servicio vuelve a `<PUBLIC_URL>/api/mcp/oauth/callback` (`SITE.server.mcpOAuthCallback`), que solo reenvía `code`/`state` a esa dirección (`state = app.<uuid>.<vuelta en base64url>`); el cliente termina con `POST /api/mcp/oauth/finish`. Web y escritorio: `<origen>/api/mcp/oauth/callback`; teléfono: `mayo://mcp-oauth`.
-- Toda vuelta pasa por `safeAppReturn` (`libs/mcp/app-return.ts`): esquemas `mayo:`, `exp:`, `exps:` o un origen de `ALLOWED_ORIGINS`.
+- Toda vuelta pasa por `safeAppReturn` (`libs/mcp/app-return.ts`): el esquema `mayo:` (más `exp:`/`exps:` de Expo Go solo fuera de producción y de Vercel) o un origen de `ALLOWED_ORIGINS`.
 - `PUBLIC_URL` en Vercel: si falta, `env.ts` usa `https://$VERCEL_PROJECT_PRODUCTION_URL`.
 
 ## Convenciones

@@ -184,11 +184,11 @@ Los formularios llegan como el formulario de la web (texto; checkbox marcado =
 (`{ code, state }` → `{ connected }` o 400 `{ error }`). Sin `x-app-return`
 válido, el callback responde 400 "No sabemos a dónde volver".
 
-| Cliente    | `x-app-return`                                       |
-| ---------- | ---------------------------------------------------- |
-| Web        | `https://may-o.vercel.app/api/mcp/oauth/callback`    |
-| Escritorio | `http://127.0.0.1:47831/api/mcp/oauth/callback`      |
-| Teléfono   | `mayo://mcp-oauth` (Expo Go: `exp://…/--/mcp-oauth`) |
+| Cliente    | `x-app-return`                                                          |
+| ---------- | ----------------------------------------------------------------------- |
+| Web        | `https://may-o.vercel.app/api/mcp/oauth/callback`                       |
+| Escritorio | `http://127.0.0.1:47831/api/mcp/oauth/callback`                         |
+| Teléfono   | `mayo://mcp-oauth` (Expo Go, solo server local: `exp://…/--/mcp-oauth`) |
 
 ## Sesión (`/api/auth`, públicas)
 
@@ -206,7 +206,8 @@ válido, el callback responde 400 "No sabemos a dónde volver".
 Google vuelve siempre a `<PUBLIC_URL>/api/auth/callback` (debe estar en
 Supabase → Redirect URLs); de ahí el servidor redirige al `returnTo` de cada
 cliente: la web a `https://may-o.vercel.app/auth/callback`, el escritorio y el
-teléfono a `mayo://auth/callback` (Expo Go: `exp://…/--/auth/callback`). El
+teléfono a `mayo://auth/callback` (Expo Go, solo con server local:
+`exp://…/--/auth/callback`). El
 verificador PKCE viaja en la cookie `mayo_oauth` (10 min, solo en la ruta del
 callback), así que la ida y la vuelta deben pasar por el mismo navegador.
 

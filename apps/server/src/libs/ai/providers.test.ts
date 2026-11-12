@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { findProvider, parseModelId } from "@/libs/ai/providers"
+import { apiBaseUrl, findProvider, parseModelId } from "@/libs/ai/providers"
 
 describe("parseModelId", () => {
   it("separa proveedor y modelo en el primer ':'", () => {
@@ -32,5 +32,27 @@ describe("findProvider", () => {
 
   it("devuelve undefined si no existe", () => {
     expect(findProvider("nadie")).toBeUndefined()
+  })
+})
+
+describe("apiBaseUrl", () => {
+  it("ignora la base_url guardada de un proveedor de la nube", () => {
+    expect(
+      apiBaseUrl({
+        provider: "groq",
+        apiKey: "k",
+        baseUrl: "http://169.254.169.254/latest"
+      })
+    ).toBe("https://api.groq.com/openai/v1")
+  })
+
+  it("sin modelos locales tampoco usa la de un local", () => {
+    expect(
+      apiBaseUrl({
+        provider: "ollama",
+        apiKey: "",
+        baseUrl: "http://10.0.0.1:11434/v1"
+      })
+    ).not.toContain("10.0.0.1")
   })
 })

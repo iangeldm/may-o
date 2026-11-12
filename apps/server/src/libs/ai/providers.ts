@@ -186,6 +186,19 @@ export function findProvider(id: string): Provider | undefined {
   return PROVIDERS.find((provider) => provider.id === id)
 }
 
+/**
+ * La URL de la API de una clave. Solo los locales usan la que guardó la
+ * persona: la de los demás es la del catálogo, así una `base_url` escrita
+ * directo en la base de datos no lleva al servidor a otra parte (SSRF).
+ */
+export function apiBaseUrl(credential: ProviderCredential): string {
+  const provider = findProvider(credential.provider)
+  if (provider?.kind === "local" && LOCAL_MODELS_ENABLED) {
+    return credential.baseUrl ?? provider.baseUrl
+  }
+  return provider?.baseUrl ?? ""
+}
+
 /** "openrouter:google/gemma-4:free" → { source, modelId }. Corta en el primer ":"; sin proveedor = OpenRouter. */
 export function parseModelId(id: string): { source: string; modelId: string } {
   const index = id.indexOf(":")

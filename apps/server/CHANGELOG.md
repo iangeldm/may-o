@@ -5,6 +5,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 
 ## [Unreleased]
 
+### Security
+
+- **Entrar con Google y los conectores ya no vuelven a `exp://`/`exps://` en producción** (`NODE_ENV=production` o Vercel): Expo Go abre el proyecto de cualquier host, así que un enlace con `returnTo=exp://otro-host/…` entregaba la sesión a ese proyecto. En producción solo `mayo:` y los orígenes de `ALLOWED_ORIGINS`; Expo Go sigue sirviendo contra un server local.
+- **La guarda de red revisa la IP al conectar** (`undici` con `lookup` propio): un dominio que cambia de IP entre la revisión y la conexión (DNS rebinding) ya no llega a la red interna. Más rangos bloqueados: `198.18/15`, `192.0.0/24`, los de documentación, IPv6 con IPv4 adentro (mapeadas en hexadecimal, NAT64, 6to4, compatibles), Teredo, de sitio y multicast.
+- **`base_url` solo cuenta en los proveedores locales** (y con `ENABLE_LOCAL_MODELS`): los de la nube usan siempre la URL del catálogo, aunque la fila de `provider_keys` traiga otra.
+- **Leer una página baja como mucho 2 MB** antes de recortarla (`SITE.ai.readUrlMaxBytes`).
+
 ## [0.4.0] - 2026-10-16
 
 ### Agregado

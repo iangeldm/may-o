@@ -74,7 +74,8 @@ En **Settings → Environment Variables**, para _Production_ y _Preview_:
 
 `ALLOWED_ORIGINS` se compara exacto con el `Origin` del navegador: sin `/` al
 final y con el esquema correcto. La app del teléfono no manda `Origin` y vuelve
-por `mayo://` (o `exp://` en Expo Go), que se aceptan siempre.
+por `mayo://`, que se acepta siempre; `exp://` (Expo Go) solo con un server
+local: en producción y en Vercel se rechaza.
 
 No hacen falta `HOST`, `PORT` ni `NODE_ENV`: Vercel pone `VERCEL=1` y
 `NODE_ENV=production`, y la función no escucha un puerto. **Nunca** pongas una
@@ -135,7 +136,8 @@ Cómo vuelve cada cliente: el cliente abre
 PKCE en una cookie, manda a Google por Supabase con
 `redirectTo=<PUBLIC_URL>/api/auth/callback` y, al volver, redirige a
 `returnTo#access_token=…&refresh_token=…&expires_at=…`. `returnTo` lo decide
-el cliente y se acepta solo si es `mayo://`, `exp://`/`exps://` o un origen de
+el cliente y se acepta solo si es `mayo://` (`exp://`/`exps://` solo fuera de
+producción) o un origen de
 `ALLOWED_ORIGINS`:
 
 | Cliente    | `returnTo`                                                          |

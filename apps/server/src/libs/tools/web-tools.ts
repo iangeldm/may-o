@@ -1,7 +1,7 @@
 import { type ToolSet, tool } from "ai"
 import { z } from "zod"
 import { SITE } from "@/config/site"
-import { guardedFetch } from "@/libs/net/network-guard"
+import { guardedFetch, readTextLimited } from "@/libs/net/network-guard"
 
 /** Leer una página pública y la fecha y hora. Solo leen: no piden permiso. */
 export function webTools(): ToolSet {
@@ -48,7 +48,7 @@ async function readPage(url: string) {
     if (!response.ok) {
       return { error: `La página respondió con el error ${response.status}.` }
     }
-    const raw = await response.text()
+    const raw = await readTextLimited(response, SITE.ai.readUrlMaxBytes)
     const type = response.headers.get("content-type") ?? ""
     const text = type.includes("html") ? htmlToText(raw) : raw
     return { url, text: text.slice(0, SITE.ai.readUrlChars) }
@@ -75,10 +75,9 @@ async function searchWeb(query: string) {
     if (!response.ok) {
       return { error: `El buscador respondió con el error ${response.status}.` }
     }
-    const results = parseSearchResults(await response.text()).slice(
-      0,
-      SEARCH_RESULTS
-    )
+    const results = parseSearchResults(
+      await readTextLimited(response, SITE.ai.readUrlMaxBytes)
+    ).slice(0, SEARCH_RESULTS)
     return results.length > 0
       ? { query, results }
       : { query, results, note: "Sin resultados." }

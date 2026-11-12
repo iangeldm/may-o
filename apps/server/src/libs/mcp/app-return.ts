@@ -15,8 +15,16 @@ const PREFIX = "app."
 /** El cliente dice adónde volver con este encabezado (p. ej. "mayo://mcp-oauth"). */
 export const APP_RETURN_HEADER = "x-app-return"
 
-// Los esquemas de la app nativa; la web y el escritorio vuelven a su origen.
-const APP_SCHEMES = ["mayo:", "exp:", "exps:"]
+/*
+ * Los esquemas de la app nativa; la web y el escritorio vuelven a su origen.
+ * `exp:`/`exps:` (Expo Go) solo en desarrollo: abren el proyecto de cualquier
+ * host, así que en producción un enlace con `returnTo=exp://otro-host/…` le
+ * daría la sesión de quien entra con Google a ese proyecto.
+ */
+const APP_SCHEMES =
+  ENV.NODE_ENV === "production" || ENV.VERCEL
+    ? ["mayo:"]
+    : ["mayo:", "exp:", "exps:"]
 
 /** Una dirección de vuelta segura (de la app o de un origen permitido), o `null`. */
 export function safeAppReturn(value: string | null | undefined): string | null {

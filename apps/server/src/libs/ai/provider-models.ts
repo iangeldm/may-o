@@ -3,6 +3,7 @@ import { DEFAULT_MODEL, type ModelInfo } from "@/libs/ai/models"
 import {
   type ProviderCredential,
   type ProviderId,
+  apiBaseUrl,
   availableProviders,
   findProvider
 } from "@/libs/ai/providers"
@@ -251,7 +252,7 @@ async function listOpenAICompatible(
   const provider = findProvider(credential.provider)
   if (!provider) return []
 
-  const baseUrl = credential.baseUrl ?? provider.baseUrl
+  const baseUrl = apiBaseUrl(credential)
   const response = await fetch(`${baseUrl}/models`, {
     headers: credential.apiKey
       ? { Authorization: `Bearer ${credential.apiKey}` }

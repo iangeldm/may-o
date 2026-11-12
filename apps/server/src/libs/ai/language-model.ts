@@ -13,7 +13,7 @@ import type {
 import { getUsage } from "tokenlens"
 import { SITE } from "@/config/site"
 import { type Effort } from "@/libs/ai/efforts"
-import { type ProviderCredential, findProvider } from "@/libs/ai/providers"
+import { type ProviderCredential, apiBaseUrl } from "@/libs/ai/providers"
 
 /** El modelo de un proveedor, listo para `streamText`. */
 export function createLanguageModel(
@@ -35,10 +35,9 @@ export function createLanguageModel(
     case "google":
       return createGoogleGenerativeAI({ apiKey })(modelId)
     default: {
-      const provider = findProvider(credential.provider)
       return createOpenAICompatible({
         name: credential.provider,
-        baseURL: credential.baseUrl ?? provider?.baseUrl ?? "",
+        baseURL: apiBaseUrl(credential),
         apiKey: apiKey || undefined
       })(modelId)
     }

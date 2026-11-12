@@ -78,7 +78,9 @@ export const SITE = {
     maxTools: 128,
     mcpTimeoutMs: 10_000,
     mcpToolTimeoutMs: 30_000,
-    readUrlChars: 20_000
+    readUrlChars: 20_000,
+    /** Lo máximo que se baja de una página antes de recortarla (2 MB). */
+    readUrlMaxBytes: 2 * 1024 * 1024
   },
 
   storage: {
