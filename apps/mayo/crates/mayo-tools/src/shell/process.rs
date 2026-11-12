@@ -335,7 +335,7 @@ pub(crate) fn parent_env() -> Vec<(String, String)> {
 /// El entorno de un hijo: la base de la plataforma y `pass_env` tomados de
 /// `parent` (con su nombre original; lo que no existe no se inventa) y lo
 /// que fija `mayo`.
-pub(crate) fn child_env(parent: &[(String, String)], pass_env: &[String]) -> Vec<(String, String)> {
+pub fn child_env(parent: &[(String, String)], pass_env: &[String]) -> Vec<(String, String)> {
     let mut env: Vec<(String, String)> = Vec::new();
     let mut add = |name: &str, value: &str| {
         if let Some(slot) = env.iter_mut().find(|(key, _)| same_name(key, name)) {

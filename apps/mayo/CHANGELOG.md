@@ -6,7 +6,26 @@ sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Los procesos que lanza el agente ya no heredan el entorno de `mayo`** (`sh_run`, `sh_start`; `docs/FASE5.md` §1.7, `specs/mayo/11-secretos-y-entorno-de-hijos.md`). Las claves de proveedor suelen vivir en variables y un `echo $ANTHROPIC_API_KEY` se las devolvía al modelo. Ahora cada hijo recibe solo la base de su plataforma (`PATH`, `HOME`, el idioma, `TZ`, las rutas de toolchains y lo que cada sistema necesita, como `SystemRoot`, `TEMP` o `TMPDIR`), `GIT_TERMINAL_PROMPT=0`, `PAGER=cat`, `GIT_PAGER=cat`, `NO_COLOR=1` y lo que pongas en `pass_env`.
+  - **Puede romper** lo que dependía de una variable heredada: `git` por SSH (`SSH_AUTH_SOCK`), descargas tras un proxy (`HTTPS_PROXY`), `NODE_OPTIONS`, `npm_config_*`, `VIRTUAL_ENV`, `GITHUB_TOKEN`… `mayo doctor` lista las variables que los hijos ya no ven (solo nombres).
+  - **Cómo devolver una:** en tu `config.toml` (no el del proyecto):
+
+    ```toml
+    [shell]
+    pass_env = ["SSH_AUTH_SOCK", "HTTPS_PROXY"]
+    ```
+
+    Nombres exactos (en Windows, sin distinguir mayúsculas): `*`, `?`, `=` o un prefijo como `AWS_` detienen el arranque con un error. Un `.mayo/config.toml` de proyecto, una variable de entorno o el modelo no pueden cambiarla. Lo de `pass_env` con nombre de secreto se oculta en lo que vuelve al modelo.
+
 ### Added
+
+- **Secretos ocultos en lo que vuelve al modelo** (`docs/FASE5.md` §1.7, `specs/mayo/11-secretos-y-entorno-de-hijos.md`):
+  - Las claves que `mayo` conoce (de proveedores, por variable o llavero; la sesión de May-O; las `MAYO_*` con nombre de secreto; lo de `pass_env` con nombre de secreto) se reemplazan por `[secreto oculto: NOMBRE]` en toda salida de herramienta: literal, `%xx`, base64 y base64url (también partido en líneas), hex y UTF-16LE. En los comandos se oculta **antes** de guardar nada, por tubería y en streaming: un valor partido entre dos lecturas de `sh_output` nunca entrega su primera mitad. El spill y los errores también salen ocultos.
+  - Un resultado donde se ocultó algo, uno local donde se reconoce un secreto que `mayo` no conoce (una clave PEM, `sk-…`, `ghp_…`, `NOMBRE=valor`) y los comandos que vuelcan variables (`env`, `printenv`, `Get-ChildItem env:`…) o leen el llavero (`secret-tool`, `cmdkey`…) encienden `⚠ datos sensibles`. Los listados de nombres (`fs_list`, `fs_find`, `fs_info`) no.
+  - La carpeta de datos de `mayo` (`config.toml`, la base, la sesión) nunca se lee ni se escribe, **también con `MAYO_HOME` en otra parte**: antes solo se reconocían las carpetas estándar.
+  - `mayo doctor`: «Entorno de hijos» (`pass_env` efectivo, lo que no existe, lo que ya no pasa y avisos si llevas un secreto) y «Secretos ocultos» (cuántos, cuáles solo en forma literal o fuera de los topes, y los límites). Los límites medidos están en `docs/VALIDACION.md`.
 
 - **Estado de seguridad de la conversación** (`docs/FASE5.md` §1.1–§1.5, `specs/mayo/10-estado-de-seguridad.md`):
   - El motor sabe y **recuerda** cuándo el modelo vio **contenido externo** (`tainted`: un archivo fuera de la carpeta de trabajo, como algo bajado a Descargas; luego web y MCP) o **algo sensible** (`exposed`: una ruta sensible como `.env`). Desde entonces, **todo lo que cambia algo pregunta**, también en modo automático y aunque una regla o un «Sí, siempre» lo permitiera; sin persona (`mayo -p`) se niega. Dura toda la conversación, sobrevive a cerrar y reabrir y a compactar.

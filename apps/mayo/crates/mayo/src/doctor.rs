@@ -3,6 +3,7 @@
 use std::process::ExitCode;
 
 use mayo_core::process_env;
+use mayo_permissions::secrets::{Coverage, Limit, is_secret_name};
 use mayo_providers::catalog::Kind;
 use mayo_providers::{find_provider, parse_model_id};
 
@@ -22,6 +23,8 @@ pub async fn run(context: &Context) -> ExitCode {
         ("Cuenta de May-O", account(context).await),
         ("Modelo", model(context)),
         ("Proveedor", provider(context).await),
+        ("Entorno de hijos", child_env(context)),
+        ("Secretos ocultos", redaction(context)),
         ("git", program("git", &["--version"])),
     ];
     let mut failed = false;
@@ -119,6 +122,119 @@ async fn provider(context: &Context) -> Check {
         Ok(_) => Check::Warn(format!("{} responde, pero no lista «{model_id}»", info.name)),
         Err(error) => Check::Fail(error.to_string()),
     }
+}
+
+/// Sangría de las líneas de detalle (bajo la columna del detalle).
+const INDENT: &str = "\n                    ";
+
+/// Hasta `max` nombres y «y N más».
+fn names_list(names: &[String], max: usize) -> String {
+    let shown = names.iter().take(max).cloned().collect::<Vec<_>>().join(", ");
+    match names.len().saturating_sub(max) {
+        0 => shown,
+        rest => format!("{shown} y {rest} más"),
+    }
+}
+
+/// `[shell] pass_env` efectivo y lo que los hijos ya no ven
+/// (`docs/FASE5.md` §1.7). Solo nombres, nunca valores.
+fn child_env(context: &Context) -> Check {
+    let vars = crate::context::env_snapshot();
+    let pass_env = &context.config.shell.pass_env;
+    let child: Vec<String> =
+        mayo_tools::shell::child_env(&vars, pass_env).into_iter().map(|(name, _)| name).collect();
+    let mut hidden: Vec<String> = vars
+        .iter()
+        .map(|(name, _)| name.clone())
+        .filter(|name| !child.iter().any(|kept| kept.eq_ignore_ascii_case(name)))
+        .collect();
+    hidden.sort_unstable_by_key(|name| name.to_ascii_uppercase());
+
+    let (found, missing): (Vec<&String>, Vec<&String>) =
+        pass_env.iter().partition(|name| crate::context::env_lookup(&vars, name).is_some());
+    let keys: Vec<String> = mayo_providers::PROVIDERS
+        .iter()
+        .flat_map(|provider| mayo_core::secrets::env_names(provider.id))
+        .collect();
+    let risky: Vec<&String> = pass_env
+        .iter()
+        .filter(|name| {
+            is_secret_name(name) || keys.iter().any(|key| key.eq_ignore_ascii_case(name))
+        })
+        .collect();
+
+    let mut detail = if pass_env.is_empty() {
+        "pass_env vacío: los hijos solo ven la base de la plataforma".to_owned()
+    } else {
+        let found: Vec<String> = found.into_iter().cloned().collect();
+        format!(
+            "pass_env: {}",
+            if found.is_empty() { "(ninguna existe)".into() } else { found.join(", ") }
+        )
+    };
+    if !missing.is_empty() {
+        let missing: Vec<String> = missing.into_iter().cloned().collect();
+        detail.push_str(&format!("{INDENT}no existen (se ignoran): {}", missing.join(", ")));
+    }
+    if !hidden.is_empty() {
+        detail.push_str(&format!(
+            "{INDENT}{} variables de mayo no pasan a los hijos: {}{INDENT}si un programa \
+             necesita una, agrégala a [shell] pass_env en {}",
+            hidden.len(),
+            names_list(&hidden, 12),
+            context.home.config_file().display()
+        ));
+    }
+    if risky.is_empty() {
+        return Check::Ok(detail);
+    }
+    let risky: Vec<String> = risky.into_iter().cloned().collect();
+    Check::Warn(format!(
+        "{detail}{INDENT}con nombre de secreto o clave de mayo: {} (los hijos la ven; su valor se \
+         oculta en lo que vuelve al modelo)",
+        risky.join(", ")
+    ))
+}
+
+/// Qué secretos se ocultan en lo que vuelve al modelo y qué no (§1.7, R13,
+/// R21). Solo nombres.
+fn redaction(context: &Context) -> Check {
+    let coverage = context.secret_set.coverage();
+    let all = coverage.iter().filter(|(_, coverage)| *coverage == Coverage::AllForms).count();
+    let mut detail = format!("{all} con todas sus formas");
+    let mut limited = false;
+    let pick = |wanted: fn(&Coverage) -> bool| -> Vec<String> {
+        coverage.iter().filter(|(_, c)| wanted(c)).map(|(name, _)| name.clone()).collect()
+    };
+    let literal = pick(|c| matches!(c, Coverage::LiteralOnly(_)));
+    if !literal.is_empty() {
+        limited = true;
+        detail.push_str(&format!(
+            "{INDENT}solo literal (más de 512 bytes o sobre el tope): {}",
+            literal.join(", ")
+        ));
+    }
+    let short = pick(|c| *c == Coverage::Omitted(Limit::TooShort));
+    if !short.is_empty() {
+        limited = true;
+        detail.push_str(&format!(
+            "{INDENT}no se ocultan (menos de 8 caracteres): {}",
+            short.join(", ")
+        ));
+    }
+    let out = pick(|c| matches!(c, Coverage::Omitted(Limit::TooLong | Limit::Budget)));
+    if !out.is_empty() {
+        limited = true;
+        detail.push_str(&format!(
+            "{INDENT}no se ocultan (más de 64 KiB o sobre el tope de 256 valores / 2 MiB): {}",
+            out.join(", ")
+        ));
+    }
+    detail.push_str(&format!(
+        "{INDENT}límites: no se ven transformaciones (hash, cifrado, base32, base64 de UTF-16, \
+         escapes), ni una parte del valor seguida de otro texto (docs/FASE5.md §1.7)"
+    ));
+    if limited { Check::Warn(detail) } else { Check::Ok(detail) }
 }
 
 fn program(name: &str, args: &[&str]) -> Check {
