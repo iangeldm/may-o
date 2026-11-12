@@ -67,7 +67,7 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 | SPEC | Qué | Depende de | Estado |
 | --- | --- | --- | --- |
 | [01](01-cerrar-fase-4.md) | Cerrar la fase 4: proveedor real, agente real 3 de 3, CI en tres sistemas, llavero en Linux | — | Borrador |
-| [02](02-respuestas-truncadas.md) | Respuestas cortadas por el tope de salida: continuación, reanudar, código 2 en `-p` (`TRUNCADO.md`) | — | Borrador |
+| [02](02-respuestas-truncadas.md) | Respuestas cortadas por el tope de salida: continuación, reanudar, código 2 en `-p` (`TRUNCADO.md`) | — | Implementado |
 
 ## 1x — Seguridad de contenido externo, web y navegador
 

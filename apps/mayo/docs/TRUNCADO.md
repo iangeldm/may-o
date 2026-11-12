@@ -126,5 +126,6 @@ un proveedor.
 | T10 | `config.rs`: `un_proyecto_no_cambia_max_continuations` |
 | TUI | `app.rs`: `las_continuaciones_se_pintan_seguidas`, `una_respuesta_cortada_ofrece_resume`; snapshot `respuesta_cortada_y_continuada` |
 
-Verificado en Windows (2026-11-12). Linux, sin verificar en esta máquina
-(lo corre la CI). T11: ver `VALIDACION.md`.
+Verificado el 2026-11-12 en Windows 11 y en Linux (Docker `rust:1-bookworm`,
+rustc 1.99.1: `cargo test --workspace` entero en verde). T11: `live.rs` en verde por la cuenta
+de May-O (`VALIDACION.md`).

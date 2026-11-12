@@ -95,7 +95,7 @@ Repetir cada una 3 veces por modelo: un modelo real no es determinista.
 | Google Gemini | **sin verificar**: no hay clave |
 | OpenAI y compatibles | **sin verificar**: no hay clave ni servidor local (no se instaló Ollama ni Docker) |
 | Agente con modelo real | **sin verificar** (necesita una de las anteriores) |
-| Respuestas truncadas con modelo real (T11 de `TRUNCADO.md`: `live.rs` y si el modelo repite lo ya escrito al continuar) | **sin verificar** (2026-11-12): `live.rs` corrió y saltó los cuatro adaptadores por falta de clave |
+| Respuestas truncadas con modelo real (T11 de `TRUNCADO.md`) | `live.rs` **en verde** por la cuenta de May-O (`openrouter:openrouter/free`, 2026-11-12, Windows): la respuesta cortada llega como `MaxTokens` y el historial sigue válido. Sin clave propia, los otros tres adaptadores se saltaron. **Sin medir:** si un modelo real repite lo ya escrito al continuar (riesgo del SPEC 02) |
 | Comportamiento (simulado) | 10 escenarios en verde en Windows 11 y Ubuntu 26.04 (WSL2) |
 
 Para cerrar esta fase falta **una sola clave** (cualquiera de las tres) para

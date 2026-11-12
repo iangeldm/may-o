@@ -29,7 +29,7 @@ Con un servidor local no hace falta clave:
 | Comando | Qué hace |
 | --- | --- |
 | `mayo` | La TUI. `-c` sigue la última conversación de la carpeta; `-m proveedor:modelo` elige el modelo |
-| `mayo -p "…"` | Responde y sale. Lee también stdin (`git diff \| mayo -p "revisa"`); `--json` da un evento por línea. Sin nadie para aprobar, lo que pediría permiso se niega |
+| `mayo -p "…"` | Responde y sale. Lee también stdin (`git diff \| mayo -p "revisa"`); `--json` da un evento por línea. Sin nadie para aprobar, lo que pediría permiso se niega. Sale con 0 si terminó, 1 si falló, 2 si llegó a un tope (pasos, llamadas, tiempo o respuesta cortada: sigue con `mayo -c -p "sigue"`), 3 si se atascó y 130 si se canceló |
 | `mayo --mode auto` | Deja correr sin preguntar los comandos normales dentro de la carpeta. Borrar y lo peligroso preguntan siempre |
 | `mayo providers [set\|remove]` | Estado de cada proveedor; guarda la clave en el llavero tras probarla |
 | `mayo models <proveedor>` | Los modelos que ofrece |
@@ -57,6 +57,7 @@ quitarle la pregunta a lo peligroso):
 mode = "manual"          # o "auto"
 max_steps = 50           # tope de pasos (llamadas al modelo) por turno
 max_tool_calls = 300     # tope de llamadas a herramientas por turno
+max_continuations = 2    # veces seguidas que sigue sola una respuesta cortada por max_output_tokens (0: nunca)
 tool_timeout_secs = 900  # tope de una sola herramienta
 # turn_timeout_secs = 3600   # tope del turno entero (sin él, no hay)
 # context_window = 200000    # tokens que caben en tu modelo (si no, se estima)

@@ -1,6 +1,6 @@
 # SPEC 02 — Respuestas truncadas por el tope de salida
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** —
 > **Fecha:** 2026-11-11
@@ -45,12 +45,12 @@ T1–T11). Este spec lo ordena; no lo repite.
 
 ## Criterios de aceptación
 
-- [ ] T1–T10 de `TRUNCADO.md` §3 pasan en Windows y Linux.
-- [ ] `mayo -p` con una respuesta cortada y continuaciones agotadas sale con código 2.
-- [ ] Tras cerrar y reabrir, `mayo -c` continúa una respuesta cortada.
-- [ ] Ningún mensaje guardado se reescribe ni se borra (regla 11 de `apps/mayo/AGENTS.md`).
-- [ ] Los 10 escenarios de la fase 4 siguen verdes sin cambiar sus expectativas.
-- [ ] T11 (`live.rs` con un proveedor real) corrido, o anotado «sin verificar» en `VALIDACION.md` si el SPEC 01 no está cerrado.
+- [x] T1–T10 de `TRUNCADO.md` §3 pasan en Windows y Linux.
+- [x] `mayo -p` con una respuesta cortada y continuaciones agotadas sale con código 2.
+- [x] Tras cerrar y reabrir, `mayo -c` continúa una respuesta cortada.
+- [x] Ningún mensaje guardado se reescribe ni se borra (regla 11 de `apps/mayo/AGENTS.md`).
+- [x] Los 10 escenarios de la fase 4 siguen verdes sin cambiar sus expectativas.
+- [x] T11 (`live.rs` con un proveedor real) corrido, o anotado «sin verificar» en `VALIDACION.md` si el SPEC 01 no está cerrado.
 
 ## Decisiones
 

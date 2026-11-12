@@ -105,7 +105,6 @@ subfase 5.0.
 | Permisos | `Action::Network` sin destino: no se puede decidir por URL ni frenar SSRF ni exfiltración (reglas N0–N6 y presupuestos por conversación: `docs/FASE5.md` §1.6) | **prerrequisito** (5.0) |
 | Herramientas | Los procesos hijos heredan todo el entorno de `mayo`, claves incluidas: lista permitida, `pass_env` y ocultar valores secretos en la salida (`docs/FASE5.md` §1.7) | **prerrequisito** (5.0) |
 | Binario | `mayo -p` no informa las negaciones por falta de persona ni tiene código para ellas: stderr y código 4 (`docs/FASE5.md` §1.8, D3) | **prerrequisito** (5.0) |
-| Motor | Respuesta de texto truncada: exit 0 en `-p`, sin continuación (`docs/TRUNCADO.md`) | no; recomendable antes de 5.3 (páginas largas provocan más truncados) |
 | Proveedores | API Responses de OpenAI, `effort`, marcas de caché de Anthropic, cuenta de May-O, precios, modelo auxiliar | no |
 | Motor | encaminar un turno, `AGENTS.md` del proyecto, perfiles, reglas de proyecto que solo restrinjan | no |
 | Herramientas | `apply_patch`, mover/copiar, borrar carpetas con papelera, spill en vivo, consola persistente, git, LSP, plan/todo, MCP, subagentes | no (MCP reutilizará lo de 5.0) |
@@ -214,5 +213,8 @@ etapa con su fase); este orden sigue mandando.
    (`mayo login` y un modelo de la cuenta: ya no hace falta una clave en el
    equipo); push para que corra el CI en macOS.
 2. Fase 5 según `docs/FASE5.md`, empezando por 5.0 (seguridad).
-3. Decidir el comportamiento de las respuestas truncadas
-   (`docs/TRUNCADO.md`) antes de 5.3.
+3. ~~Decidir el comportamiento de las respuestas truncadas antes de 5.3.~~
+   Hecho el 2026-11-12 (SPEC 02, `docs/TRUNCADO.md`): continuación
+   automática (`max_continuations`), reanudable con `/resume` y `mayo -c`,
+   código 2 en `mayo -p`. Sin medir con modelo real: si repite lo ya escrito
+   al continuar (`docs/VALIDACION.md`).
