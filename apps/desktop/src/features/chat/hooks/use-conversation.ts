@@ -12,7 +12,13 @@ import {
   lastAssistantMessageIsCompleteWithToolCalls
 } from "ai"
 import { SITE } from "@/config/site"
-import { isDesktopTool, runDesktopTool } from "@/features/assistant"
+import {
+  approvedPart,
+  awaitsDesktopRun,
+  isDesktopTool,
+  runReadyDesktopCalls
+} from "@/features/assistant"
+import type { DesktopActionResult } from "@/features/desktop"
 import { BROWSER_PREFIX } from "@/libs/ai/browser/catalog"
 import type { Effort } from "@/libs/ai/efforts"
 import type { ModelInfo } from "@/libs/ai/models"
@@ -74,6 +80,8 @@ export function useConversation({
    */
   const [skillId, setSkillId] = useState<string>()
   const named = useRef(false)
+  // Las acciones del computador que ya se ejecutaron (o rechazaron) aquí.
+  const startedCalls = useRef(new Set<string>())
 
   const transport = useChatTransport(route?.api ?? SITE.routes.api.chat, {
     model: model.id,
@@ -93,9 +101,11 @@ export function useConversation({
     throttle: SITE.ai.streamThrottleMs,
     // Al responder todos los permisos (o tras una acción del PC), la respuesta sigue sola.
     sendAutomaticallyWhen: (options) =>
-      lastAssistantMessageIsCompleteWithApprovalResponses(options) ||
-      (endsWithClientTool(options.messages) &&
-        lastAssistantMessageIsCompleteWithToolCalls(options)),
+      // Un «sí» a una acción del PC espera a su resultado antes de seguir.
+      !awaitsDesktopRun(options.messages) &&
+      (lastAssistantMessageIsCompleteWithApprovalResponses(options) ||
+        (endsWithClientTool(options.messages) &&
+          lastAssistantMessageIsCompleteWithToolCalls(options))),
     onData: (part) => {
       if (part.type === "data-retry") {
         const data = part.data as {
@@ -112,22 +122,17 @@ export function useConversation({
         setRetry(null)
       }
     },
-    // Las acciones del escritorio (pc_*) las ejecuta Electron, no el servidor.
-    onToolCall: async ({ toolCall }) => {
-      if (!isDesktopTool(toolCall.toolName)) return
-      const result = await runDesktopTool(toolCall.toolName, toolCall.input)
-      const base = {
-        tool: toolCall.toolName as never,
-        toolCallId: toolCall.toolCallId
-      }
-      void chat.addToolOutput(
-        result.ok
-          ? { ...base, output: result.output as never }
-          : { ...base, state: "output-error", errorText: result.error }
-      )
-    },
-    onFinish: ({ messages, isAbort, isError }) => {
+    /*
+     * Las acciones del escritorio (pc_*, browser_*) las ejecuta Electron, no el
+     * servidor, y nunca en `onToolCall`: el SDK lo llama antes de que llegue la
+     * petición de permiso. Al terminar la respuesta corren las que no la
+     * pidieron; las que sí, tras el «sí» (`answerApproval`).
+     */
+    onFinish: ({ message, messages, isAbort, isError }) => {
       setRetry(null)
+      if (!isAbort && !isError) {
+        void runReadyDesktopCalls(message.parts, startedCalls.current, report)
+      }
       const url = `${route?.path ?? SITE.routes.chat}/${chatId}`
       if (!isError && window.location.pathname !== url) {
         window.history.replaceState(null, "", url)
@@ -238,12 +243,40 @@ export function useConversation({
     )
   }
 
-  function answerApproval(
+  async function answerApproval(
     approvalId: string,
     approved: boolean,
     reason?: string
   ) {
-    chat.addToolApprovalResponse({ id: approvalId, approved, reason })
+    const part = chat.messages
+      .at(-1)
+      ?.parts.find(
+        (item) =>
+          isToolUIPart(item) &&
+          item.state === "approval-requested" &&
+          item.approval.id === approvalId
+      )
+    await chat.addToolApprovalResponse({ id: approvalId, approved, reason })
+    if (approved && part) {
+      await runReadyDesktopCalls(
+        [approvedPart(part)],
+        startedCalls.current,
+        report
+      )
+    }
+  }
+
+  /** El resultado de una acción del computador: la respuesta sigue sola. */
+  function report(
+    call: { toolName: string; toolCallId: string },
+    result: DesktopActionResult
+  ) {
+    const base = { tool: call.toolName as never, toolCallId: call.toolCallId }
+    void chat.addToolOutput(
+      result.ok
+        ? { ...base, output: result.output as never }
+        : { ...base, state: "output-error", errorText: result.error }
+    )
   }
 
   /** Lo que eligió la persona sobre el plan (plan_exit): la respuesta sigue sola. */

@@ -5,5 +5,10 @@ export { AssistantSettings } from "./sections/assistant-settings"
 export { DesktopSettings } from "./sections/desktop-settings"
 export { PulseDashboard } from "./sections/pulse-dashboard"
 export { getPulse } from "./actions/get-pulse"
-export { isDesktopTool, runDesktopTool } from "./libs/client-tools"
+export {
+  isDesktopTool,
+  runDesktopTool,
+  runReadyDesktopCalls
+} from "./libs/client-tools"
+export { approvedPart, awaitsDesktopRun } from "./libs/desktop-approval"
 export type { RoutineTrigger } from "./libs/voice-modes"

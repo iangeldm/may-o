@@ -7,6 +7,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Seguridad: las acciones del computador ya no se hacen antes de que las apruebes.** En Work, en el chat y por voz, apagar o reiniciar, vaciar la Papelera, cerrar ventanas, mirar la pantalla, bloquear o hacer clic en «pagar/enviar/borrar» se ejecutaban apenas el modelo las pedía, y el permiso se preguntaba cuando ya habían ocurrido. Ahora esperan tu «sí»; con un «no», no pasa nada.
+- **Modo Auto ya no apaga ni borra sin preguntar.** Apagar/reiniciar/suspender, vaciar la Papelera, cerrar ventanas, los clics y diálogos que pagan, envían o borran, y conectarse a tu Chrome piden permiso también en Auto.
+- **Las reglas «no» y las lecturas sin nadie presente se respetan en todas las herramientas de archivos** (motor `@may-o/agent`): leer, listar, buscar e info de un archivo no corrían el control al ejecutarse, así que una regla «no» de la persona no las frenaba y una tarea programada podía leer un `.env` sin permiso.
+
 ## [0.6.0] - 2026-10-15
 
 ### Added

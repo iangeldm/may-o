@@ -110,23 +110,29 @@ export async function buildAgentFace({
   const forced = skills.forced ? buildSkillsPrompt([], skills.forced, true) : ""
 
   const pcTools = clientTools
-    ? desktopTools({ withoutOverlap: !(voice && desktop) })
+    ? desktopTools({ withoutOverlap: !(voice && desktop), autoApprove })
     : {}
   const faceTools: ToolSet = {
     ...(voice ? {} : artifactTool()),
-    ...pcTools,
     ...webTools(),
     ...mcp
   }
-  // En Auto, lo de esta cara no pregunta (las del motor deciden solas: lo peligroso pregunta igual).
-  const extraTools = autoApprove
-    ? Object.fromEntries(
-        Object.entries(faceTools).map(([name, tool]) => [
-          name,
-          { ...tool, needsApproval: false }
-        ])
-      )
-    : faceTools
+  /*
+   * En Auto, lo de esta cara no pregunta (las del motor deciden solas). Las del
+   * computador lo resuelven en `desktopTools`: apagar, vaciar la papelera,
+   * cerrar ventanas, pagar o entrar en el Chrome de la persona preguntan igual.
+   */
+  const extraTools: ToolSet = {
+    ...(autoApprove
+      ? Object.fromEntries(
+          Object.entries(faceTools).map(([name, tool]) => [
+            name,
+            { ...tool, needsApproval: false }
+          ])
+        )
+      : faceTools),
+    ...pcTools
+  }
 
   return {
     stable: [

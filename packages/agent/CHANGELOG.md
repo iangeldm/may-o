@@ -5,6 +5,15 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Corregido
+
+- **Permisos de las lecturas (`work-tools.ts`):** `fs_read`, `fs_list`,
+  `fs_find`, `fs_grep` y `fs_info` no llamaban a `allow` en `execute`.
+  Como `needsApproval` solo devuelve `true` con «ask», una decisión
+  `deny` (regla «no» de la persona, o algo que pediría permiso sin nadie
+  presente: `.env` en `mayo -p` o en una tarea) se ejecutaba igual. Ahora
+  vuelven a decidir al ejecutarse, como las demás; `work-gate.test.ts`.
+
 ### Agregado
 
 - **`/insights` (`insights/`):** `computeInsights` saca de `mayo.db` las

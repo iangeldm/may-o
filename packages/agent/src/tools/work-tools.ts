@@ -202,7 +202,10 @@ export function workTools(input: WorkToolsInput): ToolSet {
         const [action, subject] = describe(args as A)
         return decide(name, action, subject, gate).action === "ask"
       } catch {
-        // Una ruta bloqueada no pregunta: la herramienta la rechaza.
+        /*
+         * Una ruta bloqueada no pregunta: la herramienta la rechaza, porque
+         * cada `execute` repite `where` y `allow` (work-gate.test.ts).
+         */
         return false
       }
     }
@@ -263,6 +266,12 @@ export function workTools(input: WorkToolsInput): ToolSet {
     const target = where(raw)
     return [{ kind: "read", target }, target.path]
   }
+  /** Una lectura que `decide` niega (regla «no», o sin nadie para aprobarla) no corre. */
+  const readable = (name: string, raw: string) => {
+    const [action, subject] = readAction(raw)
+    allow(name, action, subject)
+    return subject
+  }
   const writeAction = (raw: string): [WorkAction, string] => {
     const target = where(raw)
     return [{ kind: "write", targets: [target] }, target.path]
@@ -293,7 +302,7 @@ export function workTools(input: WorkToolsInput): ToolSet {
         readAction(path)
       ),
       execute: ({ path, depth }) =>
-        run(() => files.listDir(where(path).path, depth))
+        run(async () => files.listDir(readable("fs_list", path), depth))
     }),
     fs_read: tool({
       description:
@@ -309,6 +318,7 @@ export function workTools(input: WorkToolsInput): ToolSet {
       execute: ({ path: raw, offset, limit }) =>
         run(async () => {
           const resolved = where(raw)
+          allow("fs_read", { kind: "read", target: resolved }, resolved.path)
           const target = resolved.path
           // Fuera del proyecto (Descargas, un adjunto): datos de afuera.
           const outside = resolved.inside ? {} : { externo: true as const }
@@ -839,7 +849,7 @@ export function workTools(input: WorkToolsInput): ToolSet {
         readAction(path)
       ),
       execute: ({ pattern, path }) =>
-        run(() => files.findFiles(where(path).path, pattern))
+        run(async () => files.findFiles(readable("fs_find", path), pattern))
     }),
     fs_grep: tool({
       description:
@@ -853,7 +863,9 @@ export function workTools(input: WorkToolsInput): ToolSet {
         readAction(path)
       ),
       execute: ({ pattern, path, glob }) =>
-        run(() => files.grepFiles(where(path).path, pattern, glob))
+        run(async () =>
+          files.grepFiles(readable("fs_grep", path), pattern, glob)
+        )
     }),
     fs_info: tool({
       description: "Tamaño, tipo y fechas de un archivo o carpeta.",
@@ -861,7 +873,8 @@ export function workTools(input: WorkToolsInput): ToolSet {
       needsApproval: ask("fs_info", ({ path }: { path: string }) =>
         readAction(path)
       ),
-      execute: ({ path }) => run(() => files.info(where(path).path))
+      execute: ({ path }) =>
+        run(async () => files.info(readable("fs_info", path)))
     }),
     sh_run: tool({
       description:

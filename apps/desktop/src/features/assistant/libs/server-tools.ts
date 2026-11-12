@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import "server-only"
 import type { z } from "zod"
+import { ALWAYS_ASK } from "./desktop-approval"
 import { DESKTOP_TOOLS } from "./desktop-tools"
 
 // Las que el agente del PC (sys_info, fs_find) ya hace mejor.
@@ -14,11 +15,13 @@ const LOOKS = new Set(["pc_look", "browser_screenshot"])
 /**
  * Las herramientas del computador para /api/work (asistente de voz y Work).
  * Sin `execute`: las ejecuta la página (IPC → electron/actions.ts) y devuelve
- * el resultado. `withoutOverlap` quita las que el agente ya cubre.
+ * el resultado. `withoutOverlap` quita las que el agente ya cubre. Con
+ * `autoApprove` (modo Auto) no preguntan, salvo las de `ALWAYS_ASK`.
  */
 export function desktopTools({
-  withoutOverlap = false
-}: { withoutOverlap?: boolean } = {}): ToolSet {
+  withoutOverlap = false,
+  autoApprove = false
+}: { withoutOverlap?: boolean; autoApprove?: boolean } = {}): ToolSet {
   return Object.fromEntries(
     Object.entries(DESKTOP_TOOLS)
       .filter(([name]) => !withoutOverlap || !OVERLAP.has(name))
@@ -28,7 +31,10 @@ export function desktopTools({
           description: spec.description,
           // Cada una tiene su esquema; aquí basta con que sea un objeto.
           inputSchema: spec.input as z.ZodType<Record<string, unknown>>,
-          needsApproval: spec.approval,
+          needsApproval:
+            autoApprove && !ALWAYS_ASK.has(name as never)
+              ? false
+              : spec.approval,
           ...(LOOKS.has(name) && { toModelOutput: lookOutput })
         })
       ])

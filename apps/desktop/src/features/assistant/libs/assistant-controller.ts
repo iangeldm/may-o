@@ -34,7 +34,7 @@ import { transcribeLocally } from "@/libs/audio/local-stt"
 import { SAMPLE_RATE } from "@/libs/audio/wav"
 import { getRoutines } from "../actions/get-routines"
 import { type AssistantEngine, startAssistantEngine } from "./assistant-engine"
-import { isDesktopTool, runDesktopTool } from "./client-tools"
+import { runDesktopTool, runReadyDesktopCalls } from "./client-tools"
 import {
   type LocalCommand,
   isCancel,
@@ -43,6 +43,7 @@ import {
   parseConfirmation,
   parseLocalCommand
 } from "./commands"
+import { approvedPart, awaitsDesktopRun } from "./desktop-approval"
 import { desktopToolLabel, isDesktopToolName } from "./desktop-tools"
 import { playEarcon } from "./earcon"
 import { type Routine, matchRoutine } from "./routines"
@@ -143,7 +144,9 @@ export class AssistantController {
   private reading: Reading | null = null
   private routines: Routine[] = []
   private routinesLoading: Promise<void> = Promise.resolve()
-  private confirming: { approvalId: string } | null = null
+  private confirming: { approvalId: string; part: ToolPart } | null = null
+  // Las acciones del computador que ya se ejecutaron (o rechazaron).
+  private startedCalls = new Set<string>()
   // Modo dictado: lo que dices se escribe en la ventana del frente.
   private dictation: { typed: string } | null = null
   // Una pregunta del agente (clarify): se hace en voz alta, de a una.
@@ -548,7 +551,19 @@ export class AssistantController {
     this.earcon(approved ? "done" : "error")
     this.engine?.setMode("wake")
     this.setPhase("thinking")
-    void this.chat.addToolApprovalResponse({ id: pending.approvalId, approved })
+    void this.respondApproval(pending, approved)
+  }
+
+  /** Primero el «sí» o el «no»; con «sí», la acción del computador corre después. */
+  private async respondApproval(
+    pending: { approvalId: string; part: ToolPart },
+    approved: boolean
+  ) {
+    await this.chat.addToolApprovalResponse({
+      id: pending.approvalId,
+      approved
+    })
+    if (approved) await this.runReadyCalls([approvedPart(pending.part)])
   }
 
   // --- La respuesta ------------------------------------------------------------
@@ -570,10 +585,22 @@ export class AssistantController {
         })
       }),
       // Sigue solo tras una acción del computador o tras tu "sí".
+      // Un «sí» a una acción del computador espera a su resultado.
       sendAutomaticallyWhen: (options) =>
-        lastAssistantMessageIsCompleteWithToolCalls(options) ||
-        lastAssistantMessageIsCompleteWithApprovalResponses(options),
-      onToolCall: ({ toolCall }) => this.runToolCall(toolCall),
+        !awaitsDesktopRun(options.messages) &&
+        (lastAssistantMessageIsCompleteWithToolCalls(options) ||
+          lastAssistantMessageIsCompleteWithApprovalResponses(options)),
+      /*
+       * Nada del computador corre en `onToolCall`: el SDK lo llama antes de
+       * que llegue la petición de permiso. Corre al terminar la respuesta (lo
+       * que no pidió permiso) o tras tu «sí» (`respondApproval`).
+       */
+      onToolCall: ({ toolCall }) => {
+        if (toolCall.toolName === "clarify") this.startClarify(toolCall)
+      },
+      onFinish: ({ message, isAbort, isError }) => {
+        if (!isAbort && !isError) void this.runReadyCalls(message.parts)
+      },
       onData: (part) => {
         // El proveedor está ocupado: se avisa una vez y se sigue intentando.
         if (part.type !== "data-retry" || this.warnedRetry) return
@@ -616,24 +643,17 @@ export class AssistantController {
     return last?.role === "assistant" ? last : undefined
   }
 
-  private async runToolCall(toolCall: {
-    toolName: string
-    toolCallId: string
-    input: unknown
-  }) {
-    if (toolCall.toolName === "clarify") return this.startClarify(toolCall)
-    if (!isDesktopTool(toolCall.toolName)) return
-    const result = await runDesktopTool(toolCall.toolName, toolCall.input)
-    this.clock?.action(result.ok)
-    const base = {
-      tool: toolCall.toolName as never,
-      toolCallId: toolCall.toolCallId
-    }
-    void this.chat.addToolOutput(
-      result.ok
-        ? { ...base, output: result.output as never }
-        : { ...base, state: "output-error", errorText: result.error }
-    )
+  /** Las acciones del computador que ya pueden correr; cada resultado sigue la respuesta. */
+  private runReadyCalls(parts: ChatMessage["parts"]) {
+    return runReadyDesktopCalls(parts, this.startedCalls, (call, result) => {
+      this.clock?.action(result.ok)
+      const base = { tool: call.toolName as never, toolCallId: call.toolCallId }
+      void this.chat.addToolOutput(
+        result.ok
+          ? { ...base, output: result.output as never }
+          : { ...base, state: "output-error", errorText: result.error }
+      )
+    })
   }
 
   /** El agente pregunta (clarify): la primera pregunta en voz alta. */
@@ -703,7 +723,7 @@ export class AssistantController {
     // Un permiso pendiente: lo pregunta en voz alta y espera "sí" o "no".
     const approval = parts.find((part) => part.state === "approval-requested")
     if (approval?.approval && !this.confirming) {
-      this.confirming = { approvalId: approval.approval.id }
+      this.confirming = { approvalId: approval.approval.id, part: approval }
       const question = `¿Confirmas ${toolPhrase(approval)}?`
       this.setPhase("confirming", {
         tools: parts.map(toolStep),

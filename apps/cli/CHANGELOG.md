@@ -5,6 +5,10 @@ versiones con [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Corregido
+
+- **Permisos de las lecturas (motor):** con `mayo -p`, leer un archivo sensible (`.env`) se ejecutaba sin permiso, y una regla «no» no frenaba leer, listar ni buscar. Ahora se niegan.
+
 ## [0.2.2] - 2026-10-16
 
 ### Corregido
