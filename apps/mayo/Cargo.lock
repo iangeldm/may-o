@@ -1912,6 +1912,7 @@ name = "mayo-permissions"
 version = "0.1.0"
 dependencies = [
  "fancy-regex 0.20.0",
+ "regex",
 ]
 
 [[package]]

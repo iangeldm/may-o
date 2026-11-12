@@ -10,6 +10,7 @@ repository.workspace = true
 
 [dependencies]
 fancy-regex.workspace = true
+regex.workspace = true
 
 [lints]
 workspace = true
