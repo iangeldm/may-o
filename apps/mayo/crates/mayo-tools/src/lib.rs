@@ -31,6 +31,7 @@ use std::future::Future;
 use async_trait::async_trait;
 use mayo_permissions::command::CommandRisk;
 use mayo_permissions::gate::Action;
+use mayo_permissions::net::NetMethod;
 use mayo_protocol::{PermissionClass, RiskLevel, ToolSpec};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -94,14 +95,21 @@ impl Plan {
                 PermissionClass::Destructive
             }
             Some(Action::Command { .. }) => PermissionClass::Execute,
-            Some(Action::Network | Action::Publish) => PermissionClass::Network,
+            Some(Action::Network { .. } | Action::Publish) => PermissionClass::Network,
             Some(Action::System) => PermissionClass::System,
         }
     }
 
     pub fn risk(&self) -> RiskLevel {
         match &self.action {
-            None | Some(Action::Network) => RiskLevel::Low,
+            None => RiskLevel::Low,
+            // N1 bajo; N2 y N5 medio; N6 alto (§1.6). N3/N4 dependen de la
+            // conversación: el diálogo los muestra con sus reglas.
+            Some(Action::Network { target }) => match target {
+                Ok(t) if t.method == NetMethod::Submit => RiskLevel::High,
+                Ok(t) if t.method == NetMethod::Interact || !t.is_public() => RiskLevel::Medium,
+                _ => RiskLevel::Low,
+            },
             Some(Action::Read { target }) => {
                 if target.sensitive {
                     RiskLevel::Medium

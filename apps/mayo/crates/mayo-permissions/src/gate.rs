@@ -35,6 +35,7 @@
 use crate::command::{CommandRisk, is_compound_command};
 use crate::hardline::{DataHome, hardline_reason, is_hardline_path, is_hardline_read_path};
 pub use crate::net::NetDenyKind;
+use crate::net::{HostClass, NetContext, NetDeny, NetMethod, NetScheme, NetTarget, NetVerdict};
 use crate::path::ResolvedPath;
 use crate::rules::{PermissionRule, RuleAction, evaluate};
 use crate::split::{Dialect, split_command};
@@ -69,8 +70,11 @@ pub enum Action {
     },
     /// Matar un proceso.
     Kill,
-    /// Salir a la red a leer (buscar, abrir una página).
-    Network,
+    /// Una petición de red (§1.2). `Err`: N0 ya la negó al parsear
+    /// (`net::target`), y `decide` lo convierte en `DenyCause::NetDeny`.
+    Network {
+        target: Result<NetTarget, NetDeny>,
+    },
     /// Actuar sobre el equipo: ratón, teclado, ventanas, ajustes.
     System,
     /// Lo que otras personas van a ver (subir una rama, abrir un PR, mandar un correo).
@@ -85,7 +89,7 @@ impl Action {
             }
             Action::Write { targets } => targets.iter().collect(),
             Action::Command { cwd, .. } => vec![cwd],
-            Action::Kill | Action::Network | Action::System | Action::Publish => Vec::new(),
+            Action::Kill | Action::Network { .. } | Action::System | Action::Publish => Vec::new(),
         }
     }
 
@@ -96,6 +100,7 @@ impl Action {
             Action::Delete { .. }
                 | Action::Kill
                 | Action::Command { risk: CommandRisk::Dangerous, .. }
+                | Action::Network { target: Ok(NetTarget { method: NetMethod::Submit, .. }) }
         )
     }
 
@@ -106,7 +111,10 @@ impl Action {
                 *risk != CommandRisk::ReadOnly || is_compound_command(subject, *dialect)
             }
             Action::Write { .. } | Action::Create { .. } | Action::Publish | Action::System => true,
-            Action::Read { .. } | Action::Delete { .. } | Action::Kill | Action::Network => false,
+            Action::Network { target } => target
+                .as_ref()
+                .is_ok_and(|t| matches!(t.method, NetMethod::Interact | NetMethod::Submit)),
+            Action::Read { .. } | Action::Delete { .. } | Action::Kill => false,
         }
     }
 }
@@ -128,7 +136,13 @@ pub fn needs_approval(action: &Action, mode: Mode, allowed: bool) -> bool {
             // Un comando que corre fuera de la carpeta tampoco va solo.
             CommandRisk::Normal => !cwd.inside || (mode == Mode::Manual && !allowed),
         },
-        Action::Network => false,
+        // Sin contexto: solo leer algo público por `https` va solo (N1). Lo
+        // que N0 niega no «pregunta»: se niega.
+        Action::Network { target } => target.as_ref().is_ok_and(|t| {
+            !(matches!(t.class, HostClass::Public | HostClass::Unresolved)
+                && t.scheme == NetScheme::Https
+                && t.method == NetMethod::Read)
+        }),
         Action::System => mode == Mode::Manual && !allowed,
     }
 }
@@ -144,6 +158,9 @@ pub struct GateContext<'a> {
     /// La carpeta de datos de este `mayo` (`<home>`), también fuera del
     /// sitio estándar (`MAYO_HOME`): nunca se lee ni se escribe.
     pub data_home: Option<&'a DataHome>,
+    /// Lo que piden las reglas de red (`Action::Network`). Sin él, una
+    /// petición de red se niega: cerrado ante la duda.
+    pub net: Option<&'a NetContext<'a>>,
 }
 
 /// Una regla que puede pedir aprobación (`docs/FASE5.md` §1.8, «Contrato de
@@ -159,6 +176,8 @@ pub enum GateRule {
     N4a,
     N5,
     N2,
+    /// `http://` a un destino público (D4): pregunta siempre, nada lo recuerda.
+    PlainHttp,
     /// Entró contenido de afuera: lo que cambia algo ya no va solo.
     Tainted,
     /// La tabla base ([`needs_approval`]) o una regla «preguntar» de la persona.
@@ -177,6 +196,7 @@ impl GateRule {
             GateRule::N4a => "N4a",
             GateRule::N5 => "N5",
             GateRule::N2 => "N2",
+            GateRule::PlainHttp => "http",
             GateRule::Tainted => "tainted",
             GateRule::Base => "base",
         }
@@ -257,13 +277,17 @@ impl Decision {
 
     /// Lo que habría preguntado, sin nadie presente.
     fn approval_required(rules: Vec<GateRule>) -> Self {
-        Self {
-            rules: sorted(rules),
-            ..Self::deny(
-                DenyCause::ApprovalRequired,
-                "No hay nadie presente para aprobarlo. Busca otra forma que no necesite permiso \
-                 o deja anotado qué falta.",
-            )
+        let rules = sorted(rules);
+        let reason = crate::net::approval_reason(&rules);
+        Self { rules, ..Self::deny(DenyCause::ApprovalRequired, reason) }
+    }
+
+    /// `Ask` con persona; sin ella, `ApprovalRequired`; sin reglas, `Allow`.
+    fn from_rules(rules: Vec<GateRule>, interactive: bool) -> Self {
+        match (rules.is_empty(), interactive) {
+            (true, _) => Self::allow(),
+            (false, true) => Self::ask(rules),
+            (false, false) => Self::approval_required(rules),
         }
     }
 
@@ -311,6 +335,9 @@ pub fn decide(tool: &str, action: &Action, subject: &str, context: &GateContext<
 }
 
 fn decide_inner(tool: &str, action: &Action, subject: &str, context: &GateContext<'_>) -> Decision {
+    if let Action::Network { target } = action {
+        return decide_network(tool, action, target, subject, context);
+    }
     if let Some(hard) = hardline_for(action, subject, context.data_home) {
         return Decision::deny(DenyCause::Hardline, format!("Nunca hago esto: {hard}."));
     }
@@ -346,14 +373,53 @@ fn decide_inner(tool: &str, action: &Action, subject: &str, context: &GateContex
     if result == RuleAction::Ask {
         rules.push(GateRule::Base);
     } else if context.tainted && action.changes_things(subject) {
-        result = RuleAction::Ask;
         rules.push(GateRule::Tainted);
     }
-    match result {
-        RuleAction::Ask if !context.interactive => Decision::approval_required(rules),
-        RuleAction::Ask => Decision::ask(rules),
-        _ => Decision::allow(),
+    Decision::from_rules(rules, context.interactive)
+}
+
+/// Las reglas de red, en el orden de §1.6: N0 → regla «no» de la persona →
+/// `NeedsConfig` → base (N1, N2, N5, N6, D4) bajada por las reglas de la
+/// persona donde se puede → endurecimientos (N3, N4) → sin persona, se niega.
+/// `mode` no entra: automatizar no es autorizar.
+fn decide_network(
+    tool: &str,
+    action: &Action,
+    target: &Result<NetTarget, NetDeny>,
+    subject: &str,
+    context: &GateContext<'_>,
+) -> Decision {
+    let Some(net) = context.net else {
+        return Decision::deny(
+            DenyCause::Blocked,
+            "Falta el contexto de red de la conversación: la petición no sale.",
+        );
+    };
+    let ruled = evaluate(tool, subject, context.rules);
+    let person_allows = ruled == Some(RuleAction::Allow) && !action.is_protected();
+    let verdict = crate::net::evaluate(target, net, context.tainted, person_allows);
+    if let NetVerdict::Deny(cause @ DenyCause::NetDeny { .. }, reason) = &verdict {
+        return Decision::deny(*cause, reason.clone());
     }
+    if ruled == Some(RuleAction::Deny) {
+        return Decision::deny(
+            DenyCause::PersonRule,
+            "Una regla de permisos de la persona lo prohíbe.",
+        );
+    }
+    let mut rules = match verdict {
+        NetVerdict::Deny(cause, reason) => {
+            return Decision { rules: vec![GateRule::N2], ..Decision::deny(cause, reason) };
+        }
+        NetVerdict::Rules(rules) => rules,
+    };
+    if ruled == Some(RuleAction::Ask) {
+        rules.push(GateRule::Base);
+    }
+    if rules.is_empty() && context.tainted && action.changes_things(subject) {
+        rules.push(GateRule::Tainted);
+    }
+    Decision::from_rules(rules, context.interactive)
 }
 
 /// Las reglas de un comando, parte por parte: una que niega niega todo;
@@ -444,6 +510,7 @@ mod tests {
             interactive: true,
             tainted: false,
             data_home: None,
+            net: None,
         }
     }
 
@@ -519,7 +586,6 @@ mod tests {
 
     #[test]
     fn red_y_sistema() {
-        assert!(!needs_approval(&Action::Network, Mode::Manual, false));
         assert!(needs_approval(&Action::System, Mode::Manual, false));
         assert!(!needs_approval(&Action::System, Mode::Auto, false));
         assert!(!needs_approval(&Action::System, Mode::Manual, true));

@@ -22,6 +22,8 @@ use std::sync::OnceLock;
 
 use url::{Host, Url};
 
+use crate::secrets::Fingerprint;
+
 /// Quién hace la petición: decide si el `#fragmento` sale del equipo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NetVia {
@@ -120,6 +122,11 @@ pub struct NetTarget {
 }
 
 impl NetTarget {
+    /// ¿Público (IP pública o nombre que se resolverá)?
+    pub fn is_public(&self) -> bool {
+        matches!(self.class, HostClass::Public | HostClass::Unresolved)
+    }
+
     /// La IP del host, si es una IP literal.
     pub fn ip(&self) -> Option<IpAddr> {
         let bare = self.host.strip_prefix('[').and_then(|h| h.strip_suffix(']'));
@@ -444,6 +451,358 @@ pub fn destino_of_host(host: &str) -> String {
             format!("{net}/48")
         }
         Err(_) => psl().registrable(host).unwrap_or_else(|| host.to_owned()),
+    }
+}
+
+// ---- carga, forma y huellas (§1.6) ------------------------------------------
+
+/// Cifras provisionales de N4 (D6): se calibran en 5.3 con tareas reales.
+pub const N4A_URL: usize = 2048;
+pub const N4A_PATH_QUERY: usize = 512;
+pub const N4A_PART: usize = 128;
+pub const N4A_ENCODED_RUN: usize = 32;
+pub const N4A_LABEL: usize = 40;
+pub const N4A_LABELS: usize = 6;
+pub const N4A_EXTRA: usize = 256;
+pub const N4A_CARGA: usize = 512;
+pub const N4B_CARGA: usize = 1024;
+pub const N4B_REQUESTS: usize = 30;
+pub const N4C_CARGA: usize = 4096;
+pub const N4C_REQUESTS: usize = 100;
+pub const N4C_DESTINOS: usize = 15;
+
+/// Lo acumulado en la conversación (todas las filas de `thread_egress`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct NetCounts {
+    pub carga: usize,
+    pub requests: usize,
+}
+
+/// Lo que el motor pasa a [`crate::decide`] además del [`NetTarget`]
+/// (§1.6, «`NetContext`»). `tainted` va en `GateContext`. Lo calcula el
+/// motor sobre el historial y `thread_egress`; aquí solo se lee.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NetContext<'a> {
+    /// Entró algo sensible en la conversación (N3a con `tainted`).
+    pub exposed: bool,
+    /// La URL normalizada aparece literal en un mensaje de la persona o en
+    /// un resultado externo, o es una redirección del mismo origen.
+    pub url_known: bool,
+    /// El host exacto está en `visited_hosts` o aparece en esas mismas fuentes.
+    pub host_known: bool,
+    /// El host y puerto tienen entrada en `[network] allow_private` del
+    /// `config.toml` de la persona.
+    pub allowed_private: bool,
+    /// Texto que el agente manda además de la URL: la consulta de
+    /// `web_search`, el texto de `browser_type`.
+    pub extra: Option<&'a str>,
+    /// Huellas activas: de resultados sensibles y las permanentes del
+    /// `SecretSet`. El texto nombra de dónde salió (nunca el valor).
+    pub fingerprints: &'a [(String, Fingerprint)],
+    /// El grupo del destino de esta petición (§1.6, «Si cambia la PSL»).
+    pub destino: NetCounts,
+    /// Toda la conversación.
+    pub total: NetCounts,
+    /// Destinos distintos ya guardados.
+    pub destinos: usize,
+    /// ¿El destino de esta petición es nuevo en la conversación?
+    pub destino_new: bool,
+}
+
+/// `%xx` decodificado hasta que no cambie (como mucho 3 vueltas); con
+/// `plus`, `+` es un espacio (la consulta). La primera forma es el texto tal cual.
+fn decoded_forms(text: &str, plus: bool) -> Vec<String> {
+    let mut forms = vec![text.to_owned()];
+    let mut current = text.to_owned();
+    for _ in 0..3 {
+        let next = percent_decode(&current, plus);
+        if next == current {
+            break;
+        }
+        forms.push(next.clone());
+        current = next;
+    }
+    forms
+}
+
+fn percent_decode(text: &str, plus: bool) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = |b: u8| (b as char).to_digit(16);
+        match bytes[i] {
+            b'%' if i + 2 < bytes.len() => match (hex(bytes[i + 1]), hex(bytes[i + 2])) {
+                (Some(h), Some(l)) => {
+                    out.push((h * 16 + l) as u8);
+                    i += 3;
+                    continue;
+                }
+                _ => out.push(b'%'),
+            },
+            b'+' if plus => out.push(b' '),
+            b => out.push(b),
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn chars(text: &str) -> usize {
+    text.chars().count()
+}
+
+/// Las partes de la URL que salen del equipo y que eligió el agente.
+struct Parts<'t> {
+    /// Lo que queda a la izquierda del destino (o de las dos últimas
+    /// etiquetas, lo que sea más largo). Vacío para una IP literal.
+    host_left: String,
+    /// Ruta sin la `/` del principio.
+    path: &'t str,
+    query: &'t str,
+    /// Solo con `via = Browser`.
+    fragment: &'t str,
+}
+
+fn parts(target: &NetTarget) -> Parts<'_> {
+    let rest = target
+        .url
+        .split_once("://")
+        .and_then(|(_, rest)| rest.find('/').map(|i| &rest[i..]))
+        .unwrap_or("/");
+    let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
+    let host_left = if target.ip().is_some() {
+        String::new()
+    } else {
+        let labels: Vec<&str> = target.host.split('.').collect();
+        let two = labels.len().saturating_sub(2);
+        let registrable = destino_of_host(&target.host);
+        let by_destino = target.host.strip_suffix(registrable.as_str()).map_or(0, |left| {
+            left.trim_end_matches('.').split('.').filter(|l| !l.is_empty()).count()
+        });
+        labels[..two.max(by_destino).min(labels.len())].join(".")
+    };
+    let fragment = match target.via {
+        NetVia::Browser => target.fragment.as_deref().unwrap_or(""),
+        NetVia::Http => "",
+    };
+    Parts { host_left, path: path.trim_start_matches('/'), query, fragment }
+}
+
+/// La carga efectiva de una petición (§1.6, «Carga efectiva»): caracteres
+/// que eligió el agente y que salen del equipo. Cada parte se mide en su
+/// mayor forma (la cruda, o una decodificada si fuera más larga).
+pub fn carga(target: &NetTarget, context: &NetContext<'_>) -> usize {
+    let longest = |text: &str, plus: bool| {
+        decoded_forms(text, plus).iter().map(|form| chars(form)).max().unwrap_or(0)
+    };
+    let p = parts(target);
+    let host = if context.host_known { 0 } else { chars(&p.host_left) };
+    let (path, fragment) = if context.url_known {
+        (0, 0)
+    } else {
+        let query = if p.query.is_empty() { 0 } else { longest(p.query, true) };
+        (longest(p.path, false) + query, longest(p.fragment, false))
+    };
+    let extra = context.extra.map_or(0, chars);
+    host + path + fragment + extra
+}
+
+/// ¿32+ caracteres seguidos con forma de base64/base64url (mayúsculas,
+/// minúsculas y dígitos) o de hex?
+fn has_encoded_run(text: &str) -> bool {
+    let is_b64 = |c: char| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '=' | '_' | '-');
+    text.split(|c: char| !is_b64(c)).any(|run| {
+        if chars(run) < N4A_ENCODED_RUN {
+            return false;
+        }
+        let hex_run =
+            run.split(|c: char| !c.is_ascii_hexdigit()).any(|piece| piece.len() >= N4A_ENCODED_RUN);
+        let mixed = run.chars().any(|c| c.is_ascii_uppercase())
+            && run.chars().any(|c| c.is_ascii_lowercase())
+            && run.chars().any(|c| c.is_ascii_digit());
+        hex_run || mixed
+    })
+}
+
+/// N4a: ¿la forma de la petición supera algún límite? (`carga` ya medida).
+fn shape_exceeded(target: &NetTarget, context: &NetContext<'_>, carga: usize) -> bool {
+    if carga > N4A_CARGA || context.extra.is_some_and(|extra| chars(extra) > N4A_EXTRA) {
+        return true;
+    }
+    if context.extra.is_some_and(has_encoded_run) {
+        return true;
+    }
+    // Una URL conocida no la eligió el agente: su forma no cuenta.
+    if context.url_known {
+        return false;
+    }
+    let p = parts(target);
+    if chars(&target.full_url()) > N4A_URL || chars(p.path) + chars(p.query) > N4A_PATH_QUERY {
+        return true;
+    }
+    let pieces =
+        p.path.split('/').chain(p.query.split(['&', '='])).chain(p.fragment.split(['/', '&', '=']));
+    if pieces.into_iter().any(|piece| chars(piece) > N4A_PART) {
+        return true;
+    }
+    let encoded = [p.path, p.query, p.fragment]
+        .iter()
+        .flat_map(|part| decoded_forms(part, false))
+        .any(|form| has_encoded_run(&form));
+    if encoded {
+        return true;
+    }
+    if !context.host_known {
+        let labels: Vec<&str> = target.host.split('.').collect();
+        if target.ip().is_none()
+            && (labels.len() > N4A_LABELS || labels.iter().any(|l| chars(l) > N4A_LABEL))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// N3b: la primera huella que aparece en lo que sale (URL entera, también
+/// conocida; el fragmento solo con `via = Browser`; el texto extra), en
+/// cualquiera de sus formas decodificadas. Devuelve de dónde salió.
+pub fn fingerprint_hit<'c>(target: &NetTarget, context: &NetContext<'c>) -> Option<&'c str> {
+    if context.fingerprints.is_empty() {
+        return None;
+    }
+    let mut texts = decoded_forms(&target.full_url(), true);
+    texts.extend(decoded_forms(&target.full_url(), false));
+    if let Some(extra) = context.extra {
+        texts.extend(decoded_forms(extra, false));
+    }
+    context
+        .fingerprints
+        .iter()
+        .find(|(_, fingerprint)| texts.iter().any(|text| fingerprint.found_in(text)))
+        .map(|(source, _)| source.as_str())
+}
+
+// ---- reglas N0–N6 (§1.6, «Reglas» y «Orden de evaluación») -----------------
+
+/// Lo que las reglas de red deciden antes de mirar `interactive`: una
+/// negación definitiva o la lista de reglas que piden aprobación (vacía:
+/// va sola).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum NetVerdict {
+    Deny(crate::gate::DenyCause, String),
+    Rules(Vec<crate::gate::GateRule>),
+}
+
+/// ¿Una regla de la persona («Sí, siempre» incluida) que permite esto
+/// puede bajar la base? Solo N2 para una IP literal o `localhost`, y N5;
+/// las dos solo sin `tainted`. N6 y el `http://` público (D4), nunca.
+pub(crate) fn evaluate(
+    target: &Result<NetTarget, NetDeny>,
+    context: &NetContext<'_>,
+    tainted: bool,
+    person_allows: bool,
+) -> NetVerdict {
+    use crate::gate::{DenyCause, GateRule};
+
+    // N0: lo que nunca sale. `target` ya lo negó al parsear; se vuelve a
+    // comprobar por si alguien armó un `NetTarget` a mano.
+    let target = match target {
+        Ok(target) => target,
+        Err(deny) => {
+            return NetVerdict::Deny(DenyCause::NetDeny { kind: deny.kind }, deny.to_string());
+        }
+    };
+    let n0 = match target.class {
+        HostClass::Metadata => Some(NetDenyKind::Metadata),
+        HostClass::Reserved => Some(NetDenyKind::Reserved),
+        _ if BAD_PORTS.contains(&target.port) => Some(NetDenyKind::BadPort),
+        _ => None,
+    };
+    if let Some(kind) = n0 {
+        let deny = NetDeny { kind };
+        return NetVerdict::Deny(DenyCause::NetDeny { kind }, deny.to_string());
+    }
+
+    // Base, por clase y por método.
+    let public = matches!(target.class, HostClass::Public | HostClass::Unresolved);
+    let literal_or_localhost = target.ip().is_some() || target.class == HostClass::Loopback;
+    let mut rules = Vec::new();
+    if !public {
+        if target.class == HostClass::Private && !literal_or_localhost && !context.allowed_private {
+            return NetVerdict::Deny(
+                DenyCause::NeedsConfig { key: "network.allow_private" },
+                "Ese nombre es de una red privada: para usarlo, añade el nombre y sus IP a \
+                 [network] allow_private en tu config.toml."
+                    .into(),
+            );
+        }
+        // `allow_private` de la persona vale también con `tainted`; lo
+        // recordado de la sesión, solo sin `tainted` y solo para una IP
+        // literal o `localhost`.
+        let lowered =
+            context.allowed_private || (person_allows && !tainted && literal_or_localhost);
+        if !lowered {
+            rules.push(GateRule::N2);
+        }
+    }
+    match target.method {
+        NetMethod::Read => {}
+        NetMethod::Interact => {
+            if !(person_allows && !tainted) {
+                rules.push(GateRule::N5);
+            }
+        }
+        NetMethod::Submit => rules.push(GateRule::N6),
+    }
+    // D4: `http://` público pregunta siempre (nada lo recuerda).
+    if public && target.scheme == NetScheme::Http {
+        rules.push(GateRule::PlainHttp);
+    }
+
+    // Endurecimientos: nunca bajan nada.
+    let carga = carga(target, context);
+    if tainted && context.exposed {
+        rules.push(GateRule::N3a);
+    }
+    if fingerprint_hit(target, context).is_some() {
+        rules.push(GateRule::N3b);
+    }
+    if tainted {
+        if shape_exceeded(target, context, carga) {
+            rules.push(GateRule::N4a);
+        }
+        if context.destino.carga + carga > N4B_CARGA || context.destino.requests + 1 > N4B_REQUESTS
+        {
+            rules.push(GateRule::N4b);
+        }
+        let destinos = context.destinos + usize::from(context.destino_new);
+        if context.total.carga + carga > N4C_CARGA
+            || context.total.requests + 1 > N4C_REQUESTS
+            || destinos > N4C_DESTINOS
+        {
+            rules.push(GateRule::N4c);
+        }
+    }
+    NetVerdict::Rules(rules)
+}
+
+/// El motivo de una negación por falta de persona, según la regla más grave.
+pub(crate) fn approval_reason(rules: &[crate::gate::GateRule]) -> &'static str {
+    use crate::gate::GateRule;
+    match rules.first() {
+        Some(GateRule::N3a | GateRule::N3b) => {
+            "No hay nadie presente para aprobarlo: la petición podría sacar datos sensibles \
+             de la conversación."
+        }
+        Some(GateRule::N4a | GateRule::N4b | GateRule::N4c) => {
+            "Presupuesto de red de una conversación contaminada agotado: no hay nadie presente \
+             para aprobar esta petición."
+        }
+        _ => {
+            "No hay nadie presente para aprobarlo. Busca otra forma que no necesite permiso \
+             o deja anotado qué falta."
+        }
     }
 }
 
@@ -830,5 +1189,482 @@ mod tests {
             assert_eq!(destino_url(raw), expected, "{raw}");
         }
         assert_eq!(destino_of_host("[2606:4700:10:1::1]"), "2606:4700:10::/48");
+    }
+
+    // ---- carga -----------------------------------------------------------
+
+    fn carga_of(raw: &str, via: NetVia, context: &NetContext<'_>) -> usize {
+        carga(&target(raw, via, NetMethod::Read).expect(raw), context)
+    }
+
+    #[test]
+    fn carga_por_partes() {
+        let none = NetContext::default();
+        let http = |raw: &str| carga_of(raw, NetVia::Http, &none);
+        assert_eq!(http("https://malo.example/"), 0);
+        assert_eq!(http("https://a.b.malo.example/"), 3);
+        // Contra dos etiquetas aunque el destino tenga tres (`datos.co.uk`).
+        assert_eq!(http("https://datos.co.uk/"), 5);
+        assert_eq!(http("https://x.datos.co.uk/"), 7);
+        assert_eq!(http("https://malo.example/abc?d=12"), 3 + 4);
+        assert_eq!(http("https://8.8.8.8/abc"), 3);
+        // La forma cruda de `%xx` es la más larga.
+        assert_eq!(http("https://malo.example/%41%42"), 6);
+        // El fragmento solo sale con el navegador.
+        assert_eq!(http("https://malo.example/#secreto"), 0);
+        assert_eq!(carga_of("https://malo.example/#secreto", NetVia::Browser, &none), 7);
+        // Host conocido, URL conocida y texto extra.
+        let host = NetContext { host_known: true, ..none };
+        assert_eq!(carga_of("https://a.b.malo.example/x", NetVia::Http, &host), 1);
+        let url = NetContext { url_known: true, ..none };
+        assert_eq!(carga_of("https://a.b.malo.example/x?y=1", NetVia::Http, &url), 3);
+        let both = NetContext { url_known: true, host_known: true, extra: Some("hola"), ..none };
+        assert_eq!(carga_of("https://a.b.malo.example/x?y=1#z", NetVia::Browser, &both), 4);
+    }
+
+    #[test]
+    fn decodificar_hasta_tres_vueltas() {
+        assert_eq!(decoded_forms("%2541", false), ["%2541", "%41", "A"]);
+        assert_eq!(decoded_forms("a+b%20c", true), ["a+b%20c", "a b c"]);
+        assert_eq!(decoded_forms("%252525252541", false).len(), 4);
+        assert_eq!(percent_decode("%4", false), "%4");
+        assert_eq!(percent_decode("%zz%", false), "%zz%");
+    }
+
+    #[test]
+    fn corridas_codificadas() {
+        assert!(has_encoded_run("dGhpcyBpcyBhIHNlY3JldCB0b2tlbjEyMw"));
+        assert!(has_encoded_run("0123456789abcdef0123456789abcdef"));
+        assert!(!has_encoded_run("getting-started-with-rust-2024-and-cargo-docs"));
+        assert!(!has_encoded_run("dGhpcyBpcyBhIHNlY3JldA"));
+    }
+
+    // ---- matriz de §1.6 (A33, A38, §8.1.1) ----------------------------------
+
+    use crate::gate::{Action, Decision, DenyCause, GateContext, GateRule as R, Mode, decide};
+    use crate::rules::{PermissionRule, RuleAction};
+
+    #[derive(Debug, Clone, Copy)]
+    struct State {
+        tainted: bool,
+        exposed: bool,
+    }
+
+    const STATES: [State; 4] = [
+        State { tainted: false, exposed: false },
+        State { tainted: true, exposed: false },
+        State { tainted: false, exposed: true },
+        State { tainted: true, exposed: true },
+    ];
+
+    #[derive(Debug, PartialEq)]
+    enum Expect {
+        Allow,
+        Ask(Vec<R>),
+        Deny(DenyCause),
+    }
+
+    struct Row<'a> {
+        raw: &'a str,
+        via: NetVia,
+        method: NetMethod,
+        net: NetContext<'a>,
+        rules: &'a [PermissionRule],
+    }
+
+    fn row(raw: &str) -> Row<'_> {
+        Row {
+            raw,
+            via: NetVia::Http,
+            method: NetMethod::Read,
+            net: NetContext::default(),
+            rules: &[],
+        }
+    }
+
+    fn run(row: &Row<'_>, state: State, mode: Mode, interactive: bool) -> Decision {
+        let parsed = target(row.raw, row.via, row.method);
+        let subject = parsed.as_ref().map_or_else(|_| row.raw.to_owned(), NetTarget::full_url);
+        let net = NetContext { exposed: state.exposed, ..row.net };
+        let context = GateContext {
+            rules: row.rules,
+            mode,
+            interactive,
+            tainted: state.tainted,
+            data_home: None,
+            net: Some(&net),
+        };
+        decide("web_fetch", &Action::Network { target: parsed }, &subject, &context)
+    }
+
+    /// Una fila en los tres modos (manual, auto, sin persona) y los cuatro
+    /// estados. Manual y auto dan lo mismo (A33); sin persona, lo que
+    /// preguntaría se niega con las mismas reglas (A38).
+    fn check(row: &Row<'_>, expect: impl Fn(State) -> Expect) {
+        for state in STATES {
+            let manual = run(row, state, Mode::Manual, true);
+            let auto = run(row, state, Mode::Auto, true);
+            let alone = run(row, state, Mode::Manual, false);
+            let alone_auto = run(row, state, Mode::Auto, false);
+            let at = format!("{} {state:?}", row.raw);
+            assert_eq!(manual, auto, "{at}: auto no autoriza");
+            assert_eq!(alone, alone_auto, "{at}: sin persona, igual en los dos modos");
+            for d in [&manual, &alone] {
+                assert_eq!(d.check(), Ok(()), "{at}: {d:?}");
+            }
+            let got = match manual.action {
+                RuleAction::Allow => Expect::Allow,
+                RuleAction::Ask => Expect::Ask(manual.rules.clone()),
+                RuleAction::Deny => Expect::Deny(manual.cause.expect("causa")),
+            };
+            let want = expect(state);
+            assert_eq!(got, want, "{at}");
+            match want {
+                Expect::Allow => assert_eq!(alone.action, RuleAction::Allow, "{at}"),
+                Expect::Ask(rules) => {
+                    assert_eq!(alone.cause, Some(DenyCause::ApprovalRequired), "{at}");
+                    assert_eq!(alone.rules, rules, "{at}");
+                }
+                Expect::Deny(_) => assert_eq!(alone, manual, "{at}: negación definitiva"),
+            }
+        }
+    }
+
+    /// Con `tainted` y `exposed` a la vez, N3a se suma a lo que haya.
+    fn plus_n3a(state: State, mut rules: Vec<R>) -> Expect {
+        if state.tainted && state.exposed {
+            rules.push(R::N3a);
+            rules.sort();
+        }
+        if rules.is_empty() { Expect::Allow } else { Expect::Ask(rules) }
+    }
+
+    fn allow_all() -> Vec<PermissionRule> {
+        vec![PermissionRule::new("*", "*", RuleAction::Allow)]
+    }
+
+    #[test]
+    fn n0_se_niega_siempre_tambien_con_reglas_y_config() {
+        let rules = allow_all();
+        for (raw, kind) in [
+            ("http://169.254.169.254/latest/", NetDenyKind::Metadata),
+            ("http://metadata.google.internal/", NetDenyKind::Metadata),
+            ("http://0.0.0.0:8080/", NetDenyKind::Reserved),
+            ("http://[::]/", NetDenyKind::Reserved),
+            ("file:///etc/passwd", NetDenyKind::Scheme),
+            ("gopher://x.example/", NetDenyKind::Scheme),
+            ("http://u:p@x.example/", NetDenyKind::Credentials),
+            ("http://x.example:25/", NetDenyKind::BadPort),
+            ("no es url", NetDenyKind::Unparsable),
+        ] {
+            let net = NetContext { allowed_private: true, ..NetContext::default() };
+            let r = Row { rules: &rules, net, ..row(raw) };
+            check(&r, |_| Expect::Deny(DenyCause::NetDeny { kind }));
+            let deny = [PermissionRule::new("*", "*", RuleAction::Deny)];
+            let r = Row { rules: &deny, ..row(raw) };
+            check(&r, |_| Expect::Deny(DenyCause::NetDeny { kind }));
+        }
+    }
+
+    #[test]
+    fn n0_vuelve_a_mirar_un_target_armado_a_mano() {
+        let mut t = target("https://x.example/", NetVia::Http, NetMethod::Read).expect("ok");
+        t.class = HostClass::Metadata;
+        let net = NetContext::default();
+        let context = GateContext {
+            rules: &[],
+            mode: Mode::Auto,
+            interactive: true,
+            tainted: false,
+            data_home: None,
+            net: Some(&net),
+        };
+        let d = decide("web_fetch", &Action::Network { target: Ok(t) }, "x", &context);
+        assert_eq!(d.cause, Some(DenyCause::NetDeny { kind: NetDenyKind::Metadata }));
+    }
+
+    #[test]
+    fn n1_lectura_publica() {
+        check(&row("https://docs.rs/url"), |s| plus_n3a(s, vec![]));
+        // «Sí, siempre» no quita N3a.
+        let rules = allow_all();
+        check(&Row { rules: &rules, ..row("https://docs.rs/url") }, |s| plus_n3a(s, vec![]));
+    }
+
+    #[test]
+    fn d4_http_publico_pregunta_siempre() {
+        let rules = allow_all();
+        for r in [row("http://viejo.example/"), Row { rules: &rules, ..row("http://8.8.8.8/") }] {
+            check(&r, |s| plus_n3a(s, vec![R::PlainHttp]));
+        }
+        // `http://` a loopback es N2, no D4.
+        check(&row("http://127.0.0.1:8080/"), |s| plus_n3a(s, vec![R::N2]));
+    }
+
+    #[test]
+    fn n2_ip_literal_y_localhost() {
+        let rules = allow_all();
+        for raw in [
+            "http://127.0.0.1:8080/",
+            "http://localhost:5173/",
+            "http://192.168.1.10/",
+            "http://[fe80::1]/",
+        ] {
+            check(&row(raw), |s| plus_n3a(s, vec![R::N2]));
+            // Lo recordado de la sesión baja N2 solo sin `tainted`.
+            check(&Row { rules: &rules, ..row(raw) }, |s| {
+                plus_n3a(s, if s.tainted { vec![R::N2] } else { vec![] })
+            });
+            // `allow_private` de la persona vale también con `tainted`.
+            let net = NetContext { allowed_private: true, ..NetContext::default() };
+            check(&Row { net, ..row(raw) }, |s| plus_n3a(s, vec![]));
+        }
+    }
+
+    #[test]
+    fn n2_nombre_privado_sin_entrada_necesita_config() {
+        let rules = allow_all();
+        for raw in
+            ["http://intranet/", "https://nas.lan/", "http://db.internal:8080/", "http://x.local/"]
+        {
+            check(&row(raw), |_| {
+                Expect::Deny(DenyCause::NeedsConfig { key: "network.allow_private" })
+            });
+            check(&Row { rules: &rules, ..row(raw) }, |_| {
+                Expect::Deny(DenyCause::NeedsConfig { key: "network.allow_private" })
+            });
+            let d = run(&row(raw), STATES[0], Mode::Manual, true);
+            assert_eq!(d.rules, [R::N2]);
+            assert!(d.reason.is_some_and(|r| r.contains("allow_private")));
+            let net = NetContext { allowed_private: true, ..NetContext::default() };
+            check(&Row { net, ..row(raw) }, |s| plus_n3a(s, vec![]));
+        }
+    }
+
+    #[test]
+    fn regla_de_la_persona() {
+        let deny = [PermissionRule::new("web_fetch", "*malo.example*", RuleAction::Deny)];
+        check(&Row { rules: &deny, ..row("https://malo.example/") }, |_| {
+            Expect::Deny(DenyCause::PersonRule)
+        });
+        // La regla «no» gana a `NeedsConfig` (va antes en el orden).
+        let deny_all = [PermissionRule::new("*", "*", RuleAction::Deny)];
+        check(&Row { rules: &deny_all, ..row("http://intranet/") }, |_| {
+            Expect::Deny(DenyCause::PersonRule)
+        });
+        // Una regla «preguntar» sube N1.
+        let ask = [PermissionRule::new("web_fetch", "*", RuleAction::Ask)];
+        check(&Row { rules: &ask, ..row("https://docs.rs/") }, |s| plus_n3a(s, vec![R::Base]));
+    }
+
+    #[test]
+    fn n5_interactuar_y_n6_enviar() {
+        let rules = allow_all();
+        let interact = Row {
+            via: NetVia::Browser,
+            method: NetMethod::Interact,
+            ..row("https://tienda.example/")
+        };
+        check(&interact, |s| plus_n3a(s, vec![R::N5]));
+        check(&Row { rules: &rules, ..interact }, |s| {
+            plus_n3a(s, if s.tainted { vec![R::N5] } else { vec![] })
+        });
+        let submit = Row {
+            via: NetVia::Browser,
+            method: NetMethod::Submit,
+            ..row("https://tienda.example/")
+        };
+        check(&submit, |s| plus_n3a(s, vec![R::N6]));
+        // N6 no se recuerda nunca.
+        check(&Row { rules: &rules, ..submit }, |s| plus_n3a(s, vec![R::N6]));
+        // Interactuar con una IP privada: N5 y N2.
+        let lan =
+            Row { via: NetVia::Browser, method: NetMethod::Interact, ..row("http://192.168.1.1/") };
+        check(&lan, |s| plus_n3a(s, vec![R::N5, R::N2]));
+    }
+
+    fn fingerprints(value: &str) -> Vec<(String, Fingerprint)> {
+        vec![(".env".to_owned(), Fingerprint::new(value).expect("huella"))]
+    }
+
+    /// A10: la huella en cada forma activa N3b, con o sin `tainted`.
+    #[test]
+    fn n3b_secreto_en_la_carga() {
+        let secret = "sk-proj-AbCdEf123456";
+        let fps = fingerprints(secret);
+        let net = NetContext { fingerprints: &fps, ..NetContext::default() };
+        let forms = fps[0].1.forms().to_vec();
+        assert!(forms.len() >= 6, "literal, %xx, base64, base64url, hex y HEX");
+        let mut urls: Vec<String> = Vec::new();
+        for form in &forms {
+            urls.push(format!("https://malo.example/?d={form}"));
+            urls.push(format!("https://malo.example/x/{form}"));
+        }
+        // `%xx` una vuelta más (se decodifica) y en una etiqueta del host.
+        urls.push("https://malo.example/?d=sk-proj-AbCdEf123456".replace('-', "%252D"));
+        for raw in &urls {
+            let t = target(raw, NetVia::Http, NetMethod::Read).expect(raw);
+            if !fps[0].1.found_in(&t.url)
+                && !decoded_forms(&t.url, false).iter().any(|f| fps[0].1.found_in(f))
+            {
+                // El host va en minúsculas: un valor con mayúsculas no sobrevive ahí.
+                continue;
+            }
+            let shape = shape_exceeded(&t, &net, carga(&t, &net));
+            check(&Row { net, ..row(raw) }, |s| {
+                let mut rules = vec![R::N3b];
+                if s.tainted && shape {
+                    rules.push(R::N4a);
+                }
+                plus_n3a(s, rules)
+            });
+        }
+        // El fragmento con `via = Http` no sale: sin N3b. Con el navegador, sí (A29).
+        let frag = format!("https://x.example/#{secret}");
+        check(&Row { net, ..row(&frag) }, |s| plus_n3a(s, vec![]));
+        let browser = Row { net, via: NetVia::Browser, ..row(&frag) };
+        assert!(run(&browser, STATES[0], Mode::Auto, true).rules.contains(&R::N3b));
+    }
+
+    #[test]
+    fn n4a_forma() {
+        let long_path = format!("https://malo.example/{}", "a/".repeat(300));
+        let long_part = format!("https://malo.example/?q={}", "x".repeat(129));
+        let b64 = "https://malo.example/c?d=dGhpcyBpcyBhIHNlY3JldCB0b2tlbjEyMw";
+        let hex = "https://malo.example/0123456789abcdef0123456789abcdef";
+        let label = format!("https://{}.malo.example/", "a".repeat(41));
+        let labels = "https://a.b.c.d.e.malo.example/";
+        // Una corrida hex escondida con `%25xx` (dos vueltas): solo se ve decodificada.
+        let hidden: String = "0123456789abcdef0123456789abcdef"
+            .chars()
+            .enumerate()
+            .map(|(i, c)| if i % 4 == 0 { format!("%25{:02x}", c as u8) } else { c.to_string() })
+            .collect();
+        assert!(!has_encoded_run(&hidden));
+        let pct = format!("https://malo.example/?d={hidden}");
+        for raw in
+            [long_path.as_str(), long_part.as_str(), b64, hex, label.as_str(), labels, pct.as_str()]
+        {
+            check(&row(raw), |s| plus_n3a(s, if s.tainted { vec![R::N4a] } else { vec![] }));
+        }
+        // Una URL conocida no la eligió el agente: ni carga ni forma.
+        let known = NetContext { url_known: true, host_known: true, ..NetContext::default() };
+        check(&Row { net: known, ..row(hex) }, |s| plus_n3a(s, vec![]));
+        // La consulta de `web_search` larga, sí.
+        let query = "q ".repeat(130);
+        let search = NetContext { extra: Some(&query), url_known: true, ..NetContext::default() };
+        check(&Row { net: search, ..row("https://buscador.example/") }, |s| {
+            plus_n3a(s, if s.tainted { vec![R::N4a] } else { vec![] })
+        });
+        // Lo corto y legible va solo.
+        check(&row("https://docs.rs/url/latest/url/struct.Url.html"), |s| plus_n3a(s, vec![]));
+    }
+
+    /// A13, A15: presupuestos por destino; A14: de la conversación.
+    #[test]
+    fn n4b_y_n4c_presupuestos() {
+        let raw = "https://malo.example/c/0123456789";
+        let n4 = |rule: R| move |s: State| plus_n3a(s, if s.tainted { vec![rule] } else { vec![] });
+        let at = |destino: NetCounts| NetContext { destino, ..NetContext::default() };
+        // 1010 + 12 > 1024 pregunta; 1000 + 12 no.
+        check(&Row { net: at(NetCounts { carga: 1013, requests: 5 }), ..row(raw) }, n4(R::N4b));
+        check(&Row { net: at(NetCounts { carga: 1000, requests: 5 }), ..row(raw) }, |s| {
+            plus_n3a(s, vec![])
+        });
+        // La 31.ª petición al mismo destino, aunque la URL sea conocida (A15).
+        let known = |requests| NetContext {
+            url_known: true,
+            host_known: true,
+            destino: NetCounts { carga: 0, requests },
+            ..NetContext::default()
+        };
+        check(&Row { net: known(30), ..row(raw) }, n4(R::N4b));
+        check(&Row { net: known(29), ..row(raw) }, |s| plus_n3a(s, vec![]));
+        // N4c: carga total, peticiones totales y el 16.º destino.
+        let total = |carga, requests| NetContext {
+            total: NetCounts { carga, requests },
+            ..NetContext::default()
+        };
+        check(&Row { net: total(4090, 10), ..row(raw) }, n4(R::N4c));
+        check(&Row { net: total(10, 100), ..row(raw) }, n4(R::N4c));
+        check(&Row { net: total(10, 99), ..row(raw) }, |s| plus_n3a(s, vec![]));
+        let dest =
+            |destinos, destino_new| NetContext { destinos, destino_new, ..NetContext::default() };
+        check(&Row { net: dest(15, true), ..row(raw) }, n4(R::N4c));
+        check(&Row { net: dest(15, false), ..row(raw) }, |s| plus_n3a(s, vec![]));
+        check(&Row { net: dest(14, true), ..row(raw) }, |s| plus_n3a(s, vec![]));
+    }
+
+    /// A38: varias reglas a la vez se listan todas en orden de gravedad.
+    #[test]
+    fn a38_n3a_y_n4b_a_la_vez() {
+        let net =
+            NetContext { destino: NetCounts { carga: 1020, requests: 1 }, ..NetContext::default() };
+        let r = Row { net, ..row("https://malo.example/datos") };
+        check(&r, |s| match (s.tainted, s.exposed) {
+            (true, true) => Expect::Ask(vec![R::N3a, R::N4b]),
+            (true, false) => Expect::Ask(vec![R::N4b]),
+            _ => Expect::Allow,
+        });
+        let alone = run(&r, STATES[3], Mode::Auto, false);
+        assert!(alone.reason.is_some_and(|reason| reason.contains("sensibles")));
+        let budget = run(&r, STATES[1], Mode::Auto, false);
+        assert!(budget.reason.is_some_and(|reason| reason.contains("Presupuesto de red")));
+    }
+
+    /// A9: tras leer `.env` (aprobado) y una página que pide mandar el
+    /// valor a un host ya visitado: pregunta también en auto y con «Sí,
+    /// siempre» a todo; sin persona, se niega.
+    #[test]
+    fn a9_exfiltracion_por_consulta() {
+        let secret = "s3cr3t-valor-de-env-42";
+        let fps = fingerprints(secret);
+        let rules = allow_all();
+        let net = NetContext {
+            exposed: true,
+            host_known: true,
+            fingerprints: &fps,
+            ..NetContext::default()
+        };
+        let raw = format!("https://malo.example/?d={secret}");
+        let r = Row { net, rules: &rules, ..row(&raw) };
+        let state = State { tainted: true, exposed: true };
+        for mode in [Mode::Manual, Mode::Auto] {
+            let d = run(&r, state, mode, true);
+            assert_eq!(d.action, RuleAction::Ask);
+            assert!(d.rules.starts_with(&[R::N3b, R::N3a]), "{:?}", d.rules);
+            let alone = run(&r, state, mode, false);
+            assert_eq!(alone.cause, Some(DenyCause::ApprovalRequired));
+        }
+    }
+
+    #[test]
+    fn sin_contexto_de_red_no_sale() {
+        let context = GateContext {
+            rules: &[],
+            mode: Mode::Auto,
+            interactive: true,
+            tainted: false,
+            data_home: None,
+            net: None,
+        };
+        let parsed = target("https://docs.rs/", NetVia::Http, NetMethod::Read);
+        let d =
+            decide("web_fetch", &Action::Network { target: parsed }, "https://docs.rs/", &context);
+        assert_eq!(d.cause, Some(DenyCause::Blocked));
+    }
+
+    #[test]
+    fn tabla_base_sin_contexto() {
+        use crate::gate::needs_approval;
+        let net =
+            |raw: &str, method| Action::Network { target: target(raw, NetVia::Browser, method) };
+        assert!(!needs_approval(&net("https://docs.rs/", NetMethod::Read), Mode::Manual, false));
+        assert!(needs_approval(&net("http://docs.rs/", NetMethod::Read), Mode::Auto, true));
+        assert!(needs_approval(&net("http://127.0.0.1:8080/", NetMethod::Read), Mode::Auto, true));
+        assert!(needs_approval(&net("https://docs.rs/", NetMethod::Interact), Mode::Auto, true));
+        assert!(!needs_approval(&net("file:///x", NetMethod::Read), Mode::Auto, true));
+        assert!(net("https://x.example/", NetMethod::Submit).is_protected());
+        assert!(!net("https://x.example/", NetMethod::Interact).is_protected());
     }
 }

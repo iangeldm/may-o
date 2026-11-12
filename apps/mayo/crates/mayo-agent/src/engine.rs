@@ -1599,6 +1599,8 @@ impl Engine {
                     // (también en Automático y con reglas de la sesión).
                     tainted: self.security.tainted,
                     data_home: self.options.tool_context.data_home.as_deref(),
+                    // SPEC 12, paso 5: el contexto real de la conversación.
+                    net: None,
                 };
                 decide(&call.name, action, &plan.subject, &context)
             }
