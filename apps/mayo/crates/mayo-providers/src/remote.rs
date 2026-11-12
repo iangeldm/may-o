@@ -139,7 +139,7 @@ fn encode_message(message: &Message, out: &mut Vec<Value>) {
                 .parts
                 .iter()
                 .filter_map(|part| match part {
-                    Part::ToolResult { call_id, name, output, is_error } => Some(json!({
+                    Part::ToolResult { call_id, name, output, is_error, .. } => Some(json!({
                         "type": "tool-result",
                         "toolCallId": call_id,
                         "toolName": name,
@@ -426,6 +426,8 @@ mod tests {
                             name: "fs_read".into(),
                             output: json!("fn main() {}"),
                             is_error: false,
+                            external: None,
+                            sensitive: None,
                         },
                         Part::Text { text: "¿y ahora?".into() },
                         Part::Image { media_type: "image/png".into(), data: "QUJD".into() },

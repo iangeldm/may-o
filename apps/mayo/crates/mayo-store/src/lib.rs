@@ -11,6 +11,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use mayo_protocol::{Message, Role, StopReason, Usage};
 use rusqlite::{Connection, OptionalExtension, params};
 
+mod security;
+
+#[cfg(any(test, feature = "testing"))]
+pub use security::FailPoint;
+pub use security::{
+    NetworkCounts, SecurityChange, SecurityEvent, SecurityLogEntry, SecurityLogRow, ThreadSecurity,
+};
+
 /// Cada entrada lleva el esquema de la versión N a la N+1. Nunca se edita
 /// una ya publicada: se agrega otra.
 const MIGRATIONS: &[&str] = &[
@@ -52,6 +60,59 @@ const MIGRATIONS: &[&str] = &[
     -- mensajes del usuario y en los guardados antes de esta versión.
     ALTER TABLE messages ADD COLUMN stop_reason TEXT;
 ",
+    "
+    -- Estado de seguridad de cada conversación (docs/FASE5.md §1.4 y §1.5).
+    -- Las marcas por mensaje (ExternalMark, SensitiveMark) van en
+    -- messages.parts; aquí solo el estado y su traza.
+    ALTER TABLE threads ADD COLUMN tainted           INTEGER NOT NULL DEFAULT 0; -- 0 | 1
+    ALTER TABLE threads ADD COLUMN tainted_source    TEXT;
+    ALTER TABLE threads ADD COLUMN tainted_at        INTEGER;                    -- inicio de la época
+    ALTER TABLE threads ADD COLUMN trusted_upto_seq  INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE threads ADD COLUMN exposed           INTEGER NOT NULL DEFAULT 0; -- 0 | 1
+    ALTER TABLE threads ADD COLUMN exposed_source    TEXT;
+    ALTER TABLE threads ADD COLUMN exposed_at        INTEGER;
+    ALTER TABLE threads ADD COLUMN reviewed_upto_seq INTEGER NOT NULL DEFAULT 0;
+
+    -- Destinos visitados (se llena con las herramientas de red, SPEC 12).
+    CREATE TABLE thread_hosts (
+        thread_id TEXT NOT NULL REFERENCES threads (id) ON DELETE CASCADE,
+        host      TEXT NOT NULL,                -- normalizado (minúsculas, punycode)
+        port      INTEGER NOT NULL,
+        first_at  INTEGER NOT NULL,
+        last_at   INTEGER NOT NULL,
+        PRIMARY KEY (thread_id, host, port)
+    ) STRICT;
+
+    -- Lo que salió: cada petición con su carga y el estado en ese momento
+    -- (se llena con las herramientas de red, SPEC 12).
+    CREATE TABLE thread_egress (
+        thread_id TEXT NOT NULL REFERENCES threads (id) ON DELETE CASCADE,
+        at        INTEGER NOT NULL,
+        tool      TEXT NOT NULL,
+        url       TEXT NOT NULL,                -- URL normalizada, consulta o texto escrito
+        host      TEXT NOT NULL,                -- normalizado
+        port      INTEGER NOT NULL,
+        destino   TEXT NOT NULL,                -- con la PSL de ese momento; nunca se reescribe
+        psl       TEXT NOT NULL,                -- PSL_VERSION usada ('-' para IP literales)
+        carga     INTEGER NOT NULL,             -- carga efectiva
+        known     INTEGER NOT NULL,             -- 0 | 1: URL conocida
+        tainted   INTEGER NOT NULL,             -- 0 | 1 en ese momento
+        exposed   INTEGER NOT NULL,             -- 0 | 1 en ese momento
+        decision  TEXT NOT NULL,                -- allow | approved
+        outcome   TEXT NOT NULL                 -- pending | sent | failed | cancelled
+    ) STRICT;
+    CREATE INDEX thread_egress_by_destino ON thread_egress (thread_id, destino, at);
+
+    -- Una fila por transición: encender, /confiar, revisar, reparar.
+    CREATE TABLE thread_security_log (
+        thread_id TEXT NOT NULL REFERENCES threads (id) ON DELETE CASCADE,
+        at        INTEGER NOT NULL,
+        event     TEXT NOT NULL,                -- tainted_on | exposed_on | trusted | exposed_reset | repaired
+        source    TEXT,
+        upto_seq  INTEGER,
+        detail    TEXT                          -- JSON corto; nunca el contenido de un secreto
+    ) STRICT;
+",
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -64,6 +125,9 @@ pub enum StoreError {
     TooNew { found: u32, known: u32 },
     #[error("no existe la conversación {0}")]
     NoThread(String),
+    /// Un valor guardado fuera de lo posible: nunca se interpreta como limpio.
+    #[error("estado de seguridad ilegible: {0}")]
+    Corrupt(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -193,6 +257,29 @@ impl Store {
         usage: Option<&Usage>,
         stop: Option<&StopReason>,
     ) -> Result<(), StoreError> {
+        self.append_inner(thread_id, message, usage, stop, None).map(|_| ())
+    }
+
+    /// Guarda un mensaje (los resultados de un paso) y, en la misma
+    /// transacción, el cambio de estado de seguridad que causa (T1/T4):
+    /// o quedan los dos o ninguno. Devuelve el `seq` del mensaje.
+    pub fn append_with_security(
+        &self,
+        thread_id: &str,
+        message: &Message,
+        change: &SecurityChange,
+    ) -> Result<i64, StoreError> {
+        self.append_inner(thread_id, message, None, None, Some(change))
+    }
+
+    fn append_inner(
+        &self,
+        thread_id: &str,
+        message: &Message,
+        usage: Option<&Usage>,
+        stop: Option<&StopReason>,
+        change: Option<&SecurityChange>,
+    ) -> Result<i64, StoreError> {
         let role = match message.role {
             Role::User => "user",
             Role::Assistant => "assistant",
@@ -208,14 +295,19 @@ impl Store {
         if touched == 0 {
             return Err(StoreError::NoThread(thread_id.to_owned()));
         }
-        transaction.execute(
+        let seq: i64 = transaction.query_row(
             "INSERT INTO messages (thread_id, seq, role, parts, usage, created_at, stop_reason)
              VALUES (?1, (SELECT COALESCE(MAX(seq), 0) + 1 FROM messages WHERE thread_id = ?1),
-                     ?2, ?3, ?4, ?5, ?6)",
+                     ?2, ?3, ?4, ?5, ?6)
+             RETURNING seq",
             params![thread_id, role, parts, usage, now, stop],
+            |row| row.get(0),
         )?;
+        if let Some(change) = change {
+            security::write_change(&transaction, thread_id, change, now)?;
+        }
         transaction.commit()?;
-        Ok(())
+        Ok(seq)
     }
 
     /// Por qué dejó de escribir el modelo en el último mensaje de la
@@ -264,6 +356,37 @@ impl Store {
             .map(|(seq, role, parts)| {
                 Ok((
                     seq,
+                    Message {
+                        role: if role == "user" { Role::User } else { Role::Assistant },
+                        parts: serde_json::from_str(&parts)?,
+                    },
+                ))
+            })
+            .collect()
+    }
+
+    /// Los mensajes con su `seq` y cuándo se guardaron (milisegundos desde
+    /// 1970): para leer las marcas de seguridad con su fecha.
+    pub fn timed_messages(&self, thread_id: &str) -> Result<Vec<(i64, i64, Message)>, StoreError> {
+        let conn = self.conn();
+        let mut statement = conn.prepare(
+            "SELECT seq, created_at, role, parts FROM messages WHERE thread_id = ?1 ORDER BY seq",
+        )?;
+        let rows = statement
+            .query_map([thread_id], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        rows.into_iter()
+            .map(|(seq, at, role, parts)| {
+                Ok((
+                    seq,
+                    at,
                     Message {
                         role: if role == "user" { Role::User } else { Role::Assistant },
                         parts: serde_json::from_str(&parts)?,
@@ -400,7 +523,7 @@ mod tests {
     #[test]
     fn guarda_y_lee_una_conversacion() {
         let store = Store::in_memory().expect("abre");
-        assert_eq!(store.schema_version().expect("versión"), 3);
+        assert_eq!(store.schema_version().expect("versión"), 4);
 
         let thread = store.create_thread("/p", Some("anthropic:x")).expect("crea");
         store.append_message(&thread.id, &Message::user("hola"), None).expect("guarda");
@@ -499,7 +622,7 @@ mod tests {
             .expect("fila");
         }
         let store = Store::open(&path).expect("migra");
-        assert_eq!(store.schema_version().expect("versión"), 3);
+        assert_eq!(store.schema_version().expect("versión"), 4);
         assert_eq!(store.messages("t").expect("lee"), vec![Message::user("hola")]);
         store.save_summary("t", 1, "resumen").expect("la tabla nueva existe");
     }
@@ -540,7 +663,7 @@ mod tests {
             .expect("fila");
         }
         let store = Store::open(&path).expect("migra");
-        assert_eq!(store.schema_version().expect("versión"), 3);
+        assert_eq!(store.schema_version().expect("versión"), 4);
         assert_eq!(store.messages("t").expect("lee"), vec![Message::user("hola"), answer.clone()]);
         assert_eq!(store.latest_summary("t").expect("lee"), Some((1, "r".to_owned())));
         assert_eq!(store.last_stop_reason("t").expect("lee"), None, "los viejos no tienen motivo");

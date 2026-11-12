@@ -38,5 +38,20 @@ pub enum Command {
     Compact,
     /// Pide las conversaciones guardadas de esta carpeta (llega `Threads`).
     ListThreads,
+    /// `/confiar`: la persona declara de confianza el contenido externo visto
+    /// hasta `upto_seq` (el `last_seq` del `SecurityState` que revisó). Solo
+    /// apaga `tainted`. Solo lo manda una cara interactiva; el motor lo
+    /// rechaza sin persona o si hay contenido nuevo después de `upto_seq`.
+    Trust {
+        upto_seq: i64,
+    },
+    /// `/exposicion`: la persona revisó lo sensible visto hasta `upto_seq`.
+    /// `reset` sin `confirmed` (la segunda confirmación) no cambia nada.
+    /// Mismas condiciones que `Trust`.
+    ReviewExposure {
+        upto_seq: i64,
+        reset: bool,
+        confirmed: bool,
+    },
     Shutdown,
 }

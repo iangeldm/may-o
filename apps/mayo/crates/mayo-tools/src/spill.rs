@@ -6,13 +6,26 @@
 //! Los archivos viven en `<home>/data/spill` (la única carpeta de datos de
 //! `mayo` que el agente puede leer, y nunca escribir a mano) y se borran al
 //! cerrar la sesión.
+//!
+//! Cada archivo recuerda la procedencia y la sensibilidad de la salida que
+//! guarda (`docs/FASE5.md` §1.4): leerlo después devuelve las mismas marcas,
+//! así una página enorme no se vuelve «local» por pasar por disco.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
+use crate::Provenance;
 use crate::text::{MAX_OUTPUT_CHARS, count, human_size, truncate_middle};
+
+/// Las marcas de lo que guarda un archivo de spill.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SpillMarks {
+    pub provenance: Provenance,
+    pub sensitive: bool,
+}
 
 /// Lo más que se guarda de una sola salida.
 const MAX_SPILL_BYTES: usize = 16 * 1024 * 1024;
@@ -25,6 +38,8 @@ pub struct Spill {
     session: String,
     next: AtomicU32,
     files: Mutex<Vec<PathBuf>>,
+    /// Las marcas de cada archivo guardado, por nombre de archivo.
+    marks: Mutex<HashMap<String, SpillMarks>>,
 }
 
 impl Spill {
@@ -49,6 +64,7 @@ impl Spill {
             session: format!("{id}-{nanos:x}"),
             next: AtomicU32::new(0),
             files: Mutex::new(Vec::new()),
+            marks: Mutex::new(HashMap::new()),
         }
     }
 
@@ -56,11 +72,23 @@ impl Spill {
         self.dir.is_some()
     }
 
-    /// Guarda `text` entero y devuelve la ruta, o `None` si no se pudo.
+    /// Guarda `text` entero (una salida local) y devuelve la ruta, o `None`
+    /// si no se pudo.
     pub fn save(&self, text: &str) -> Option<String> {
+        self.save_marked(text, &SpillMarks::default())
+    }
+
+    /// Guarda `text` entero con sus marcas.
+    pub fn save_marked(&self, text: &str, marks: &SpillMarks) -> Option<String> {
         let dir = self.dir.as_ref()?;
         let number = self.next.fetch_add(1, Ordering::Relaxed) + 1;
-        let path = dir.join(format!("salida-{}-{number}.txt", self.session));
+        let name = format!("salida-{}-{number}.txt", self.session);
+        // Las marcas antes que el archivo: nunca hay un archivo sin ellas.
+        self.marks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(name.clone(), marks.clone());
+        let path = dir.join(name);
         let mut end = text.len().min(MAX_SPILL_BYTES);
         while !text.is_char_boundary(end) {
             end -= 1;
@@ -78,11 +106,16 @@ impl Spill {
     }
 
     pub fn fit_to(&self, text: &str, max_chars: usize) -> String {
+        self.fit_marked(text, max_chars, &SpillMarks::default())
+    }
+
+    /// Como [`Spill::fit_to`], guardando las marcas de la salida.
+    pub fn fit_marked(&self, text: &str, max_chars: usize, marks: &SpillMarks) -> String {
         if text.chars().count() <= max_chars {
             return text.to_owned();
         }
         let cut = truncate_middle(text, max_chars);
-        match self.save(text) {
+        match self.save_marked(text, marks) {
             Some(path) => format!(
                 "{cut}\n[Salida recortada. La salida completa ({}, {}) está en {path}: léela por \
                  tramos con fs_read (offset y limit) o busca en ella con fs_grep.]",
@@ -91,6 +124,24 @@ impl Spill {
             ),
             None => cut,
         }
+    }
+
+    /// Si `path` (absoluta) es un archivo de spill, sus marcas. Uno que esta
+    /// sesión no guardó (de una sesión anterior) no se sabe de dónde vino:
+    /// cuenta como externo.
+    pub fn marks_of(&self, path: &str) -> Option<SpillMarks> {
+        let dir = self.dir.as_ref()?;
+        let path = Path::new(path);
+        let parent = path.parent()?;
+        if !same_path(parent, dir) {
+            return None;
+        }
+        let name = path.file_name()?.to_string_lossy().into_owned();
+        let known = self.marks.lock().unwrap_or_else(PoisonError::into_inner).get(&name).cloned();
+        Some(known.unwrap_or_else(|| SpillMarks {
+            provenance: Provenance::External { source: format!("spill:{name}") },
+            sensitive: false,
+        }))
     }
 
     /// Cuántos archivos guardó esta sesión.
@@ -110,6 +161,21 @@ impl Spill {
 impl Drop for Spill {
     fn drop(&mut self) {
         self.cleanup();
+    }
+}
+
+/// ¿Las dos rutas son la misma carpeta? Por su ruta real (enlaces, nombres
+/// cortos de Windows, `\\?\`); si no existen, por el texto.
+fn same_path(a: &Path, b: &Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => {
+            let clean = |path: &Path| {
+                let text = path.to_string_lossy().trim_end_matches(['/', '\\']).to_owned();
+                if cfg!(windows) { text.to_lowercase() } else { text }
+            };
+            clean(a) == clean(b)
+        }
     }
 }
 
@@ -158,6 +224,37 @@ mod tests {
         // Al cerrar la sesión no queda nada.
         drop(spill);
         assert!(!Path::new(path).exists());
+    }
+
+    #[test]
+    fn cada_archivo_recuerda_sus_marcas() {
+        let dir = tempfile::tempdir().expect("carpeta");
+        let spill = Spill::at(dir.path().join("spill"));
+        let path_in = |fitted: &str| {
+            fitted
+                .split("está en ")
+                .nth(1)
+                .and_then(|rest| rest.split(": léela").next())
+                .expect("la ruta")
+                .to_owned()
+        };
+        let long = "x\n".repeat(500);
+        let local = path_in(&spill.fit_to(&long, 100));
+        let marks = SpillMarks {
+            provenance: Provenance::External { source: "https://ejemplo.com/a".into() },
+            sensitive: true,
+        };
+        let external = path_in(&spill.fit_marked(&long, 100, &marks));
+
+        assert_eq!(spill.marks_of(&local), Some(SpillMarks::default()));
+        assert_eq!(spill.marks_of(&external), Some(marks));
+        // Un archivo de otra sesión en la misma carpeta: externo.
+        let stray = dir.path().join("spill").join("salida-vieja-1.txt");
+        let stray = spill.marks_of(&stray.to_string_lossy()).expect("es del spill");
+        assert!(matches!(stray.provenance, Provenance::External { .. }));
+        // Fuera de la carpeta del spill: no es un spill.
+        assert_eq!(spill.marks_of(&dir.path().join("otro.txt").to_string_lossy()), None);
+        assert_eq!(Spill::disabled().marks_of(&local), None);
     }
 
     #[test]

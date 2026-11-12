@@ -21,6 +21,8 @@ pub mod fs;
 mod registry;
 pub mod shell;
 mod spill;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 pub mod text;
 
 use std::future::Future;
@@ -36,7 +38,7 @@ use tokio_util::sync::CancellationToken;
 
 pub use context::ToolContext;
 pub use registry::Registry;
-pub use spill::Spill;
+pub use spill::{Spill, SpillMarks};
 
 /// Por qué una herramienta no pudo hacer lo pedido. El texto es para el
 /// modelo: tiene que decirle cómo arreglarlo.
@@ -142,6 +144,19 @@ impl Plan {
     }
 }
 
+/// De dónde viene lo que devuelve una herramienta (`docs/FASE5.md` §1.1).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Provenance {
+    /// Lo produjo el equipo de la persona (disco del proyecto, comandos locales).
+    #[default]
+    Local,
+    /// Viene de afuera: lo escribió alguien que no es la persona.
+    External {
+        /// `https://ejemplo.com/a`, `search:brave`, `mcp:github`, una ruta…
+        source: String,
+    },
+}
+
 /// Lo que una herramienta devuelve.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolOutput {
@@ -151,15 +166,46 @@ pub struct ToolOutput {
     pub summary: String,
     /// Corrió pero salió mal (un comando con código distinto de 0).
     pub is_error: bool,
+    /// De dónde viene el contenido. `External` contamina la conversación.
+    pub provenance: Provenance,
+    /// El contenido puede ser sensible (una ruta sensible): enciende
+    /// `exposed`. El motor toma el origen del plan (la ruta o el comando).
+    pub sensitive: bool,
 }
 
 impl ToolOutput {
     pub fn text(content: impl Into<String>, summary: impl Into<String>) -> Self {
-        Self { content: Value::String(content.into()), summary: summary.into(), is_error: false }
+        Self::json(Value::String(content.into()), summary)
     }
 
     pub fn json(content: Value, summary: impl Into<String>) -> Self {
-        Self { content, summary: summary.into(), is_error: false }
+        Self {
+            content,
+            summary: summary.into(),
+            is_error: false,
+            provenance: Provenance::Local,
+            sensitive: false,
+        }
+    }
+
+    /// Marca el contenido como venido de afuera.
+    pub fn external(mut self, source: impl Into<String>) -> Self {
+        self.provenance = Provenance::External { source: source.into() };
+        self
+    }
+
+    /// Marca el contenido como potencialmente sensible.
+    pub fn sensitive(mut self) -> Self {
+        self.sensitive = true;
+        self
+    }
+
+    /// Con la procedencia y la sensibilidad de otro resultado (p. ej. un
+    /// archivo de spill que guarda las de quien lo escribió).
+    pub fn with_marks(mut self, provenance: Provenance, sensitive: bool) -> Self {
+        self.provenance = provenance;
+        self.sensitive = sensitive;
+        self
     }
 }
 

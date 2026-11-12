@@ -129,7 +129,7 @@ impl TypedTool for RunCommand {
             }
             out.push_str(&note);
         }
-        Ok(ToolOutput { content: Value::String(out), summary, is_error })
+        Ok(ToolOutput { is_error, ..ToolOutput::json(Value::String(out), summary) })
     }
 }
 

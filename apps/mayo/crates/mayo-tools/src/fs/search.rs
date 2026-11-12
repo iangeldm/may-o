@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::{looks_binary, object, read_plan, require};
-use crate::text::{clip, count};
+use crate::text::{MAX_OUTPUT_CHARS, clip, count};
 use crate::{Plan, ToolContext, ToolError, ToolIo, ToolOutput, TypedTool};
 
 const MAX_FOUND: usize = 200;
@@ -227,6 +227,7 @@ impl TypedTool for GrepFiles {
         io: ToolIo,
     ) -> Result<ToolOutput, ToolError> {
         let target = context.resolve(input.path.as_deref().unwrap_or("."));
+        let marks = context.read_marks(&target);
         let root = target.path.clone();
         let metadata =
             std::fs::metadata(&root).map_err(|error| ToolError::io("buscar en", &root, &error))?;
@@ -286,8 +287,10 @@ impl TypedTool for GrepFiles {
         .map_err(|error| ToolError::failed(format!("La búsqueda falló: {error}")))??;
 
         let (matches, files, more) = result;
+        let marked =
+            |output: ToolOutput| output.with_marks(marks.provenance.clone(), marks.sensitive);
         if matches.is_empty() {
-            return Ok(ToolOutput::text("Sin coincidencias.", "sin coincidencias"));
+            return Ok(marked(ToolOutput::text("Sin coincidencias.", "sin coincidencias")));
         }
         let mut out = matches.join("\n");
         if more {
@@ -301,7 +304,8 @@ impl TypedTool for GrepFiles {
             if more { " o más" } else { "" },
             count(files, "archivo", "archivos")
         );
-        Ok(ToolOutput::text(spill.fit(&out), summary))
+        // Lo que no cabe va al spill con las mismas marcas.
+        Ok(marked(ToolOutput::text(spill.fit_marked(&out, MAX_OUTPUT_CHARS, &marks), summary)))
     }
 }
 

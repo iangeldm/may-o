@@ -23,6 +23,7 @@ mod engine;
 mod prompt;
 mod recall;
 mod retry;
+pub mod security;
 mod tools;
 
 pub use collect::Collector;

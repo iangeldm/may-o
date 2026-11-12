@@ -21,6 +21,10 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["process", "fs"] }
 tokio-util.workspace = true
 
+[features]
+# Herramientas de prueba (`testing::FakeExternal`), para las pruebas del motor.
+testing = []
+
 [dev-dependencies]
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

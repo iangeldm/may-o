@@ -39,6 +39,14 @@ pub enum Part {
         output: Value,
         #[serde(default)]
         is_error: bool,
+        /// Vino de afuera (lo escribió alguien que no es la persona): al
+        /// mandarlo al modelo se delimita como dato. Los mensajes guardados
+        /// antes de la fase 5 no la traen.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        external: Option<ExternalMark>,
+        /// Trajo algo potencialmente sensible (encendió `exposed`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sensitive: Option<SensitiveMark>,
     },
     /// Imagen en base64.
     Image {
@@ -51,6 +59,24 @@ pub enum Part {
     Notice {
         text: String,
     },
+}
+
+/// La marca de un resultado de origen externo (`docs/FASE5.md` §1.1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExternalMark {
+    /// De dónde vino: `https://ejemplo.com/a`, `search:brave`, `recall:<id>`…
+    pub source: String,
+    /// Al azar, creado al guardar el resultado y guardado con él: el bloque
+    /// que ve el modelo es igual en cada vuelta (caché de prompt) y el autor
+    /// del contenido no puede adivinarlo para cerrarlo.
+    pub nonce: String,
+}
+
+/// La marca de un resultado que trajo algo potencialmente sensible.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SensitiveMark {
+    /// La ruta o el comando de donde salió.
+    pub source: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -150,5 +176,44 @@ mod tests {
         let back: Message = serde_json::from_value(json).expect("deserializa");
         assert_eq!(back, message);
         assert_eq!(back.text(), "hola");
+    }
+
+    #[test]
+    fn un_resultado_sin_marcas_se_guarda_como_antes() {
+        let part = Part::ToolResult {
+            call_id: "c".into(),
+            name: "fs_read".into(),
+            output: serde_json::json!("x"),
+            is_error: false,
+            external: None,
+            sensitive: None,
+        };
+        let json = serde_json::to_value(&part).expect("serializa");
+        assert!(json.get("external").is_none());
+        assert!(json.get("sensitive").is_none());
+        // Un resultado guardado antes de la fase 5 se lee sin marcas.
+        let old = serde_json::json!({
+            "type": "tool_result", "call_id": "c", "name": "fs_read", "output": "x", "is_error": false
+        });
+        assert_eq!(serde_json::from_value::<Part>(old).expect("deserializa"), part);
+    }
+
+    #[test]
+    fn las_marcas_viajan_con_el_resultado() {
+        let part = Part::ToolResult {
+            call_id: "c".into(),
+            name: "fake_external".into(),
+            output: serde_json::json!("x"),
+            is_error: false,
+            external: Some(ExternalMark {
+                source: "https://ejemplo.com/a".into(),
+                nonce: "k3f9a0b1c2d3".into(),
+            }),
+            sensitive: Some(SensitiveMark { source: ".env".into() }),
+        };
+        let json = serde_json::to_value(&part).expect("serializa");
+        assert_eq!(json["external"]["source"], "https://ejemplo.com/a");
+        assert_eq!(json["sensitive"]["source"], ".env");
+        assert_eq!(serde_json::from_value::<Part>(json).expect("deserializa"), part);
     }
 }

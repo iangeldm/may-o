@@ -100,9 +100,22 @@ impl Tool for Recall {
             .store
             .numbered_messages(&thread)
             .map_err(|error| ToolError::failed(format!("No pude leer la conversación: {error}")))?;
+        // Lo recordado lleva las marcas de la conversación (`docs/FASE5.md`
+        // §1.1): si estaba contaminada o expuesta, lo que devuelve también.
+        // Sin poder leer el estado, no se devuelve nada.
+        let security = self.store.security(&thread).map_err(|error| {
+            ToolError::failed(format!("No pude leer el estado de la conversación: {error}"))
+        })?;
         let limit = input.limit.unwrap_or(DEFAULT_RESULTS).clamp(1, MAX_RESULTS);
         let found = recall(&messages, &input.query, limit);
         let summary = if found.starts_with('#') { "encontrado" } else { "sin coincidencias" };
-        Ok(ToolOutput::text(found, summary))
+        let mut output = ToolOutput::text(found, summary);
+        if security.tainted {
+            output = output.external(format!("recall:{thread}"));
+        }
+        if security.exposed {
+            output = output.sensitive();
+        }
+        Ok(output)
     }
 }
