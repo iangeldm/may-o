@@ -6,6 +6,17 @@ sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Changed
+
+- **`mayo -p` sale con código 2 si la respuesta se cortó** por el tope de tokens de salida (antes, 0, como un turno completo). Es el código de «se alcanzó un tope», igual que `max_steps`/`max_tool_calls`/`turn_timeout_secs`, y el aviso de stderr dice cómo seguir: `mayo -c -p "sigue"`. Un script que dependía del 0 ahora ve el 2. `--json` no cambia (`turn_finished.reason = "truncated"`).
+
+### Added
+
+- **Respuestas cortadas por el tope de salida** (`docs/TRUNCADO.md`):
+  - Un texto cortado sin llamadas **sigue solo**: el motor pide continuar exactamente donde quedó, hasta `max_continuations` veces seguidas (en el `config.toml` de la persona, por defecto 2; 0 lo apaga; un proyecto no puede cambiarlo porque cada continuación cuesta). Si todo el tope se fue en razonamiento, pide responder ya, una sola vez. La TUI pinta la respuesta y sus continuaciones como una sola.
+  - Una llamada a herramienta cortada **dos respuestas seguidas** para el turno con un error que dice qué subir (`max_output_tokens`) o cómo partir el trabajo, en vez de gastar pasos hasta un tope general.
+  - Una respuesta cortada se puede **reanudar** con `/resume`, también tras cerrar y reabrir (`mayo -c`): cada respuesta guarda por qué terminó (`messages.stop_reason`, migración 3 de la base; nula en los mensajes viejos).
+
 ### Fixed
 
 - **`mayo login` decía «el código venció» después de aprobarlo** en Windows: el Administrador de credenciales rechaza valores de más de 1280 caracteres y la sesión los pasa; el error al guardarla se perdía y la siguiente pregunta al server ya encontraba el código usado. Ahora los valores largos del llavero se guardan en trozos (`nombre#0`, `nombre#1`…, el mismo formato que el `mayo` de TypeScript) y un fallo al guardar se dice tal cual en vez de seguir preguntando. Probado con el llavero real de Windows.

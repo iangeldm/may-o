@@ -34,10 +34,14 @@ crates/mayo-providers  Provider trait + own SSE parser. One adapter per API: ant
                        (device-code login, refresh, SessionStore). catalog.rs: PROVIDERS,
                        parse_model_id, resolve / resolve_with_account (local · own key ·
                        account). testing.rs: ScriptedProvider
-crates/mayo-store      SQLite (bundled, WAL): threads + messages + summaries, numbered migrations
+crates/mayo-store      SQLite (bundled, WAL): threads + messages (with `stop_reason`, why each reply
+                       ended: migration 3) + summaries, numbered migrations
 crates/mayo-agent      the engine: one actor per session (engine.rs): model → tool calls → plan →
                        permission (decide; asks the face) → run → results → model, until no calls,
-                       Cancel or a limit (steps, tool calls, time). context.rs (pure: token
+                       Cancel or a limit (steps, tool calls, time). A reply cut by
+                       `max_output_tokens` continues on its own up to `max_continuations`
+                       (`docs/TRUNCADO.md`); a tool call cut twice in a row ends the turn
+                       `Truncated`, which is resumable. context.rs (pure: token
                        estimate, prune, summary split, verbatim requests, recall), tools.rs
                        (CallIds, LoopGuard, TurnLog, Outcome), recall.rs (ctx_recall: needs the
                        store, so it lives here), Collector, RetryPolicy, system prompt
@@ -88,4 +92,4 @@ pnpm check | lint | test | prettier:check | build   # the same through the bridg
 
 Windows needs the MSVC toolchain (rustup `stable-x86_64-pc-windows-msvc` + Visual Studio Build Tools with the C++ workload).
 
-Gotchas: the engine runs every tool in its own task and re-plans right before running (a plan must be deterministic for the same input and disk state). `ScriptedProvider` reports 10 input tokens: `Calibration` ignores measurements that far from the estimate. In tests call `Tool::plan(&X, …)` (plain `X.plan(…)` is ambiguous between `Tool` and `TypedTool`). PowerShell takes over a second to start: give shell tests generous timeouts. The Bash tool mangles backslash escapes inside heredocs — write code via Write/Edit. `mayo -p` waits 3 s for the first byte of a piped stdin and then goes on without it (a parent that never closes stdin must not hang it).
+Gotchas: the engine runs every tool in its own task and re-plans right before running (a plan must be deterministic for the same input and disk state). `ScriptedProvider` reports 10 input tokens: `Calibration` ignores measurements that far from the estimate. In tests call `Tool::plan(&X, …)` (plain `X.plan(…)` is ambiguous between `Tool` and `TypedTool`). PowerShell takes over a second to start: give shell tests generous timeouts. The Bash tool mangles backslash escapes inside heredocs — write code via Write/Edit. `mayo -p` waits 3 s for the first byte of a piped stdin and then goes on without it (a parent that never closes stdin must not hang it). `mayo -p` exit codes: 0 completed, 1 failed, 2 a limit (steps, tool calls, time **or a truncated reply**), 3 stalled, 130 cancelled. Engine notes that ask to continue a cut reply start with `CONTINUATION_TAG` (`mayo-protocol`): the TUI hides them and joins the reply to the previous one.

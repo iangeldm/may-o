@@ -1,16 +1,17 @@
 # Respuestas truncadas por el tope de tokens de salida
 
-Estado al 2026-11-11. **Solo especificación:** el comportamiento actual no se
-ha cambiado. §1 describe lo que hace hoy el código (leído en
-`crates/mayo-agent/src/engine.rs`, `crates/mayo/src/headless.rs`,
-`crates/mayo-tui/src/app.rs`, `crates/mayo-protocol/src/event.rs`); §2 lo que
-se propone; §3 cómo se acepta.
+Estado al 2026-11-12. **Implementado** (SPEC 02,
+`specs/mayo/02-respuestas-truncadas.md`). §1 describe cómo era antes (al
+2026-11-11, leído en `crates/mayo-agent/src/engine.rs`,
+`crates/mayo/src/headless.rs`, `crates/mayo-tui/src/app.rs`,
+`crates/mayo-protocol/src/event.rs`); §2 lo que hace ahora; §3 cómo se
+acepta; §4 dónde quedó cada cosa.
 
 El tope es `max_output_tokens` (`config.toml`, también del proyecto) o el
 del adaptador (Anthropic: 8192). Los tres adaptadores traducen su motivo a
 `StopReason::MaxTokens` (`max_tokens`, `MAX_TOKENS`, `length`).
 
-## 1. Hoy
+## 1. Antes (hasta el 2026-11-11)
 
 | Caso | Qué pasa | Evidencia |
 | --- | --- | --- |
@@ -32,7 +33,7 @@ Problemas:
 3. Una llamada que se corta una y otra vez (el modelo insiste en escribir el
    archivo entero) gasta pasos hasta un tope general.
 
-## 2. Propuesta
+## 2. Comportamiento (implementado)
 
 ### Texto
 
@@ -48,25 +49,32 @@ Problemas:
 - Agotado el tope, el turno termina `Truncated`.
 - **Solo razonamiento, sin texto ni llamadas:** una continuación con una
   nota distinta («responde ya, sin razonar más»); si vuelve a pasar,
-  `Truncated`.
+  `Truncated`. Cuenta como una continuación más: con `max_continuations = 0`
+  tampoco se pide.
+- Las dos notas empiezan por `CONTINUATION_TAG` (`[Continuación]`,
+  `mayo-protocol`): así la TUI, que no conoce el motor, las reconoce.
 
 ### Llamadas a herramientas
 
-- Se conserva lo de hoy: la cortada no corre, vuelve al modelo con el motivo
-  y las completas anteriores corren.
-- **Nuevo tope:** 2 respuestas **seguidas** con una llamada cortada →
-  el turno termina `Truncated` con un error que diga qué subir
-  (`max_output_tokens`) o cómo partir el trabajo. No se continúa
+- Se conserva lo de antes: la cortada no corre, vuelve al modelo con el
+  motivo y las completas anteriores corren.
+- **Tope:** 2 respuestas **seguidas** con una llamada cortada →
+  el turno termina `Truncated` con un error que dice qué subir
+  (`max_output_tokens`, con su valor actual) o cómo partir el trabajo. Se
+  comprueba después de correr las llamadas: toda llamada ya tiene su
+  resultado y el historial queda válido para reanudar. No se continúa
   automáticamente una llamada a medias (no hay forma fiable de pegar JSON
   partido entre proveedores).
 
 ### Estado y reanudación
 
-- `Truncated` pasa a ser reanudable: `is_resumable` lo incluye y `/resume`
-  usa la misma nota que la continuación automática.
+- `Truncated` es reanudable: `is_resumable` lo incluye y `/resume` usa la
+  misma nota que la continuación automática. La TUI lo ofrece en el aviso.
 - Para que se sepa tras reabrir, se guarda el motivo de fin de cada mensaje
-  del asistente (`messages.stop_reason`, nula en los viejos). `resumable`
-  acepta un último mensaje del asistente con `stop_reason = max_tokens`.
+  del asistente (`messages.stop_reason`, nula en los viejos;
+  `Store::append_reply` / `last_stop_reason`). `resumable` acepta un último
+  mensaje del asistente con `stop_reason = max_tokens`; al abrir la
+  conversación se emite `Resumable`.
 - **Migración:** **versión 3** (asignada al implementar, 2026-11-12, regla
   de `FASE5.md` §1.5: `MIGRATIONS` tenía 2 y 5.0 no había llegado). El
   estado de seguridad de 5.0 pasa a ser la 4.
@@ -92,7 +100,7 @@ Todas con `ScriptedProvider` (unidad) o el modelo reactivo de
 | --- | --- | --- |
 | T1 | Texto cortado una vez → una continuación → `Completed`; en la base, dos mensajes del asistente y una nota | unidad, `engine.rs` |
 | T2 | Texto cortado 3 veces con `max_continuations = 2` → `Truncated` tras 3 llamadas al modelo | unidad |
-| T3 | `max_continuations = 0` → comportamiento de hoy | unidad |
+| T3 | `max_continuations = 0` → comportamiento de antes | unidad |
 | T4 | Respuesta con texto cortado **y** una llamada completa → la llamada corre, no hay continuación | unidad |
 | T5 | Llamada cortada 2 veces seguidas → `Truncated` y error con `max_output_tokens`; cortada y luego bien → `Completed` | unidad + `behavior.rs` |
 | T6 | Solo razonamiento cortado → nota «responde ya», luego `Completed` | unidad |
@@ -104,3 +112,19 @@ Todas con `ScriptedProvider` (unidad) o el modelo reactivo de
 
 Hecho cuando T1–T10 pasan en Windows y Linux y T11 se corrió con al menos
 un proveedor.
+
+## 4. Implementación
+
+| # | Dónde |
+| --- | --- |
+| T1–T4 | `engine.rs`: `un_texto_cortado_continua_solo_y_nada_se_reescribe`, `las_continuaciones_tienen_tope`, `sin_continuaciones_se_corta_como_antes`, `texto_cortado_con_una_llamada_entera_corre_la_llamada_sin_continuar` |
+| T5 | `engine.rs`: `una_llamada_cortada_dos_veces_seguidas_para_el_turno`, `una_llamada_cortada_suelta_no_suma_a_la_racha`, `una_llamada_cortada_por_el_tope_de_tokens_…`; `behavior.rs`: `una_llamada_cortada_dos_veces_seguidas_para_con_codigo_2`, `se_recupera_de_errores_…` |
+| T6 | `engine.rs`: `solo_razonamiento_cortado_pide_responder_ya`, `solo_razonamiento_cortado_otra_vez_termina_cortado` |
+| T7 | `engine.rs`: `una_respuesta_cortada_se_reanuda_con_la_nota_de_continuacion`, `una_respuesta_cortada_se_reanuda_tras_reabrir`; `behavior.rs`: `sin_continuaciones_sale_con_codigo_2_y_se_sigue_con_mayo_c` |
+| T8 | `mayo-store`: `la_migracion_de_stop_reason_conserva_los_mensajes`, `el_motivo_de_fin_se_guarda_por_mensaje` |
+| T9 | `behavior.rs`: `sin_continuaciones_sale_con_codigo_2_…` (sin `--json`), `una_llamada_cortada_dos_veces_…` (`--json`) |
+| T10 | `config.rs`: `un_proyecto_no_cambia_max_continuations` |
+| TUI | `app.rs`: `las_continuaciones_se_pintan_seguidas`, `una_respuesta_cortada_ofrece_resume`; snapshot `respuesta_cortada_y_continuada` |
+
+Verificado en Windows (2026-11-12). Linux, sin verificar en esta máquina
+(lo corre la CI). T11: ver `VALIDACION.md`.
