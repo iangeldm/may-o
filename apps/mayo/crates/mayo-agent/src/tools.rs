@@ -331,6 +331,21 @@ impl TurnLog {
 }
 
 /// La nota que pide comprobar antes de terminar.
+/// Respuestas seguidas con una llamada cortada por el tope de salida antes
+/// de parar el turno (`docs/TRUNCADO.md` §2).
+pub(crate) const MAX_CUT_CALLS: u32 = 2;
+
+/// El error al parar por llamadas cortadas: qué subir o cómo partir.
+pub(crate) fn cut_calls_error(max_output_tokens: Option<u32>) -> String {
+    let now = max_output_tokens
+        .map_or_else(|| "hoy, el del proveedor".to_owned(), |tokens| format!("hoy, {tokens}"));
+    format!(
+        "La respuesta se cortó {MAX_CUT_CALLS} veces seguidas por el tope de tokens de salida a \
+         mitad de una llamada a herramienta, y paré. Sube `max_output_tokens` en config.toml \
+         ({now}) o pide el trabajo por partes (archivos más pequeños, cambios con fs_edit)."
+    )
+}
+
 pub(crate) fn verification_notice(files: &[&str]) -> Message {
     let shown: Vec<&str> = files.iter().copied().take(8).collect();
     let more = files.len().saturating_sub(shown.len());

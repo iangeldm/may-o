@@ -47,6 +47,15 @@ pub(crate) fn continuation_notice() -> Message {
     )
 }
 
+/// La nota cuando todo el tope de salida se fue en razonamiento, sin texto
+/// ni llamadas: se pide responder ya (una sola vez por racha).
+pub(crate) fn answer_now_notice() -> Message {
+    Message::notice(
+        "[Continuación] Se te acabó el tope de salida razonando, sin llegar a responder. \
+         Responde ya, sin razonar más.",
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

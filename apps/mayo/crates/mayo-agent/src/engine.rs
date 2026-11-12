@@ -23,11 +23,12 @@ use crate::context::{
     Budget, Calibration, SUMMARY_SYSTEM, estimate_request, fallback_summary, is_summary, prune,
     split_for_summary, summary_notice, summary_request, verbatim_requests,
 };
-use crate::prompt::{Environment, continuation_notice, system_prompt};
+use crate::prompt::{Environment, answer_now_notice, continuation_notice, system_prompt};
 use crate::recall::{ActiveThread, Recall};
 use crate::retry::RetryPolicy;
 use crate::tools::{
-    Call, CallIds, LoopGuard, Outcome, TurnLog, calls_of, unanswered_calls, verification_notice,
+    Call, CallIds, LoopGuard, MAX_CUT_CALLS, Outcome, TurnLog, calls_of, cut_calls_error,
+    unanswered_calls, verification_notice,
 };
 
 /// Pasos (llamadas al modelo) que un turno puede encadenar si no se dice otra cosa.
@@ -617,6 +618,10 @@ impl Engine {
         // Continuaciones seguidas de un texto cortado (vuelve a 0 en cuanto
         // una respuesta no se corta o trae llamadas).
         let mut continuations: u8 = 0;
+        // ¿Ya se pidió «responde ya» en esta racha? (Solo razonamiento cortado.)
+        let mut asked_to_answer = false;
+        // Respuestas seguidas con una llamada cortada por el tope de salida.
+        let mut cut_calls: u32 = 0;
 
         for step in 1..=self.options.max_steps.max(1) {
             if self.deadline.is_some_and(|deadline| tokio::time::Instant::now() >= deadline) {
@@ -652,18 +657,29 @@ impl Engine {
                     let truncated = collector.stop == Some(StopReason::MaxTokens);
                     let has_text = collector.has_text();
                     let calls = self.keep(&thread, collector).await?;
+                    // `keep` deja en `broken` las llamadas que llegaron a medias.
+                    let cut_call = truncated && !self.broken.is_empty();
                     if calls.is_empty() {
                         if truncated {
-                            // Texto cortado sin llamadas: se pide seguir (un
-                            // paso más) hasta el tope de continuaciones.
-                            if has_text && continuations < self.options.max_continuations {
+                            // Cortado sin llamadas: se pide seguir (un paso más)
+                            // hasta el tope de continuaciones. Si todo se fue en
+                            // razonamiento, una sola vez y con otra nota.
+                            let room = continuations < self.options.max_continuations;
+                            if room && (has_text || !asked_to_answer) {
                                 continuations += 1;
-                                self.append(&thread, continuation_notice()).await?;
+                                let note = if has_text {
+                                    continuation_notice()
+                                } else {
+                                    asked_to_answer = true;
+                                    answer_now_notice()
+                                };
+                                self.append(&thread, note).await?;
                                 continue;
                             }
                             return Ok((FinishReason::Truncated, None));
                         }
                         continuations = 0;
+                        asked_to_answer = false;
                         // Código cambiado y nada ejecutado después: una
                         // sola vez, se pide comprobarlo antes de terminar.
                         let unverified = log.unverified();
@@ -677,6 +693,7 @@ impl Engine {
                     }
                     // Con llamadas no se continúa nada: corren y el modelo sigue.
                     continuations = 0;
+                    asked_to_answer = false;
                     let count = u32::try_from(calls.len()).unwrap_or(u32::MAX);
                     if log.tool_calls.saturating_add(count) > self.options.max_tool_calls {
                         let skipped = Outcome::skipped("se alcanzó el tope de llamadas del turno");
@@ -698,6 +715,18 @@ impl Engine {
                     if let Some(why) = end.stalled {
                         self.error(why).await;
                         return Ok((FinishReason::Stalled, None));
+                    }
+                    // Una llamada que se corta una y otra vez no se arregla
+                    // reintentando: se para y se dice qué subir o cómo partir.
+                    // (Su resultado ya volvió al modelo: el historial es válido.)
+                    if cut_call {
+                        cut_calls += 1;
+                        if cut_calls >= MAX_CUT_CALLS {
+                            self.error(cut_calls_error(self.options.max_output_tokens)).await;
+                            return Ok((FinishReason::Truncated, None));
+                        }
+                    } else {
+                        cut_calls = 0;
                     }
                 }
                 Attempt::Interrupted(interrupt, collector) => {
@@ -3137,6 +3166,98 @@ mod tests {
             !requests[1].messages.iter().any(|m| m.notice_text().contains("[Continuación]")),
             "no se pidió continuar"
         );
+    }
+
+    #[tokio::test]
+    async fn una_llamada_cortada_dos_veces_seguidas_para_el_turno() {
+        // T5: no se reintenta sin fin; el error dice qué subir o cómo partir.
+        let mut harness = start_tools(
+            vec![cut_call("w1"), cut_call("w2"), Script::text(&["nunca"])],
+            |options| {
+                options.mode = PermissionMode::Auto;
+                options.max_output_tokens = Some(4096);
+            },
+        );
+        harness.submit("escribe grande.rs").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Truncated, "{events:?}");
+        assert_eq!(harness.provider.requests().len(), 2, "no hubo tercer intento");
+        assert!(events.iter().any(|event| matches!(
+            event,
+            AgentEvent::Error { message }
+                if message.contains("max_output_tokens") && message.contains("4096")
+                    && message.contains("por partes")
+        )));
+        // Ninguna llamada quedó sin resultado (los proveedores lo rechazarían).
+        assert_eq!(status_of(&events, "w1"), ToolStatus::Error);
+        assert_eq!(status_of(&events, "w2"), ToolStatus::Error);
+        assert!(!harness.path("grande.rs").exists(), "nada se escribió");
+    }
+
+    #[tokio::test]
+    async fn una_llamada_cortada_suelta_no_suma_a_la_racha() {
+        // Cortada, luego una buena, luego cortada otra vez: no son seguidas.
+        let mut harness = start_tools(
+            vec![
+                cut_call("w1"),
+                Script::tool_calls(&[("l", "fs_list", json!({}))]),
+                cut_call("w2"),
+                Script::text(&["Lo haré por partes."]),
+            ],
+            |options| options.mode = PermissionMode::Auto,
+        );
+        harness.submit("escribe grande.rs").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed, "{events:?}");
+    }
+
+    #[tokio::test]
+    async fn solo_razonamiento_cortado_pide_responder_ya() {
+        // T6: una nota distinta y el modelo responde.
+        let mut harness =
+            start_continuations(vec![cut_reasoning(), Script::text(&["La respuesta."])], 2);
+        harness.submit("piensa mucho").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Completed, "{events:?}");
+        let requests = harness.provider.requests();
+        assert_eq!(requests.len(), 2);
+        let note = requests[1].messages.last().expect("la nota").notice_text();
+        assert!(note.contains("Responde ya"), "{note}");
+        assert!(!note.contains("Sigue exactamente"), "no es la de continuar texto: {note}");
+    }
+
+    #[tokio::test]
+    async fn solo_razonamiento_cortado_otra_vez_termina_cortado() {
+        // T6: si vuelve a pasar, `Truncated` (aunque queden continuaciones).
+        let mut harness = start_continuations(
+            vec![cut_reasoning(), cut_reasoning(), Script::text(&["nunca"])],
+            5,
+        );
+        harness.submit("piensa mucho").await;
+        let events = harness.until_finished().await;
+        assert_eq!(finish_reason(&events), FinishReason::Truncated, "{events:?}");
+        assert_eq!(harness.provider.requests().len(), 2);
+    }
+
+    /// Una respuesta cortada a mitad de la entrada de un `fs_write`.
+    fn cut_call(id: &str) -> Script {
+        Script::events(vec![
+            Ok(ModelEvent::ToolCallStart { id: id.into(), name: "fs_write".into() }),
+            Ok(ModelEvent::ToolCall {
+                id: id.into(),
+                name: "fs_write".into(),
+                input: json!("{\"path\":\"grande.rs\",\"content\":\"fn uno() {}\\nfn do"),
+            }),
+            Ok(ModelEvent::Finish { reason: StopReason::MaxTokens }),
+        ])
+    }
+
+    /// Todo el tope gastado en razonamiento: ni texto ni llamadas.
+    fn cut_reasoning() -> Script {
+        Script::events(vec![
+            Ok(ModelEvent::ReasoningDelta { text: "Hmm, primero habría que…".into() }),
+            Ok(ModelEvent::Finish { reason: StopReason::MaxTokens }),
+        ])
     }
 
     /// Una respuesta de solo texto cortada por el tope de salida.
