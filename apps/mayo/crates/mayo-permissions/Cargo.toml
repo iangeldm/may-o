@@ -9,6 +9,7 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+aho-corasick.workspace = true
 fancy-regex.workspace = true
 regex.workspace = true
 

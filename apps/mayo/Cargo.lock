@@ -1911,6 +1911,7 @@ dependencies = [
 name = "mayo-permissions"
 version = "0.1.0"
 dependencies = [
+ "aho-corasick",
  "fancy-regex 0.20.0",
  "regex",
 ]
