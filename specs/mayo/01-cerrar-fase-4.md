@@ -1,6 +1,6 @@
 # SPEC 01 — Cerrar la fase 4 con un modelo real
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** —
 > **Fecha:** 2026-11-11
@@ -40,13 +40,13 @@ Este spec no introduce estructuras nuevas.
 
 ## Criterios de aceptación
 
-- [ ] `live.rs` imprime `OK <proveedor>` y `1 passed` para al menos un proveedor.
-- [ ] `live_agent.rs` pasa 3 de 3 con ese proveedor.
-- [ ] Un turno con herramientas termina bien con un modelo de la cuenta.
-- [ ] El job `mayo-rust` pasa en Windows, Linux y macOS.
-- [ ] El llavero de Linux guarda y devuelve una clave sin `MAYO_NO_KEYRING`.
-- [ ] `VALIDACION.md` tiene fecha, modelo y salida de cada corrida, y lista lo no verificado.
-- [ ] `cargo clippy --workspace --all-targets -- -D warnings` y `cargo fmt --check` limpios.
+- [x] `live.rs` imprime `OK <proveedor>` y `1 passed` para al menos un proveedor.
+- [x] `live_agent.rs` pasa 3 de 3 con ese proveedor.
+- [x] Un turno con herramientas termina bien con un modelo de la cuenta.
+- [x] El job `mayo-rust` pasa en Windows, Linux y macOS.
+- [x] El llavero de Linux guarda y devuelve una clave sin `MAYO_NO_KEYRING`.
+- [x] `VALIDACION.md` tiene fecha, modelo y salida de cada corrida, y lista lo no verificado.
+- [x] `cargo clippy --workspace --all-targets -- -D warnings` y `cargo fmt --check` limpios.
 
 ## Decisiones
 
