@@ -98,6 +98,8 @@ impl Outcome {
             name: call.name.clone(),
             output: self.content,
             is_error: self.status != ToolStatus::Ok,
+            external: None,
+            sensitive: None,
         }
     }
 }
@@ -513,6 +515,8 @@ mod tests {
             name: "sh_run".into(),
             output: json!("ok"),
             is_error: false,
+            external: None,
+            sensitive: None,
         };
         let mut history = vec![
             Message::user("hazlo"),
@@ -539,6 +543,8 @@ mod tests {
                 name: "fs_read".into(),
                 output: json!("No existe.\nMás detalle"),
                 is_error: true,
+                external: None,
+                sensitive: None,
             }
         );
         assert_eq!(Outcome::error("No existe.\nMás").summary, "No existe.");

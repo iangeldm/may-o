@@ -431,6 +431,11 @@ impl App {
                 self.notice(format!("{detail} Escribe `/resume` para continuarlo."));
             }
             AgentEvent::Notice { text } => self.notice(text),
+            // Los indicadores y los diálogos de seguridad llegan con el
+            // SPEC 10, paso 6.
+            AgentEvent::Tainted { .. }
+            | AgentEvent::Exposed { .. }
+            | AgentEvent::SecurityState { .. } => {}
             AgentEvent::Usage { last, total } => {
                 self.last_usage = last;
                 self.total_usage = total;
@@ -1500,6 +1505,8 @@ pub(crate) mod tests {
             name: "x".into(),
             output: json!(output),
             is_error,
+            external: None,
+            sensitive: None,
         };
         let mut app = app();
         app.on_agent(AgentEvent::ThreadOpened {

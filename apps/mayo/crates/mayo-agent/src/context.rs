@@ -686,6 +686,8 @@ mod tests {
             name: name.into(),
             output: json!(output),
             is_error,
+            external: None,
+            sensitive: None,
         }])
     }
 

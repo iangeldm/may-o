@@ -421,6 +421,8 @@ data: {"type":"message_stop"}
                         name: "fs_read".into(),
                         output: json!({ "lines": 3 }),
                         is_error: false,
+                        external: None,
+                        sensitive: None,
                     }],
                 },
                 Message::assistant(vec![]),

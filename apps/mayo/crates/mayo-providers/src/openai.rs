@@ -477,6 +477,8 @@ mod tests {
                             name: "fs_read".into(),
                             output: json!("fn main() {}"),
                             is_error: false,
+                            external: None,
+                            sensitive: None,
                         },
                         Part::Text { text: "¿y ahora?".into() },
                     ],

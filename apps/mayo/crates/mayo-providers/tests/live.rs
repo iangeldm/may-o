@@ -342,7 +342,14 @@ async fn round_trips_parallel_calls(live: &Live) {
             } else {
                 (json!("No pude listar src: no existe."), true)
             };
-            Part::ToolResult { call_id: id.to_owned(), name: name.to_owned(), output, is_error }
+            Part::ToolResult {
+                call_id: id.to_owned(),
+                name: name.to_owned(),
+                output,
+                is_error,
+                external: None,
+                sensitive: None,
+            }
         })
         .collect();
     let second = run(

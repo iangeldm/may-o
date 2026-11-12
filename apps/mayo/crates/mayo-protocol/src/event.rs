@@ -73,6 +73,51 @@ pub struct ThreadSummary {
     pub updated_at: i64,
 }
 
+/// Una fuente de contenido externo o sensible, para revisar en `/confiar` o
+/// `/exposicion`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SecuritySource {
+    /// Origen (`https://…`, `recall:<id>`) o ruta/comando sensible.
+    pub source: String,
+    /// La herramienta que lo trajo.
+    pub tool: String,
+    /// El mensaje donde quedó guardado.
+    pub seq: i64,
+    /// Milisegundos desde 1970.
+    pub at: i64,
+}
+
+/// El estado de seguridad de la conversación, resumido para la cara
+/// (`docs/FASE5.md` §1.4). Lo manda el motor al abrirla y tras cada cambio.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SecuritySummary {
+    /// El modelo vio contenido externo: todo lo que cambia algo pregunta.
+    pub tainted: bool,
+    /// El origen del primer contenido externo de esta época.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tainted_source: Option<String>,
+    /// Los resultados externos desde el último `/confiar`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub external: Vec<SecuritySource>,
+    /// El modelo vio algo potencialmente sensible.
+    pub exposed: bool,
+    /// La primera ruta o comando sensible de esta época.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exposed_source: Option<String>,
+    /// Las fuentes sensibles desde la última revisión de `/exposicion`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sensitive: Vec<SecuritySource>,
+    /// Destinos distintos visitados (`thread_hosts`).
+    pub visited_hosts: u32,
+    /// Peticiones que salieron (`thread_egress`).
+    pub egress: u32,
+    /// De esas, las que salieron con `exposed` encendido.
+    pub exposed_egress: u32,
+    /// El último mensaje guardado cuando se calculó: `Trust` y
+    /// `ReviewExposure` lo devuelven para no aprobar algo que la persona no vio.
+    pub last_seq: i64,
+}
+
 /// Todo lo que el motor cuenta a una cara. Nada cambia sin un evento.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -171,6 +216,19 @@ pub enum AgentEvent {
     /// `Command::Resume` la continúa.
     Resumable {
         detail: String,
+    },
+    /// La conversación quedó contaminada: el modelo vio contenido externo.
+    Tainted {
+        source: String,
+    },
+    /// La conversación quedó expuesta: el modelo vio algo sensible.
+    Exposed {
+        source: String,
+    },
+    /// El estado de seguridad completo: al abrir la conversación y tras
+    /// `/confiar` o `/exposicion`.
+    SecurityState {
+        state: SecuritySummary,
     },
     /// Algo que la persona debe saber y no es un error (un aviso del motor).
     Notice {

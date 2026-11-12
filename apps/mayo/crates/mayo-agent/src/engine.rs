@@ -520,6 +520,11 @@ impl Engine {
             Command::Resume | Command::Compact => {
                 self.error("Ya hay un turno en curso: espera a que termine o detenlo.").await;
             }
+            // El estado de seguridad llega con el SPEC 10 (paso 6): hasta
+            // entonces nada se puede confiar ni restablecer.
+            Command::Trust { .. } | Command::ReviewExposure { .. } => {
+                self.error("Todavía no hay estado de seguridad que cambiar.").await;
+            }
         }
         None
     }
