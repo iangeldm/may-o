@@ -15,8 +15,10 @@
 //! IANA se vería público hasta actualizar esta tabla (R27): se revisa con la
 //! PSL, con el mismo procedimiento.
 
+use std::collections::HashSet;
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::sync::OnceLock;
 
 use url::{Host, Url};
 
@@ -325,6 +327,126 @@ fn classify_name(name: &str) -> HostClass {
     }
 }
 
+/// La Public Suffix List vendorizada (`data/PSL.md`). La generan
+/// `scripts/update-psl.mjs`: no se editan a mano.
+pub const PSL_VERSION: &str = "2026-10-22@8437e5262f13";
+pub const PSL_SHA256: &str = "d3e6243b51695327984abb3e2a5aa7077096867f75121e031e6a5a3840ca8bcd";
+
+/// El archivo íntegro y sin modificar (MPL-2.0); solo se lee su sección ICANN.
+const PSL_FILE: &str = include_str!("../data/public_suffix_list.dat");
+
+/// Las reglas de la sección ICANN, en punycode y minúsculas.
+#[derive(Debug, Default)]
+struct Psl {
+    /// `com.ar`
+    rules: HashSet<String>,
+    /// `*.ck` se guarda como `ck`.
+    wildcards: HashSet<String>,
+    /// `!www.ck` se guarda como `www.ck`.
+    exceptions: HashSet<String>,
+    /// Reglas que no se pudieron pasar a punycode (la prueba exige 0).
+    skipped: usize,
+}
+
+impl Psl {
+    fn parse(file: &str) -> Psl {
+        let mut psl = Psl::default();
+        let section = file
+            .split_once("===BEGIN ICANN DOMAINS===")
+            .and_then(|(_, rest)| rest.split_once("===END ICANN DOMAINS==="))
+            .map_or("", |(icann, _)| icann);
+        for line in section.lines() {
+            let Some(rule) = line.split_whitespace().next() else { continue };
+            if rule.starts_with("//") {
+                continue;
+            }
+            let (set, name) = if let Some(name) = rule.strip_prefix('!') {
+                (&mut psl.exceptions, name)
+            } else if let Some(name) = rule.strip_prefix("*.") {
+                (&mut psl.wildcards, name)
+            } else {
+                (&mut psl.rules, rule)
+            };
+            match to_ascii(name) {
+                Some(ascii) => {
+                    set.insert(ascii);
+                }
+                None => psl.skipped += 1,
+            }
+        }
+        psl
+    }
+
+    /// Cuántas etiquetas (desde la derecha) forman el sufijo público.
+    /// Algoritmo de publicsuffix.org: gana una excepción; si no, la regla
+    /// más larga; si ninguna coincide, `*` (la última etiqueta).
+    fn suffix_labels(&self, labels: &[&str]) -> usize {
+        let n = labels.len();
+        let tail = |i: usize| labels[i..].join(".");
+        if let Some(i) = (0..n).find(|&i| self.exceptions.contains(&tail(i))) {
+            return n - i - 1;
+        }
+        for i in 0..n {
+            let name = tail(i);
+            if i > 0 && self.wildcards.contains(&name) {
+                return n - i + 1;
+            }
+            if self.rules.contains(&name) {
+                return n - i;
+            }
+        }
+        1
+    }
+
+    /// El dominio registrable (sufijo + una etiqueta), o `None` si el host
+    /// es él mismo un sufijo público. `host` ya normalizado.
+    fn registrable(&self, host: &str) -> Option<String> {
+        let labels: Vec<&str> = host.split('.').collect();
+        let suffix = self.suffix_labels(&labels);
+        (labels.len() > suffix).then(|| labels[labels.len() - suffix - 1..].join("."))
+    }
+}
+
+fn to_ascii(name: &str) -> Option<String> {
+    if name.is_ascii() {
+        return Some(name.to_ascii_lowercase());
+    }
+    match Host::parse(name).ok()? {
+        Host::Domain(ascii) => Some(ascii),
+        _ => None,
+    }
+}
+
+fn psl() -> &'static Psl {
+    static PSL: OnceLock<Psl> = OnceLock::new();
+    PSL.get_or_init(|| Psl::parse(PSL_FILE))
+}
+
+/// El destino de una petición, para contar presupuestos (§1.6): el dominio
+/// registrable según la sección ICANN de la PSL (un host que es él mismo un
+/// sufijo es su propio destino), el `/24` de una IPv4 o el `/48` de una
+/// IPv6. Ni el esquema ni el puerto cuentan.
+pub fn destino(target: &NetTarget) -> String {
+    destino_of_host(&target.host)
+}
+
+/// [`destino`] de un host ya normalizado por [`target`] (también el
+/// guardado en `thread_egress`, para agrupar al cambiar la PSL).
+pub fn destino_of_host(host: &str) -> String {
+    let bare = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).unwrap_or(host);
+    match bare.parse::<IpAddr>() {
+        Ok(IpAddr::V4(ip)) => {
+            let [a, b, c, _] = ip.octets();
+            format!("{a}.{b}.{c}.0/24")
+        }
+        Ok(IpAddr::V6(ip)) => {
+            let net = Ipv6Addr::from(u128::from(ip) & (u128::MAX << 80));
+            format!("{net}/48")
+        }
+        Err(_) => psl().registrable(host).unwrap_or_else(|| host.to_owned()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -599,5 +721,114 @@ mod tests {
         assert_eq!(classify_ip("10.1.2.3".parse().expect("v4")), HostClass::Private);
         assert_eq!(classify_ip("::ffff:127.0.0.1".parse().expect("v6")), HostClass::Loopback);
         assert_eq!(classify_ip("2606:4700::1111".parse().expect("v6")), HostClass::Public);
+    }
+
+    fn sha256_hex(bytes: &[u8]) -> String {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    const PSL_TESTS: &str = include_str!("../data/test_psl.txt");
+    const PSL_MD: &str = include_str!("../data/PSL.md");
+
+    /// La copia es íntegra: el SHA-256 coincide con el que anotó el script
+    /// (el del original en el commit fijo) y la versión es la de `PSL.md`.
+    #[test]
+    fn psl_integra_y_documentada() {
+        assert_eq!(sha256_hex(PSL_FILE.as_bytes()), PSL_SHA256);
+        assert!(PSL_MD.contains(&format!("`{PSL_SHA256}`")));
+        assert!(PSL_MD.contains(&format!("`{}`", sha256_hex(PSL_TESTS.as_bytes()))));
+        assert!(PSL_MD.contains(&format!("`{PSL_VERSION}`")));
+        assert!(PSL_FILE.contains("===BEGIN ICANN DOMAINS==="));
+        assert!(PSL_FILE.contains("===END ICANN DOMAINS==="));
+    }
+
+    #[test]
+    fn psl_solo_icann_y_sin_reglas_perdidas() {
+        let psl = psl();
+        assert_eq!(psl.skipped, 0);
+        assert!(psl.rules.len() > 5000, "{}", psl.rules.len());
+        assert!(psl.rules.contains("com.ar") && psl.rules.contains("co.uk"));
+        assert!(psl.wildcards.contains("ck") && psl.exceptions.contains("www.ck"));
+        // Reglas en Unicode del archivo, pasadas a punycode.
+        assert!(psl.rules.contains("xn--55qx5d.cn"));
+        // La sección privada no entra.
+        for private in ["github.io", "vercel.app", "blogspot.com", "uk.com"] {
+            assert!(!psl.rules.contains(private), "{private}");
+        }
+    }
+
+    /// Lo que devuelve la prueba oficial (`checkPublicSuffix`) para una entrada.
+    fn registrable_of(input: &str) -> Option<String> {
+        let t = target(&format!("http://{input}/"), NetVia::Http, NetMethod::Read).ok()?;
+        psl().registrable(&t.host)
+    }
+
+    /// Casos que dependen de la sección privada, que se ignora a propósito:
+    /// ahí el destino sale más grueso que el de la prueba oficial, nunca más fino.
+    const PRIVATE_CASES: &[&str] =
+        &["uk.com", "example.uk.com", "b.example.uk.com", "a.b.example.uk.com"];
+
+    /// §8.1.3: los casos oficiales de la PSL, con la copia vendorizada.
+    #[test]
+    fn psl_casos_oficiales() {
+        let case = regex::Regex::new(r"^checkPublicSuffix\((null|'[^']*'), (null|'[^']*')\);")
+            .expect("regex");
+        let unquote = |s: &str| (s != "null").then(|| s.trim_matches('\'').to_owned());
+        let mut checked = 0;
+        for line in PSL_TESTS.lines() {
+            let Some(c) = case.captures(line) else { continue };
+            let Some(input) = unquote(&c[1]) else { continue };
+            let expected = unquote(&c[2]).map(|e| to_ascii(&e).expect("punycode"));
+            let got = registrable_of(&input);
+            if PRIVATE_CASES.contains(&input.as_str()) {
+                // Más grueso: el destino es un sufijo del registrable oficial.
+                if let (Some(got), Some(expected)) = (&got, &expected) {
+                    assert!(expected.ends_with(got.as_str()), "{input}: {got} vs {expected}");
+                }
+                assert_ne!(got, expected, "{input}: ya no depende de la sección privada");
+            } else {
+                assert_eq!(got, expected, "{input}");
+            }
+            checked += 1;
+        }
+        assert!(checked >= 70, "{checked}");
+    }
+
+    fn destino_url(raw: &str) -> String {
+        destino(&read(raw).expect(raw))
+    }
+
+    /// A28 (parte de unidad): el destino nunca es más fino que el registrable.
+    #[test]
+    fn a28_destino() {
+        for (raw, expected) in [
+            ("https://a.b.malo.example/", "malo.example"),
+            ("https://A.Malo.Example./", "malo.example"),
+            ("http://malo.example:8080/", "malo.example"),
+            ("https://x.ejemplo.com.ar/", "ejemplo.com.ar"),
+            ("https://datos.abc.io/", "abc.io"),
+            ("https://otro.abc.io/", "abc.io"),
+            ("https://a.github.io/", "github.io"),
+            ("https://b.github.io/", "github.io"),
+            ("https://b.vercel.app/", "vercel.app"),
+            ("https://a.blogspot.com/", "blogspot.com"),
+            ("https://datos.co.uk/", "datos.co.uk"),
+            ("https://co.uk/", "co.uk"),
+            ("https://bücher.example/", "xn--bcher-kva.example"),
+            ("https://a.b.test.ck/", "b.test.ck"),
+            ("https://www.www.ck/", "www.ck"),
+            ("https://x.city.kobe.jp/", "city.kobe.jp"),
+            ("http://8.8.8.8/", "8.8.8.0/24"),
+            ("http://0x08080404/", "8.8.4.0/24"),
+            ("http://[::ffff:8.8.8.8]/", "8.8.8.0/24"),
+            ("http://[2606:4700:10:1::1]/", "2606:4700:10::/48"),
+            ("http://[2606:4700:10:ffff::2]:8080/", "2606:4700:10::/48"),
+            ("http://localhost:5173/", "localhost"),
+            ("http://intranet/", "intranet"),
+        ] {
+            assert_eq!(destino_url(raw), expected, "{raw}");
+        }
+        assert_eq!(destino_of_host("[2606:4700:10:1::1]"), "2606:4700:10::/48");
     }
 }
