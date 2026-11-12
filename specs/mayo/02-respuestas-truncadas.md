@@ -1,6 +1,6 @@
 # SPEC 02 — Respuestas truncadas por el tope de salida
 
-> **Estado:** Borrador
+> **Estado:** Aprobado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** —
 > **Fecha:** 2026-11-11

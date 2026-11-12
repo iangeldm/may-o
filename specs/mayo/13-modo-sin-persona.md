@@ -1,6 +1,6 @@
 # SPEC 13 — Modo sin persona: negaciones y código 4 (5.0, parte 4)
 
-> **Estado:** Borrador
+> **Estado:** Aprobado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** SPEC 12
 > **Fecha:** 2026-11-11

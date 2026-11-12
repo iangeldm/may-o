@@ -1,6 +1,6 @@
 # SPEC 12 — Reglas de red N0–N6 y decisión estructurada (5.0, parte 3)
 
-> **Estado:** Borrador
+> **Estado:** Aprobado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** SPEC 10, SPEC 11
 > **Fecha:** 2026-11-11

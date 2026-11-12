@@ -1,6 +1,6 @@
 # SPEC 11 — Secretos y entorno de los procesos hijos (5.0, parte 2)
 
-> **Estado:** Borrador
+> **Estado:** Aprobado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** SPEC 10
 > **Fecha:** 2026-11-11

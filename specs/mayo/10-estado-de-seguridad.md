@@ -1,6 +1,6 @@
 # SPEC 10 — Estado de seguridad y contenido externo (5.0, parte 1)
 
-> **Estado:** Borrador
+> **Estado:** Aprobado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** —
 > **Fecha:** 2026-11-11
