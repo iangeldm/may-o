@@ -17,8 +17,8 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 
 use common::{
-    Seen, World, call, cut_tool_call, empty, events, events_of, finish_reason, http_error, stderr,
-    stdout, text, think, tool_calls,
+    Seen, World, call, cut_text, cut_tool_call, empty, events, events_of, finish_reason,
+    http_error, stderr, stdout, text, think, tool_calls,
 };
 use serde_json::{Value, json};
 use wiremock::MockServer;
@@ -725,4 +725,94 @@ async fn con_un_resumen_pobre_los_detalles_se_recuperan_con_ctx_recall() {
 #[tokio::test(flavor = "multi_thread")]
 async fn si_el_modelo_que_resume_falla_la_sesion_sigue_y_no_pierde_nada() {
     long_conversation(Summarizer::Down).await;
+}
+
+// ---- 6. respuestas cortadas por el tope de tokens de salida --------------------
+
+/// Un modelo al que se le acaba el tope a mitad de una lista: la primera vez
+/// se corta; solo termina si ve lo ya escrito y que se le pidió seguir.
+fn steps_list(seen: &Seen) -> wiremock::ResponseTemplate {
+    let visible = seen.visible();
+    if !visible.contains("1. reunir contexto") {
+        return cut_text(&["Los pasos: 1. reunir contexto, ", "2. ra"]);
+    }
+    let last = seen.last_user();
+    let asked = last.starts_with("[Continuación]") || last == "sigue";
+    if visible.contains("2. ra") && asked {
+        text(&["zonar, 3. verificar."])
+    } else {
+        lost(seen, "seguir una respuesta cortada")
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn una_respuesta_cortada_sigue_sola() {
+    let server = MockServer::start().await;
+    let world = World::new(&server, "");
+    let memory = think(&server, steps_list).await;
+
+    let output = world.mayo(&["-p", "Dame los pasos del agente"]);
+    assert!(output.status.success(), "{:?}\n{}", output.status, stderr(&output));
+    assert_eq!(stdout(&output).trim(), "Los pasos: 1. reunir contexto, 2. razonar, 3. verificar.");
+    assert_eq!(memory.len(), 2, "una continuación");
+    assert!(memory.last().last_user().starts_with("[Continuación]"));
+    assert!(!stderr(&output).contains("se cortó"), "{}", stderr(&output));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sin_continuaciones_sale_con_codigo_2_y_se_sigue_con_mayo_c() {
+    // T9 y T7: un script sin `--json` distingue la respuesta cortada, y otro
+    // proceso la continúa con lo guardado.
+    let server = MockServer::start().await;
+    let world = World::new(&server, "max_continuations = 0");
+    let memory = think(&server, steps_list).await;
+
+    let first = world.mayo(&["-p", "Dame los pasos del agente"]);
+    assert_eq!(first.status.code(), Some(2), "{}", stderr(&first));
+    assert!(stdout(&first).contains("2. ra"), "{}", stdout(&first));
+    let warning = stderr(&first);
+    assert!(warning.contains("tope de tokens de salida"), "{warning}");
+    assert!(warning.contains("mayo -c -p \"sigue\""), "{warning}");
+    assert_eq!(memory.len(), 1, "sin continuaciones");
+
+    let second = world.mayo(&["-c", "-p", "sigue", "--json"]);
+    assert!(second.status.success(), "{:?}\n{}", second.status, stderr(&second));
+    let events = events(&second);
+    assert_eq!(finish_reason(&events), "completed", "{}", stdout(&second));
+    let answer: String = events_of(&events, "text_delta")
+        .iter()
+        .filter_map(|event| event["text"].as_str())
+        .collect();
+    assert_eq!(answer, "zonar, 3. verificar.");
+    // El modelo vio, tras reabrir, el encargo y lo que ya había escrito.
+    let seen = memory.last().visible();
+    assert!(seen.contains("Dame los pasos del agente") && seen.contains("2. ra"), "{seen}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn una_llamada_cortada_dos_veces_seguidas_para_con_codigo_2() {
+    // T5 y T9 con `--json`: no se reintenta sin fin y el motivo es `truncated`.
+    let server = MockServer::start().await;
+    let world = World::new(&server, "max_output_tokens = 2048");
+    let memory = think(&server, |seen| {
+        if seen.index >= 2 {
+            return lost(seen, "un tercer intento");
+        }
+        cut_tool_call(
+            &format!("c{}", seen.index),
+            "fs_write",
+            "{\"path\":\"grande.rs\",\"content\":\"fn uno() {}\\nfn do",
+        )
+    })
+    .await;
+
+    let output = world.mayo(&["-p", "Escribe grande.rs entero", "--json"]);
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+    let events = events(&output);
+    assert_eq!(finish_reason(&events), "truncated", "{}", stdout(&output));
+    assert_eq!(memory.len(), 2);
+    let errors: String =
+        events_of(&events, "error").iter().filter_map(|event| event["message"].as_str()).collect();
+    assert!(errors.contains("max_output_tokens") && errors.contains("2048"), "{errors}");
+    assert!(!world.exists("grande.rs"), "nada se escribió");
 }

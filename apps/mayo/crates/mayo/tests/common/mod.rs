@@ -71,6 +71,18 @@ pub fn text(chunks: &[&str]) -> ResponseTemplate {
     sse(body)
 }
 
+/// Un texto que se queda a medias porque se acabaron los tokens de salida.
+pub fn cut_text(chunks: &[&str]) -> ResponseTemplate {
+    let mut body = String::new();
+    for chunk in chunks {
+        let delta = json!({ "choices": [{ "delta": { "content": chunk } }] });
+        body.push_str(&format!("data: {delta}\n\n"));
+    }
+    let finish = json!({ "choices": [{ "delta": {}, "finish_reason": "length" }] });
+    body.push_str(&format!("data: {finish}\n\n"));
+    sse(body)
+}
+
 /// Una respuesta sin nada dentro (pasa con algunos modelos).
 pub fn empty() -> ResponseTemplate {
     let finish = json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] });
