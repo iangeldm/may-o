@@ -1914,6 +1914,7 @@ dependencies = [
  "aho-corasick",
  "fancy-regex 0.20.0",
  "regex",
+ "url",
 ]
 
 [[package]]

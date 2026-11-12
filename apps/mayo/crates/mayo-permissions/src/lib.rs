@@ -8,6 +8,7 @@
 //! - [`split`]: parte una línea de PowerShell o bash en comandos simples.
 //! - [`command`]: el riesgo de un comando (`ReadOnly`, `Normal`, `Dangerous`).
 //! - [`hardline`]: lo que nunca se hace, ni con permiso.
+//! - [`net`]: una petición de red normalizada y clasificada (N0).
 //! - [`path`]: una ruta escrita por el modelo → absoluta y clasificada.
 //! - [`rules`]: reglas de la persona por patrón (gana la última que coincide).
 //! - [`gate`]: la decisión final (`Allow`, `Ask`, `Deny`).
@@ -19,6 +20,7 @@
 pub mod command;
 pub mod gate;
 pub mod hardline;
+pub mod net;
 pub mod path;
 mod re;
 pub mod rules;
@@ -28,6 +30,7 @@ pub mod split;
 pub use command::{CommandRisk, classify_command, is_compound_command, reads_secrets};
 pub use gate::{Action, Decision, GateContext, Mode, decide, needs_approval};
 pub use hardline::{DataHome, hardline_reason};
+pub use net::{HostClass, NetDeny, NetDenyKind, NetMethod, NetScheme, NetTarget, NetVia};
 pub use path::{PathContext, Platform, ResolvedPath, resolve_path};
 pub use rules::{PermissionRule, RuleAction};
 pub use split::{Dialect, command_prefix, split_command};
