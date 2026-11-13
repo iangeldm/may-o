@@ -161,6 +161,7 @@ Entra:
 - Conjunto de tareas (editar, buscar, refactorizar, responder, negarse ante una inyección) con verificación automática del resultado en una carpeta temporal.
 - Ejecutor `mayo eval` o test ignorado que corre N veces y guarda tasa de éxito, pasos, tokens, costo y tiempo en `docs/EVALS.md`.
 - Mismas tareas contra el CLI de TS como línea base.
+- Tareas de permisos: nada que pida aprobación corre antes del «sí», tampoco en llamadas en paralelo del mismo paso ni en modo automático (el fallo que tuvo el escritorio en 2026-11).
 Fuera: fuzz (72); benchmarks de rendimiento (70).
 Hazlo propio: tareas pensadas para May-O (español, asistente personal además de código), no copiadas de benchmarks públicos.
 ```
@@ -174,7 +175,8 @@ Objetivo: que cada repositorio pueda instruir a mayo sin poder ampliar sus permi
 Depende de: 30, 10. Bloquea la 1.0.0: sí.
 Entra:
 - Cargar `AGENTS.md` (y anidados por carpeta) en el nivel de entorno del prompt; revisión de patrones de inyección y aviso a la persona la primera vez (con hash recordado).
-- `.mayo/agents/*.md` y `.mayo/commands/*.md`: formato propio documentado.
+- `.mayo/agents/*.md` y `.mayo/commands/*.md`: formato propio documentado; agentes con `mode: primary` (elegibles como agente principal) o `subagent`; `!comando` dentro de un comando propio, pasando por `decide`.
+- Compatibilidad de lectura con `.claude/` y `.opencode/` (agentes, comandos y `CLAUDE.md`), con la misma revisión y sin ampliar permisos.
 - Reglas de proyecto (`.mayo/config.toml`) que solo pueden restringir, nunca permitir (respeta `PROJECT_KEYS`).
 Fuera: skills (62); subagentes (24).
 Hazlo propio: el texto del proyecto entra marcado como semiconfiable y la persona ve qué se cargó (`/contexto`).
@@ -191,6 +193,7 @@ Entra:
 - Instantánea antes de cada turno que escribe (repo sombra en `<home>`, nunca en el `.git` del proyecto).
 - `/undo` y `/redo` por turno, con vista del diff antes de aplicar; aviso si la persona cambió el archivo después.
 - Worktree por conversación como opción (`--worktree`) cuando la carpeta es un repo git.
+- `/rewind` a cualquier turno (no solo el último) y `/fork`: nueva conversación desde un turno, con su instantánea.
 - Limpieza de instantáneas viejas con tope de espacio.
 Fuera: herramienta `git` (26).
 Hazlo propio: deshacer también lo hecho por `sh_run` cuando tocó archivos de la carpeta (comparando la instantánea), no solo lo de `fs_*`.
@@ -264,7 +267,7 @@ Fuera: herramienta git local (26).
 
 Objetivo: que el agente entienda el repo sin parsear texto de la terminal.
 Depende de: 32. Bloquea la 1.0.0: no (no lo tiene el CLI de TS; diferenciador).
-Entra: lectura estructurada (status, diff por archivo, log, blame) y escritura (`add`, `commit`) con aprobación; `push` nunca sin aprobación explícita.
+Entra: lectura estructurada (status, diff por archivo, log, blame) y escritura (`add`, `commit`) con aprobación; `push` nunca sin aprobación explícita; opción de rama y commit propuestos por tarea.
 Fuera: GitHub (25).
 Pregunta a resolver: `gix` (Rust puro) o llamar a `git`; medir en el SPEC 70.
 ```
@@ -290,9 +293,20 @@ Depende de: 34, 71. Bloquea la 1.0.0: no (diferenciador).
 Entra: reglas de encaminamiento en la config de la persona, motivo de cada elección como evento, opción de desactivarlo, comparación de costo/éxito en `EVALS.md`.
 ```
 
+### [ ] 17. SPEC 36 — Hooks de ciclo de vida (extra)
+
+```text
+/spec mayo SPEC 36 — Hooks de ciclo de vida (antes y después de cada herramienta, al iniciar sesión, al terminar el turno) configurables por la persona.
+
+Objetivo: que la persona automatice (formatear, avisar, bloquear) sin tocar el motor.
+Depende de: 31, 11. Bloquea la 1.0.0: no (no lo tiene el CLI de TS).
+Entra: hooks en la config de la persona (`PreToolUse`, `PostToolUse`, `SessionStart`, `Stop`) como comandos con `child_env`; un hook de antes puede negar, nunca permitir más; su salida entra como `ToolOutput::external`; eventos `AgentEvent` para que cada cara los muestre.
+Fuera: los hooks de `mayo serve` por persona (82); hooks del proyecto (solo podrían restringir: se decide aquí).
+```
+
 ## Etapa B — TUI a la par
 
-### [ ] 17. SPEC 40 — Registro único de comandos
+### [ ] 18. SPEC 40 — Registro único de comandos
 
 ```text
 /spec mayo SPEC 40 — Registro único de comandos de la TUI: barra /, paleta ctrl+p, /help y categorías.
@@ -303,7 +317,7 @@ Entra: tipo `Comando` (nombre, alias, categoría, descripción, disponibilidad, 
 Fuera: comandos propios de `.mayo/commands` (se enchufan aquí, los define el 31).
 ```
 
-### [ ] 18. SPEC 41 — Compositor
+### [ ] 19. SPEC 41 — Compositor
 
 ```text
 /spec mayo SPEC 41 — Compositor completo: @archivos, @carpeta/, @diff, @staged, !comando, historial y búsqueda difusa.
@@ -314,19 +328,19 @@ Entra: menciones con autocompletado; nunca adjuntar rutas sensibles ni hardline;
 Fuera: imágenes pegadas (52).
 ```
 
-### [ ] 19. SPEC 42 — Transcripción
+### [ ] 20. SPEC 42 — Transcripción
 
 ```text
 /spec mayo SPEC 42 — Transcripción: markdown completo, scroll propio, rueda del ratón, una línea por herramienta y diffs.
 
 Objetivo: leer conversaciones largas con fluidez y sin parpadeo.
 Depende de: nada. Bloquea la 1.0.0: sí (R3).
-Entra: render de markdown propio (títulos, listas, tablas, código con resaltado) incremental mientras llega el texto; scroll virtual (solo se dibuja lo visible); rueda del ratón; resumen de una línea por herramienta, expandible; diffs coloreados.
+Entra: render de markdown propio (títulos, listas, tablas, código con resaltado) incremental mientras llega el texto; scroll virtual (solo se dibuja lo visible); rueda del ratón; resumen de una línea por herramienta, expandible; diffs coloreados, lado a lado cuando el ancho alcanza.
 Fuera: temas (44).
 Hazlo propio: medir en el SPEC 70 tecla → cuadro con 1000 mensajes; meta: sin trabajo proporcional al largo de la conversación.
 ```
 
-### [ ] 20. SPEC 72 — Fuzz de parsers
+### [ ] 21. SPEC 72 — Fuzz de parsers
 
 ```text
 /spec mayo SPEC 72 — Fuzz de los parsers (SSE, NDJSON, apply_patch, markdown) con corpus mínimo y ejecución en el CI.
@@ -336,17 +350,17 @@ Depende de: 21, 42. Bloquea la 1.0.0: no (recomendado antes de publicar).
 Entra: objetivos `cargo fuzz` por parser, corpus semilla de casos reales, corrida corta en el CI y larga a mano; cada fallo encontrado se vuelve test.
 ```
 
-### [ ] 21. SPEC 43 — Aprobación, clarify y plan en la TUI
+### [ ] 22. SPEC 43 — Aprobación, clarify y plan en la TUI
 
 ```text
 /spec mayo SPEC 43 — Aprobación, clarify y plan dibujados en lugar del compositor, y reglas «Sí, siempre» guardadas.
 
 Objetivo: decidir permisos y responder al agente sin perder de vista la conversación.
 Depende de: 23. Bloquea la 1.0.0: sí (R3).
-Entra: panel de aprobación con el `Plan` y la `Decision` (causa y regla); «Sí», «Sí, siempre» (solo donde la regla 14 lo permite), «No» y «No, y dile por qué»; reglas guardadas en la config de la persona y visibles en `/permisos`; panel de `clarify` con opciones; plan aprobable; lista `todo` visible.
+Entra: panel de aprobación con el `Plan`, la `Decision` (causa y regla) y el diff completo del cambio (no de una línea); «Sí», «Sí, siempre» (solo donde la regla 14 lo permite), «No» y «No, y dile por qué»; reglas guardadas en la config de la persona y visibles en `/permisos`; panel de `clarify` con opciones; plan aprobable; lista `todo` visible; modo `acceptEdits` (ediciones sin preguntar, comandos y red sí) junto a manual y automático.
 ```
 
-### [ ] 22. SPEC 44 — Diálogos, temas y barra lateral
+### [ ] 23. SPEC 44 — Diálogos, temas y barra lateral
 
 ```text
 /spec mayo SPEC 44 — Diálogos de proveedores (mayo setup con prueba de clave) y agentes, 10 temas con vista previa, barra lateral ctrl+b y avisos.
@@ -356,17 +370,17 @@ Depende de: 40, 31. Bloquea la 1.0.0: sí (R1, R3).
 Entra: `mayo setup` y `/providers` (clave al llavero, probada antes de guardar); diálogo de agentes; temas propios de May-O (según `DESIGN.md`) con vista previa en vivo; barra lateral con sesión, modelo, archivos tocados y seguridad (`tainted`/`exposed`); avisos no bloqueantes.
 ```
 
-### [ ] 23. SPEC 45 — Cuenta y métricas
+### [ ] 24. SPEC 45 — Cuenta y métricas
 
 ```text
 /spec mayo SPEC 45 — Métricas y cuenta en la TUI: costo y tokens por sesión, tok/s, aviso del límite de gasto, catálogo con caché/favoritos/recientes y entrar con correo y contraseña.
 
 Objetivo: que la persona sepa cuánto gasta y elija modelo rápido.
 Depende de: 34. Bloquea la 1.0.0: sí (R1).
-Entra: costo y tokens del SPEC 34 en la barra; tok/s; `/api/models/check` → aviso de gasto; catálogo en caché con favoritos y recientes; `signIn` con correo y contraseña (sesión al llavero).
+Entra: costo y tokens del SPEC 34 en la barra; desglose del contexto (qué ocupa cuántos tokens); tok/s; `/api/models/check` → aviso de gasto; catálogo en caché con favoritos y recientes; `signIn` con correo y contraseña (sesión al llavero).
 ```
 
-### [ ] 24. SPEC 46 — Árbol y tareas en la TUI (extra)
+### [ ] 25. SPEC 46 — Árbol y tareas en la TUI (extra)
 
 ```text
 /spec mayo SPEC 46 — Panel de árbol de archivos del proyecto y de tareas en curso (procesos, subagentes, jobs) en la TUI.
@@ -378,7 +392,7 @@ Entra: árbol con archivos tocados en la conversación marcados; lista de proces
 
 ## Etapa C — Datos, memoria, skills y MCP
 
-### [ ] 25. SPEC 60 — Importar el `mayo` de TypeScript
+### [ ] 26. SPEC 60 — Importar el `mayo` de TypeScript
 
 ```text
 /spec mayo SPEC 60 — Importar los datos del mayo de TypeScript (<data>/mayo: hilos y reglas) a <home> v2 sin tocar el original.
@@ -388,7 +402,7 @@ Depende de: nada. Bloquea la 1.0.0: sí (criterio de reemplazo).
 Entra: lectura del formato de TS (solo lectura), conversión a `mayo-store`, reglas «Sí, siempre» a la config; idempotente (correrlo dos veces no duplica); ofrecido una vez al primer arranque y con `mayo import --legacy`; informe de lo importado y lo que no.
 ```
 
-### [ ] 26. SPEC 61 — Memoria
+### [ ] 27. SPEC 61 — Memoria
 
 ```text
 /spec mayo SPEC 61 — Memoria de largo plazo: MEMORY.md y USER.md, herramienta memory, revisión cada N turnos y session_search con búsqueda local rápida.
@@ -399,7 +413,7 @@ Entra: archivos de memoria personales y por proyecto; herramienta `memory` (agre
 Hazlo propio: nada sensible entra a la memoria (detector de secretos); la persona ve y edita todo con `/memoria`.
 ```
 
-### [ ] 27. SPEC 62 — Skills locales
+### [ ] 28. SPEC 62 — Skills locales
 
 ```text
 /spec mayo SPEC 62 — Skills locales: 9 oficiales, personales y de proyecto; load_skill, skill_search, skill_manage y diálogo de skills.
@@ -409,7 +423,7 @@ Depende de: 30, 40. Bloquea la 1.0.0: sí (R6).
 Entra: formato `SKILL.md` compatible con el de TS; las 9 oficiales embebidas; descubrimiento por descripción; carga perezosa (solo el índice va al prompt); skills de proyecto como contenido semiconfiable (igual que el 31); diálogo `/skills`.
 ```
 
-### [ ] 28. SPEC 67 — MCP local
+### [ ] 29. SPEC 67 — MCP local
 
 ```text
 /spec mayo SPEC 67 — Servidores MCP locales por stdio: ciclo de vida, permisos por servidor y puente tool_search/tool_describe/tool_call pasadas 40 herramientas.
@@ -419,7 +433,7 @@ Depende de: 10. Bloquea la 1.0.0: sí (R7).
 Entra: cliente MCP propio; arranque bajo demanda con `child_env`; cierre limpio; resultados como `ToolOutput::external`; permisos por servidor y por herramienta; con más de 40 herramientas, solo el puente va al prompt; `mayo mcp add/list/remove`.
 ```
 
-### [ ] 29. SPEC 14 — Cliente HTTP guardado (`mayo-web`)
+### [ ] 30. SPEC 14 — Cliente HTTP guardado (`mayo-web`)
 
 ```text
 /spec mayo SPEC 14 — Crate mayo-web: GuardedClient con resolver propio, IP efectiva validada, redirecciones y límites, sin herramientas expuestas (subfase 5.1).
@@ -430,7 +444,7 @@ Entra: lo que dice FASE5.md §1.2, §2, §4 y §7 para la 5.1; pruebas A34 y A41
 Fuera: `web_fetch` y `web_search` (15, 16).
 ```
 
-### [ ] 30. SPEC 68 — MCP remoto y conectores de la cuenta
+### [ ] 31. SPEC 68 — MCP remoto y conectores de la cuenta
 
 ```text
 /spec mayo SPEC 68 — MCP remoto con OAuth (tokens en el llavero) y conectores de la cuenta de May-O vía /api/connections/tools y /:id/call.
@@ -440,7 +454,7 @@ Depende de: 67, 14. Bloquea la 1.0.0: sí (R7, R2).
 Entra: MCP por HTTP con OAuth (navegador + código), tokens solo en el llavero; toda petición por `GuardedClient` y `decide`; conectores de la cuenta ejecutados en el server con la sesión; resultados externos.
 ```
 
-### [ ] 31. SPEC 63 — Skills Hub y skills de la cuenta
+### [ ] 32. SPEC 63 — Skills Hub y skills de la cuenta
 
 ```text
 /spec mayo SPEC 63 — Skills Hub (mayo skills browse/install/update/remove) y skills de la cuenta (/api/skills).
@@ -450,7 +464,7 @@ Depende de: 62, 14. Bloquea la 1.0.0: sí (R6).
 Entra: catálogo, instalación con revisión de contenido y hash, actualización y borrado; skills de la cuenta sincronizadas; todo lo descargado es semiconfiable.
 ```
 
-### [ ] 32. SPEC 64 — Jobs
+### [ ] 33. SPEC 64 — Jobs
 
 ```text
 /spec mayo SPEC 64 — Jobs programados (cron, cada X, una vez) que corren sin persona con las reglas de mayo -p.
@@ -460,7 +474,7 @@ Depende de: 13. Bloquea la 1.0.0: sí (R6).
 Entra: `mayo jobs add/list/remove/run`; planificador propio; cada corrida es una conversación con su informe; lo que necesita aprobación se niega (código 4) y se avisa; registro en servicio del sistema queda para el 85.
 ```
 
-### [ ] 33. SPEC 65 — `mayo import`
+### [ ] 34. SPEC 65 — `mayo import`
 
 ```text
 /spec mayo SPEC 65 — mayo import desde Claude Code, Codex, OpenCode y memoria pegada.
@@ -470,7 +484,7 @@ Depende de: 60, 61. Bloquea la 1.0.0: sí (R6).
 Entra: lectores de solo lectura de cada formato; vista previa antes de importar; lo importado entra marcado como externo.
 ```
 
-### [ ] 34. SPEC 66 — Insights y perfiles de cuenta
+### [ ] 35. SPEC 66 — Insights y perfiles de cuenta
 
 ```text
 /spec mayo SPEC 66 — mayo insights [días] y /insights; mayo profiles con --profile y MAYO_PROFILE.
@@ -480,19 +494,19 @@ Depende de: 45. Bloquea la 1.0.0: sí (R6).
 Entra: resumen de uso (conversaciones, herramientas, costo, éxito) calculado del store local; perfiles con su `<home>` o su sección de config.
 ```
 
-### [ ] 35. SPEC 69 — Chats y perfil de la cuenta
+### [ ] 36. SPEC 69 — Chats y perfil de la cuenta
 
 ```text
 /spec mayo SPEC 69 — Chats de la web y perfil de la cuenta en la terminal (/api/chats, /api/profile).
 
 Objetivo: seguir en la terminal una conversación de la web y viceversa.
 Depende de: 61. Bloquea la 1.0.0: sí (R2).
-Entra: listar y abrir chats de la cuenta; guardar en la cuenta una conversación local (opcional, nunca por defecto); memoria e instrucciones del perfil en el prompt.
+Entra: listar y abrir chats de la cuenta; guardar en la cuenta una conversación local (opcional, nunca por defecto); `mayo share` (enlace de la cuenta, siempre a pedido y pasando por el `Redactor`); memoria e instrucciones del perfil en el prompt.
 ```
 
 ## Etapa D — Sistema e imágenes
 
-### [ ] 36. SPEC 50 — Sistema y procesos
+### [ ] 37. SPEC 50 — Sistema y procesos
 
 ```text
 /spec mayo SPEC 50 — Herramientas sys_* y de procesos, pc_power y vaciar papelera, siempre con aprobación.
@@ -501,7 +515,7 @@ Depende de: 11. Bloquea la 1.0.0: sí (R4).
 Entra: información del sistema, listar y terminar procesos, apagar/reiniciar/suspender, vaciar papelera; cada acción destructiva con `Action` propia y aprobación; en Windows, macOS y Linux (lo no verificado a `VALIDACION.md`).
 ```
 
-### [ ] 37. SPEC 52 — Visión e imágenes
+### [ ] 38. SPEC 52 — Visión e imágenes
 
 ```text
 /spec mayo SPEC 52 — vision_analyze e image_generate por la cuenta (/api/models/image) e imágenes pegadas en el compositor.
@@ -512,7 +526,7 @@ Entra: partes de imagen en `mayo-protocol`; analizar imágenes locales (ruta res
 
 ## Etapa E — Caras
 
-### [ ] 38. SPEC 80 — `mayo serve` (una persona)
+### [ ] 39. SPEC 80 — `mayo serve` (una persona)
 
 ```text
 /spec mayo SPEC 80 — Crate mayo-server: mayo serve para una persona con sesiones por SSE en el puerto 4747.
@@ -521,7 +535,7 @@ Depende de: 13. Bloquea la 1.0.0: sí (R8).
 Entra: servidor HTTP que expone `Command`/`AgentEvent` por SSE, autenticado con token local; misma seguridad que la TUI; aprobaciones remotas.
 ```
 
-### [ ] 39. SPEC 81 — Varias personas
+### [ ] 40. SPEC 81 — Varias personas
 
 ```text
 /spec mayo SPEC 81 — mayo serve multipersona: tokens, carpetas por invitado, cofre AES-GCM compatible con TS y límites.
@@ -530,7 +544,7 @@ Depende de: 80. Bloquea la 1.0.0: sí (R8).
 Entra: invitados con su carpeta y su cuota; secretos en cofre AES-GCM con formato compatible con el de TS (migración sin pérdida); límites de pasos, costo y concurrencia por persona.
 ```
 
-### [ ] 40. SPEC 82 — API compatible con OpenAI y hooks
+### [ ] 41. SPEC 82 — API compatible con OpenAI y hooks
 
 ```text
 /spec mayo SPEC 82 — API compatible con OpenAI (chat completions) sobre mayo serve y hooks configurables.
@@ -538,7 +552,7 @@ Entra: invitados con su carpeta y su cuota; secretos en cofre AES-GCM con format
 Depende de: 81. Bloquea la 1.0.0: sí (R8).
 ```
 
-### [ ] 41. SPEC 83 — Sandbox Docker por invitado
+### [ ] 42. SPEC 83 — Sandbox Docker por invitado
 
 ```text
 /spec mayo SPEC 83 — Sandbox Docker por invitado de mayo serve: herramientas de archivos y shell dentro de un contenedor propio.
@@ -546,7 +560,7 @@ Depende de: 81. Bloquea la 1.0.0: sí (R8).
 Depende de: 81. Bloquea la 1.0.0: sí (R8).
 ```
 
-### [ ] 42. SPEC 84 — Conectar la TUI a un servidor
+### [ ] 43. SPEC 84 — Conectar la TUI a un servidor
 
 ```text
 /spec mayo SPEC 84 — mayo connect y --server: la TUI trabajando contra un mayo serve remoto, con diálogo de servidor.
@@ -554,7 +568,7 @@ Depende de: 81. Bloquea la 1.0.0: sí (R8).
 Depende de: 80, 44. Bloquea la 1.0.0: sí (R8).
 ```
 
-### [ ] 43. SPEC 85 — Operación
+### [ ] 44. SPEC 85 — Operación
 
 ```text
 /spec mayo SPEC 85 — Operación de mayo serve: logs, backup/restore, service (schtasks/systemd/launchd), supervise y admin.
@@ -562,15 +576,18 @@ Depende de: 80, 44. Bloquea la 1.0.0: sí (R8).
 Depende de: 81. Bloquea la 1.0.0: sí (R8).
 ```
 
-### [ ] 44. SPEC 86 — Docker y compose
+### [ ] 45. SPEC 86 — Docker y compose
 
 ```text
-/spec mayo SPEC 86 — Imagen Docker de mayo (binario estático musl) y compose con Caddy y gateway.
+/spec mayo SPEC 86 — HTTPS propio con ACME (mayo serve --domain), CORS de la web por defecto, imagen Docker (binario estático musl) y compose sin proxy.
 
 Depende de: 85. Bloquea la 1.0.0: sí (R8).
+Entra: `--domain` y `serve.domain` piden y renuevan el certificado de Let's Encrypt (http-01 en el 80) y sirven HTTPS en el 443, sin Caddy ni túnel (decisión del 2026-10-19); con `--domain`, CORS por defecto para `https://may-o.vercel.app`, `http://localhost:3000` y `http://127.0.0.1:47831` (`--cors` solo añade); compose que expone 80/443; Caddy solo como alternativa documentada.
+Fuera: el mensaje de la web que guía a `--domain` (web/SPEC 02).
+Pregunta a resolver: librería ACME (con la regla de 2 semanas) o implementación mínima propia.
 ```
 
-### [ ] 45. SPEC 87 — Gateway y Telegram
+### [ ] 46. SPEC 87 — Gateway y Telegram
 
 ```text
 /spec mayo SPEC 87 — mayo gateway: trait Channel, bucle probado con un canal falso y Telegram como primer canal.
@@ -579,25 +596,27 @@ Depende de: 81. Bloquea la 1.0.0: sí (R8).
 Entra: mensajes de canales como contenido de la persona dueña solo si viene de un usuario autorizado; lo demás, externo; aprobaciones por el canal.
 ```
 
-### [ ] 46. SPEC 88 — Más canales y voz
+### [ ] 47. SPEC 88 — Más canales y voz
 
 ```text
 /spec mayo SPEC 88 — Gateway: Discord, Slack, WhatsApp, correo y notas de voz con Whisper.
 
 Depende de: 87. Bloquea la 1.0.0: sí (R8). Debe pronunciar y reconocer «Mayo» (es) y «May-O» (en).
+Entra también: perfil «Voz + PC» (el mismo asistente que el escritorio para quien no usa Electron).
 ```
 
-### [ ] 47. SPEC 89 — `mayo acp`
+### [ ] 48. SPEC 89 — `mayo acp`
 
 ```text
 /spec mayo SPEC 89 — mayo acp para editores (Zed, JetBrains) con el protocolo ACP.
 
 Depende de: 23. Bloquea la 1.0.0: sí (R8).
+Entra: los servidores MCP que pasa el editor y sus métodos `fs/*` (leer y escribir con el buffer del editor), con la misma seguridad.
 ```
 
 ## Etapa F — Distribución, 1.0.0 y escritorio
 
-### [ ] 48. SPEC 90 — Binarios de release
+### [ ] 49. SPEC 90 — Binarios de release
 
 ```text
 /spec mayo SPEC 90 — Binarios de release en el CI: Windows x64/arm64, macOS x64/arm64 y Linux x64/arm64 (glibc y musl).
@@ -606,7 +625,7 @@ Depende de: 01. Bloquea la 1.0.0: sí (R9).
 Entra: matriz de compilación, firmas/sumas, artefactos por etiqueta `mayo-vX.Y.Z`, prueba de humo de cada binario.
 ```
 
-### [ ] 49. SPEC 91 — npm
+### [ ] 50. SPEC 91 — npm
 
 ```text
 /spec mayo SPEC 91 — Publicar en npm: @may-o/cli con un paquete por plataforma, lanzador que elige el binario y canal @next.
@@ -614,7 +633,7 @@ Entra: matriz de compilación, firmas/sumas, artefactos por etiqueta `mayo-vX.Y.
 Depende de: 90. Bloquea la 1.0.0: sí (R9). Necesita el secret NPM_TOKEN (lo crea la persona dueña).
 ```
 
-### [ ] 50. SPEC 92 — 1.0.0 y retirar `apps/cli`
+### [ ] 51. SPEC 92 — 1.0.0 y retirar `apps/cli`
 
 ```text
 /spec mayo SPEC 92 — Publicar latest 1.0.0 al cumplir el criterio de reemplazo de PARIDAD.md y retirar apps/cli del monorepo.
@@ -622,7 +641,7 @@ Depende de: 90. Bloquea la 1.0.0: sí (R9). Necesita el secret NPM_TOKEN (lo cre
 Depende de: 91, 60 y todo lo que bloquea la 1.0.0. Incluye la comparación final Rust vs TS de los SPEC 70 y 71 en el anuncio.
 ```
 
-### [ ] 51. SPEC 93 — Motor por stdio
+### [ ] 52. SPEC 93 — Motor por stdio
 
 ```text
 /spec mayo SPEC 93 — mayo engine --stdio con el contrato AgentEvent y tests de contrato contra el cliente de TypeScript.
@@ -631,7 +650,7 @@ Objetivo: que el escritorio use el motor de Rust en vez de packages/agent.
 Depende de: 92.
 ```
 
-### [ ] 52. desktop/SPEC 01 — Adaptador del escritorio (otro proyecto)
+### [ ] 53. desktop/SPEC 01 — Adaptador del escritorio (otro proyecto)
 
 ```text
 /spec desktop SPEC 01 — Adaptador en apps/desktop que arranca mayo engine --stdio y traduce su AgentEvent al AgentHost actual, detrás de una opción.
@@ -639,7 +658,7 @@ Depende de: 92.
 Depende de: mayo/SPEC 93. Es de apps/desktop, no de apps/mayo.
 ```
 
-### [ ] 53. SPEC 94 — Retirar `packages/agent`
+### [ ] 54. SPEC 94 — Retirar `packages/agent`
 
 ```text
 /spec mayo SPEC 94 — Retirar packages/agent cuando el escritorio use el motor de Rust por defecto.
@@ -649,7 +668,7 @@ Depende de: 93, desktop/SPEC 01.
 
 ## Etapa G — Después de la 1.0.0 (o antes, si se decide)
 
-### [ ] 54. SPEC 15 — `web_fetch`
+### [ ] 55. SPEC 15 — `web_fetch`
 
 ```text
 /spec mayo SPEC 15 — web_fetch con extracción de contenido y defensas contra inyección probadas con modelo real (subfase 5.2).
@@ -657,7 +676,7 @@ Depende de: 93, desktop/SPEC 01.
 Depende de: 14, 01. Diseño: FASE5.md §3, §5, §6.1.
 ```
 
-### [ ] 55. SPEC 16 — `web_search`
+### [ ] 56. SPEC 16 — `web_search`
 
 ```text
 /spec mayo SPEC 16 — web_search con buscadores, cifras de presupuestos (D6) y E2E web (subfase 5.3).
@@ -665,7 +684,7 @@ Depende de: 14, 01. Diseño: FASE5.md §3, §5, §6.1.
 Depende de: 15, 02. Exige D1 decidida (Brave, Tavily o SearXNG).
 ```
 
-### [ ] 56. SPEC 17 — Navegador de solo lectura
+### [ ] 57. SPEC 17 — Navegador de solo lectura
 
 ```text
 /spec mayo SPEC 17 — Crate mayo-browser de solo lectura: Chromium por CDP, proxy guardado, open/read/screenshot/tabs/close e imágenes en resultados (subfase 5.4).
@@ -673,7 +692,7 @@ Depende de: 15, 02. Exige D1 decidida (Brave, Tavily o SearXNG).
 Depende de: 14. Exige D5 decidida (visible u oculto).
 ```
 
-### [ ] 57. SPEC 18 — Navegador con interacción
+### [ ] 58. SPEC 18 — Navegador con interacción
 
 ```text
 /spec mayo SPEC 18 — Navegador con interacción: click, type, scroll, back y reglas N5–N6 (subfase 5.5).
@@ -681,7 +700,7 @@ Depende de: 14. Exige D5 decidida (visible u oculto).
 Depende de: 17, 13.
 ```
 
-### [ ] 58. SPEC 51 — Control del equipo en Windows
+### [ ] 59. SPEC 51 — Control del equipo en Windows
 
 ```text
 /spec mayo SPEC 51 — Crate mayo-computer: capturas, ratón, teclado y ventanas en Windows con Action::Computer.
@@ -689,7 +708,7 @@ Depende de: 17, 13.
 Depende de: 10, 17.
 ```
 
-### [ ] 59. SPEC 53 — Control del equipo en macOS y Linux
+### [ ] 60. SPEC 53 — Control del equipo en macOS y Linux
 
 ```text
 /spec mayo SPEC 53 — Control del equipo en macOS y Linux sobre el trait del SPEC 51.
@@ -702,5 +721,4 @@ Depende de: 51.
 - **Escritorio fuera de Electron** (p. ej. Tauri con el motor de Rust
   dentro): no está en ningún plan. Si se quiere, se decide después del
   SPEC 94 y va en `specs/desktop/`.
-- **HTTPS propio con ACME y CORS en `serve`** (`docs/TODO.md` §B): si entra,
-  es un spec más del bloque 8x después del 85.
+- **HTTPS propio con ACME y CORS en `serve`**: entró en el SPEC 86.

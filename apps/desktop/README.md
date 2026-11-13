@@ -201,6 +201,7 @@ puede ser distinto. Un arreglo o una función nueva de la web se trae a mano
 | [`docs/arquitectura.md`](./docs/arquitectura.md) | Cómo está organizado el código y por dónde empezar    |
 | [`docs/extensiones.md`](./docs/extensiones.md)   | Crear, publicar e instalar extensiones                |
 | [`docs/conexiones.md`](./docs/conexiones.md)     | Herramientas, conectores MCP y permisos               |
+| [`docs/guia-de-uso.md`](./docs/guia-de-uso.md)   | Cada función de la app y cómo probarla a mano         |
 | [`DESIGN.md`](../../DESIGN.md)                   | El sistema de diseño y la capa de escritorio          |
 | [`SECURITY.md`](../../SECURITY.md)               | Cómo reportar una vulnerabilidad sin hacerla pública  |
 

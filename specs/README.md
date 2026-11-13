@@ -5,13 +5,16 @@ no, los pasos y los criterios de aceptación que se verifican al terminar.
 Cada uno vive en la carpeta de **su** proyecto: `specs/<proyecto>/NN-slug.md`.
 El formato está en la sección «Specs» del `AGENTS.md` de la raíz.
 
+Lo que falta escribir está en la `COLA.md` de cada proyecto, en orden; la
+de `mayo` es [`mayo/COLA.md`](mayo/COLA.md).
+
 | Proyecto  | Carpeta del código | Specs                   |
 | --------- | ------------------ | ----------------------- |
 | `mayo`    | `apps/mayo`        | 7 implementados (abajo) |
-| `web`     | `apps/web`         | —                       |
-| `desktop` | `apps/desktop`     | —                       |
-| `mobile`  | `apps/mobile`      | —                       |
-| `server`  | `apps/server`      | —                       |
+| `web`     | `apps/web`         | [cola](web/COLA.md)     |
+| `desktop` | `apps/desktop`     | [cola](desktop/COLA.md) |
+| `mobile`  | `apps/mobile`      | [cola](mobile/COLA.md)  |
+| `server`  | `apps/server`      | [cola](server/COLA.md)  |
 | `cli`     | `apps/cli`         | — (solo arreglos)       |
 | `agent`   | `packages/agent`   | — (solo arreglos)       |
 | `config`  | `packages/config`  | —                       |

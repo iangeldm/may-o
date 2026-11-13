@@ -109,9 +109,10 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 | --- | --- | --- | --- |
 | 30 | Perfiles (código, asistente, estudio, plan) y prompt de tres niveles congelado; validado con modelo real | 01 | planeado |
 | 31 | `AGENTS.md` del proyecto con revisión de inyecciones; agentes y comandos propios (`.mayo/agents\|commands`); reglas de proyecto que solo restringen | 30, 10 | planeado |
-| 32 | Worktree por conversación, instantáneas y `/undo` | — | planeado |
+| 32 | Worktree por conversación, instantáneas, `/undo`, `/rewind` y `/fork` | — | planeado |
 | 33 | Guardas que faltan (bucle, ciclos, 3 negaciones), reintentos y reparación de llamadas | — | planeado |
 | 34 | Proveedores: caché de prompts de Anthropic, API Responses de OpenAI, `effort`, precios, modelo auxiliar | 01, 30 | planeado |
+| 36 | Hooks de ciclo de vida (`PreToolUse`, `PostToolUse`, `SessionStart`, `Stop`), extra | 31, 11 | planeado |
 
 ## 4x — TUI a la par (R3 y resto de R1)
 
@@ -120,7 +121,7 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 | 40 | Registro único de comandos: `/`, `ctrl+p`, `/help`, categorías | — | planeado |
 | 41 | Compositor: `@archivos`, `@carpeta/`, `@diff`, `@staged` (nunca sensibles), `!comando`, historial y búsqueda difusa | 40 | planeado |
 | 42 | Transcripción: markdown completo, scroll propio, rueda del ratón, texto de una línea por herramienta, diffs | — | planeado |
-| 43 | Aprobación, `clarify` y plan en lugar del compositor; reglas «Sí, siempre» guardadas | 23 | planeado |
+| 43 | Aprobación con diff completo, `clarify` y plan en lugar del compositor; reglas «Sí, siempre» guardadas; modo `acceptEdits` | 23 | planeado |
 | 44 | Diálogos (proveedores con `mayo setup` y prueba de clave, agentes), 10 temas con vista previa, barra lateral (`ctrl+b`), avisos | 40, 31 | planeado |
 | 45 | Cuenta y métricas: costo y tokens por sesión, tok/s, aviso del límite de gasto, catálogo con caché/favoritos/recientes, entrar con correo y contraseña | 34 | planeado |
 
@@ -166,7 +167,7 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 | 83 | Sandbox Docker por invitado | 81 | planeado |
 | 84 | `connect` y servidores remotos en la TUI (`--server`, diálogo de servidor) | 80, 44 | planeado |
 | 85 | Operación: `logs`, `backup`/`restore`, `service` (schtasks/systemd/launchd), `supervise`, `admin` | 81 | planeado |
-| 86 | Imagen Docker y compose (Caddy) | 85 | planeado |
+| 86 | HTTPS propio con ACME (`--domain`) y CORS de la web; imagen Docker y compose sin proxy | 85 | planeado |
 | 87 | `mayo gateway`: trait `Channel`, bucle con canal falso, Telegram | 81 | planeado |
 | 88 | Gateway: Discord, Slack, WhatsApp, correo; voz con Whisper | 87 | planeado |
 | 89 | `mayo acp` (Zed, JetBrains) | 23 | planeado |
@@ -210,8 +211,6 @@ en la TUI. Si se quieren, toman número en su bloque.
 2. **Decisiones de `FASE5.md` §10** que frenan specs concretos: D7 (antes
    del 14), D1 (antes del 16), D4 y D11 (antes de aprobar el 12). D10 sigue
    abierta: el 13 aplicó lo que dice §1.8 (`NeedsConfig` sale 0).
-3. **HTTPS propio con ACME y CORS de la web en `serve`** (`docs/TODO.md`
-   §B): hoy fuera; si entra, es un spec más del bloque 8x.
 
 ## De dónde viene
 

@@ -176,6 +176,7 @@ Entradas, respuestas y errores de cada una en [`docs/api.md`](./docs/api.md).
 | [`docs/arquitectura.md`](./docs/arquitectura.md) | Las capas MVC, el recorrido de una petición y por qué |
 | [`docs/api.md`](./docs/api.md)                   | Cada ruta: entrada, respuesta, errores y curl         |
 | [`docs/despliegue.md`](./docs/despliegue.md)     | Desplegar en Vercel paso a paso y sus límites         |
+| [`docs/conectores.md`](./docs/conectores.md)     | Configurar Google, Slack y el resto de conectores MCP |
 | [`AGENTS.md`](./AGENTS.md)                       | Reglas para agentes de IA que trabajan en el código   |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md)           | Cómo contribuir y cómo agregar una ruta               |
 | [`SECURITY.md`](../../SECURITY.md)               | Cómo reportar una vulnerabilidad sin hacerla pública  |

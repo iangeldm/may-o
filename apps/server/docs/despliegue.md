@@ -162,7 +162,8 @@ servidor MCP.
 El servicio vuelve a `/api/mcp/oauth/callback`, que reenvía `code` y `state` a
 la dirección que el cliente dio en `x-app-return` (la web y el escritorio:
 `<su origen>/api/mcp/oauth/callback`; el teléfono: `mayo://mcp-oauth`), y el
-cliente termina en `POST /api/mcp/oauth/finish`.
+cliente termina en `POST /api/mcp/oauth/finish`. La guía paso a paso de cada
+conector está en [`conectores.md`](conectores.md).
 
 ### 7. Conectar los clientes
 
