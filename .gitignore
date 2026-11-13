@@ -20,14 +20,5 @@ __pycache__/
 .github/hooks/
 skills-lock.json
 
-# Notas de trabajo locales
+# Notas de trabajo personales (TODO, PLAN, HISTORIAL…)
 /docs/
-/PRODUCT.md
-/apps/mobile/PRODUCT.md
-/specs/**/README.md
-!/specs/README.md
-/specs/**/COLA.md
-/apps/mayo/docs/ROADMAP.md
-/apps/mayo/docs/PARIDAD.md
-/apps/mayo/docs/FASE5.md
-/specs/.spec-config.yml
