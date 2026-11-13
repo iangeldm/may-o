@@ -8,6 +8,7 @@ use anyhow::Context as _;
 use clap::{Parser, Subcommand};
 use mayo_bench::medida::{Lado, Tanda};
 use mayo_bench::metricas::{self, Metrica, Objetivo};
+use mayo_bench::repo;
 
 #[derive(Debug, Parser)]
 #[command(name = "mayo-bench", about = "Benchmarks de mayo (Rust frente a TypeScript)")]
@@ -36,6 +37,15 @@ enum Accion {
         #[arg(long)]
         salida: Option<PathBuf>,
     },
+    /// Genera el repo sintético en una carpeta vacía y dice su hash.
+    Repo {
+        /// Dónde generarlo (vacía o que no exista).
+        destino: PathBuf,
+        #[arg(long, default_value_t = repo::SEMILLA)]
+        semilla: u64,
+        #[arg(long, default_value_t = repo::ARCHIVOS)]
+        archivos: usize,
+    },
 }
 
 fn main() -> ExitCode {
@@ -60,6 +70,19 @@ fn correr(cli: Cli) -> anyhow::Result<()> {
             let carpeta = salida.map_or_else(carpeta_por_defecto, Ok)?;
             let ruta = tanda.guardar(&carpeta)?;
             resumir(&tanda, &ruta)
+        }
+        Accion::Repo { destino, semilla, archivos } => {
+            let vacia =
+                std::fs::read_dir(&destino).map_or(true, |mut dentro| dentro.next().is_none());
+            anyhow::ensure!(vacia, "{} no está vacía", destino.display());
+            let generado = repo::generar(&destino, semilla, archivos)?;
+            let hash = repo::hash_arbol(&destino)?;
+            let mut salida = std::io::stdout().lock();
+            writeln!(salida, "archivos:          {}", generado.archivos)?;
+            writeln!(salida, "agujas visibles:   {}", generado.agujas_visibles)?;
+            writeln!(salida, "nombres visibles:  {}", generado.nombres_visibles)?;
+            writeln!(salida, "sha256 del árbol:  {hash}")?;
+            Ok(())
         }
     }
 }

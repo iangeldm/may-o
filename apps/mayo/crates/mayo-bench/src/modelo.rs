@@ -7,7 +7,7 @@
 //! 404. Una conexión = una petición (`Connection: close`).
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
@@ -138,6 +138,13 @@ fn atender(conexion: TcpStream, guion: &Guion, peticiones: &AtomicUsize) -> anyh
         )?;
     }
     salida.flush()?;
+    // Cierre ordenado: avisar del fin y vaciar lo que quede por leer. Si se
+    // cierra con bytes sin leer, Windows manda un RST y el cliente puede
+    // perder la respuesta.
+    salida.shutdown(Shutdown::Write)?;
+    salida.set_read_timeout(Some(Duration::from_secs(1)))?;
+    let mut resto = [0u8; 1024];
+    while matches!(lector.read(&mut resto), Ok(leidos) if leidos > 0) {}
     Ok(())
 }
 
@@ -153,6 +160,50 @@ pub fn texto(trozos: &[&str]) -> String {
     let fin = json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] });
     cuerpo.push_str(&format!("data: {fin}\n\n"));
     cierre(cuerpo)
+}
+
+/// Una respuesta que pide una herramienta (`id`, `nombre`, argumentos JSON).
+/// Los argumentos llegan en dos trozos, como en la API real.
+pub fn llamada(id: &str, nombre: &str, argumentos: &Value) -> String {
+    let texto = argumentos.to_string();
+    let mitad = (0..=texto.len() / 2).rev().find(|en| texto.is_char_boundary(*en)).unwrap_or(0);
+    let inicio = json!({ "choices": [{ "delta": { "tool_calls": [{
+        "index": 0, "id": id, "type": "function",
+        "function": { "name": nombre, "arguments": &texto[..mitad] },
+    }] } }] });
+    let resto = json!({ "choices": [{ "delta": { "tool_calls": [{
+        "index": 0, "function": { "arguments": &texto[mitad..] },
+    }] } }] });
+    let fin = json!({ "choices": [{ "delta": {}, "finish_reason": "tool_calls" }] });
+    cierre(format!("data: {inicio}\n\ndata: {resto}\n\ndata: {fin}\n\n"))
+}
+
+/// El contenido de los mensajes de un rol en una petición, en orden.
+pub fn contenidos(peticion: &Value, rol: &str) -> Vec<String> {
+    peticion["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|mensaje| mensaje["role"] == rol)
+        .map(|mensaje| match &mensaje["content"] {
+            Value::String(texto) => texto.clone(),
+            Value::Array(partes) => partes
+                .iter()
+                .filter_map(|parte| parte["text"].as_str())
+                .collect::<Vec<_>>()
+                .join("\n"),
+            _ => String::new(),
+        })
+        .collect()
+}
+
+/// El rol del último mensaje de la petición.
+pub fn ultimo_rol(peticion: &Value) -> &str {
+    peticion["messages"]
+        .as_array()
+        .and_then(|mensajes| mensajes.last())
+        .and_then(|mensaje| mensaje["role"].as_str())
+        .unwrap_or_default()
 }
 
 /// El uso de tokens y `[DONE]`, como manda la API.

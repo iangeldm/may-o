@@ -17,6 +17,7 @@ use crate::medida::{Lado, Medida, Tanda, Unidad, ahora_unix};
 use crate::modelo::{self, Guion, Modelo};
 use crate::proceso::cronometrar;
 use crate::pty::Terminal;
+use crate::repo::{self, Repo};
 use crate::rss::rss;
 
 /// Lo que dice el modelo simulado en `p_hola`: se busca en la salida para
@@ -60,6 +61,12 @@ pub enum Metrica {
     /// Lo que ocupa instalado (Rust: el binario de release).
     #[value(name = "tamano_instalado")]
     TamanoInstalado,
+    /// Un `-p` que pide `fs_grep` sobre el repo sintético, menos `p_hola`.
+    #[value(name = "fs_grep_repo")]
+    FsGrepRepo,
+    /// Un `-p` que pide `fs_find` sobre el repo sintético, menos `p_hola`.
+    #[value(name = "fs_find_repo")]
+    FsFindRepo,
 }
 
 impl Metrica {
@@ -70,6 +77,8 @@ impl Metrica {
         Metrica::RssReposo,
         Metrica::Rss200,
         Metrica::TamanoInstalado,
+        Metrica::FsGrepRepo,
+        Metrica::FsFindRepo,
     ];
 
     pub fn nombre(self) -> &'static str {
@@ -80,6 +89,8 @@ impl Metrica {
             Metrica::RssReposo => "rss_reposo",
             Metrica::Rss200 => "rss_200",
             Metrica::TamanoInstalado => "tamano_instalado",
+            Metrica::FsGrepRepo => "fs_grep_repo",
+            Metrica::FsFindRepo => "fs_find_repo",
         }
     }
 }
@@ -146,6 +157,8 @@ impl Objetivo {
 pub fn medir(objetivo: &Objetivo, metricas: &[Metrica], corridas: usize) -> anyhow::Result<Tanda> {
     ensure!(corridas > 0, "hace falta al menos una corrida");
     let mut medidas = Vec::new();
+    // El repo sintético se genera una vez y lo comparten las dos de `fs_*`.
+    let mut repo: Option<RepoMedido> = None;
     for metrica in metricas {
         let medida = match metrica {
             Metrica::ArranqueTui => arranque_tui(objetivo, corridas),
@@ -154,6 +167,15 @@ pub fn medir(objetivo: &Objetivo, metricas: &[Metrica], corridas: usize) -> anyh
             Metrica::RssReposo => rss_reposo(objetivo, corridas),
             Metrica::Rss200 => rss_200(objetivo, corridas),
             Metrica::TamanoInstalado => tamano_instalado(objetivo, corridas),
+            Metrica::FsGrepRepo | Metrica::FsFindRepo => {
+                let listo = match repo.take() {
+                    Some(listo) => listo,
+                    None => RepoMedido::nuevo()?,
+                };
+                let medida = fs_repo(objetivo, &listo, *metrica, corridas);
+                repo = Some(listo);
+                medida
+            }
         }
         .with_context(|| format!("falló {}", metrica.nombre()))?;
         medidas.push(medida);
@@ -349,6 +371,101 @@ fn rss_200(objetivo: &Objetivo, corridas: usize) -> anyhow::Result<Medida> {
         );
     }
     Ok(Medida::new(Metrica::Rss200.nombre(), objetivo.lado, Unidad::Bytes, valores))
+}
+
+// ---- herramientas sobre el repo sintético ------------------------------------
+
+/// Lo que pide la persona en `fs_grep_repo` y `fs_find_repo`.
+const PIDE_GREP: &str = "busca la aguja en el repo";
+const PIDE_FIND: &str = "busca los archivos aguja del repo";
+
+/// Lo que contesta el modelo tras ver el resultado: cuántas encontró.
+fn encontradas(cuantas: usize) -> String {
+    format!("Encontré {cuantas} agujas en total.")
+}
+
+/// El modelo de las métricas `fs_*`: a «hola» contesta como en `p_hola`; a
+/// [`PIDE_GREP`]/[`PIDE_FIND`] pide la herramienta y, con su resultado
+/// delante, dice cuántas líneas con aguja vio. Así la corrida solo vale si
+/// la herramienta recorrió el repo entero y respetó el `.gitignore`.
+fn guion_fs() -> Guion {
+    Arc::new(|peticion: &Value| {
+        let pidio = modelo::contenidos(peticion, "user").pop().unwrap_or_default();
+        if modelo::ultimo_rol(peticion) == "tool" {
+            let resultado = modelo::contenidos(peticion, "tool").pop().unwrap_or_default();
+            let cuantas = if pidio.contains(PIDE_GREP) {
+                resultado.lines().filter(|linea| linea.contains(repo::AGUJA)).count()
+            } else {
+                resultado.lines().filter(|linea| linea.trim_end().ends_with("_aguja.rs")).count()
+            };
+            return modelo::texto(&[&encontradas(cuantas)]);
+        }
+        if pidio.contains(PIDE_GREP) {
+            modelo::llamada("g1", "fs_grep", &serde_json::json!({ "pattern": repo::AGUJA }))
+        } else if pidio.contains(PIDE_FIND) {
+            modelo::llamada("f1", "fs_find", &serde_json::json!({ "pattern": repo::GLOB_AGUJA }))
+        } else {
+            modelo::texto(&[RESPUESTA_HOLA])
+        }
+    })
+}
+
+/// El repo sintético ya generado, con su modelo y su carpeta de datos.
+struct RepoMedido {
+    modelo: Modelo,
+    entorno: Entorno,
+    repo: Repo,
+}
+
+impl RepoMedido {
+    fn nuevo() -> anyhow::Result<Self> {
+        let modelo = Modelo::iniciar(0, guion_fs())?;
+        let entorno = Entorno::nuevo(&modelo.base_url())?;
+        let repo = repo::generar(&entorno.proyecto, repo::SEMILLA, repo::ARCHIVOS)
+            .context("no pude generar el repo sintético")?;
+        Ok(Self { modelo, entorno, repo })
+    }
+}
+
+/// Una corrida de `-p <pide>`: el tiempo hasta el exit, validando que el
+/// modelo vio `esperadas` agujas.
+fn una_fs(
+    objetivo: &Objetivo,
+    listo: &RepoMedido,
+    pide: &str,
+    esperadas: usize,
+) -> anyhow::Result<f64> {
+    let corrida = cronometrar(&mut objetivo.comando(&listo.entorno, &["-p", pide]), TOPE)?;
+    if !corrida.estado.success() {
+        bail!("salió con {}: {}", corrida.estado, corrida.stderr.trim());
+    }
+    ensure!(
+        corrida.stdout.contains(&encontradas(esperadas)),
+        "la herramienta no vio las {esperadas} agujas del repo: {:?}",
+        corrida.stdout
+    );
+    Ok(ms(corrida.duracion))
+}
+
+/// Cada valor es una pareja medida seguida: `-p` con la herramienta menos
+/// `-p "hola"`, en la misma carpeta y el mismo repo. Lo que queda es el
+/// coste de la herramienta (y de su resultado en el turno), no el arranque.
+fn fs_repo(
+    objetivo: &Objetivo,
+    listo: &RepoMedido,
+    metrica: Metrica,
+    corridas: usize,
+) -> anyhow::Result<Medida> {
+    let (pide, esperadas) = match metrica {
+        Metrica::FsGrepRepo => (PIDE_GREP, listo.repo.agujas_visibles),
+        _ => (PIDE_FIND, listo.repo.nombres_visibles),
+    };
+    let valores = con_calentamiento(corridas, || {
+        let hola = una_p_hola(objetivo, &listo.entorno, &listo.modelo)?;
+        let herramienta = una_fs(objetivo, listo, pide, esperadas)?;
+        Ok(herramienta - hola)
+    })?;
+    Ok(Medida::new(metrica.nombre(), objetivo.lado, Unidad::Ms, valores))
 }
 
 // ---- tamaño -----------------------------------------------------------------
