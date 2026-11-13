@@ -995,17 +995,12 @@ async fn cada_negacion_deja_una_linea_en_stderr() {
     assert_eq!(output.status.code(), Some(4), "{err}");
 }
 
-/// A37 sin `--json`: qué negaciones dan 4 y cuál gana cuando el turno
-/// también acabó por otra cosa. `calls` son las llamadas del primer paso; con
-/// `repeat`, el modelo las repite siempre (hasta que el motor para).
-async fn exit_code_of(settings: &str, calls: Value, repeat: bool) -> (Option<i32>, String) {
+/// A37: corre `mayo -p` con `calls` en el primer paso; con `repeat`, el
+/// modelo las repite siempre (hasta que el motor para).
+async fn run_case(settings: &str, calls: Value, repeat: bool, json: bool) -> std::process::Output {
     let server = MockServer::start().await;
     let world = World::new(&server, settings);
-    world.write(
-        "src/main.js",
-        "console.log('hola');
-",
-    );
+    world.write("src/main.js", "console.log('hola');\n");
     let _memory = think(&server, move |seen| {
         if seen.index == 0 || repeat {
             let calls: Vec<(String, String, Value)> =
@@ -1020,33 +1015,130 @@ async fn exit_code_of(settings: &str, calls: Value, repeat: bool) -> (Option<i32
         }
     })
     .await;
-    let output = world.mayo(&["-p", "hazlo"]);
+    let mut args = vec!["-p", "hazlo"];
+    if json {
+        args.push("--json");
+    }
+    let output = world.mayo(&args);
     assert!(world.exists("src/main.js"), "no se borró");
-    (output.status.code(), stderr(&output))
+    output
+}
+
+/// Una fila de A37: (caso, config, llamadas, repetir, código, `finish`,
+/// `denied_by` [approval_required, needs_config, forbidden] o `None` si el
+/// número depende de cuántas veces repitió el modelo).
+type Row = (&'static str, &'static str, Value, bool, i32, &'static str, Option<[u64; 3]>);
+
+fn a37_rows() -> Vec<Row> {
+    let delete = json!([["d", "fs_delete", { "path": "src/main.js" }]]);
+    let hardline = json!([["h", "fs_write", { "path": "~/.ssh/authorized_keys", "content": "x" }]]);
+    let rule = "[[permissions]]\npermission = \"fs_delete\"\naction = \"deny\"";
+    vec![
+        (
+            "sin negaciones",
+            "",
+            json!([["l", "fs_list", {}]]),
+            false,
+            0,
+            "completed",
+            Some([0, 0, 0]),
+        ),
+        ("una ApprovalRequired", "", delete.clone(), false, 4, "completed", Some([1, 0, 0])),
+        ("solo hardline", "mode = \"auto\"", hardline, false, 0, "completed", Some([0, 0, 1])),
+        ("solo una regla «no»", rule, delete.clone(), false, 0, "completed", Some([0, 0, 1])),
+        (
+            "negación + StepLimit",
+            "max_steps = 1",
+            delete.clone(),
+            false,
+            2,
+            "step_limit",
+            Some([1, 0, 0]),
+        ),
+        ("negación + Stalled", "", delete, true, 3, "stalled", None),
+    ]
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a37_codigos_de_salida_sin_json() {
-    let delete = json!([["d", "fs_delete", { "path": "src/main.js" }]]);
-    let hardline = json!([["h", "fs_write", { "path": "~/.ssh/authorized_keys", "content": "x" }]]);
-    let rule = "[[permissions]]
-permission = \"fs_delete\"
-action = \"deny\"";
-    let cases: [(&str, &str, Value, bool, i32); 6] = [
-        ("sin negaciones", "", json!([["l", "fs_list", {}]]), false, 0),
-        ("una ApprovalRequired", "", delete.clone(), false, 4),
-        ("solo hardline", "mode = \"auto\"", hardline, false, 0),
-        ("solo una regla «no» de la persona", rule, delete.clone(), false, 0),
-        ("negación + StepLimit", "max_steps = 1", delete.clone(), false, 2),
-        ("negación + reintentos hasta Stalled", "", delete, true, 3),
-    ];
-    for (case, settings, calls, repeat, code) in cases {
-        let (got, err) = exit_code_of(settings, calls, repeat).await;
-        assert_eq!(
-            got,
-            Some(code),
-            "{case}
-{err}"
-        );
+    for (case, settings, calls, repeat, code, _, _) in a37_rows() {
+        let output = run_case(settings, calls, repeat, false).await;
+        assert_eq!(output.status.code(), Some(code), "{case}\n{}", stderr(&output));
     }
+}
+
+/// A37 con `--json`: la última línea es `exit` (una sola), con el mismo
+/// código que el proceso; un `permission_denied` por negación; stderr vacío.
+#[tokio::test(flavor = "multi_thread")]
+async fn a37_con_json_la_ultima_linea_es_exit() {
+    for (case, settings, calls, repeat, code, finish, denied_by) in a37_rows() {
+        let output = run_case(settings, calls, repeat, true).await;
+        let all = events(&output);
+        assert_eq!(output.status.code(), Some(code), "{case}\n{}", stderr(&output));
+        assert_eq!(stderr(&output), "", "{case}: con --json, stderr vacío");
+        assert_eq!(events_of(&all, "exit").len(), 1, "{case}");
+        let exit = all.last().expect("hay líneas");
+        assert_eq!(exit["type"], "exit", "{case}");
+        assert_eq!(exit["code"], code, "{case}");
+        assert_eq!(exit["finish"], finish, "{case}");
+        let reason = if code == 4 { "approval_required" } else { finish };
+        assert_eq!(exit["reason"], reason, "{case}");
+        let denied = events_of(&all, "permission_denied");
+        assert_eq!(exit["denied"], denied.len(), "{case}");
+        let by = &exit["denied_by"];
+        let got = [&by["approval_required"], &by["needs_config"], &by["forbidden"]]
+            .map(|n| n.as_u64().expect("número"));
+        match denied_by {
+            Some(expected) => assert_eq!(got, expected, "{case}"),
+            None => assert!(got[0] >= 1, "{case}: {got:?}"),
+        }
+        for event in denied {
+            for field in
+                ["call_id", "tool", "reason", "cause", "rule", "rules", "target", "message"]
+            {
+                assert!(event.get(field).is_some(), "{case}: falta {field} en {event}");
+            }
+        }
+    }
+}
+
+/// A37: los fallos de antes del motor dan `exit` con `startup_failed` como
+/// única línea; el detalle va a stderr.
+#[tokio::test(flavor = "multi_thread")]
+async fn a37_fallos_de_arranque_con_json() {
+    let server = MockServer::start().await;
+    let empty = World::new(&server, "");
+    let broken = World::new(&server, "mode = = \"roto\"");
+    for (case, output) in [
+        ("mensaje vacío", empty.mayo(&["-p", " ", "--json"])),
+        ("configuración inválida", broken.mayo(&["-p", "hola", "--json"])),
+    ] {
+        assert_eq!(output.status.code(), Some(1), "{case}");
+        let lines: Vec<String> = stdout(&output).lines().map(str::to_owned).collect();
+        assert_eq!(lines.len(), 1, "{case}: {lines:?}");
+        let exit: Value = serde_json::from_str(&lines[0]).expect("JSON");
+        assert_eq!(
+            exit,
+            json!({
+                "type": "exit", "code": 1, "reason": "startup_failed", "finish": null,
+                "denied": 0,
+                "denied_by": { "approval_required": 0, "needs_config": 0, "forbidden": 0 }
+            }),
+            "{case}"
+        );
+        assert!(stderr(&output).starts_with("mayo: "), "{case}: {}", stderr(&output));
+    }
+}
+
+/// A37: lo que no es una ejecución de `-p` no emite `exit`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a37_clap_y_help_no_emiten_exit() {
+    let server = MockServer::start().await;
+    let world = World::new(&server, "");
+    let without_p = world.mayo(&["--json"]);
+    assert_eq!(without_p.status.code(), Some(2));
+    assert_eq!(stdout(&without_p), "");
+    let help = world.mayo(&["--help"]);
+    assert_eq!(help.status.code(), Some(0));
+    assert!(!stdout(&help).contains("\"type\":\"exit\""));
 }

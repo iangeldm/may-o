@@ -123,11 +123,13 @@ async fn arregla_un_fallo_leyendo_antes_y_comprobando_despues() {
     assert!(
         events.iter().any(|event| event["type"] == "context" && event["window_tokens"] == 32_000)
     );
-    let last = events.last().expect("hay eventos");
+    // La última línea es `exit` (`docs/FASE5.md` §1.8); antes, el fin del turno.
+    let [.., finished_turn, exit] = events.as_slice() else { panic!("faltan eventos") };
     assert_eq!(
-        (last["type"].as_str(), last["reason"].as_str()),
+        (finished_turn["type"].as_str(), finished_turn["reason"].as_str()),
         (Some("turn_finished"), Some("completed"))
     );
+    assert_eq!((exit["type"].as_str(), exit["code"].as_u64()), (Some("exit"), Some(0)));
     assert!(
         !events.iter().any(|event| event["type"] == "permission_requested"),
         "nada de esto pide permiso"

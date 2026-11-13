@@ -4,6 +4,10 @@
 //! No hay nadie para aprobar permisos: lo que preguntaría se niega (y el
 //! modelo se entera). Con `--mode auto` corren solos los comandos normales
 //! dentro de la carpeta; borrar y lo peligroso se niegan igual.
+//!
+//! Con `--json`, stdout lleva los `AgentEvent` (uno por línea) y, al final,
+//! la línea `exit` (`docs/FASE5.md` §1.8); stderr solo los errores de antes
+//! del motor.
 
 use std::io::{IsTerminal, Read, Write};
 use std::process::ExitCode;
@@ -17,19 +21,14 @@ use crate::context::Context;
 pub async fn run(context: &Context, prompt: String, json: bool, continue_last: bool) -> ExitCode {
     let prompt = with_stdin(prompt);
     if prompt.trim().is_empty() {
-        eprintln!("mayo: -p necesita un mensaje.");
-        return ExitCode::FAILURE;
+        return startup_failed("-p necesita un mensaje.", json);
     }
     let mut engine = match context.spawn_engine(continue_last, false) {
         Ok(engine) => engine,
-        Err(error) => {
-            eprintln!("mayo: {error:#}");
-            return ExitCode::FAILURE;
-        }
+        Err(error) => return startup_failed(&format!("{error:#}"), json),
     };
     if engine.commands.send(Command::Submit { text: prompt }).await.is_err() {
-        eprintln!("mayo: el motor no arrancó.");
-        return ExitCode::FAILURE;
+        return startup_failed("el motor no arrancó.", json);
     }
 
     let mut stdout = std::io::stdout().lock();
@@ -105,18 +104,77 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
     let _ = engine.commands.send(Command::Shutdown).await;
     let _ = tokio::time::timeout(std::time::Duration::from_secs(2), engine.task).await;
 
-    if finish == Some(FinishReason::Truncated) {
+    let code = exit_code(finish.as_ref(), &denied);
+    if json {
+        // La última línea; si stdout ya no existe, no hay a quién decírselo.
+        let _ = writeln!(stdout, "{}", exit_line(code, finish, denied, true));
+        let _ = stdout.flush();
+    } else if finish == Some(FinishReason::Truncated) {
         // Cortada (y agotadas las continuaciones): no es un éxito, es un tope.
         // Un script lo distingue por el código, sin `--json`.
         eprintln!(
             "mayo: la respuesta se cortó por el tope de tokens de salida. Sigue con              `mayo -c -p \"sigue\"`."
         );
     }
-    ExitCode::from(exit_code(finish.as_ref(), &denied))
+    ExitCode::from(code)
+}
+
+/// Un fallo de `-p` antes de que el motor emita nada (mensaje vacío,
+/// configuración inválida, el motor o el runtime no arrancan): el detalle a
+/// stderr y, con `--json`, la línea `exit` con `startup_failed` como única
+/// línea de stdout. Sale 1.
+pub fn startup_failed(error: &str, json: bool) -> ExitCode {
+    eprintln!("mayo: {error}");
+    if json {
+        let mut stdout = std::io::stdout().lock();
+        let _ = writeln!(stdout, "{}", exit_line(1, None, Denied::default(), false));
+        let _ = stdout.flush();
+    }
+    ExitCode::FAILURE
+}
+
+/// La línea `exit` (§1.8, «Evento `exit`»). No es un `AgentEvent`: la
+/// escribe `-p`, nunca el motor.
+#[derive(Debug, serde::Serialize)]
+struct ExitLine {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    code: u8,
+    /// `approval_required` si `code` es 4; si no, `finish`, o
+    /// `startup_failed` / `engine_lost` cuando no hubo `turn_finished`.
+    reason: String,
+    /// El `reason` de `turn_finished`, o `null` si no llegó.
+    finish: Option<FinishReason>,
+    denied: u32,
+    denied_by: Denied,
+}
+
+/// `started`: el motor ya arrancó. Sin `turn_finished` (`finish = None`), es
+/// `engine_lost` si arrancó y `startup_failed` si no.
+fn exit_line(code: u8, finish: Option<FinishReason>, denied: Denied, started: bool) -> String {
+    let reason = match (&finish, code) {
+        (_, 4) => "approval_required".to_owned(),
+        (Some(finish), _) => serde_json::to_value(finish)
+            .ok()
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_else(|| "failed".to_owned()),
+        (None, _) if started => "engine_lost".to_owned(),
+        (None, _) => "startup_failed".to_owned(),
+    };
+    let line = ExitLine {
+        kind: "exit",
+        code,
+        reason,
+        finish,
+        denied: denied.approval_required + denied.needs_config + denied.forbidden,
+        denied_by: denied,
+    };
+    serde_json::to_string(&line)
+        .unwrap_or_else(|_| format!("{{\"type\":\"exit\",\"code\":{code}}}"))
 }
 
 /// Las negaciones del turno, por `reason` (`denied_by` de la línea `exit`).
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 struct Denied {
     approval_required: u32,
     needs_config: u32,
@@ -271,6 +329,30 @@ para aprobarlo."
         for (finish, denied, code, case) in cases {
             assert_eq!(exit_code(finish.as_ref(), denied), *code, "{case}");
         }
+    }
+
+    /// §1.8, «Evento `exit`»: forma y `reason` de cada camino.
+    #[test]
+    fn la_linea_exit_tiene_la_forma_de_fase5() {
+        let line = exit_line(4, Some(FinishReason::Completed), tally(2, 0, 1), true);
+        assert_eq!(
+            line,
+            concat!(
+                r#"{"type":"exit","code":4,"reason":"approval_required","finish":"completed","#,
+                r#""denied":3,"denied_by":{"approval_required":2,"needs_config":0,"forbidden":1}}"#
+            )
+        );
+        let reason = |code, finish, started| -> serde_json::Value {
+            let line = exit_line(code, finish, Denied::default(), started);
+            serde_json::from_str::<serde_json::Value>(&line).expect("JSON")["reason"].clone()
+        };
+        assert_eq!(reason(0, Some(FinishReason::Completed), true), "completed");
+        assert_eq!(reason(3, Some(FinishReason::Stalled), true), "stalled");
+        assert_eq!(reason(130, Some(FinishReason::Cancelled), true), "cancelled");
+        assert_eq!(reason(2, Some(FinishReason::StepLimit), true), "step_limit");
+        assert_eq!(reason(1, Some(FinishReason::Failed), true), "failed");
+        assert_eq!(reason(1, None, true), "engine_lost");
+        assert_eq!(reason(1, None, false), "startup_failed");
     }
 
     #[test]

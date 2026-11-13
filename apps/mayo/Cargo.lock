@@ -1866,6 +1866,7 @@ dependencies = [
  "mayo-store",
  "mayo-tools",
  "mayo-tui",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",
