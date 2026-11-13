@@ -19,6 +19,10 @@ sigue [Versionado Semántico](https://semver.org/lang/es/).
 
     Nombres exactos (en Windows, sin distinguir mayúsculas): `*`, `?`, `=` o un prefijo como `AWS_` detienen el arranque con un error. Un `.mayo/config.toml` de proyecto, una variable de entorno o el modelo no pueden cambiarla. Lo de `pass_env` con nombre de secreto se oculta en lo que vuelve al modelo.
 
+### Fixed
+
+- **La carpeta de datos de `mayo` se podía leer y escribir por un alias de su ruta** (A39, SPEC 11; lo encontró el CI de Windows y macOS del SPEC 12). La hardline de `<home>` comparaba la ruta real de la carpeta con la ruta tal como la escribió el modelo: con `MAYO_HOME` detrás de un alias (en macOS `/var` es `/private/var`; en Windows un nombre corto como `RUNNER~1`, una *junction* o un enlace), `fs_read`/`fs_write` sobre `<home>/config.toml` pasaban, y con eso se podía cambiar `[shell] pass_env`. Ahora toda ruta se mira por la escrita **y** por la real (también la hardline de llaves SSH), y `<home>` se reconoce por su ruta real y por la escrita, también dentro de un comando. Un enlace dentro del spill que apunta a `config.toml` tampoco lo abre.
+
 ### Added
 
 - **Reglas de red N0–N6** (`docs/FASE5.md` §1.2 y §1.6, `specs/mayo/12-reglas-de-red.md`). Todavía no hay ninguna herramienta web: esto deja listo lo que decide cada petición **antes** de salir.
