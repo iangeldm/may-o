@@ -1,6 +1,6 @@
 # SPEC 03 — Cerrar la fase 4 de verdad
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-11-13
