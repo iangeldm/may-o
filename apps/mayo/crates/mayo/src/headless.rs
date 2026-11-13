@@ -8,7 +8,9 @@
 use std::io::{IsTerminal, Read, Write};
 use std::process::ExitCode;
 
-use mayo_protocol::{AgentEvent, Command, DenialCause, FinishReason, PermissionDenial, ToolStatus};
+use mayo_protocol::{
+    AgentEvent, Command, DenialCause, DenialReason, FinishReason, PermissionDenial, ToolStatus,
+};
 
 use crate::context::Context;
 
@@ -31,7 +33,9 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
     }
 
     let mut stdout = std::io::stdout().lock();
-    let mut reason = FinishReason::Failed;
+    // `None`: el canal se cerró sin `turn_finished` (el motor se perdió).
+    let mut finish: Option<FinishReason> = None;
+    let mut denied = Denied::default();
     let mut ends_with_newline = true;
     loop {
         let event = tokio::select! {
@@ -42,6 +46,9 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
             }
         };
         let Some(event) = event else { break };
+        if let AgentEvent::PermissionDenied { denial } = &event {
+            denied.count(denial);
+        }
         if json {
             if let Ok(line) = serde_json::to_string(&event) {
                 let _ = writeln!(stdout, "{line}");
@@ -87,8 +94,8 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
                 _ => {}
             }
         }
-        if let AgentEvent::TurnFinished { reason: finished, .. } = event {
-            reason = finished;
+        if let AgentEvent::TurnFinished { reason, .. } = event {
+            finish = Some(reason);
             break;
         }
     }
@@ -98,24 +105,54 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
     let _ = engine.commands.send(Command::Shutdown).await;
     let _ = tokio::time::timeout(std::time::Duration::from_secs(2), engine.task).await;
 
-    match reason {
-        FinishReason::Completed => ExitCode::SUCCESS,
+    if finish == Some(FinishReason::Truncated) {
         // Cortada (y agotadas las continuaciones): no es un éxito, es un tope.
         // Un script lo distingue por el código, sin `--json`.
-        FinishReason::Truncated => {
-            eprintln!(
-                "mayo: la respuesta se cortó por el tope de tokens de salida. Sigue con \
-                 `mayo -c -p \"sigue\"`."
-            );
-            ExitCode::from(2)
-        }
-        FinishReason::StepLimit | FinishReason::ToolLimit | FinishReason::TimeLimit => {
-            ExitCode::from(2)
-        }
-        FinishReason::Stalled => ExitCode::from(3),
-        FinishReason::Cancelled => ExitCode::from(130),
-        FinishReason::Failed => ExitCode::FAILURE,
+        eprintln!(
+            "mayo: la respuesta se cortó por el tope de tokens de salida. Sigue con              `mayo -c -p \"sigue\"`."
+        );
     }
+    ExitCode::from(exit_code(finish.as_ref(), &denied))
+}
+
+/// Las negaciones del turno, por `reason` (`denied_by` de la línea `exit`).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct Denied {
+    approval_required: u32,
+    needs_config: u32,
+    forbidden: u32,
+}
+
+impl Denied {
+    fn count(&mut self, denial: &PermissionDenial) {
+        match denial.reason {
+            DenialReason::ApprovalRequired => self.approval_required += 1,
+            DenialReason::NeedsConfig => self.needs_config += 1,
+            DenialReason::Forbidden => self.forbidden += 1,
+        }
+    }
+}
+
+/// El código de salida de `-p` (`docs/FASE5.md` §1.8, «Contrato de los
+/// códigos de salida»). Primero el del turno, como siempre; el 4 solo
+/// sustituye a un 0, y solo si se negó algo que una persona habría podido
+/// aprobar (`approval_required`). Hardline, N0, una regla «no» de la persona
+/// o `NeedsConfig` no lo dan: con alguien delante también se habrían negado.
+fn exit_code(finish: Option<&FinishReason>, denied: &Denied) -> u8 {
+    let turn = match finish {
+        Some(FinishReason::Completed) => 0,
+        Some(
+            FinishReason::Truncated
+            | FinishReason::StepLimit
+            | FinishReason::ToolLimit
+            | FinishReason::TimeLimit,
+        ) => 2,
+        Some(FinishReason::Stalled) => 3,
+        Some(FinishReason::Cancelled) => 130,
+        // Sin `turn_finished`, el motor se perdió: es un fallo.
+        Some(FinishReason::Failed) | None => 1,
+    };
+    if turn == 0 && denied.approval_required > 0 { 4 } else { turn }
 }
 
 /// La línea de stderr de una negación (`docs/FASE5.md` §1.8):
@@ -205,6 +242,51 @@ mod tests {
 para aprobarlo."
                 .into(),
         }
+    }
+
+    fn tally(approval_required: u32, needs_config: u32, forbidden: u32) -> Denied {
+        Denied { approval_required, needs_config, forbidden }
+    }
+
+    /// A37 (códigos): cada fila de la tabla y la prioridad del 4.
+    #[test]
+    fn el_4_solo_por_aprobacion_y_solo_en_lugar_de_un_0() {
+        let none = Denied::default();
+        let approval = tally(1, 0, 0);
+        let cases: &[(Option<FinishReason>, Denied, u8, &str)] = &[
+            (Some(FinishReason::Completed), none, 0, "sin negaciones"),
+            (Some(FinishReason::Completed), approval, 4, "una ApprovalRequired"),
+            (Some(FinishReason::Completed), tally(0, 0, 1), 0, "solo hardline, N0 o regla «no»"),
+            (Some(FinishReason::Completed), tally(0, 1, 0), 0, "solo NeedsConfig"),
+            (Some(FinishReason::Completed), tally(2, 1, 3), 4, "mezcla con ApprovalRequired"),
+            (Some(FinishReason::StepLimit), approval, 2, "negación + StepLimit"),
+            (Some(FinishReason::ToolLimit), approval, 2, "negación + ToolLimit"),
+            (Some(FinishReason::TimeLimit), approval, 2, "negación + TimeLimit"),
+            (Some(FinishReason::Truncated), approval, 2, "negación + Truncated"),
+            (Some(FinishReason::Stalled), approval, 3, "negación + Stalled"),
+            (Some(FinishReason::Cancelled), approval, 130, "negación + Ctrl+C"),
+            (Some(FinishReason::Failed), approval, 1, "negación + fallo"),
+            (None, approval, 1, "motor perdido"),
+        ];
+        for (finish, denied, code, case) in cases {
+            assert_eq!(exit_code(finish.as_ref(), denied), *code, "{case}");
+        }
+    }
+
+    #[test]
+    fn cuenta_por_reason() {
+        let mut denied = Denied::default();
+        for cause in [
+            DenialCause::ApprovalRequired,
+            DenialCause::NeedsConfig,
+            DenialCause::Hardline,
+            DenialCause::NetDeny,
+            DenialCause::PersonRule,
+            DenialCause::Blocked,
+        ] {
+            denied.count(&denial(cause, &[], "x"));
+        }
+        assert_eq!(denied, tally(1, 1, 4));
     }
 
     #[test]

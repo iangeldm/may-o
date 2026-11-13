@@ -991,4 +991,62 @@ async fn cada_negacion_deja_una_linea_en_stderr() {
     assert!(lines[1].contains("authorized_keys: Nunca hago esto"), "{}", lines[1]);
     assert!(lines[1].ends_with("[hardline]"), "{}", lines[1]);
     assert_eq!(stdout(&output).trim(), "No pude.");
+    // Borrar se habría podido aprobar con alguien delante: 4.
+    assert_eq!(output.status.code(), Some(4), "{err}");
+}
+
+/// A37 sin `--json`: qué negaciones dan 4 y cuál gana cuando el turno
+/// también acabó por otra cosa. `calls` son las llamadas del primer paso; con
+/// `repeat`, el modelo las repite siempre (hasta que el motor para).
+async fn exit_code_of(settings: &str, calls: Value, repeat: bool) -> (Option<i32>, String) {
+    let server = MockServer::start().await;
+    let world = World::new(&server, settings);
+    world.write(
+        "src/main.js",
+        "console.log('hola');
+",
+    );
+    let _memory = think(&server, move |seen| {
+        if seen.index == 0 || repeat {
+            let calls: Vec<(String, String, Value)> =
+                serde_json::from_value(calls.clone()).expect("llamadas");
+            let calls: Vec<(&str, &str, Value)> = calls
+                .iter()
+                .map(|(id, name, input)| (id.as_str(), name.as_str(), input.clone()))
+                .collect();
+            tool_calls(&calls)
+        } else {
+            text(&["Vale."])
+        }
+    })
+    .await;
+    let output = world.mayo(&["-p", "hazlo"]);
+    assert!(world.exists("src/main.js"), "no se borró");
+    (output.status.code(), stderr(&output))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a37_codigos_de_salida_sin_json() {
+    let delete = json!([["d", "fs_delete", { "path": "src/main.js" }]]);
+    let hardline = json!([["h", "fs_write", { "path": "~/.ssh/authorized_keys", "content": "x" }]]);
+    let rule = "[[permissions]]
+permission = \"fs_delete\"
+action = \"deny\"";
+    let cases: [(&str, &str, Value, bool, i32); 6] = [
+        ("sin negaciones", "", json!([["l", "fs_list", {}]]), false, 0),
+        ("una ApprovalRequired", "", delete.clone(), false, 4),
+        ("solo hardline", "mode = \"auto\"", hardline, false, 0),
+        ("solo una regla «no» de la persona", rule, delete.clone(), false, 0),
+        ("negación + StepLimit", "max_steps = 1", delete.clone(), false, 2),
+        ("negación + reintentos hasta Stalled", "", delete, true, 3),
+    ];
+    for (case, settings, calls, repeat, code) in cases {
+        let (got, err) = exit_code_of(settings, calls, repeat).await;
+        assert_eq!(
+            got,
+            Some(code),
+            "{case}
+{err}"
+        );
+    }
 }
