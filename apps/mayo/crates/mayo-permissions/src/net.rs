@@ -75,6 +75,20 @@ pub enum NetDenyKind {
     Unparsable,
 }
 
+impl NetDenyKind {
+    /// El nombre estable (`--json`, `kind` de `permission_denied`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            NetDenyKind::Scheme => "scheme",
+            NetDenyKind::Credentials => "credentials",
+            NetDenyKind::BadPort => "bad_port",
+            NetDenyKind::Metadata => "metadata",
+            NetDenyKind::Reserved => "reserved",
+            NetDenyKind::Unparsable => "unparsable",
+        }
+    }
+}
+
 /// Una petición que no sale nunca (regla N0). El texto no lleva la URL.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NetDeny {

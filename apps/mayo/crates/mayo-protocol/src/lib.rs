@@ -15,7 +15,8 @@ pub mod tool;
 
 pub use command::Command;
 pub use event::{
-    AgentEvent, AgentState, FinishReason, SecuritySource, SecuritySummary, ThreadSummary,
+    AgentEvent, AgentState, DenialCause, DenialReason, FinishReason, PermissionDenial,
+    SecuritySource, SecuritySummary, ThreadSummary,
 };
 pub use message::{CONTINUATION_TAG, ExternalMark, Message, Part, Role, SensitiveMark};
 pub use model::{ModelEvent, StopReason, ToolSpec, Usage};

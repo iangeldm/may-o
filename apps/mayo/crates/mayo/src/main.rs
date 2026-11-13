@@ -87,12 +87,11 @@ enum ProviderAction {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    // `-p --json`: los fallos de antes del motor también acaban en `exit`.
+    let json = cli.command.is_none() && cli.print.is_some() && cli.json;
     let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
         Ok(runtime) => runtime,
-        Err(error) => {
-            eprintln!("mayo: no pude arrancar: {error}");
-            return ExitCode::FAILURE;
-        }
+        Err(error) => return headless::startup_failed(&format!("no pude arrancar: {error}"), json),
     };
     let code = runtime.block_on(run(cli));
     // Sin esperar a tareas colgadas (una conexión a medio cerrar no retiene la salida).
@@ -103,6 +102,9 @@ fn main() -> ExitCode {
 async fn run(cli: Cli) -> ExitCode {
     let context = match Context::load(cli.model.clone(), cli.mode.clone()) {
         Ok(context) => context,
+        Err(error) if cli.command.is_none() && cli.print.is_some() => {
+            return headless::startup_failed(&error.to_string(), cli.json);
+        }
         Err(error) => {
             eprintln!("mayo: {error}");
             return ExitCode::FAILURE;

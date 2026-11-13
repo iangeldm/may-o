@@ -123,11 +123,13 @@ async fn arregla_un_fallo_leyendo_antes_y_comprobando_despues() {
     assert!(
         events.iter().any(|event| event["type"] == "context" && event["window_tokens"] == 32_000)
     );
-    let last = events.last().expect("hay eventos");
+    // La última línea es `exit` (`docs/FASE5.md` §1.8); antes, el fin del turno.
+    let [.., finished_turn, exit] = events.as_slice() else { panic!("faltan eventos") };
     assert_eq!(
-        (last["type"].as_str(), last["reason"].as_str()),
+        (finished_turn["type"].as_str(), finished_turn["reason"].as_str()),
         (Some("turn_finished"), Some("completed"))
     );
+    assert_eq!((exit["type"].as_str(), exit["code"].as_u64()), (Some("exit"), Some(0)));
     assert!(
         !events.iter().any(|event| event["type"] == "permission_requested"),
         "nada de esto pide permiso"
@@ -173,10 +175,13 @@ async fn sin_nadie_delante_no_borra_y_lo_dice() {
 
     // Ni en modo auto: borrar pregunta siempre, y con -p no hay a quién.
     let output = mayo(&home, &project, &["-p", "borra datos.csv", "--mode", "auto"]);
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    // El turno terminó, pero se negó algo que una persona habría podido
+    // aprobar: 4 (`docs/FASE5.md` §1.8).
+    assert_eq!(output.status.code(), Some(4), "{}", String::from_utf8_lossy(&output.stderr));
     assert!(project.join("datos.csv").exists(), "el archivo sigue ahí");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("sin permiso"), "{stderr}");
+    assert!(stderr.contains("mayo: negado fs_delete "), "{stderr}");
     let sent = requests(&server).await;
     let denied = tool_results(&sent[2]).last().cloned().unwrap_or_default();
     assert!(denied.contains("No hay nadie presente"), "{denied}");

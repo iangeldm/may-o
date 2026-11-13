@@ -102,9 +102,9 @@ subfase 5.0.
 | Área | Pendiente | ¿Bloquea la 5? |
 | --- | --- | --- |
 | Motor | ~~`tainted` siempre `false`; falta el modelo de estados persistente~~ **Hecho el 2026-11-12** (SPEC 10): `tainted`/`exposed` reales y persistentes, contenido externo delimitado, `/confiar` y `/exposicion`, migración 4. `exposed` por secretos en texto, volcados de variables y lectores del llavero: **hecho el 2026-11-12** (SPEC 11). Queda para 12: llenar `visited_hosts`/`thread_egress` | **prerrequisito** (5.0), partes 1 y 2 hechas |
-| Permisos | `Action::Network` sin destino: no se puede decidir por URL ni frenar SSRF ni exfiltración (reglas N0–N6 y presupuestos por conversación: `docs/FASE5.md` §1.6) | **prerrequisito** (5.0) |
+| Permisos | ~~`Action::Network` sin destino: no se puede decidir por URL ni frenar SSRF ni exfiltración~~ **Hecho el 2026-11-12** (SPEC 12): reglas N0–N6, presupuestos por conversación, `Decision` estructurada, `thread_egress` antes de salir (`docs/FASE5.md` §1.6) | **prerrequisito** (5.0), hecho |
 | Herramientas | ~~Los procesos hijos heredan todo el entorno de `mayo`, claves incluidas~~ **Hecho el 2026-11-12** (SPEC 11): entorno por lista permitida y `[shell] pass_env`, `Redactor` por tubería y en todo resultado (también spill y errores), hardline de `<home>` también con `MAYO_HOME`, `doctor`. Sin correr en macOS (`docs/VALIDACION.md`) | **prerrequisito** (5.0), hecho |
-| Binario | `mayo -p` no informa las negaciones por falta de persona ni tiene código para ellas: stderr y código 4 (`docs/FASE5.md` §1.8, D3) | **prerrequisito** (5.0) |
+| Binario | ~~`mayo -p` no informa las negaciones por falta de persona ni tiene código para ellas~~ **Hecho el 2026-11-12** (SPEC 13): `mayo: negado …` en stderr, código 4, `permission_denied` y la línea `exit` en `--json` (`docs/FASE5.md` §1.8, D3) | **prerrequisito** (5.0), hecho |
 | Proveedores | API Responses de OpenAI, `effort`, marcas de caché de Anthropic, cuenta de May-O, precios, modelo auxiliar | no |
 | Motor | encaminar un turno, `AGENTS.md` del proyecto, perfiles, reglas de proyecto que solo restrinjan | no |
 | Herramientas | `apply_patch`, mover/copiar, borrar carpetas con papelera, spill en vivo, consola persistente, git, LSP, plan/todo, MCP, subagentes | no (MCP reutilizará lo de 5.0) |
@@ -213,10 +213,11 @@ etapa con su fase); este orden sigue mandando.
    (`mayo login` y un modelo de la cuenta: ya no hace falta una clave en el
    equipo); push para que corra el CI en macOS.
 2. Fase 5 según `docs/FASE5.md`, empezando por 5.0 (seguridad). La 5.0 va
-   en cuatro entregas (`specs/mayo/README.md`, SPEC 10–13): la 1 (SPEC 10,
-   estado de seguridad) y la 2 (SPEC 11, secretos y entorno de los hijos)
-   están hechas el 2026-11-12; siguen 12 (reglas de red) y 13 (`mayo -p`,
-   código 4).
+   en cuatro entregas (`specs/mayo/README.md`, SPEC 10–13), **todas hechas
+   el 2026-11-12: la subfase 5.0 está cerrada** (§8.1 de `FASE5.md`
+   repartido entre los cuatro specs; lo no verificado, en
+   `docs/VALIDACION.md`). Sigue 5.1 (`mayo-web` sin modelo real); 5.2 y
+   las siguientes esperan a la fase 4 cerrada.
 3. ~~Decidir el comportamiento de las respuestas truncadas antes de 5.3.~~
    Hecho el 2026-11-12 (SPEC 02, `docs/TRUNCADO.md`): continuación
    automática (`max_continuations`), reanudable con `/resume` y `mayo -c`,

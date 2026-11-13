@@ -490,6 +490,8 @@ impl App {
                     tool.state = ToolState::Pending;
                 }
             }
+            // La herramienta ya se pinta como negada con su `ToolFinished`.
+            AgentEvent::PermissionDenied { .. } => {}
             AgentEvent::ToolStarted { call_id } => {
                 if let Some(tool) = self.tool_mut(&call_id) {
                     tool.state = ToolState::Running;
@@ -1261,6 +1263,27 @@ pub(crate) mod tests {
         app.on_terminal(Event::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT)));
         type_text(&mut app, "b");
         assert_eq!(app.composer.text(), "a\nb");
+    }
+
+    #[test]
+    fn permission_denied_no_cambia_nada_en_pantalla() {
+        let mut app = app();
+        let before = (app.items.clone(), app.live.clone(), app.is_busy());
+        app.on_agent(AgentEvent::PermissionDenied {
+            denial: mayo_protocol::PermissionDenial {
+                call_id: "c".into(),
+                tool: "fs_write".into(),
+                reason: mayo_protocol::DenialReason::Forbidden,
+                cause: mayo_protocol::DenialCause::Hardline,
+                kind: None,
+                config_key: None,
+                rule: None,
+                rules: Vec::new(),
+                target: "/x".into(),
+                message: "Nunca hago esto.".into(),
+            },
+        });
+        assert_eq!((app.items.clone(), app.live.clone(), app.is_busy()), before);
     }
 
     #[test]
