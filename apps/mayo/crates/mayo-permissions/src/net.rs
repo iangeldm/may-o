@@ -1957,7 +1957,8 @@ mod tests {
             (named("10.0.0.1", 443, &["10.0.0.1"]), "no es un nombre"),
             (named("metadata.google.internal", 80, &["10.0.0.1"]), "metadatos"),
         ] {
-            let error = AllowPrivate::parse(std::slice::from_ref(&entry)).expect_err(&format!("{entry:?}"));
+            let error =
+                AllowPrivate::parse(std::slice::from_ref(&entry)).expect_err(&format!("{entry:?}"));
             assert!(error.starts_with("[network] allow_private:"), "{error}");
             assert!(error.contains(says), "{entry:?}: {error}");
         }

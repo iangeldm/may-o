@@ -65,7 +65,11 @@ definitivas), §1.8 («Contrato de `Decision`»), §8.1 puntos 1–3.
 - **Sí:** reglas puras en `mayo-permissions`, contadores en el motor: `mayo-permissions` sigue sin IO.
 - **Sí:** la `Decision` estructurada entra aquí y no en el SPEC 13: `NeedsConfig` la necesitan las reglas de red.
 - **No:** eximir una regla porque el host ya fue visitado (§1.4).
-- **Pendiente de la persona dueña antes de aprobar:** D4 (`http://` público) y D11 (dónde viven las notas de la PSL).
+- **D4 (resuelta 2026-11-12):** `http://` público se permite pero pregunta siempre (auto incluido; nada lo recuerda). Es la regla `http` (`GateRule::PlainHttp`), que amplía el contrato de §1.8.
+- **D11 (resuelta 2026-11-12):** notas en `apps/mayo/THIRD_PARTY_NOTICES.md`; `mayo doctor` muestra `PSL_VERSION` y el enlace al original. `--version` no cambia.
+- **Sí:** `Action::Network { target: Result<NetTarget, NetDeny> }`, para que N0 sea una `Decision` con causa `NetDeny`.
+- **Sí:** `allow_private` acepta `"host:puerto"` o `{ host, port, ips }` (un nombre necesita `ips`); lo lee `mayo-core` y lo valida el binario con `mayo-permissions` (`mayo-core` no puede depender de él).
+- **Sí:** la PSL vive en `crates/mayo-permissions/data/` (como dice §1.6), no en `psl/`.
 
 ## Riesgos
 

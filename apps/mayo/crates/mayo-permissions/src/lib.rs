@@ -32,7 +32,9 @@ pub use command::{
 };
 pub use gate::{Action, Decision, DenyCause, GateContext, GateRule, Mode, decide, needs_approval};
 pub use hardline::{DataHome, hardline_reason};
-pub use net::{HostClass, NetDeny, NetDenyKind, NetMethod, NetScheme, NetTarget, NetVia};
+pub use net::{
+    HostClass, NetDeny, NetDenyKind, NetMethod, NetScheme, NetTarget, NetVia, PSL_VERSION,
+};
 pub use path::{PathContext, Platform, ResolvedPath, resolve_path};
 pub use rules::{PermissionRule, RuleAction};
 pub use split::{Dialect, command_prefix, split_command};

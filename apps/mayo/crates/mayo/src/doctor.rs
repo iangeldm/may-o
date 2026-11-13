@@ -25,6 +25,7 @@ pub async fn run(context: &Context) -> ExitCode {
         ("Proveedor", provider(context).await),
         ("Entorno de hijos", child_env(context)),
         ("Secretos ocultos", redaction(context)),
+        ("Red", network(context, today())),
         ("git", program("git", &["--version"])),
     ];
     let mut failed = false;
@@ -237,11 +238,89 @@ fn redaction(context: &Context) -> Check {
     if limited { Check::Warn(detail) } else { Check::Ok(detail) }
 }
 
+/// La PSL vendorizada (versión, de dónde salió, si es vieja; §1.6 y las
+/// notas de terceros) y `[network] allow_private`.
+fn network(context: &Context, today: i64) -> Check {
+    use mayo_permissions::net::{PSL_VERSION, PrivateEntry};
+    let (date, commit) = PSL_VERSION.split_once('@').unwrap_or((PSL_VERSION, ""));
+    let mut detail = format!(
+        "Public Suffix List {PSL_VERSION} (MPL-2.0, sin modificar; original en \
+         https://github.com/publicsuffix/list/blob/{commit}/public_suffix_list.dat)"
+    );
+    let entries: Vec<String> = context
+        .allow_private
+        .entries
+        .iter()
+        .map(|entry| match entry {
+            PrivateEntry::Ip { ip, port } if ip.is_ipv6() => format!("[{ip}]:{port}"),
+            PrivateEntry::Ip { ip, port } => format!("{ip}:{port}"),
+            PrivateEntry::Localhost { host, port } => format!("{host}:{port}"),
+            PrivateEntry::Name { host, port, ips } => {
+                format!("{host}:{port} ({} rangos)", ips.len())
+            }
+        })
+        .collect();
+    detail.push_str(&if entries.is_empty() {
+        format!("{INDENT}allow_private vacío: lo no público pregunta (IP o localhost) o se niega (nombres)")
+    } else {
+        format!("{INDENT}allow_private: {}", entries.join(", "))
+    });
+    // La lista se revisa al menos cada 6 meses (aviso, no error).
+    match days_from_iso(date).map(|day| today - day) {
+        Some(age) if age > 183 => {
+            detail.push_str(&format!(
+                "{INDENT}la PSL tiene {age} días: actualízala con scripts/update-psl.mjs"
+            ));
+            Check::Warn(detail)
+        }
+        Some(_) => Check::Ok(detail),
+        None => Check::Warn(format!("{detail}{INDENT}PSL_VERSION ilegible")),
+    }
+}
+
+/// Días desde 1970-01-01 de una fecha `AAAA-MM-DD` (calendario civil).
+fn days_from_iso(date: &str) -> Option<i64> {
+    let mut parts = date.splitn(3, '-').map(str::parse::<i64>);
+    let (year, month, day) = (parts.next()?.ok()?, parts.next()?.ok()?, parts.next()?.ok()?);
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    // Howard Hinnant, `days_from_civil`.
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = year.div_euclid(400);
+    let yoe = year - era * 400;
+    let mp = (month + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146_097 + doe - 719_468)
+}
+
+fn today() -> i64 {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs());
+    i64::try_from(seconds / 86_400).unwrap_or(0)
+}
+
 fn program(name: &str, args: &[&str]) -> Check {
     match std::process::Command::new(name).args(args).output() {
         Ok(output) if output.status.success() => {
             Check::Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
         }
         Ok(_) | Err(_) => Check::Warn(format!("no encuentro `{name}` en el PATH")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dias_desde_una_fecha() {
+        assert_eq!(days_from_iso("1970-01-01"), Some(0));
+        assert_eq!(days_from_iso("2000-03-01"), Some(11_017));
+        assert_eq!(days_from_iso("2026-10-22"), Some(20_748));
+        assert_eq!(days_from_iso("2026-13-01"), None);
+        assert_eq!(days_from_iso("hoy"), None);
     }
 }

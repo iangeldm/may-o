@@ -1480,7 +1480,8 @@ solo lleva texto).
 ```rust
 /// Una regla que puede pedir aprobación. El orden de la enumeración es el
 /// orden de gravedad con el que se listan (de más a menos grave).
-pub enum GateRule { N6, N3b, N3a, N4c, N4b, N4a, N5, N2, Tainted, Base }
+pub enum GateRule { N6, N3b, N3a, N4c, N4b, N4a, N5, N2, PlainHttp, Tainted, Base }
+// `PlainHttp` (`"http"` en JSON): D4, `http://` a un destino público.
 
 pub enum NetDenyKind { Scheme, Credentials, BadPort, Metadata, Reserved, Unparsable }
 
@@ -1564,7 +1565,7 @@ ocurren:
 | `cause` | `approval_required` \| `needs_config` \| `hardline` \| `blocked` \| `net_deny` \| `person_rule` | `DenyCause` exacta |
 | `kind` | `scheme` \| `credentials` \| `bad_port` \| `metadata` \| `reserved` \| `unparsable` | Solo con `cause = net_deny` |
 | `config_key` | `"network.allow_private"` | Solo con `cause = needs_config` |
-| `rule` | `"N6"`, `"N3b"`, `"N3a"`, `"N4c"`, `"N4b"`, `"N4a"`, `"N5"`, `"N2"`, `"tainted"`, `"base"` | `rules[0]`; `null` si `rules` está vacía |
+| `rule` | `"N6"`, `"N3b"`, `"N3a"`, `"N4c"`, `"N4b"`, `"N4a"`, `"N5"`, `"N2"`, `"http"`, `"tainted"`, `"base"` | `rules[0]`; `null` si `rules` está vacía |
 | `rules` | lista, puede estar vacía | `Decision.rules` completa, mismo orden |
 | `target` | host, ruta o resumen del plan | Regla del punto 2: nunca la URL |
 | `message` | texto | `Decision.reason`; para personas, no se parsea |
@@ -2041,7 +2042,11 @@ sin clave y con resultado determinista. Montajes comunes:
   modifica dentro de la carpeta si la política lo permite, con las mismas
   reglas que la TUI; lo que necesita aprobación se niega, se informa y sale
   con código 4. Sin `--allow-tainted-create`. §1.8.
-- **D4. `http://` público:** permitido (algunos sitios) o solo `https`.
+- ~~**D4. `http://` público.**~~ Resuelta (2026-11-12): permitido, pero
+  **pregunta siempre**, en manual y en auto; ni «Sí, siempre» ni ninguna
+  regla de la persona lo recuerdan, y sin persona se niega. Es la regla
+  `http` de `GateRule` (`PlainHttp`, §1.8). `http://` a loopback o a una
+  red privada sigue siendo N2.
 - **D5. Navegador visible u oculto** por defecto (`--headless=new`).
 - **D6. Presupuestos de N4.** Semántica resuelta (2026-11-11): por destino
   y totales, para toda la conversación; `/confiar` no los reinicia; se
@@ -2063,8 +2068,9 @@ sin clave y con resultado determinista. Montajes comunes:
 - **D10. `NeedsConfig` y el código de salida:** hoy sale 0 (no da 4, ver
   §1.8). Alternativa: un código propio (5) para que un script distinga
   «falta configuración» sin leer el JSON.
-- **D11. Licencia de la PSL en la distribución:** el diseño vendoriza el
-  archivo sin modificar (MPL-2.0) y avisa en las notas de terceros dónde
-  está el original. Falta decidir dónde viven esas notas en los
-  instaladores y en `mayo --version`/`doctor`, y confirmar que basta con
-  eso (no es asesoramiento legal).
+- ~~**D11. Licencia de la PSL en la distribución.**~~ Resuelta
+  (2026-11-12): el archivo va sin modificar (MPL-2.0) y las notas viven en
+  `apps/mayo/THIRD_PARTY_NOTICES.md` (que acompaña a cada paquete que se
+  publique); `mayo doctor`, en la línea «Red», muestra `PSL_VERSION` y el
+  enlace al original. `mayo --version` no cambia. No es asesoramiento
+  legal.
