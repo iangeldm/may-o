@@ -88,6 +88,21 @@ pub struct Batch {
     /// Lo que se ejecutó (ruta del binario o del script).
     pub program: String,
     pub measurements: Vec<Measurement>,
+    /// Las métricas que no se pudieron medir en este lado, con la razón (el
+    /// panel las muestra como «—»).
+    #[serde(default)]
+    pub skipped: Vec<Skipped>,
+}
+
+/// Una métrica que no se pudo medir.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Skipped {
+    pub metric: String,
+    /// Una línea, para el panel.
+    pub reason: String,
+    /// El error entero (con la pantalla o la salida), para diagnosticar.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub detail: String,
 }
 
 impl Batch {
@@ -147,6 +162,11 @@ mod tests {
             runs: 2,
             program: "mayo".into(),
             measurements: vec![Measurement::new("p_hello", Side::Rust, Unit::Ms, vec![2.0, 1.0])],
+            skipped: vec![Skipped {
+                metric: "rss_200".into(),
+                reason: "porque sí".into(),
+                detail: String::new(),
+            }],
         };
         let path = batch.save(dir.path()).expect("guarda");
         assert_eq!(Batch::load(&path).expect("lee"), batch);

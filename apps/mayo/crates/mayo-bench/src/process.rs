@@ -38,7 +38,17 @@ pub fn time_process(command: &mut Command, limit: Duration) -> anyhow::Result<Ou
         Ok((status, ended)) => (status.context("no pude esperar al proceso")?, ended),
         Err(_) => {
             kill_tree(pid);
-            bail!("el proceso no terminó en {} s (se mató)", limit.as_secs());
+            // Lo que alcanzó a escribir ayuda a saber dónde se quedó.
+            let tail = |text: String| {
+                let chars: Vec<char> = text.trim().chars().collect();
+                chars[chars.len().saturating_sub(2_000)..].iter().collect::<String>()
+            };
+            bail!(
+                "el proceso no terminó en {} s (se mató)\nstdout: {}\nstderr: {}",
+                limit.as_secs(),
+                tail(stdout.join().unwrap_or_default()),
+                tail(stderr.join().unwrap_or_default())
+            );
         }
     };
     Ok(Outcome {

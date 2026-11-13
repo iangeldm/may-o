@@ -72,6 +72,7 @@ pub fn count(internals: &[Internal], times: usize) -> anyhow::Result<Batch> {
         runs: times,
         program: me.display().to_string(),
         measurements,
+        skipped: Vec::new(),
     })
 }
 

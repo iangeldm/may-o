@@ -22,7 +22,8 @@ const USER_DIR_VARS: &[&str] = &[
 ];
 
 /// Variables de `mayo` que cambiarían lo que se mide.
-const NOT_INHERITED: &[&str] = &["MAYO_MODEL", "MAYO_MODE", "MAYO_API_URL", "MAYO_WEB_URL"];
+const NOT_INHERITED: &[&str] =
+    &["MAYO_MODEL", "MAYO_MODE", "MAYO_API_URL", "MAYO_WEB_URL", "MAYO_PROFILE", "CUSTOM_API_KEY"];
 
 /// Las carpetas temporales de una medición. Se borran al soltarlo.
 #[derive(Debug)]
@@ -56,6 +57,13 @@ impl Sandbox {
             format!("model = \"custom:modelo\"\n\n[providers.custom]\nbase_url = \"{base_url}\"\n"),
         )
         .context("no pude escribir config.toml")?;
+        // El CLI de TypeScript lee `config.json` de la misma carpeta (`MAYO_HOME`).
+        let ts_config = serde_json::json!({
+            "model": "custom:modelo",
+            "local": { "custom": { "baseUrl": base_url } },
+        });
+        std::fs::write(data.join("config.json"), ts_config.to_string())
+            .context("no pude escribir config.json")?;
         Ok(Self { root, user_home, data, project })
     }
 
@@ -109,6 +117,8 @@ mod tests {
         assert!(command.get_current_dir().expect("carpeta").starts_with(&root));
         let config = std::fs::read_to_string(sandbox.data.join("config.toml")).expect("lee");
         assert!(config.contains("http://127.0.0.1:1/v1"));
+        let ts_config = std::fs::read_to_string(sandbox.data.join("config.json")).expect("lee");
+        assert!(ts_config.contains("http://127.0.0.1:1/v1"));
     }
 
     #[test]

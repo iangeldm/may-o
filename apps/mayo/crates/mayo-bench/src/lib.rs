@@ -8,10 +8,13 @@
 pub mod fake_model;
 pub mod instructions;
 pub mod internals;
+pub mod machine;
 pub mod measurement;
 pub mod metrics;
+pub mod panel;
 pub mod process;
 pub mod pty;
 pub mod repo;
 pub mod rss;
 pub mod sandbox;
+pub mod size;

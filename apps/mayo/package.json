@@ -12,6 +12,7 @@
     "lint": "cargo clippy --workspace --all-targets --locked -- -D warnings",
     "test": "cargo test --workspace --locked",
     "prettier": "cargo fmt --all",
-    "prettier:check": "cargo fmt --all --check"
+    "prettier:check": "cargo fmt --all --check",
+    "bench:panel": "cargo build --release --locked -p mayo && pnpm --filter @may-o/cli build && cargo run --release --locked -p mayo-bench -- panel"
   }
 }

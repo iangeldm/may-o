@@ -13,12 +13,13 @@ use anyhow::{Context as _, bail, ensure};
 use serde_json::{Value, json};
 
 use crate::fake_model::{self, FakeModel, Script};
-use crate::measurement::{Batch, Measurement, Side, Unit, unix_now};
+use crate::measurement::{Batch, Measurement, Side, Skipped, Unit, unix_now};
 use crate::process::time_process;
 use crate::pty::Terminal;
 use crate::repo::{self, Repo};
 use crate::rss::rss;
 use crate::sandbox::Sandbox;
+use crate::size;
 
 /// Lo que dice el modelo simulado en `p_hello`: se busca en la salida para
 /// saber que la respuesta llegó de verdad.
@@ -26,6 +27,8 @@ const HELLO_REPLY: &str = "Hola, soy el modelo simulado de mayo-bench.";
 
 /// Tope por corrida de proceso: nada de lo medido debería acercarse.
 const PROCESS_LIMIT: Duration = Duration::from_secs(60);
+/// Tope de un `-p` que recorre el repo sintético.
+const FS_PROCESS_LIMIT: Duration = Duration::from_secs(180);
 /// Tope para que la TUI se vea lista o muestre una tecla o una respuesta.
 const SCREEN_LIMIT: Duration = Duration::from_secs(30);
 /// Cuánto tiene que pasar sin dibujar nada para dar la TUI por quieta.
@@ -108,6 +111,21 @@ pub struct Markers {
 /// Las de `crates/mayo-tui/src/view.rs`.
 pub const RUST_MARKERS: Markers = Markers { composer: "Escribe un mensaje…", idle: "● listo" };
 
+/// Las de `apps/cli/src/tui`: el texto del compositor vacío
+/// (`composer/composer.tsx`) y una tecla del pie que solo sale sin turno en
+/// curso (`chrome.tsx`).
+pub const TS_MARKERS: Markers =
+    Markers { composer: "Pregunta o pide algo", idle: "ctrl+s sesiones" };
+
+/// Qué se cuenta en `installed_size`.
+#[derive(Debug, Clone)]
+pub enum Install {
+    /// Un archivo (el binario de Rust).
+    File(PathBuf),
+    /// Un paquete de Node: su `dist` más sus dependencias de producción.
+    NodePackage(PathBuf),
+}
+
 /// Qué `mayo` se mide y cómo se lanza.
 #[derive(Debug, Clone)]
 pub struct Target {
@@ -117,6 +135,7 @@ pub struct Target {
     /// Argumentos que van antes de los de cada medición.
     pub prefix_args: Vec<OsString>,
     pub markers: Markers,
+    pub install: Install,
 }
 
 impl Target {
@@ -129,9 +148,33 @@ impl Target {
         );
         Ok(Self {
             side: Side::Rust,
-            program: binary,
+            program: binary.clone(),
             prefix_args: Vec::new(),
             markers: RUST_MARKERS,
+            install: Install::File(binary),
+        })
+    }
+
+    /// El CLI de TypeScript: `node <script>`, con `script` =
+    /// `apps/cli/dist/mayo.js` ya construido.
+    pub fn ts(node: PathBuf, script: PathBuf) -> anyhow::Result<Self> {
+        ensure!(
+            script.is_file(),
+            "no encuentro {} (constrúyelo con `pnpm --filter @may-o/cli build` o pasa --cli \
+             <ruta>)",
+            script.display()
+        );
+        let package = script
+            .parent()
+            .and_then(Path::parent)
+            .context("el script del CLI no está en <paquete>/dist/")?
+            .to_path_buf();
+        Ok(Self {
+            side: Side::Ts,
+            program: node,
+            prefix_args: vec![script.into_os_string()],
+            markers: TS_MARKERS,
+            install: Install::NodePackage(package),
         })
     }
 
@@ -154,9 +197,14 @@ impl Target {
 }
 
 /// Mide `metrics` en `target`, `runs` veces cada una.
+///
+/// En Rust, una métrica que falla hace fallar todo: es lo que se mide de
+/// verdad. En TS se anota como no medida, con la razón, y se sigue: el panel
+/// la muestra como «—».
 pub fn measure(target: &Target, metrics: &[Metric], runs: usize) -> anyhow::Result<Batch> {
     ensure!(runs > 0, "hace falta al menos una corrida");
     let mut measurements = Vec::new();
+    let mut skipped = Vec::new();
     // El repo sintético se genera una vez y lo comparten las dos de `fs_*`.
     let mut repo: Option<RepoBench> = None;
     for metric in metrics {
@@ -177,8 +225,16 @@ pub fn measure(target: &Target, metrics: &[Metric], runs: usize) -> anyhow::Resu
                 measurement
             }
         }
-        .with_context(|| format!("falló {}", metric.name()))?;
-        measurements.push(measurement);
+        .with_context(|| format!("falló {}", metric.name()));
+        match measurement {
+            Ok(measurement) => measurements.push(measurement),
+            Err(error) if target.side == Side::Ts => skipped.push(Skipped {
+                metric: metric.name().to_owned(),
+                reason: first_line_of(&format!("{error:#}")),
+                detail: format!("{error:#}").chars().take(8_000).collect(),
+            }),
+            Err(error) => return Err(error),
+        }
     }
     Ok(Batch {
         side: target.side,
@@ -186,7 +242,18 @@ pub fn measure(target: &Target, metrics: &[Metric], runs: usize) -> anyhow::Resu
         runs,
         program: target.program.display().to_string(),
         measurements,
+        skipped,
     })
+}
+
+/// La razón en una línea (los errores de pantalla traen la pantalla entera).
+fn first_line_of(text: &str) -> String {
+    let line = text.lines().next().unwrap_or_default().trim();
+    let mut short: String = line.chars().take(300).collect();
+    if line.chars().count() > 300 {
+        short.push('…');
+    }
+    short
 }
 
 fn ms(duration: Duration) -> f64 {
@@ -205,9 +272,14 @@ fn with_warmup(
 // ---- -p ---------------------------------------------------------------------
 
 /// Una corrida de `-p "hola"`: el tiempo hasta el exit, en ms.
-fn p_hello_once(target: &Target, sandbox: &Sandbox, model: &FakeModel) -> anyhow::Result<f64> {
+fn p_hello_once(
+    target: &Target,
+    sandbox: &Sandbox,
+    model: &FakeModel,
+    limit: Duration,
+) -> anyhow::Result<f64> {
     let before = model.requests();
-    let outcome = time_process(&mut target.command(sandbox, &["-p", "hola"]), PROCESS_LIMIT)?;
+    let outcome = time_process(&mut target.command(sandbox, &["-p", "hola"]), limit)?;
     if !outcome.status.success() {
         bail!("salió con {}: {}", outcome.status, outcome.stderr.trim());
     }
@@ -225,7 +297,7 @@ fn p_hello(target: &Target, runs: usize) -> anyhow::Result<Measurement> {
     // Una carpeta de datos para todas las corridas, como la de una persona:
     // la de calentamiento crea la base y sus migraciones.
     let sandbox = Sandbox::new(&model.base_url())?;
-    let values = with_warmup(runs, || p_hello_once(target, &sandbox, &model))?;
+    let values = with_warmup(runs, || p_hello_once(target, &sandbox, &model, PROCESS_LIMIT))?;
     Ok(Measurement::new(Metric::PHello.name(), target.side, Unit::Ms, values))
 }
 
@@ -320,9 +392,10 @@ fn reply(n: usize) -> String {
 fn echo_script() -> Script {
     Arc::new(|request: &Value| {
         let last = fake_model::contents(request, "user").pop().unwrap_or_default();
+        // TS puede envolver el texto de la persona: se busca en cualquier parte.
         let n = last
-            .strip_prefix("mensaje ")
-            .and_then(|rest| rest.split_whitespace().next())
+            .rfind("mensaje ")
+            .and_then(|at| last[at + "mensaje ".len()..].split_whitespace().next())
             .and_then(|number| number.parse().ok())
             .unwrap_or(0);
         fake_model::text(&[&reply(n)])
@@ -334,7 +407,14 @@ fn rss_200_once(target: &Target, sandbox: &Sandbox, model: &FakeModel) -> anyhow
     let (mut terminal, _) = ready_tui(target, sandbox)?;
     let before = model.requests();
     for n in 1..=RSS_MESSAGES {
-        terminal.write(format!("{}\r", message(n)).as_bytes())?;
+        // El texto y el Enter por separado: Ink toma un bloque con `\r`
+        // dentro como texto pegado y no lo envía.
+        let text = message(n);
+        // Ctrl+U antes: el compositor empieza vacío aunque el anterior dejara algo.
+        terminal.write(b"\x15")?;
+        terminal.write(text.as_bytes())?;
+        terminal.wait_for_text(&text, SCREEN_LIMIT).with_context(|| format!("mensaje {n}"))?;
+        terminal.write(b"\r")?;
         let expected = reply(n);
         let idle = target.markers.idle;
         terminal
@@ -384,11 +464,7 @@ fn fs_script() -> Script {
         let asked = fake_model::contents(request, "user").pop().unwrap_or_default();
         if fake_model::last_role(request) == "tool" {
             let result = fake_model::contents(request, "tool").pop().unwrap_or_default();
-            let count = if asked.contains(ASK_GREP) {
-                result.lines().filter(|line| line.contains(repo::NEEDLE)).count()
-            } else {
-                result.lines().filter(|line| line.trim_end().ends_with("_needle.rs")).count()
-            };
+            let count = count_needles(&result, asked.contains(ASK_GREP));
             return fake_model::text(&[&found(count)]);
         }
         if asked.contains(ASK_GREP) {
@@ -399,6 +475,39 @@ fn fs_script() -> Script {
             fake_model::text(&[HELLO_REPLY])
         }
     })
+}
+
+/// Cuántas agujas trae un resultado de herramienta. Rust devuelve texto, una
+/// coincidencia por línea; TS devuelve JSON con `matches` (objetos con
+/// `text` en `fs_grep`, rutas en `fs_find`).
+fn count_needles(result: &str, grep: bool) -> usize {
+    let is_needle = |text: &str| {
+        if grep { text.contains(repo::NEEDLE) } else { text.trim_end().ends_with("_needle.rs") }
+    };
+    if let Ok(value) = serde_json::from_str::<Value>(result)
+        && let Some(matches) = find_matches(&value)
+    {
+        return matches
+            .iter()
+            .filter(|item| {
+                let text = if grep { item["text"].as_str() } else { item.as_str() };
+                text.is_some_and(is_needle)
+            })
+            .count();
+    }
+    result.lines().filter(|line| is_needle(line)).count()
+}
+
+/// El primer arreglo `matches` dentro de `value` (puede venir envuelto).
+fn find_matches(value: &Value) -> Option<&Vec<Value>> {
+    match value {
+        Value::Object(map) => map
+            .get("matches")
+            .and_then(Value::as_array)
+            .or_else(|| map.values().find_map(find_matches)),
+        Value::Array(items) => items.iter().find_map(find_matches),
+        _ => None,
+    }
 }
 
 /// El repo sintético ya generado, con su modelo y su carpeta de datos.
@@ -421,14 +530,15 @@ impl RepoBench {
 /// Una corrida de `-p <ask>`: el tiempo hasta el exit, validando que el
 /// modelo vio `expected` agujas.
 fn fs_once(target: &Target, bench: &RepoBench, ask: &str, expected: usize) -> anyhow::Result<f64> {
-    let outcome = time_process(&mut target.command(&bench.sandbox, &["-p", ask]), PROCESS_LIMIT)?;
+    let outcome =
+        time_process(&mut target.command(&bench.sandbox, &["-p", ask]), FS_PROCESS_LIMIT)?;
     if !outcome.status.success() {
         bail!("salió con {}: {}", outcome.status, outcome.stderr.trim());
     }
     ensure!(
         outcome.stdout.contains(&found(expected)),
-        "la herramienta no vio las {expected} agujas del repo: {:?}",
-        outcome.stdout
+        "la herramienta no contó las {expected} agujas visibles del repo (fuera del .gitignore): {:?}",
+        outcome.stdout.trim()
     );
     Ok(ms(outcome.duration))
 }
@@ -447,7 +557,8 @@ fn fs_repo(
         _ => (ASK_FIND, bench.repo.visible_names),
     };
     let values = with_warmup(runs, || {
-        let hello = p_hello_once(target, &bench.sandbox, &bench.model)?;
+        // Con el mismo tope: en el repo grande el arranque también puede tardar.
+        let hello = p_hello_once(target, &bench.sandbox, &bench.model, FS_PROCESS_LIMIT)?;
         let tool = fs_once(target, bench, ask, expected)?;
         Ok(tool - hello)
     })?;
@@ -456,11 +567,16 @@ fn fs_repo(
 
 // ---- tamaño -----------------------------------------------------------------
 
-/// Rust: el tamaño del binario de release. (El de TS llega con su lado.)
+/// Rust: el binario de release. TS: `dist` más sus dependencias de
+/// producción (`size.rs`); Node no se cuenta.
 fn installed_size(target: &Target, runs: usize) -> anyhow::Result<Measurement> {
     let mut values = Vec::with_capacity(runs);
     for _ in 0..runs {
-        values.push(file_size(&target.program)? as f64);
+        let bytes = match &target.install {
+            Install::File(path) => file_size(path)?,
+            Install::NodePackage(dir) => size::ts_installed(dir)?,
+        };
+        values.push(bytes as f64);
     }
     Ok(Measurement::new(Metric::InstalledSize.name(), target.side, Unit::Bytes, values))
 }
@@ -482,6 +598,29 @@ mod tests {
             { "role": "user", "content": message(2) },
         ] });
         assert!(script(&request).contains(&reply(2)));
+        let wrapped = json!({ "messages": [
+            { "role": "user", "content": [{ "type": "text", "text": format!("<ctx>\n{}", message(7)) }] },
+        ] });
+        assert!(script(&wrapped).contains(&reply(7)));
+    }
+
+    #[test]
+    fn counts_needles_in_text_and_in_json() {
+        let needle = repo::NEEDLE;
+        let text = format!("src/a.rs:3: x {needle}\nsrc/b.rs:9: y {needle}\n");
+        assert_eq!(count_needles(&text, true), 2);
+        // TS: el patrón también viaja en el JSON y no cuenta.
+        let grep = json!({ "pattern": needle, "matches": [
+            { "file": "a.rs", "line": 3, "text": format!("x {needle}") },
+            { "file": "b.rs", "line": 1, "text": "otra cosa" },
+        ] });
+        assert_eq!(count_needles(&grep.to_string(), true), 1);
+        let find = json!({
+            "pattern": repo::NEEDLE_GLOB,
+            "matches": ["C:\\r\\f1_needle.rs", "/r/f2_needle.rs"],
+        });
+        assert_eq!(count_needles(&find.to_string(), false), 2);
+        assert_eq!(count_needles("src/f1_needle.rs\nsrc/f2.rs\n", false), 1);
     }
 
     #[test]
