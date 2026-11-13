@@ -19,7 +19,21 @@ sigue [Versionado Semántico](https://semver.org/lang/es/).
 
     Nombres exactos (en Windows, sin distinguir mayúsculas): `*`, `?`, `=` o un prefijo como `AWS_` detienen el arranque con un error. Un `.mayo/config.toml` de proyecto, una variable de entorno o el modelo no pueden cambiarla. Lo de `pass_env` con nombre de secreto se oculta en lo que vuelve al modelo.
 
+### Fixed
+
+- **La carpeta de datos de `mayo` se podía leer y escribir por un alias de su ruta** (A39, SPEC 11; lo encontró el CI de Windows y macOS del SPEC 12). La hardline de `<home>` comparaba la ruta real de la carpeta con la ruta tal como la escribió el modelo: con `MAYO_HOME` detrás de un alias (en macOS `/var` es `/private/var`; en Windows un nombre corto como `RUNNER~1`, una *junction* o un enlace), `fs_read`/`fs_write` sobre `<home>/config.toml` pasaban, y con eso se podía cambiar `[shell] pass_env`. Ahora toda ruta se mira por la escrita **y** por la real (también la hardline de llaves SSH), y `<home>` se reconoce por su ruta real y por la escrita, también dentro de un comando. Un enlace dentro del spill que apunta a `config.toml` tampoco lo abre.
+
 ### Added
+
+- **Reglas de red N0–N6** (`docs/FASE5.md` §1.2 y §1.6, `specs/mayo/12-reglas-de-red.md`). Todavía no hay ninguna herramienta web: esto deja listo lo que decide cada petición **antes** de salir.
+  - **Siempre negado (N0)**, en todo modo y sin diálogo: metadatos de nube (`169.254.169.254`, `metadata.google.internal`…), direcciones reservadas (`0.0.0.0`, `::`, multidifusión, documentación), esquemas que no son `http(s)`, usuario o clave en la URL y los puertos prohibidos por Fetch. Las formas raras (`2130706433`, `0x7f.1`, `[::ffff:127.0.0.1]`) se normalizan antes de decidir.
+  - **Pregunta:** loopback y redes privadas por IP o `localhost` (N2); interactuar (N5) y enviar formularios (N6) desde el navegador; `http://` público, siempre (D4); y, si la conversación vio contenido externo, todo lo que podría sacar datos: tras leer algo sensible (N3a), una petición que lleva un secreto en cualquier forma (N3b, también sin contenido externo), una forma rara (N4a) o pasar los presupuestos de la conversación por destino y en total (N4b, N4c). El modo automático no cambia nada de esto; sin persona (`mayo -p`) se niega.
+  - **Presupuestos** por conversación entera: no bajan con `/confiar` ni al reabrir; empiezan en 0 solo en una conversación nueva. El destino se agrupa por dominio registrable con la **Public Suffix List** vendorizada (sección ICANN, MPL-2.0; `THIRD_PARTY_NOTICES.md`, `scripts/update-psl.mjs`).
+  - **`[network] allow_private`** en tu `config.toml` (no el del proyecto) autoriza destinos no públicos con su puerto, y un nombre con las IP a las que puede llegar: `"127.0.0.1:8080"`, `"localhost:5173"`, `{ host = "intranet.lan", port = 443, ips = ["10.0.5.0/24"] }`. Una entrada que abriría metadatos, reservadas o «lo que resuelva un nombre» detiene el arranque. Un nombre privado sin entrada se niega diciendo qué agregar.
+  - Cada petición queda en la base (`thread_egress`, `thread_hosts`) **antes** de salir; si no se puede escribir, no sale.
+  - El diálogo de permiso muestra destino, clase, método, carga y la regla que pregunta. «Sí, siempre» solo se ofrece para loopback/red privada por IP o para interactuar, y sin contenido externo.
+  - `curl`, `wget`, `iwr`, `irm`, `Invoke-WebRequest`, `Invoke-RestMethod` y `git clone|fetch|pull` en `sh_run`/`sh_start`: su salida cuenta como **contenido externo**.
+  - `mayo doctor`, línea «Red»: la versión de la PSL con su enlace al original, tu `allow_private` y un aviso si la lista tiene más de 6 meses.
 
 - **Secretos ocultos en lo que vuelve al modelo** (`docs/FASE5.md` §1.7, `specs/mayo/11-secretos-y-entorno-de-hijos.md`):
   - Las claves que `mayo` conoce (de proveedores, por variable o llavero; la sesión de May-O; las `MAYO_*` con nombre de secreto; lo de `pass_env` con nombre de secreto) se reemplazan por `[secreto oculto: NOMBRE]` en toda salida de herramienta: literal, `%xx`, base64 y base64url (también partido en líneas), hex y UTF-16LE. En los comandos se oculta **antes** de guardar nada, por tubería y en streaming: un valor partido entre dos lecturas de `sh_output` nunca entrega su primera mitad. El spill y los errores también salen ocultos.

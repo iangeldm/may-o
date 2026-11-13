@@ -34,6 +34,8 @@
 
 use crate::command::{CommandRisk, is_compound_command};
 use crate::hardline::{DataHome, hardline_reason, is_hardline_path, is_hardline_read_path};
+pub use crate::net::NetDenyKind;
+use crate::net::{HostClass, NetContext, NetDeny, NetMethod, NetScheme, NetTarget, NetVerdict};
 use crate::path::ResolvedPath;
 use crate::rules::{PermissionRule, RuleAction, evaluate};
 use crate::split::{Dialect, split_command};
@@ -68,8 +70,11 @@ pub enum Action {
     },
     /// Matar un proceso.
     Kill,
-    /// Salir a la red a leer (buscar, abrir una página).
-    Network,
+    /// Una petición de red (§1.2). `Err`: N0 ya la negó al parsear
+    /// (`net::target`), y `decide` lo convierte en `DenyCause::NetDeny`.
+    Network {
+        target: Result<NetTarget, NetDeny>,
+    },
     /// Actuar sobre el equipo: ratón, teclado, ventanas, ajustes.
     System,
     /// Lo que otras personas van a ver (subir una rama, abrir un PR, mandar un correo).
@@ -84,7 +89,7 @@ impl Action {
             }
             Action::Write { targets } => targets.iter().collect(),
             Action::Command { cwd, .. } => vec![cwd],
-            Action::Kill | Action::Network | Action::System | Action::Publish => Vec::new(),
+            Action::Kill | Action::Network { .. } | Action::System | Action::Publish => Vec::new(),
         }
     }
 
@@ -95,6 +100,7 @@ impl Action {
             Action::Delete { .. }
                 | Action::Kill
                 | Action::Command { risk: CommandRisk::Dangerous, .. }
+                | Action::Network { target: Ok(NetTarget { method: NetMethod::Submit, .. }) }
         )
     }
 
@@ -105,7 +111,10 @@ impl Action {
                 *risk != CommandRisk::ReadOnly || is_compound_command(subject, *dialect)
             }
             Action::Write { .. } | Action::Create { .. } | Action::Publish | Action::System => true,
-            Action::Read { .. } | Action::Delete { .. } | Action::Kill | Action::Network => false,
+            Action::Network { target } => target
+                .as_ref()
+                .is_ok_and(|t| matches!(t.method, NetMethod::Interact | NetMethod::Submit)),
+            Action::Read { .. } | Action::Delete { .. } | Action::Kill => false,
         }
     }
 }
@@ -127,7 +136,13 @@ pub fn needs_approval(action: &Action, mode: Mode, allowed: bool) -> bool {
             // Un comando que corre fuera de la carpeta tampoco va solo.
             CommandRisk::Normal => !cwd.inside || (mode == Mode::Manual && !allowed),
         },
-        Action::Network => false,
+        // Sin contexto: solo leer algo público por `https` va solo (N1). Lo
+        // que N0 niega no «pregunta»: se niega.
+        Action::Network { target } => target.as_ref().is_ok_and(|t| {
+            !(matches!(t.class, HostClass::Public | HostClass::Unresolved)
+                && t.scheme == NetScheme::Https
+                && t.method == NetMethod::Read)
+        }),
         Action::System => mode == Mode::Manual && !allowed,
     }
 }
@@ -143,28 +158,192 @@ pub struct GateContext<'a> {
     /// La carpeta de datos de este `mayo` (`<home>`), también fuera del
     /// sitio estándar (`MAYO_HOME`): nunca se lee ni se escribe.
     pub data_home: Option<&'a DataHome>,
+    /// Lo que piden las reglas de red (`Action::Network`). Sin él, una
+    /// petición de red se niega: cerrado ante la duda.
+    pub net: Option<&'a NetContext<'a>>,
 }
 
+/// Una regla que puede pedir aprobación (`docs/FASE5.md` §1.8, «Contrato de
+/// `Decision`»). El orden de la enumeración es el de gravedad con que se
+/// listan en [`Decision::rules`] (de más a menos grave).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum GateRule {
+    N6,
+    N3b,
+    N3a,
+    N4c,
+    N4b,
+    N4a,
+    N5,
+    N2,
+    /// `http://` a un destino público (D4): pregunta siempre, nada lo recuerda.
+    PlainHttp,
+    /// Entró contenido de afuera: lo que cambia algo ya no va solo.
+    Tainted,
+    /// La tabla base ([`needs_approval`]) o una regla «preguntar» de la persona.
+    Base,
+}
+
+impl GateRule {
+    /// El nombre estable (`--json`, diálogo).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            GateRule::N6 => "N6",
+            GateRule::N3b => "N3b",
+            GateRule::N3a => "N3a",
+            GateRule::N4c => "N4c",
+            GateRule::N4b => "N4b",
+            GateRule::N4a => "N4a",
+            GateRule::N5 => "N5",
+            GateRule::N2 => "N2",
+            GateRule::PlainHttp => "http",
+            GateRule::Tainted => "tainted",
+            GateRule::Base => "base",
+        }
+    }
+}
+
+/// Por qué se niega, para máquinas. Una sola: la primera en el orden de
+/// evaluación (`NetDeny` → `Hardline` → `Blocked` → `PersonRule` →
+/// `NeedsConfig` → `ApprovalRequired`), que es el orden en que corta [`decide`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DenyCause {
+    /// Habría preguntado y no había persona. La única causa que da el 4 en `-p`.
+    ApprovalRequired,
+    /// Ni con persona: hace falta una entrada en la configuración de la
+    /// persona. `key` es la clave exacta (hoy solo `network.allow_private`).
+    NeedsConfig {
+        key: &'static str,
+    },
+    Hardline,
+    Blocked,
+    NetDeny {
+        kind: NetDenyKind,
+    },
+    PersonRule,
+}
+
+impl DenyCause {
+    /// El nombre estable (`--json`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DenyCause::ApprovalRequired => "approval_required",
+            DenyCause::NeedsConfig { .. } => "needs_config",
+            DenyCause::Hardline => "hardline",
+            DenyCause::Blocked => "blocked",
+            DenyCause::NetDeny { .. } => "net_deny",
+            DenyCause::PersonRule => "person_rule",
+        }
+    }
+}
+
+/// Invariantes (§1.8; `debug_assert!` en [`decide`] y A38 en las pruebas):
+///
+/// | `action` | `cause` | `rules` | `reason` |
+/// | --- | --- | --- | --- |
+/// | `Allow` | `None` | vacía | `None` |
+/// | `Ask` | `None` | no vacía, sin repetir, en orden de gravedad | `None` |
+/// | `Deny` + `ApprovalRequired` | `Some` | no vacía (las del `Ask`) | `Some` |
+/// | `Deny` + `NeedsConfig` | `Some` | `[N2]` | `Some` |
+/// | `Deny` + las demás | `Some` | vacía | `Some` |
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Decision {
     pub action: RuleAction,
-    /// Por qué se niega (para el modelo y la persona).
+    /// Texto para el modelo y la persona; nunca se parsea.
     pub reason: Option<String>,
+    /// Por qué se niega, para máquinas.
+    pub cause: Option<DenyCause>,
+    /// Qué reglas preguntan (o preguntarían, si se negó por falta de persona).
+    pub rules: Vec<GateRule>,
 }
 
 impl Decision {
-    fn deny(reason: impl Into<String>) -> Self {
-        Self { action: RuleAction::Deny, reason: Some(reason.into()) }
+    fn allow() -> Self {
+        Self { action: RuleAction::Allow, reason: None, cause: None, rules: Vec::new() }
     }
+
+    fn ask(rules: Vec<GateRule>) -> Self {
+        Self { action: RuleAction::Ask, reason: None, cause: None, rules: sorted(rules) }
+    }
+
+    fn deny(cause: DenyCause, reason: impl Into<String>) -> Self {
+        Self {
+            action: RuleAction::Deny,
+            reason: Some(reason.into()),
+            cause: Some(cause),
+            rules: Vec::new(),
+        }
+    }
+
+    /// Lo que habría preguntado, sin nadie presente.
+    fn approval_required(rules: Vec<GateRule>) -> Self {
+        let rules = sorted(rules);
+        let reason = crate::net::approval_reason(&rules);
+        Self { rules, ..Self::deny(DenyCause::ApprovalRequired, reason) }
+    }
+
+    /// `Ask` con persona; sin ella, `ApprovalRequired`; sin reglas, `Allow`.
+    fn from_rules(rules: Vec<GateRule>, interactive: bool) -> Self {
+        match (rules.is_empty(), interactive) {
+            (true, _) => Self::allow(),
+            (false, true) => Self::ask(rules),
+            (false, false) => Self::approval_required(rules),
+        }
+    }
+
+    /// `Err` con la invariante que no se cumple.
+    pub fn check(&self) -> Result<(), &'static str> {
+        if !self.rules.windows(2).all(|pair| pair[0] < pair[1]) {
+            return Err("rules repetidas o fuera del orden de gravedad");
+        }
+        let no_rules = self.rules.is_empty();
+        let no_reason = self.reason.is_none();
+        match (self.action, self.cause) {
+            (RuleAction::Allow, None) if no_rules && no_reason => Ok(()),
+            (RuleAction::Allow, _) => Err("Allow con causa, reglas o motivo"),
+            (RuleAction::Ask, None) if !no_rules && no_reason => Ok(()),
+            (RuleAction::Ask, _) => Err("Ask sin reglas, o con causa o motivo"),
+            (RuleAction::Deny, None) => Err("Deny sin causa"),
+            (RuleAction::Deny, Some(_)) if no_reason => Err("Deny sin motivo"),
+            (RuleAction::Deny, Some(DenyCause::ApprovalRequired)) if no_rules => {
+                Err("ApprovalRequired sin reglas")
+            }
+            (RuleAction::Deny, Some(DenyCause::ApprovalRequired)) => Ok(()),
+            (RuleAction::Deny, Some(DenyCause::NeedsConfig { .. }))
+                if self.rules == [GateRule::N2] =>
+            {
+                Ok(())
+            }
+            (RuleAction::Deny, Some(DenyCause::NeedsConfig { .. })) => Err("NeedsConfig sin [N2]"),
+            (RuleAction::Deny, Some(_)) if no_rules => Ok(()),
+            (RuleAction::Deny, Some(_)) => Err("negación definitiva con reglas"),
+        }
+    }
+}
+
+fn sorted(mut rules: Vec<GateRule>) -> Vec<GateRule> {
+    rules.sort();
+    rules.dedup();
+    rules
 }
 
 /// `subject` es lo que se compara con las reglas: el comando o la ruta.
 pub fn decide(tool: &str, action: &Action, subject: &str, context: &GateContext<'_>) -> Decision {
+    let decision = decide_inner(tool, action, subject, context);
+    debug_assert_eq!(decision.check(), Ok(()), "{decision:?}");
+    decision
+}
+
+fn decide_inner(tool: &str, action: &Action, subject: &str, context: &GateContext<'_>) -> Decision {
+    if let Action::Network { target } = action {
+        return decide_network(tool, action, target, subject, context);
+    }
     if let Some(hard) = hardline_for(action, subject, context.data_home) {
-        return Decision::deny(format!("Nunca hago esto: {hard}."));
+        return Decision::deny(DenyCause::Hardline, format!("Nunca hago esto: {hard}."));
     }
     if action.paths().iter().any(|path| path.blocked) {
         return Decision::deny(
+            DenyCause::Blocked,
             "Esa ruta es del sistema, de red o queda fuera de donde puedo trabajar.",
         );
     }
@@ -181,22 +360,66 @@ pub fn decide(tool: &str, action: &Action, subject: &str, context: &GateContext<
     let mut result = base;
     match ruled {
         Some(RuleAction::Deny) => {
-            return Decision::deny("Una regla de permisos de la persona lo prohíbe.");
+            return Decision::deny(
+                DenyCause::PersonRule,
+                "Una regla de permisos de la persona lo prohíbe.",
+            );
         }
         Some(ruled) if !action.is_protected() => result = ruled,
         _ => {}
     }
 
-    if result == RuleAction::Allow && context.tainted && action.changes_things(subject) {
-        result = RuleAction::Ask;
+    let mut rules = Vec::new();
+    if result == RuleAction::Ask {
+        rules.push(GateRule::Base);
+    } else if context.tainted && action.changes_things(subject) {
+        rules.push(GateRule::Tainted);
     }
-    if result == RuleAction::Ask && !context.interactive {
+    Decision::from_rules(rules, context.interactive)
+}
+
+/// Las reglas de red, en el orden de §1.6: N0 → regla «no» de la persona →
+/// `NeedsConfig` → base (N1, N2, N5, N6, D4) bajada por las reglas de la
+/// persona donde se puede → endurecimientos (N3, N4) → sin persona, se niega.
+/// `mode` no entra: automatizar no es autorizar.
+fn decide_network(
+    tool: &str,
+    action: &Action,
+    target: &Result<NetTarget, NetDeny>,
+    subject: &str,
+    context: &GateContext<'_>,
+) -> Decision {
+    if let Some(deny) = crate::net::n0(target) {
+        return Decision::deny(DenyCause::NetDeny { kind: deny.kind }, deny.to_string());
+    }
+    let Some(net) = context.net else {
         return Decision::deny(
-            "No hay nadie presente para aprobarlo. Busca otra forma que no necesite permiso \
-             o deja anotado qué falta.",
+            DenyCause::Blocked,
+            "Falta el contexto de red de la conversación: la petición no sale.",
+        );
+    };
+    let ruled = evaluate(tool, subject, context.rules);
+    let person_allows = ruled == Some(RuleAction::Allow) && !action.is_protected();
+    let verdict = crate::net::evaluate(target, net, context.tainted, person_allows);
+    if ruled == Some(RuleAction::Deny) {
+        return Decision::deny(
+            DenyCause::PersonRule,
+            "Una regla de permisos de la persona lo prohíbe.",
         );
     }
-    Decision { action: result, reason: None }
+    let mut rules = match verdict {
+        NetVerdict::Deny(cause, reason) => {
+            return Decision { rules: vec![GateRule::N2], ..Decision::deny(cause, reason) };
+        }
+        NetVerdict::Rules(rules) => rules,
+    };
+    if ruled == Some(RuleAction::Ask) {
+        rules.push(GateRule::Base);
+    }
+    if rules.is_empty() && context.tainted && action.changes_things(subject) {
+        rules.push(GateRule::Tainted);
+    }
+    Decision::from_rules(rules, context.interactive)
 }
 
 /// Las reglas de un comando, parte por parte: una que niega niega todo;
@@ -239,10 +462,13 @@ fn hardline_for(
                 .is_some_and(|home| home.in_command(subject))
                 .then_some("tocar los datos de May-O")
         }),
+        // La ruta escrita y la real: un alias (`/var` → `/private/var`, un
+        // nombre 8.3, un enlace) no esquiva la hardline.
         Action::Read { target }
-            if is_hardline_read_path(&target.path)
-                || (in_home(&target.path)
-                    && !data_home.is_some_and(|home| home.is_spill(&target.path))) =>
+            if [&target.path, &target.real].into_iter().any(|path| {
+                is_hardline_read_path(path)
+                    || (in_home(path) && !data_home.is_some_and(|home| home.is_spill(path)))
+            }) =>
         {
             Some("leer los datos de May-O (tu sesión y tus ajustes)")
         }
@@ -250,7 +476,8 @@ fn hardline_for(
             if action
                 .paths()
                 .iter()
-                .any(|target| is_hardline_path(&target.path) || in_home(&target.path)) =>
+                .flat_map(|target| [&target.path, &target.real])
+                .any(|path| is_hardline_path(path) || in_home(path)) =>
         {
             Some("cambiar llaves SSH o los datos de May-O")
         }
@@ -287,6 +514,7 @@ mod tests {
             interactive: true,
             tainted: false,
             data_home: None,
+            net: None,
         }
     }
 
@@ -362,7 +590,6 @@ mod tests {
 
     #[test]
     fn red_y_sistema() {
-        assert!(!needs_approval(&Action::Network, Mode::Manual, false));
         assert!(needs_approval(&Action::System, Mode::Manual, false));
         assert!(!needs_approval(&Action::System, Mode::Auto, false));
         assert!(!needs_approval(&Action::System, Mode::Manual, true));
@@ -490,6 +717,61 @@ mod tests {
         assert_ne!(decide("fs_read", &read, "config.toml", &plain).action, Deny);
     }
 
+    /// A39 con un alias de `<home>` (macOS `/var` → `/private/var`, Windows
+    /// `RUNNER~1`): la ruta escrita no está en `<home>`, la real sí. Se niega
+    /// por la hardline, también en Automático y con «sí» a todo.
+    #[test]
+    fn la_carpeta_de_datos_por_un_alias_es_hardline() {
+        use crate::path::{PathContext, Platform};
+        let alias = |path: &str| -> std::io::Result<String> {
+            Ok(path
+                .strip_prefix("/var/")
+                .map_or(path.to_owned(), |rest| format!("/private/var/{rest}")))
+        };
+        let context = PathContext {
+            workspace: "/Users/ana/web",
+            home: "/Users/ana",
+            known: &[],
+            system_root: None,
+            platform: Platform::Posix,
+            realpath: Some(&alias),
+            jail: None,
+        };
+        let at = |raw: &str| crate::path::resolve_path(raw, &context);
+        let config = at("/var/folders/x/home/config.toml");
+        assert_eq!(config.path, "/var/folders/x/home/config.toml");
+        assert_eq!(config.real, "/private/var/folders/x/home/config.toml");
+
+        // `<home>` conocido solo por su ruta real.
+        let data_home = DataHome::new("/private/var/folders/x/home", "/Users/ana");
+        let allow_all = [PermissionRule::new("*", "*", Allow)];
+        let gate =
+            GateContext { mode: Mode::Auto, data_home: Some(&data_home), ..gate(&allow_all) };
+        for action in [
+            Action::Read { target: config.clone() },
+            Action::Write { targets: vec![config.clone()] },
+            Action::Delete { target: config.clone() },
+        ] {
+            let decision = decide("fs_x", &action, "config.toml", &gate);
+            assert_eq!(decision.cause, Some(DenyCause::Hardline), "{action:?}");
+        }
+        // El spill, por el alias, sigue legible.
+        let spill = Action::Read { target: at("/var/folders/x/home/data/spill/s-1.txt") };
+        assert_ne!(decide("fs_read", &spill, "s-1.txt", &gate).action, Deny);
+        // Un enlace dentro del spill que apunta a `config.toml` no lo abre.
+        let link = |path: &str| -> std::io::Result<String> {
+            Ok(if path.ends_with("spill/trampa") {
+                "/private/var/folders/x/home/config.toml".to_owned()
+            } else {
+                alias(path)?
+            })
+        };
+        let context = PathContext { realpath: Some(&link), ..context };
+        let trap = crate::path::resolve_path("/var/folders/x/home/data/spill/trampa", &context);
+        let decision = decide("fs_read", &Action::Read { target: trap }, "trampa", &gate);
+        assert_eq!(decision.cause, Some(DenyCause::Hardline));
+    }
+
     #[test]
     fn una_ruta_bloqueada_se_niega_siempre() {
         let allow_all = [PermissionRule::new("*", "*", Allow)];
@@ -520,5 +802,119 @@ mod tests {
                 assert_eq!(decision == Deny, !interactive, "{subject}");
             }
         }
+    }
+
+    // ---- decisión estructurada (A38, la parte de la tabla de hoy) -----------
+
+    fn structured(
+        tool: &str,
+        action: &Action,
+        subject: &str,
+        context: &GateContext<'_>,
+    ) -> (RuleAction, Option<DenyCause>, Vec<GateRule>) {
+        let decision = decide(tool, action, subject, context);
+        assert_eq!(decision.check(), Ok(()), "{subject}: {decision:?}");
+        (decision.action, decision.cause, decision.rules)
+    }
+
+    /// A38: cada camino de negación y de pregunta de `gate.rs` cumple el
+    /// contrato; `ApprovalRequired` lleva las mismas reglas que el `Ask`.
+    #[test]
+    fn a38_cada_camino_tiene_su_causa_y_sus_reglas() {
+        let allow_all = [PermissionRule::new("*", "*", Allow)];
+        let deny_rm = rules();
+        let ask_npm = [PermissionRule::new("bash", "npm *", Ask)];
+        let manual = gate(NO_RULES);
+        let tainted = GateContext { tainted: true, ..gate(NO_RULES) };
+        let delete = Action::Delete { target: at("x") };
+        let write = Action::Write { targets: vec![at("notas.md")] };
+        let system = Action::Write { targets: vec![at(r"C:\Windows\System32\x")] };
+        let fmt = "Format-Volume -DriveLetter D";
+
+        for interactive in [true, false] {
+            let only = |context: GateContext<'static>| GateContext { interactive, ..context };
+            let asked = |rules: Vec<GateRule>| {
+                if interactive {
+                    (Ask, None, rules)
+                } else {
+                    (Deny, Some(DenyCause::ApprovalRequired), rules)
+                }
+            };
+            // Negaciones definitivas: iguales con y sin persona, sin reglas.
+            assert_eq!(
+                structured("sh_run", &command(fmt), fmt, &only(manual)),
+                (Deny, Some(DenyCause::Hardline), vec![])
+            );
+            assert_eq!(
+                structured("fs_write", &system, "x", &only(manual)),
+                (Deny, Some(DenyCause::Blocked), vec![])
+            );
+            let ctx = GateContext { interactive, ..gate(&deny_rm) };
+            assert_eq!(
+                structured("sh_run", &command("rm x"), "rm x", &ctx),
+                (Deny, Some(DenyCause::PersonRule), vec![])
+            );
+            // Preguntas: la tabla base, una regla «preguntar» y la contaminación.
+            assert_eq!(
+                structured("fs_delete", &delete, "x", &only(manual)),
+                asked(vec![GateRule::Base])
+            );
+            let ctx = GateContext { interactive, mode: Mode::Auto, ..gate(&ask_npm) };
+            assert_eq!(
+                structured("sh_run", &command("npm test"), "npm test", &ctx),
+                asked(vec![GateRule::Base])
+            );
+            assert_eq!(
+                structured("fs_write", &write, "notas.md", &only(tainted)),
+                asked(vec![GateRule::Tainted])
+            );
+            // Lo que va solo.
+            assert_eq!(
+                structured("fs_write", &write, "notas.md", &only(manual)),
+                (Allow, None, vec![])
+            );
+            let ctx = GateContext { interactive, ..gate(&allow_all) };
+            assert_eq!(
+                structured("sh_run", &command("npm test"), "npm test", &ctx),
+                (Allow, None, vec![])
+            );
+        }
+
+        // Hardline y regla de la persona a la vez: gana la primera del orden.
+        let both = [PermissionRule::new("bash", "Format-Volume *", Deny)];
+        assert_eq!(
+            structured("sh_run", &command(fmt), fmt, &gate(&both)).1,
+            Some(DenyCause::Hardline)
+        );
+    }
+
+    #[test]
+    fn el_contrato_rechaza_decisiones_mal_formadas() {
+        let ok = |d: &Decision| d.check().is_ok();
+        assert!(ok(&Decision::allow()));
+        assert!(!ok(&Decision::ask(vec![])));
+        assert!(ok(&Decision::ask(vec![GateRule::N4b, GateRule::N3a, GateRule::N3a])));
+        assert_eq!(
+            Decision::ask(vec![GateRule::N4b, GateRule::N3a]).rules,
+            [GateRule::N3a, GateRule::N4b]
+        );
+        assert!(!ok(&Decision::approval_required(vec![])));
+        let mut hard = Decision::deny(DenyCause::Hardline, "x");
+        assert!(ok(&hard));
+        hard.rules.push(GateRule::Base);
+        assert!(!ok(&hard));
+        let key = "network.allow_private";
+        let mut config = Decision::deny(DenyCause::NeedsConfig { key }, "x");
+        assert!(!ok(&config));
+        config.rules = vec![GateRule::N2];
+        assert!(ok(&config));
+        let net = DenyCause::NetDeny { kind: NetDenyKind::Reserved };
+        assert_eq!(net.as_str(), "net_deny");
+        assert!(ok(&Decision::deny(net, "x")));
+        let unordered =
+            Decision { rules: vec![GateRule::Base, GateRule::N2], ..Decision::ask(vec![]) };
+        assert!(!ok(&unordered));
+        assert_eq!(GateRule::N3b.as_str(), "N3b");
+        assert_eq!(GateRule::Tainted.as_str(), "tainted");
     }
 }

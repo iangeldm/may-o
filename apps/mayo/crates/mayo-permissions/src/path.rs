@@ -83,7 +83,11 @@ impl std::fmt::Debug for PathContext<'_> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedPath {
+    /// Como la escribió el modelo, ya absoluta y limpia.
     pub path: String,
+    /// La ruta real (enlaces y alias resueltos: `/var` → `/private/var`,
+    /// nombres 8.3). Lo que nunca se toca se mira por las dos.
+    pub real: String,
     pub blocked: bool,
     pub sensitive: bool,
     pub inside: bool,
@@ -189,6 +193,7 @@ pub fn resolve_path(raw: &str, context: &PathContext<'_>) -> ResolvedPath {
     if is_blocked(&clean, context.system_root, platform) {
         return ResolvedPath {
             sensitive: is_sensitive(&clean, context.home, platform),
+            real: clean.clone(),
             path: clean,
             blocked: true,
             inside: false,
@@ -210,6 +215,7 @@ pub fn resolve_path(raw: &str, context: &PathContext<'_>) -> ResolvedPath {
                 && is_inside(&real, &follow_links(folder, context), platform)
         }),
         path: clean,
+        real,
     }
 }
 

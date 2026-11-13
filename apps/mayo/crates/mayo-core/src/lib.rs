@@ -8,7 +8,9 @@ pub mod paths;
 pub mod redact;
 pub mod secrets;
 
-pub use config::{Config, Overrides, ProviderConfig, RuleConfig, ShellConfig};
+pub use config::{
+    AllowPrivateConfig, Config, NetworkConfig, Overrides, ProviderConfig, RuleConfig, ShellConfig,
+};
 pub use error::CoreError;
 pub use paths::Home;
 pub use secrets::{MemoryStore, SecretStore, Secrets};

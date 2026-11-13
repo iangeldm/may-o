@@ -53,6 +53,39 @@ pub struct Config {
     pub web_url: Option<String>,
     /// Los procesos que lanza el agente (`[shell]`). Solo de la persona.
     pub shell: ShellConfig,
+    /// La red del agente (`[network]`). Solo de la persona.
+    pub network: NetworkConfig,
+}
+
+/// `[network]` del `config.toml` de la persona (`docs/FASE5.md` §1.2).
+///
+/// ```toml
+/// [network]
+/// allow_private = [
+///   "127.0.0.1:8080",
+///   "localhost:5173",
+///   { host = "intranet.lan", port = 443, ips = ["10.0.5.0/24"] },
+/// ]
+/// ```
+///
+/// Aquí solo se lee; lo valida `mayo-permissions` al arrancar (`mayo-core`
+/// no conoce las reglas de red).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NetworkConfig {
+    /// Destinos no públicos que el agente puede pedir sin preguntar, con las
+    /// IP a las que puede llegar cada uno. Ni un proyecto ni el modelo
+    /// pueden cambiarlos.
+    pub allow_private: Vec<AllowPrivateConfig>,
+}
+
+/// Una entrada de `allow_private`: `"host:puerto"` (una IP o `localhost`) o
+/// un nombre con sus IP.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum AllowPrivateConfig {
+    Address(String),
+    Name { host: String, port: u16, ips: Vec<String> },
 }
 
 /// `[shell]` del `config.toml` de la persona (`docs/FASE5.md` §1.7).
@@ -428,6 +461,39 @@ mod tests {
         let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
         assert_eq!(config.max_continuations, Some(0));
         assert!(!PROJECT_KEYS.contains(&"max_continuations"));
+    }
+
+    /// A35: `allow_private` se lee en sus dos formas y solo de la persona.
+    #[test]
+    fn allow_private_solo_de_la_persona() {
+        let (_dir, home, cwd) = setup();
+        std::fs::write(
+            home.config_file(),
+            "[network]
+allow_private = [\"127.0.0.1:8080\",              { host = \"intranet.lan\", port = 443, ips = [\"10.0.5.0/24\"] }]
+",
+        )
+        .expect("escribe");
+        std::fs::write(
+            project_config_file(&cwd),
+            "[network]
+allow_private = [\"192.168.1.1:80\"]
+",
+        )
+        .expect("escribe");
+        let config = Config::load(&home, &cwd, &|_| None, &Overrides::default()).expect("carga");
+        assert_eq!(
+            config.network.allow_private,
+            [
+                AllowPrivateConfig::Address("127.0.0.1:8080".into()),
+                AllowPrivateConfig::Name {
+                    host: "intranet.lan".into(),
+                    port: 443,
+                    ips: vec!["10.0.5.0/24".into()],
+                },
+            ]
+        );
+        assert!(!PROJECT_KEYS.contains(&"network"));
     }
 
     /// A24/A39 (`docs/FASE5.md` §1.7): `pass_env` solo lo fija la persona.

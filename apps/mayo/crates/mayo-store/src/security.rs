@@ -103,6 +103,73 @@ pub struct NetworkCounts {
     pub exposed_egress: u32,
 }
 
+/// Cómo se decidió una petición que salió (`thread_egress.decision`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EgressDecision {
+    /// Las reglas la dejaron ir sola.
+    Allow,
+    /// Una persona la aprobó en el diálogo.
+    Approved,
+}
+
+impl EgressDecision {
+    fn as_str(self) -> &'static str {
+        match self {
+            EgressDecision::Allow => "allow",
+            EgressDecision::Approved => "approved",
+        }
+    }
+}
+
+/// En qué terminó (`thread_egress.outcome`). Una fila nace `Pending`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EgressOutcome {
+    Pending,
+    Sent,
+    Failed,
+    Cancelled,
+}
+
+impl EgressOutcome {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            EgressOutcome::Pending => "pending",
+            EgressOutcome::Sent => "sent",
+            EgressOutcome::Failed => "failed",
+            EgressOutcome::Cancelled => "cancelled",
+        }
+    }
+}
+
+/// Una petición a punto de salir (T7/T8, §1.4). Se escribe **antes** de
+/// conectar: si no se puede escribir, no sale.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewEgress {
+    pub tool: String,
+    /// URL normalizada (sin el fragmento si no sale), consulta o texto escrito.
+    pub url: String,
+    pub host: String,
+    pub port: u16,
+    pub destino: String,
+    /// `PSL_VERSION` con que se calculó `destino`; `-` para una IP literal.
+    pub psl: String,
+    pub carga: usize,
+    pub known: bool,
+    pub tainted: bool,
+    pub exposed: bool,
+    pub decision: EgressDecision,
+}
+
+/// Una fila guardada de `thread_egress`, lo que hace falta para contar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredEgress {
+    pub host: String,
+    pub destino: String,
+    pub psl: String,
+    pub carga: usize,
+    pub outcome: String,
+}
+
 /// Dónde falla a propósito un `Store` de prueba («Si falla una escritura»).
 #[cfg(any(test, feature = "testing"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,6 +178,8 @@ pub enum FailPoint {
     MessageInsert,
     /// Guardar una fila de `thread_security_log`.
     SecurityLogInsert,
+    /// Guardar una fila de `thread_egress`.
+    EgressInsert,
 }
 
 impl Store {
@@ -229,6 +298,101 @@ impl Store {
         })
     }
 
+    /// T7 + T8: la fila de `thread_egress` (`pending`) y el host en
+    /// `thread_hosts`, en una transacción, antes de que la petición salga.
+    /// Devuelve el número de la fila, para [`Store::finish_egress`].
+    pub fn record_egress(&self, thread_id: &str, egress: &NewEgress) -> Result<i64, StoreError> {
+        let mut conn = self.conn();
+        let transaction = conn.transaction()?;
+        let now = now_ms();
+        let exists: Option<i64> = transaction
+            .query_row("SELECT 1 FROM threads WHERE id = ?1", [thread_id], |row| row.get(0))
+            .optional()?;
+        if exists.is_none() {
+            return Err(StoreError::NoThread(thread_id.to_owned()));
+        }
+        transaction.execute(
+            "INSERT INTO thread_egress (thread_id, at, tool, url, host, port, destino, psl, carga,
+                                        known, tainted, exposed, decision, outcome)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'pending')",
+            params![
+                thread_id,
+                now,
+                egress.tool,
+                egress.url,
+                egress.host,
+                egress.port,
+                egress.destino,
+                egress.psl,
+                i64::try_from(egress.carga).unwrap_or(i64::MAX),
+                i64::from(egress.known),
+                i64::from(egress.tainted),
+                i64::from(egress.exposed),
+                egress.decision.as_str(),
+            ],
+        )?;
+        let id = transaction.last_insert_rowid();
+        transaction.execute(
+            "INSERT INTO thread_hosts (thread_id, host, port, first_at, last_at)
+             VALUES (?1, ?2, ?3, ?4, ?4)
+             ON CONFLICT (thread_id, host, port) DO UPDATE SET last_at = excluded.last_at",
+            params![thread_id, egress.host, egress.port, now],
+        )?;
+        transaction.commit()?;
+        Ok(id)
+    }
+
+    /// En qué terminó una petición. Solo cambia una fila `pending`: lo
+    /// demás de la fila nunca se reescribe.
+    pub fn finish_egress(
+        &self,
+        thread_id: &str,
+        id: i64,
+        outcome: EgressOutcome,
+    ) -> Result<(), StoreError> {
+        self.conn().execute(
+            "UPDATE thread_egress SET outcome = ?3
+             WHERE thread_id = ?1 AND rowid = ?2 AND outcome = 'pending'",
+            params![thread_id, id, outcome.as_str()],
+        )?;
+        Ok(())
+    }
+
+    /// Todas las filas de `thread_egress` de una conversación, en orden
+    /// (cualquier `outcome`: una `pending` o `failed` pudo haber dejado
+    /// salir la consulta DNS).
+    pub fn egress(&self, thread_id: &str) -> Result<Vec<StoredEgress>, StoreError> {
+        let conn = self.conn();
+        let mut statement = conn.prepare(
+            "SELECT host, destino, psl, carga, outcome FROM thread_egress
+             WHERE thread_id = ?1 ORDER BY rowid",
+        )?;
+        let rows = statement
+            .query_map([thread_id], |row| {
+                Ok(StoredEgress {
+                    host: row.get(0)?,
+                    destino: row.get(1)?,
+                    psl: row.get(2)?,
+                    carga: usize::try_from(row.get::<_, i64>(3)?).unwrap_or(usize::MAX),
+                    outcome: row.get(4)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    /// Los hosts visitados (`thread_hosts`).
+    pub fn visited_hosts(&self, thread_id: &str) -> Result<Vec<(String, u16)>, StoreError> {
+        let conn = self.conn();
+        let mut statement = conn.prepare(
+            "SELECT host, port FROM thread_hosts WHERE thread_id = ?1 ORDER BY first_at",
+        )?;
+        let rows = statement
+            .query_map([thread_id], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
     /// Solo pruebas: desde ahora, esa escritura falla en esta conexión (un
     /// disparador temporal: no queda en la base).
     #[cfg(any(test, feature = "testing"))]
@@ -236,6 +400,7 @@ impl Store {
         let (name, table) = match point {
             FailPoint::MessageInsert => ("fallo_messages", "messages"),
             FailPoint::SecurityLogInsert => ("fallo_security_log", "thread_security_log"),
+            FailPoint::EgressInsert => ("fallo_egress", "thread_egress"),
         };
         self.conn().execute_batch(&format!(
             "CREATE TEMP TRIGGER IF NOT EXISTS {name} BEFORE INSERT ON main.{table}
@@ -525,5 +690,59 @@ mod tests {
         store.delete_thread(&thread.id).expect("borra");
         assert!(store.security_log(&thread.id).expect("lee").is_empty());
         assert_eq!(store.network_counts(&thread.id).expect("cuenta"), NetworkCounts::default());
+    }
+
+    fn egress(host: &str, carga: usize) -> NewEgress {
+        NewEgress {
+            tool: "web_fetch".into(),
+            url: format!("https://{host}/x"),
+            host: host.into(),
+            port: 443,
+            destino: "malo.example".into(),
+            psl: "2026-10-22@x".into(),
+            carga,
+            known: false,
+            tainted: true,
+            exposed: false,
+            decision: EgressDecision::Allow,
+        }
+    }
+
+    /// T7/T8: la fila nace `pending` con su host, y solo el `outcome` cambia.
+    #[test]
+    fn registrar_la_salida_y_su_resultado() {
+        let store = Store::in_memory().expect("abre");
+        let thread = store.create_thread("/p", None).expect("crea");
+        let first = store.record_egress(&thread.id, &egress("a.malo.example", 3)).expect("fila");
+        let second = store.record_egress(&thread.id, &egress("a.malo.example", 5)).expect("fila");
+        store.finish_egress(&thread.id, first, EgressOutcome::Sent).expect("termina");
+        // Una fila ya terminada no cambia.
+        store.finish_egress(&thread.id, first, EgressOutcome::Failed).expect("no cambia");
+        let rows = store.egress(&thread.id).expect("lee");
+        assert_eq!(rows.len(), 2);
+        assert_eq!((rows[0].carga, rows[0].outcome.as_str()), (3, "sent"));
+        assert_eq!((rows[1].carga, rows[1].outcome.as_str()), (5, "pending"));
+        assert_ne!(first, second);
+        assert_eq!(
+            store.visited_hosts(&thread.id).expect("lee"),
+            [("a.malo.example".to_owned(), 443)]
+        );
+        let counts = store.network_counts(&thread.id).expect("cuenta");
+        assert_eq!((counts.visited_hosts, counts.egress), (1, 2));
+        assert!(matches!(
+            store.record_egress("nada", &egress("x", 0)),
+            Err(StoreError::NoThread(_))
+        ));
+    }
+
+    /// A23: si la fila no se puede escribir, tampoco el host (nada a medias).
+    #[test]
+    fn si_falla_la_fila_no_queda_nada() {
+        let store = Store::in_memory().expect("abre");
+        let thread = store.create_thread("/p", None).expect("crea");
+        store.fail_at(FailPoint::EgressInsert).expect("trampa");
+        assert!(store.record_egress(&thread.id, &egress("a.malo.example", 3)).is_err());
+        assert!(store.egress(&thread.id).expect("lee").is_empty());
+        assert!(store.visited_hosts(&thread.id).expect("lee").is_empty());
     }
 }

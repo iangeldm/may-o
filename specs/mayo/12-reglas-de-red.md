@@ -1,6 +1,6 @@
 # SPEC 12 — Reglas de red N0–N6 y decisión estructurada (5.0, parte 3)
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** SPEC 10, SPEC 11
 > **Fecha:** 2026-11-11
@@ -52,20 +52,29 @@ definitivas), §1.8 («Contrato de `Decision`»), §8.1 puntos 1–3.
 
 ## Criterios de aceptación
 
-- [ ] Cada fila de la matriz de §1.6 tiene su prueba verde en los tres modos y los cuatro estados (§8.1.1).
-- [ ] Metadatos de nube, reservadas, esquemas no permitidos y usuario en la URL se niegan siempre; loopback e IP privada literal preguntan y sin persona se niegan (§8.2).
-- [ ] `FakeNet` nunca registra una petición sin su `decide` y sus filas previas (§8.1.2).
-- [ ] Exfiltración por consulta tras leer un secreto pregunta también en auto y con «Sí, siempre» (A9).
-- [ ] Ningún contador de presupuesto baja dentro de una conversación, ni con `/confiar` (§8.11).
-- [ ] La PSL está íntegra, documentada y pasa los casos oficiales (§8.1.3).
-- [ ] Las tablas de `gate.rs` de hoy dan el mismo resultado; los 10 escenarios siguen verdes; `cargo test --workspace` en Windows y Linux.
+- [x] Cada fila de la matriz de §1.6 tiene su prueba verde en los tres modos y los cuatro estados (§8.1.1).
+- [x] Metadatos de nube, reservadas, esquemas no permitidos y usuario en la URL se niegan siempre; loopback e IP privada literal preguntan y sin persona se niegan (§8.2).
+- [x] `FakeNet` nunca registra una petición sin su `decide` y sus filas previas (§8.1.2).
+- [x] Exfiltración por consulta tras leer un secreto pregunta también en auto y con «Sí, siempre» (A9).
+- [x] Ningún contador de presupuesto baja dentro de una conversación, ni con `/confiar` (§8.11).
+- [x] La PSL está íntegra, documentada y pasa los casos oficiales (§8.1.3).
+- [x] Las tablas de `gate.rs` de hoy dan el mismo resultado; los 10 escenarios siguen verdes; `cargo test --workspace` en Windows y Linux (Linux: lo confirma el CI del PR).
+
+Verificación (2026-11-12, `apps/mayo/docs/VALIDACION.md`): en Windows 11, fmt, clippy `-D warnings` y `cargo test --workspace` en verde, salvo `shell::background::tests::detener_mata_el_proceso`, que ya fallaba de forma intermitente en `main` (no lo toca este spec). Linux y macOS los corre el CI del PR (`mayo-rust`).
+
+Arreglo incluido en esta rama (es del SPEC 11, pero bloqueaba el CI del PR): el CI de Windows y macOS encontró que `el_modelo_no_puede_cambiar_pass_env` (A39) fallaba también en `main`. La hardline de `<home>` comparaba la ruta real de la carpeta con la ruta tal como la escribió el modelo, así que un alias (`/var` → `/private/var` en macOS, `RUNNER~1` en Windows, una *junction*) dejaba leer y escribir `config.toml`. Ahora `ResolvedPath` guarda `real`, toda hardline mira las dos rutas y `DataHome` reconoce la real y la escrita (`with_alias`). Reproducido en Windows con una *junction* (falla sin el arreglo, pasa con él).
 
 ## Decisiones
 
 - **Sí:** reglas puras en `mayo-permissions`, contadores en el motor: `mayo-permissions` sigue sin IO.
 - **Sí:** la `Decision` estructurada entra aquí y no en el SPEC 13: `NeedsConfig` la necesitan las reglas de red.
 - **No:** eximir una regla porque el host ya fue visitado (§1.4).
-- **Pendiente de la persona dueña antes de aprobar:** D4 (`http://` público) y D11 (dónde viven las notas de la PSL).
+- **D4 (resuelta 2026-11-12):** `http://` público se permite pero pregunta siempre (auto incluido; nada lo recuerda). Es la regla `http` (`GateRule::PlainHttp`), que amplía el contrato de §1.8.
+- **D11 (resuelta 2026-11-12):** notas en `apps/mayo/THIRD_PARTY_NOTICES.md`; `mayo doctor` muestra `PSL_VERSION` y el enlace al original. `--version` no cambia.
+- **Sí:** `Action::Network { target: Result<NetTarget, NetDeny> }`, para que N0 sea una `Decision` con causa `NetDeny`.
+- **Sí:** `allow_private` acepta `"host:puerto"` o `{ host, port, ips }` (un nombre necesita `ips`); lo lee `mayo-core` y lo valida el binario con `mayo-permissions` (`mayo-core` no puede depender de él).
+- **Sí:** la PSL vive en `crates/mayo-permissions/data/` (como dice §1.6), no en `psl/`.
+- **Sí:** arreglar aquí la hardline de `<home>` por alias (A39, SPEC 11): era un agujero de seguridad y el CI del PR no pasaba sin él; va en su propio commit `fix(mayo)`.
 
 ## Riesgos
 

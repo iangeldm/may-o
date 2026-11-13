@@ -16,7 +16,8 @@ mod security;
 #[cfg(any(test, feature = "testing"))]
 pub use security::FailPoint;
 pub use security::{
-    NetworkCounts, SecurityChange, SecurityEvent, SecurityLogEntry, SecurityLogRow, ThreadSecurity,
+    EgressDecision, EgressOutcome, NetworkCounts, NewEgress, SecurityChange, SecurityEvent,
+    SecurityLogEntry, SecurityLogRow, StoredEgress, ThreadSecurity,
 };
 
 /// Cada entrada lleva el esquema de la versión N a la N+1. Nunca se edita

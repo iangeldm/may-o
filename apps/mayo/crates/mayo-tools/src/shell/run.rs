@@ -11,7 +11,7 @@ use super::{SHELL_HELP, shell_names};
 use crate::fs::object;
 use crate::spill::SpillMarks;
 use crate::text::{MAX_OUTPUT_CHARS, count};
-use crate::{Plan, ToolContext, ToolError, ToolIo, ToolOutput, TypedTool};
+use crate::{Plan, Provenance, ToolContext, ToolError, ToolIo, ToolOutput, TypedTool};
 
 const DEFAULT_TIMEOUT_MS: u64 = 120_000;
 const MAX_TIMEOUT_MS: u64 = 600_000;
@@ -101,7 +101,11 @@ impl TypedTool for RunCommand {
         // Lo que va al spill ya está oculto; si se ocultó algo, el archivo
         // guarda la marca de sensible.
         let sensitive = hidden.hits > 0 || prepared.reads_secrets;
-        let marks = SpillMarks { sensitive, ..SpillMarks::default() };
+        let provenance = match &prepared.network {
+            Some(source) => Provenance::External { source: source.clone() },
+            None => Provenance::Local,
+        };
+        let marks = SpillMarks { sensitive, provenance };
         out.push_str(&context.spill.fit_marked(text.trim_end(), MAX_OUTPUT_CHARS, &marks));
         let (note, summary, is_error) = match end {
             End::Exit(Some(0)) => {
@@ -145,6 +149,10 @@ impl TypedTool for RunCommand {
             None => summary,
         };
         let output = ToolOutput { is_error, ..ToolOutput::json(Value::String(out), summary) };
+        let output = match prepared.network {
+            Some(source) => output.external(source),
+            None => output,
+        };
         Ok(if sensitive { output.sensitive() } else { output })
     }
 }
@@ -180,6 +188,24 @@ mod tests {
         assert!(failed.is_error);
         assert_eq!(failed.summary, "código 3");
         assert_eq!(failed.content, json!("[código de salida: 3]"));
+    }
+
+    /// §1.1: la salida de un comando de red es externa (lo corre de verdad).
+    #[tokio::test]
+    async fn la_salida_de_un_comando_de_red_es_externa() {
+        let sandbox = Sandbox::new();
+        let command = if cfg!(windows) { "curl.exe --version" } else { "curl --version" };
+        let output = sandbox.run(&RunCommand, json!({ "command": command })).await.expect("corre");
+        assert!(!output.is_error, "{:?}", output.content);
+        match &output.provenance {
+            Provenance::External { source } => {
+                assert!(source.starts_with("comando de red: curl"), "{source}")
+            }
+            Provenance::Local => panic!("curl debería ser externo"),
+        }
+        let local =
+            sandbox.run(&RunCommand, json!({ "command": "echo curl" })).await.expect("corre");
+        assert_eq!(local.provenance, Provenance::Local);
     }
 
     #[tokio::test]

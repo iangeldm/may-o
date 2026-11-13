@@ -19,7 +19,7 @@ use super::{SHELL_HELP, shell_names};
 use crate::fs::object;
 use crate::spill::SpillMarks;
 use crate::text::{MAX_OUTPUT_CHARS, clip};
-use crate::{Plan, ToolContext, ToolError, ToolIo, ToolOutput, TypedTool};
+use crate::{Plan, Provenance, ToolContext, ToolError, ToolIo, ToolOutput, TypedTool};
 
 /// Cómo va un proceso: `None` mientras corre; al terminar, su código (o
 /// `None` dentro si lo mató una señal).
@@ -35,6 +35,8 @@ struct Background {
     reported_hits: AtomicUsize,
     /// Vuelca variables o lee el llavero: toda salida nueva es sensible.
     reads_secrets: bool,
+    /// Trae contenido de la red: toda salida es externa, con este origen.
+    network: Option<String>,
     exit: watch::Receiver<Exit>,
     kill: CancellationToken,
 }
@@ -89,6 +91,7 @@ impl ProcessManager {
         command: &str,
         cwd: &str,
         reads_secrets: bool,
+        network: Option<String>,
         context: &ToolContext,
     ) -> Result<(u32, Option<u32>), ToolError> {
         if self.running() >= MAX_BACKGROUND {
@@ -124,6 +127,7 @@ impl ProcessManager {
                 read: AtomicUsize::new(0),
                 reported_hits: AtomicUsize::new(0),
                 reads_secrets,
+                network,
                 exit: exit_rx,
                 kill,
             }),
@@ -211,6 +215,7 @@ impl TypedTool for StartProcess {
             &input.command,
             &prepared.cwd.path,
             prepared.reads_secrets,
+            prepared.network.clone(),
             context,
         )?;
         Ok(ToolOutput::json(
@@ -284,7 +289,11 @@ impl TypedTool for ProcessOutput {
         let sensitive = new_hits || (process.reads_secrets && !text.trim().is_empty());
         let status = process.status();
         let body = text.trim_end();
-        let marks = SpillMarks { sensitive, ..SpillMarks::default() };
+        let provenance = match &process.network {
+            Some(source) => Provenance::External { source: source.clone() },
+            None => Provenance::Local,
+        };
+        let marks = SpillMarks { sensitive, provenance };
         let body = if body.is_empty() {
             "(sin salida nueva)".to_owned()
         } else {
@@ -295,6 +304,10 @@ impl TypedTool for ProcessOutput {
             None => status.clone(),
         };
         let output = ToolOutput::text(format!("{body}\n[{status}]"), summary);
+        let output = match &process.network {
+            Some(source) => output.external(source.clone()),
+            None => output,
+        };
         Ok(if sensitive { output.sensitive() } else { output })
     }
 }
@@ -399,6 +412,23 @@ mod tests {
 
     /// A30: un secreto partido entre dos lecturas de `sh_output` nunca
     /// entrega su primera mitad (sigue retenida hasta que se completa).
+    /// §1.1: `sh_output` de un comando de red en segundo plano es externo.
+    #[tokio::test]
+    async fn la_salida_de_un_comando_de_red_en_segundo_plano_es_externa() {
+        let sandbox = Sandbox::new();
+        let command = if cfg!(windows) { "curl.exe --version" } else { "curl --version" };
+        sandbox.run(&StartProcess, json!({ "command": command })).await.expect("arranca");
+        let output = sandbox
+            .run(&ProcessOutput, json!({ "process": 1, "wait_ms": 20000 }))
+            .await
+            .expect("lee");
+        assert!(
+            matches!(&output.provenance, Provenance::External { source } if source.contains("curl")),
+            "{:?}",
+            output.provenance
+        );
+    }
+
     #[tokio::test]
     async fn a30_partido_entre_dos_lecturas() {
         let secret = "sk-test-AbCdEf0123456789xyz";

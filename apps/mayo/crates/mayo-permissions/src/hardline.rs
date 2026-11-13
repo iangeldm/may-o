@@ -113,8 +113,10 @@ static DESKTOP_FILES: Lazy =
 /// modo), la base y la sesión. El spill (`<home>/data/spill`) sí se lee.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DataHome {
-    /// La raíz normalizada (`\`, minúsculas, sin `\` final).
-    root: String,
+    /// Las raíces normalizadas (`\`, minúsculas, sin `\` final): la real
+    /// y los alias con que se la nombró (`/var` → `/private/var` en macOS,
+    /// `RUNNER~1` → `runneradmin` en Windows).
+    roots: Vec<String>,
     /// Cómo puede aparecer la raíz en un comando (absoluta, y relativa a la
     /// carpeta personal si cuelga de ella: `~\…`, `$HOME\…`, `%USERPROFILE%\…`).
     forms: Vec<String>,
@@ -123,13 +125,25 @@ pub struct DataHome {
 impl DataHome {
     /// `root`: la ruta real de `<home>`; `user_home`: la carpeta personal.
     pub fn new(root: &str, user_home: &str) -> Self {
+        Self { roots: Vec::new(), forms: Vec::new() }.with_alias(root, user_home)
+    }
+
+    /// Otra ruta que lleva a la misma carpeta (la que se escribió en
+    /// `MAYO_HOME`, si no es la real): se protege igual, también en comandos.
+    #[must_use]
+    pub fn with_alias(mut self, root: &str, user_home: &str) -> Self {
         let clean = |path: &str| {
             let path = normalized(path);
             let path = path.strip_prefix(r"\\?\").map(str::to_owned).unwrap_or(path);
             path.trim_end_matches('\\').to_owned()
         };
         let root = clean(root);
-        let mut forms = vec![root.clone()];
+        if root.is_empty() || self.roots.contains(&root) {
+            return self;
+        }
+        self.roots.push(root.clone());
+        let forms = &mut self.forms;
+        forms.push(root.clone());
         let user_home = clean(user_home);
         if !user_home.is_empty()
             && let Some(rest) = root.strip_prefix(&format!("{user_home}\\"))
@@ -146,24 +160,21 @@ impl DataHome {
                 forms.push(format!("{prefix}\\{rest}"));
             }
         }
-        Self { root, forms }
+        self
     }
 
     /// ¿La ruta (ya resuelta) está dentro de `<home>`?
     pub fn contains(&self, target: &str) -> bool {
         let target = normalized(target);
         let target = target.strip_prefix(r"\\?\").unwrap_or(&target);
-        !self.root.is_empty()
-            && (target == self.root || target.starts_with(&format!("{}\\", self.root)))
+        self.roots.iter().any(|root| target == root || target.starts_with(&format!("{root}\\")))
     }
 
     /// ¿Es un archivo del spill del agente (`<home>\data\spill\…`)?
     pub fn is_spill(&self, target: &str) -> bool {
         let target = normalized(target);
-        target
-            .strip_prefix(r"\\?\")
-            .unwrap_or(&target)
-            .starts_with(&format!("{}\\data\\spill\\", self.root))
+        let target = target.strip_prefix(r"\\?\").unwrap_or(&target);
+        self.roots.iter().any(|root| target.starts_with(&format!("{root}\\data\\spill\\")))
     }
 
     /// ¿El comando nombra `<home>`? Sin distinguir mayúsculas ni `/` de `\`,
@@ -266,6 +277,30 @@ mod tests {
         let windows = DataHome::new(r"C:\Users\ana\mayo", r"C:\Users\ana");
         assert!(windows.in_command(r"Set-Content $env:USERPROFILE\mayo\config.toml x"));
         assert!(windows.in_command(r"echo x > %USERPROFILE%\mayo\config.toml"));
+    }
+
+    /// La misma carpeta por otro nombre (macOS `/var` → `/private/var`,
+    /// Windows `RUNNER~1`): se protege por los dos, también en comandos.
+    #[test]
+    fn la_carpeta_de_datos_por_su_alias() {
+        let home = DataHome::new("/private/var/folders/x/T/home", "/Users/ana")
+            .with_alias("/var/folders/x/T/home", "/Users/ana");
+        assert!(home.contains("/var/folders/x/T/home/config.toml"));
+        assert!(home.contains("/private/var/folders/x/T/home/config.toml"));
+        assert!(home.is_spill("/var/folders/x/T/home/data/spill/s-1.txt"));
+        assert!(home.in_command("echo '[shell]' >> '/var/folders/x/T/home/config.toml'"));
+        assert!(home.in_command("cat /private/var/folders/x/T/home/config.toml"));
+        let windows = DataHome::new(r"C:\Users\runneradmin\AppData\Local\Temp\t\home", "")
+            .with_alias(r"C:\Users\RUNNER~1\AppData\Local\Temp\t\home", "");
+        assert!(windows.contains(r"C:\Users\RUNNER~1\AppData\Local\Temp\t\home\config.toml"));
+        assert!(windows.in_command(
+            r"Add-Content 'C:\Users\RUNNER~1\AppData\Local\Temp\t\home\config.toml' '[shell]'"
+        ));
+        // Repetir la misma raíz no cambia nada.
+        assert_eq!(
+            windows.clone().with_alias(r"c:/users/runneradmin/appdata/local/temp/t/home/", ""),
+            windows
+        );
     }
 
     #[test]
