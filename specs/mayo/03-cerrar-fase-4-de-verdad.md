@@ -83,14 +83,14 @@ Este spec no introduce estructuras nuevas. Solo agrega una prueba
 
 ## Criterios de aceptación
 
-- [ ] `live.rs` imprime `OK` y `1 passed` con el modelo `:free` fijado por la cuenta, anotado en `VALIDACION.md` con fecha y salida.
-- [ ] `un_modelo_real_arregla_un_fallo_y_lo_comprueba` pasa 3 de 3 con ese mismo modelo.
-- [ ] `un_modelo_real_recuerda_tras_compactar` pasa 3 de 3 con ese mismo modelo, y cada corrida muestra al menos una compactación.
-- [ ] Una corrida en la que el modelo no lee un bloque o no hay compactación falla con un mensaje que lo dice (comprobado con un modelo simulado o leyendo la aserción).
-- [ ] Si se tocó `context.rs`: cada cambio tiene su prueba de unidad y `cargo test -p mayo-agent` pasa.
+- [x] `live.rs` imprime `OK` y `1 passed` con el modelo `:free` fijado por la cuenta, anotado en `VALIDACION.md` con fecha y salida.
+- [x] `un_modelo_real_arregla_un_fallo_y_lo_comprueba` pasa 3 de 3 con ese mismo modelo.
+- [x] `un_modelo_real_recuerda_tras_compactar` pasa 3 de 3 con ese mismo modelo, y cada corrida muestra al menos una compactación.
+- [x] Una corrida en la que el modelo no lee un bloque o no hay compactación falla con un mensaje que lo dice (comprobado con un modelo simulado o leyendo la aserción).
+- [x] Si se tocó `context.rs`: cada cambio tiene su prueba de unidad y `cargo test -p mayo-agent` pasa.
 - [ ] El paso del llavero real pasa en `ubuntu-latest` en el CI del PR, sin `MAYO_NO_KEYRING`.
-- [ ] `detener_mata_el_proceso` pasa 20 de 20 en Windows con carga.
-- [ ] Ningún documento de `apps/mayo/docs/` ni `specs/mayo/README.md` dice «fase 4 pendiente» si la fase quedó cerrada, ni «hecha» si no.
+- [x] `detener_mata_el_proceso` pasa 20 de 20 en Windows con carga.
+- [x] Ningún documento de `apps/mayo/docs/` ni `specs/mayo/README.md` dice «fase 4 pendiente» si la fase quedó cerrada, ni «hecha» si no.
 - [ ] `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check` y `cargo test --workspace` limpios; el job `mayo-rust` en verde en los tres sistemas.
 
 ## Decisiones
