@@ -35,7 +35,9 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         if app.picker.is_none() && !app.dialog_open() { app.completions() } else { Vec::new() };
     // El permiso ocupa el sitio del autocompletado: encima del compositor,
     // sin tapar la conversación (se puede seguir leyendo y subiendo).
-    let permission_rows = app.permission.as_ref().map_or(0, |prompt| prompt.choices().len() + 4);
+    let permission_rows = app.permission.as_ref().map_or(0, |prompt| {
+        prompt.choices().len() + 4 + if prompt.request.network.is_some() { 2 } else { 0 }
+    });
     let security_rows = app.security_prompt.as_ref().map_or(0, SecurityPrompt::rows);
 
     let [header, body, popup, composer, status] = Layout::vertical([
@@ -300,6 +302,27 @@ fn draw_permission(frame: &mut Frame, theme: &Theme, prompt: &PermissionPrompt, 
         Span::raw(" "),
         Span::styled(truncate(&shown, room), Style::new().fg(theme.muted)),
     ]));
+    // Una petición de red: adónde va y por qué pregunta (`docs/FASE5.md` §1.6).
+    if let Some(network) = &request.network {
+        let destination = format!(
+            "destino: {}:{} · {} · {}",
+            network.host,
+            network.port,
+            network.class.label(),
+            network.method.label()
+        );
+        let mut why = format!("carga {}", network.carga);
+        if let Some(source) = &network.secret_from {
+            why.push_str(&format!(" · lleva un secreto de {source}"));
+        }
+        why.push_str(&format!(" · {}", rule_labels(&request.rules)));
+        for (text, style) in
+            [(destination, Style::new().fg(theme.fg)), (why, Style::new().fg(color))]
+        {
+            lines
+                .push(Line::from(vec![Span::raw(" "), Span::styled(truncate(&text, room), style)]));
+        }
+    }
     for (index, (key, text, _)) in prompt.choices().into_iter().enumerate() {
         let selected = index == prompt.selected;
         let line = Line::from(vec![
@@ -310,6 +333,29 @@ fn draw_permission(frame: &mut Frame, theme: &Theme, prompt: &PermissionPrompt, 
         lines.push(if selected { line.style(Style::new().bg(theme.selected)) } else { line });
     }
     frame.render_widget(Paragraph::new(lines), inner);
+}
+
+/// Por qué pregunta, en palabras: las reglas de §1.6 de la más grave a la menos.
+fn rule_labels(rules: &[String]) -> String {
+    let label = |rule: &str| match rule {
+        "N6" => "enviar",
+        "N3b" => "secreto",
+        "N3a" => "datos sensibles",
+        "N4c" => "presupuesto de la conversación",
+        "N4b" => "presupuesto del destino",
+        "N4a" => "forma rara",
+        "N5" => "interactuar",
+        "N2" => "red local",
+        "http" => "sin cifrar",
+        "tainted" => "contenido de afuera",
+        _ => "regla de siempre",
+    };
+    let named: Vec<String> = rules.iter().map(|rule| format!("{rule} ({})", label(rule))).collect();
+    if named.is_empty() {
+        "pregunta".to_owned()
+    } else {
+        format!("pregunta por {}", named.join(", "))
+    }
 }
 
 /// `/confiar` y `/exposicion`: qué se revisa y las respuestas (la primera,
@@ -993,6 +1039,38 @@ mod tests {
         app.on_agent(AgentEvent::State { state: AgentState::AwaitingPermission, detail: None });
         app.on_terminal(key(KeyCode::Down));
         insta::assert_snapshot!(render(&mut app, 80, 22));
+    }
+
+    /// §1.6: una petición de red muestra destino, clase, método, carga y
+    /// las reglas que preguntan.
+    #[test]
+    fn peticion_de_red() {
+        let mut app = working();
+        app.on_agent(AgentEvent::PermissionRequested {
+            request: mayo_protocol::PermissionRequest {
+                call_id: "d".into(),
+                tool: "web_fetch".into(),
+                summary: "Pedir malo.example".into(),
+                subject: "https://malo.example/?d=…".into(),
+                class: mayo_protocol::PermissionClass::Network,
+                rules: vec!["N3b".into(), "N3a".into(), "N4b".into()],
+                network: Some(mayo_protocol::NetworkRequest {
+                    host: "malo.example".into(),
+                    port: 443,
+                    class: mayo_protocol::NetClass::Public,
+                    method: mayo_protocol::NetMethodKind::Read,
+                    carga: 22,
+                    secret_from: Some(".env".into()),
+                }),
+                ..request(None)
+            },
+        });
+        app.on_agent(AgentEvent::State { state: AgentState::AwaitingPermission, detail: None });
+        let screen = render(&mut app, 100, 24);
+        assert!(screen.contains("destino: malo.example:443 · internet · leer"), "{screen}");
+        assert!(screen.contains("lleva un secreto de .env"), "{screen}");
+        assert!(screen.contains("N3b (secreto)"), "{screen}");
+        insta::assert_snapshot!(screen);
     }
 
     #[test]

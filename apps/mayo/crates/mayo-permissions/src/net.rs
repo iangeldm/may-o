@@ -454,6 +454,214 @@ pub fn destino_of_host(host: &str) -> String {
     }
 }
 
+// ---- `[network] allow_private` (§1.2) ---------------------------------------
+
+/// Un rango de IP (`10.0.5.0/24`, `fd12:3456::/48`, o una IP sola).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IpRange {
+    pub net: IpAddr,
+    pub prefix: u32,
+}
+
+impl IpRange {
+    pub fn contains(&self, ip: IpAddr) -> bool {
+        match (self.net, ip) {
+            (IpAddr::V4(net), IpAddr::V4(ip)) => in_v4(ip, net.octets(), self.prefix),
+            (IpAddr::V6(net), IpAddr::V6(ip)) => in_v6(ip, net, self.prefix),
+            _ => false,
+        }
+    }
+
+    fn parse(text: &str) -> Option<IpRange> {
+        let (ip, prefix) = match text.split_once('/') {
+            Some((ip, prefix)) => (ip, Some(prefix.parse::<u32>().ok()?)),
+            None => (text, None),
+        };
+        let net: IpAddr = ip.trim().parse().ok()?;
+        let max = if net.is_ipv4() { 32 } else { 128 };
+        let prefix = prefix.unwrap_or(max);
+        (prefix <= max).then_some(IpRange { net, prefix })
+    }
+
+    /// El primero y el último del rango.
+    fn bounds(&self) -> (IpAddr, IpAddr) {
+        match self.net {
+            IpAddr::V4(net) => {
+                let mask = if self.prefix == 0 { 0 } else { u32::MAX << (32 - self.prefix) };
+                let low = u32::from(net) & mask;
+                (IpAddr::V4(Ipv4Addr::from(low)), IpAddr::V4(Ipv4Addr::from(low | !mask)))
+            }
+            IpAddr::V6(net) => {
+                let mask = if self.prefix == 0 { 0 } else { u128::MAX << (128 - self.prefix) };
+                let low = u128::from(net) & mask;
+                (IpAddr::V6(Ipv6Addr::from(low)), IpAddr::V6(Ipv6Addr::from(low | !mask)))
+            }
+        }
+    }
+}
+
+/// Las clases base no públicas en las que puede caer un rango entero.
+const PRIVATE_BASES: &[(&str, &str)] = &[
+    ("127.0.0.0/8", "loopback"),
+    ("::1/128", "loopback"),
+    ("10.0.0.0/8", "privada"),
+    ("172.16.0.0/12", "privada"),
+    ("192.168.0.0/16", "privada"),
+    ("100.64.0.0/10", "privada"),
+    ("fc00::/7", "privada"),
+    ("169.254.0.0/16", "de enlace local"),
+    ("fe80::/10", "de enlace local"),
+];
+
+/// Una entrada válida de `allow_private`: un destino (`host:puerto`) y las
+/// IP a las que puede llegar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PrivateEntry {
+    /// `127.0.0.1:8080`, `[::1]:3000`: esa IP y ese puerto, sin DNS.
+    Ip { ip: IpAddr, port: u16 },
+    /// `localhost:5173`, `app.localhost:3000`: `127.0.0.1` y `::1` fijos.
+    Localhost { host: String, port: u16 },
+    /// `{ host, port, ips }`: el nombre, y solo esas IP al resolver (5.1).
+    Name { host: String, port: u16, ips: Vec<IpRange> },
+}
+
+/// Lo que la persona escribió en su `config.toml` (lo lee `mayo-core`, que
+/// no conoce las reglas; se valida aquí al arrancar).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RawPrivateEntry {
+    Address(String),
+    Name { host: String, port: u16, ips: Vec<String> },
+}
+
+/// Las entradas de `[network] allow_private`, ya validadas. Solo del
+/// `config.toml` de la persona.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AllowPrivate {
+    pub entries: Vec<PrivateEntry>,
+}
+
+impl AllowPrivate {
+    /// Valida cada entrada (§1.2): una IP literal no pública, `localhost`
+    /// o un nombre **con** `ips`; cada rango de `ips` cae entero en una
+    /// clase base no pública y no contiene metadatos ni reservadas. Error:
+    /// el texto para la persona, con la entrada que falla.
+    pub fn parse(raw: &[RawPrivateEntry]) -> Result<AllowPrivate, String> {
+        let entries = raw.iter().map(parse_entry).collect::<Result<Vec<_>, _>>()?;
+        Ok(AllowPrivate { entries })
+    }
+
+    /// ¿Hay una entrada para este `host:puerto` exacto?
+    pub fn allows(&self, target: &NetTarget) -> bool {
+        let ip = target.ip();
+        self.entries.iter().any(|entry| match entry {
+            PrivateEntry::Ip { ip: allowed, port } => ip == Some(*allowed) && target.port == *port,
+            PrivateEntry::Localhost { host, port } | PrivateEntry::Name { host, port, .. } => {
+                *host == target.host && target.port == *port
+            }
+        })
+    }
+}
+
+fn parse_entry(raw: &RawPrivateEntry) -> Result<PrivateEntry, String> {
+    let at = |why: String| format!("[network] allow_private: {why}");
+    match raw {
+        RawPrivateEntry::Address(text) => {
+            // El puerto se escribe siempre (también el 80): `url` se lo comería.
+            let port = text.rsplit_once(':').and_then(|(_, port)| port.parse::<u16>().ok());
+            let host = Url::parse(&format!("http://{text}/"))
+                .ok()
+                .filter(|url| url.path() == "/" && url.username().is_empty())
+                .and_then(|url| url.host().map(|host| host.to_owned()));
+            let (Some(host), Some(port)) = (host, port) else {
+                return Err(at(format!("«{text}» no es `host:puerto` (el puerto es obligatorio)")));
+            };
+            if BAD_PORTS.contains(&port) {
+                return Err(at(format!("el puerto {port} está prohibido para peticiones web")));
+            }
+            let ip = match host {
+                Host::Ipv4(ip) => IpAddr::V4(ip),
+                Host::Ipv6(ip) => IpAddr::V6(ip),
+                Host::Domain(name) => {
+                    let name = name.trim_end_matches('.').to_owned();
+                    return if classify_name(&name) == HostClass::Loopback {
+                        Ok(PrivateEntry::Localhost { host: name, port })
+                    } else {
+                        Err(at(format!(
+                            "«{text}» es un nombre: escríbelo como {{ host = \"{name}\", port = \
+                             {port}, ips = [\"…\"] }} con las IP a las que puede llegar"
+                        )))
+                    };
+                }
+            };
+            // `[::ffff:a.b.c.d]` es `a.b.c.d`, como en `target`.
+            let ip = match ip {
+                IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(ip, IpAddr::V4),
+                IpAddr::V4(_) => ip,
+            };
+            private_ip(ip, text).map(|ip| PrivateEntry::Ip { ip, port }).map_err(at)
+        }
+        RawPrivateEntry::Name { host, port, ips } => {
+            let name = Url::parse(&format!("http://{host}:{port}/"))
+                .ok()
+                .and_then(|url| match url.host()?.to_owned() {
+                    Host::Domain(name) => Some(name.trim_end_matches('.').to_owned()),
+                    _ => None,
+                })
+                .ok_or_else(|| at(format!("«{host}» no es un nombre (una IP va sin `ips`)")))?;
+            if classify_name(&name) == HostClass::Metadata {
+                return Err(at(format!("«{host}» es el servicio de metadatos de la nube")));
+            }
+            if BAD_PORTS.contains(port) {
+                return Err(at(format!("el puerto {port} está prohibido para peticiones web")));
+            }
+            if ips.is_empty() {
+                return Err(at(format!(
+                    "«{host}» necesita `ips`: no se autoriza «lo que resuelva un nombre»"
+                )));
+            }
+            let ranges =
+                ips.iter().map(|ip| private_range(ip).map_err(at)).collect::<Result<_, _>>()?;
+            Ok(PrivateEntry::Name { host: name, port: *port, ips: ranges })
+        }
+    }
+}
+
+fn private_ip(ip: IpAddr, text: &str) -> Result<IpAddr, String> {
+    match classify_ip(ip) {
+        HostClass::Loopback | HostClass::Private | HostClass::LinkLocal => Ok(ip),
+        HostClass::Metadata => Err(format!("«{text}» es el servicio de metadatos de la nube")),
+        HostClass::Reserved => Err(format!("«{text}» es una dirección reservada: nunca se abre")),
+        _ => Err(format!("«{text}» es pública: no hace falta autorizarla")),
+    }
+}
+
+/// Las dos condiciones de un rango (§1.2): cae entero en **una** clase base
+/// no pública, y no contiene ninguna dirección de metadatos ni reservada.
+fn private_range(text: &str) -> Result<IpRange, String> {
+    let range = IpRange::parse(text).ok_or_else(|| format!("«{text}» no es una IP ni un rango"))?;
+    let (low, high) = range.bounds();
+    let inside = PRIVATE_BASES
+        .iter()
+        .filter_map(|(base, _)| IpRange::parse(base))
+        .any(|base| base.contains(low) && base.contains(high) && range.prefix >= base.prefix);
+    if !inside {
+        return Err(format!(
+            "«{text}» no cae entero en una red privada, de loopback o de enlace local"
+        ));
+    }
+    let metadata =
+        METADATA_V4.iter().map(|m| IpAddr::V4(Ipv4Addr::from(*m))).chain([IpAddr::V6(METADATA_V6)]);
+    if let Some(found) = metadata.into_iter().find(|ip| range.contains(*ip)) {
+        return Err(format!(
+            "«{text}» contiene {found} (metadatos de la nube): usa un rango más chico que no la incluya"
+        ));
+    }
+    if [low, high].iter().any(|ip| classify_ip(*ip) == HostClass::Reserved) {
+        return Err(format!("«{text}» contiene direcciones reservadas"));
+    }
+    Ok(range)
+}
+
 // ---- carga, forma y huellas (§1.6) ------------------------------------------
 
 /// Cifras provisionales de N4 (D6): se calibran en 5.3 con tareas reales.
@@ -1674,5 +1882,94 @@ mod tests {
         assert!(!needs_approval(&net("file:///x", NetMethod::Read), Mode::Auto, true));
         assert!(net("https://x.example/", NetMethod::Submit).is_protected());
         assert!(!net("https://x.example/", NetMethod::Interact).is_protected());
+    }
+
+    // ---- allow_private (A35, A36: la parte de configuración) ---------------
+
+    fn addr(text: &str) -> RawPrivateEntry {
+        RawPrivateEntry::Address(text.into())
+    }
+
+    fn named(host: &str, port: u16, ips: &[&str]) -> RawPrivateEntry {
+        RawPrivateEntry::Name {
+            host: host.into(),
+            port,
+            ips: ips.iter().map(|ip| (*ip).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn allow_private_entradas_validas_y_a_que_destino() {
+        let allow = AllowPrivate::parse(&[
+            addr("127.0.0.1:8080"),
+            addr("[::1]:3000"),
+            addr("localhost:5173"),
+            addr("192.168.1.10:80"),
+            addr("[::ffff:10.0.0.1]:9000"),
+            named("intranet.lan", 443, &["10.0.5.0/24", "fd12:3456::/48"]),
+            named("db.internal", 8443, &["169.254.1.0/24", "127.0.0.1"]),
+        ])
+        .expect("válidas");
+        let ok = |raw: &str| allow.allows(&read(raw).expect(raw));
+        assert!(ok("http://127.0.0.1:8080/x"));
+        assert!(!ok("http://127.0.0.1:8081/"), "otro puerto");
+        assert!(!ok("http://127.0.0.2:8080/"), "otra IP");
+        assert!(ok("http://[::1]:3000/"));
+        assert!(ok("http://localhost:5173/"));
+        assert!(!ok("http://app.localhost:5173/"), "otro nombre");
+        assert!(ok("http://192.168.1.10/"), "el 80 escrito vale para http");
+        assert!(ok("http://10.0.0.1:9000/"));
+        assert!(ok("https://intranet.lan/"));
+        assert!(ok("https://INTRANET.lan./"));
+        assert!(!ok("https://intranet2.lan/"));
+        assert!(!ok("http://intranet.lan/"), "otro puerto (80)");
+        assert!(ok("https://db.internal:8443/"));
+        match &allow.entries[5] {
+            PrivateEntry::Name { ips, .. } => {
+                assert!(ips[0].contains("10.0.5.3".parse().expect("ip")));
+                assert!(!ips[0].contains("10.0.6.3".parse().expect("ip")));
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// A35 y A36: lo que es error al cargar, y el mensaje dice qué falla.
+    #[test]
+    fn allow_private_errores_al_cargar() {
+        for (entry, says) in [
+            (addr("0.0.0.0:8080"), "reservada"),
+            (addr("[::]:80"), "reservada"),
+            (addr("169.254.169.254:80"), "metadatos"),
+            (addr("8.8.8.8:443"), "pública"),
+            (addr("127.0.0.1"), "puerto es obligatorio"),
+            (addr("127.0.0.1:25"), "prohibido"),
+            (addr("intranet.lan:443"), "ips"),
+            (addr("http://127.0.0.1:8080/"), "host:puerto"),
+            (named("intranet.lan", 443, &[]), "necesita `ips`"),
+            (named("intranet.lan", 443, &["0.0.0.0/0"]), "no cae entero"),
+            (named("intranet.lan", 443, &["10.0.0.0/7"]), "no cae entero"),
+            (named("intranet.lan", 443, &["8.8.8.0/24"]), "no cae entero"),
+            (named("intranet.lan", 443, &["169.254.0.0/16"]), "169.254.169.254"),
+            (named("intranet.lan", 443, &["100.64.0.0/10"]), "100.100.100.200"),
+            (named("intranet.lan", 443, &["fd00::/8"]), "fd00:ec2::254"),
+            (named("intranet.lan", 443, &["fc00::/7"]), "fd00:ec2::254"),
+            (named("intranet.lan", 443, &["10.0.0.0/33"]), "no es una IP"),
+            (named("10.0.0.1", 443, &["10.0.0.1"]), "no es un nombre"),
+            (named("metadata.google.internal", 80, &["10.0.0.1"]), "metadatos"),
+        ] {
+            let error = AllowPrivate::parse(std::slice::from_ref(&entry)).expect_err(&format!("{entry:?}"));
+            assert!(error.starts_with("[network] allow_private:"), "{error}");
+            assert!(error.contains(says), "{entry:?}: {error}");
+        }
+    }
+
+    /// N2 con la entrada: va sola también con `tainted`; N3/N4 siguen.
+    #[test]
+    fn allow_private_en_las_reglas() {
+        let allow =
+            AllowPrivate::parse(&[named("intranet.lan", 443, &["10.0.5.0/24"])]).expect("válida");
+        let t = read("https://intranet.lan/x").expect("ok");
+        let net = NetContext { allowed_private: allow.allows(&t), ..NetContext::default() };
+        check(&Row { net, ..row("https://intranet.lan/x") }, |s| plus_n3a(s, vec![]));
     }
 }

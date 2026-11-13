@@ -5,7 +5,7 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use mayo_permissions::command::{
-    CommandRisk, classify_command, is_compound_command, reads_secrets,
+    CommandRisk, classify_command, fetches_network, is_compound_command, reads_secrets,
 };
 use mayo_permissions::gate::Action;
 use mayo_permissions::path::ResolvedPath;
@@ -59,6 +59,9 @@ pub(crate) struct Prepared {
     /// Vuelca variables de entorno o lee el llavero: su salida enciende
     /// `exposed` aunque no se reconozca un secreto en ella.
     pub reads_secrets: bool,
+    /// Trae contenido de la red (`curl`, `iwr`, `git pull`…): su salida es
+    /// externa, con este origen (`docs/FASE5.md` §1.1). Heurística.
+    pub network: Option<String>,
 }
 
 /// Parte una línea de `cmd` en sus comandos (`&`, `&&`, `|`, `||`, saltos),
@@ -142,6 +145,15 @@ pub(crate) fn prepare(
         }
         Shell::Powershell | Shell::Bash => reads_secrets(command, dialect),
     };
+    let fetches = match shell {
+        Shell::Cmd => {
+            split_cmd(command).iter().any(|part| fetches_network(part, Dialect::PowerShell))
+        }
+        Shell::Powershell | Shell::Bash => fetches_network(command, dialect),
+    };
+    // El origen nombra el tipo de comando, no la línea entera (que podría
+    // llevar datos).
+    let network = fetches.then(|| format!("comando de red: {}", command_prefix(command)));
 
     let first_line = command.trim().lines().next().unwrap_or_default();
     let mut summary = format!("$ {}", clip(first_line, 120));
@@ -167,6 +179,7 @@ pub(crate) fn prepare(
         },
         cwd,
         reads_secrets,
+        network,
     })
 }
 

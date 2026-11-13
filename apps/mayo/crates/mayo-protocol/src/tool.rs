@@ -91,6 +91,69 @@ pub struct PermissionRequest {
     /// («git commit *»). `None`: borrar y lo peligroso preguntan cada vez.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remember: Option<String>,
+    /// Qué reglas piden la aprobación, de la más grave a la menos
+    /// (`"N3a"`, `"N4b"`, `"http"`, `"tainted"`, `"base"`; `docs/FASE5.md` §1.8).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<String>,
+    /// Una petición de red: adónde va y cuánto lleva (§1.6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub network: Option<NetworkRequest>,
+}
+
+/// Lo que el diálogo muestra de una petición de red. Nunca la URL con su
+/// consulta: esa va en `subject`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NetworkRequest {
+    /// Host normalizado (punycode, minúsculas).
+    pub host: String,
+    pub port: u16,
+    /// La clase del destino: `public`, `loopback`, `private`, `link_local`.
+    pub class: NetClass,
+    /// `read`, `interact` o `submit`.
+    pub method: NetMethodKind,
+    /// Caracteres que eligió el agente y que salen del equipo.
+    pub carga: usize,
+    /// N3b: de dónde salió el secreto que lleva (el origen, nunca el valor).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secret_from: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NetClass {
+    Public,
+    Loopback,
+    Private,
+    LinkLocal,
+}
+
+impl NetClass {
+    pub fn label(self) -> &'static str {
+        match self {
+            NetClass::Public => "internet",
+            NetClass::Loopback => "este equipo",
+            NetClass::Private => "red privada",
+            NetClass::LinkLocal => "enlace local",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NetMethodKind {
+    Read,
+    Interact,
+    Submit,
+}
+
+impl NetMethodKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            NetMethodKind::Read => "leer",
+            NetMethodKind::Interact => "interactuar",
+            NetMethodKind::Submit => "enviar",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

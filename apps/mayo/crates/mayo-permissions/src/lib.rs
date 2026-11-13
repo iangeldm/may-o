@@ -27,7 +27,9 @@ pub mod rules;
 pub mod secrets;
 pub mod split;
 
-pub use command::{CommandRisk, classify_command, is_compound_command, reads_secrets};
+pub use command::{
+    CommandRisk, classify_command, fetches_network, is_compound_command, reads_secrets,
+};
 pub use gate::{Action, Decision, DenyCause, GateContext, GateRule, Mode, decide, needs_approval};
 pub use hardline::{DataHome, hardline_reason};
 pub use net::{HostClass, NetDeny, NetDenyKind, NetMethod, NetScheme, NetTarget, NetVia};

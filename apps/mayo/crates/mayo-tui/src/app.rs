@@ -1484,6 +1484,8 @@ pub(crate) mod tests {
             class: PermissionClass::Execute,
             risk: RiskLevel::Medium,
             remember: remember.map(str::to_owned),
+            rules: vec!["base".into()],
+            network: None,
         }
     }
 

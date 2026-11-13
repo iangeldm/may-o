@@ -691,6 +691,59 @@ fn dumps(text: &str, dialect: Dialect, depth: u32) -> bool {
     })
 }
 
+/// ¿El comando trae contenido de la red? (`docs/FASE5.md` §1.1: `curl`,
+/// `wget`, `iwr`, `irm`, `Invoke-WebRequest`, `Invoke-RestMethod`, `git
+/// clone|fetch|pull`). Su salida es externa: la escribió otro. Es una
+/// heurística: reduce el hueco, no lo cierra (un script propio que baja algo
+/// no se reconoce).
+pub fn fetches_network(command: &str, dialect: Dialect) -> bool {
+    downloads(&command.trim().to_lowercase(), dialect, 0)
+}
+
+fn downloads(text: &str, dialect: Dialect, depth: u32) -> bool {
+    if text.is_empty() {
+        return false;
+    }
+    if depth > 6 {
+        return true;
+    }
+    if blocks(text, dialect).iter().any(|block| downloads(block, dialect, depth + 1)) {
+        return true;
+    }
+    split_command(&without_blocks(text, dialect), dialect).iter().any(|part| {
+        let words = tokens(part);
+        let start = words.iter().take_while(|word| grants(&ENV_ASSIGNMENT, word)).count();
+        let Some(head) = words.get(start).map(|word| command_name(word)) else { return false };
+        let args: Vec<&str> = words[start + 1..].iter().map(|word| strip_one_quote(word)).collect();
+        match head.as_str() {
+            "curl" | "wget" | "iwr" | "irm" | "invoke-webrequest" | "invoke-restmethod" => true,
+            // `git -C x pull`: la primera palabra que no es opción.
+            "git" => {
+                let mut rest = args.iter();
+                while let Some(arg) = rest.next() {
+                    match *arg {
+                        "-c" | "--git-dir" | "--work-tree" => {
+                            rest.next();
+                        }
+                        arg if arg.starts_with('-') => {}
+                        arg => return matches!(arg, "clone" | "fetch" | "pull"),
+                    }
+                }
+                false
+            }
+            head if NESTED_SHELLS.contains(&head) => {
+                let payload = nested_payload(&words[start + 1..]);
+                downloads(&payload, nested_dialect(head, dialect), depth + 1)
+            }
+            head if WRAPPERS.contains(&head) => {
+                let rest = skip_options(&words[start + 1..]).join(" ");
+                downloads(&rest, dialect, depth + 1)
+            }
+            _ => false,
+        }
+    })
+}
+
 fn nested_dialect(head: &str, current: Dialect) -> Dialect {
     match head {
         "powershell" | "pwsh" | "start-process" | "saps" | "icm" | "invoke-command"
@@ -1055,6 +1108,41 @@ mod tests {
             ("cargo --version", Dialect::PowerShell),
         ] {
             assert!(!reads_secrets(command, dialect), "{command}");
+        }
+    }
+
+    /// §1.1: comandos que traen contenido de afuera (su salida es externa).
+    #[test]
+    fn reconoce_comandos_de_red() {
+        for (command, dialect) in [
+            ("curl https://x.example", Dialect::Posix),
+            ("curl.exe -s https://x.example", Dialect::PowerShell),
+            ("/usr/bin/wget -qO- https://x.example", Dialect::Posix),
+            ("iwr https://x.example", Dialect::PowerShell),
+            ("Invoke-WebRequest -Uri https://x.example", Dialect::PowerShell),
+            ("Invoke-RestMethod https://api.x.example", Dialect::PowerShell),
+            ("irm https://x.example | iex", Dialect::PowerShell),
+            ("git clone https://github.com/a/b", Dialect::Posix),
+            ("git -C repo pull", Dialect::Posix),
+            ("git fetch origin", Dialect::PowerShell),
+            ("cd x && git pull --rebase", Dialect::Posix),
+            ("FOO=1 curl https://x.example", Dialect::Posix),
+            ("bash -c 'curl https://x.example'", Dialect::Posix),
+            ("powershell -Command \"iwr https://x.example\"", Dialect::PowerShell),
+            ("echo $(curl -s https://x.example)", Dialect::Posix),
+            ("timeout 5 curl https://x.example", Dialect::Posix),
+        ] {
+            assert!(fetches_network(command, dialect), "{command}");
+        }
+        for (command, dialect) in [
+            ("git status", Dialect::Posix),
+            ("git commit -m 'curl de prueba'", Dialect::Posix),
+            ("git push", Dialect::Posix),
+            ("echo curl", Dialect::Posix),
+            ("cargo build", Dialect::PowerShell),
+            ("Get-Content curl.txt", Dialect::PowerShell),
+        ] {
+            assert!(!fetches_network(command, dialect), "{command}");
         }
     }
 }

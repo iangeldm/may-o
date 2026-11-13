@@ -143,12 +143,16 @@ impl Tool for FakeNet {
             Ok(target) => format!("Pedir {}", target.host),
             Err(_) => "Pedir una dirección".to_owned(),
         };
-        Ok(Plan {
-            action: Some(Action::Network { target: parsed }),
-            subject,
-            summary,
-            remember: Vec::new(),
-        })
+        // Lo que se aprobaría «para la sesión»: el origen (esquema, host y
+        // puerto). El motor decide si se ofrece.
+        let remember = match &parsed {
+            Ok(target) => {
+                let origin = target.url.splitn(4, '/').take(3).collect::<Vec<_>>().join("/");
+                vec![format!("{origin}/*")]
+            }
+            Err(_) => Vec::new(),
+        };
+        Ok(Plan { action: Some(Action::Network { target: parsed }), subject, summary, remember })
     }
 
     async fn run(

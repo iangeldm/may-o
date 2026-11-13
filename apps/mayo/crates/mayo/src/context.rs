@@ -7,7 +7,8 @@ use mayo_agent::{
     EngineHandle, EngineOptions,
 };
 use mayo_core::secrets::env_names;
-use mayo_core::{Config, Home, Overrides, Secrets, process_env};
+use mayo_core::{AllowPrivateConfig, Config, Home, Overrides, Secrets, process_env};
+use mayo_permissions::net::{AllowPrivate, RawPrivateEntry};
 use mayo_permissions::secrets::{Coverage, SecretSet, is_secret_name};
 use mayo_permissions::{PermissionRule, RuleAction};
 use mayo_protocol::PermissionMode;
@@ -25,6 +26,8 @@ pub struct Context {
     pub rules: Vec<PermissionRule>,
     /// Los valores secretos que se ocultan en toda salida de herramienta.
     pub secret_set: Arc<SecretSet>,
+    /// `[network] allow_private`, ya validado.
+    pub allow_private: Arc<AllowPrivate>,
 }
 
 /// La ruta real (sigue enlaces); si no se puede, la que hay.
@@ -124,6 +127,23 @@ fn permission_rules(config: &Config) -> anyhow::Result<Vec<PermissionRule>> {
         .collect()
 }
 
+/// `[network] allow_private` validado (`docs/FASE5.md` §1.2). Una entrada
+/// mal escrita detiene el arranque: autorizar de más no se adivina.
+pub fn allow_private(config: &Config) -> anyhow::Result<AllowPrivate> {
+    let raw: Vec<RawPrivateEntry> = config
+        .network
+        .allow_private
+        .iter()
+        .map(|entry| match entry {
+            AllowPrivateConfig::Address(text) => RawPrivateEntry::Address(text.clone()),
+            AllowPrivateConfig::Name { host, port, ips } => {
+                RawPrivateEntry::Name { host: host.clone(), port: *port, ips: ips.clone() }
+            }
+        })
+        .collect();
+    AllowPrivate::parse(&raw).map_err(|why| anyhow::anyhow!("config.toml: {why}"))
+}
+
 impl Context {
     pub fn load(model: Option<String>, mode: Option<String>) -> anyhow::Result<Self> {
         let home = Home::resolve(&process_env)?;
@@ -139,7 +159,8 @@ impl Context {
         let rules = permission_rules(&config)?;
         let secrets = Secrets::system(&process_env);
         let secret_set = Arc::new(secret_set(&config, &secrets, &env_snapshot()));
-        Ok(Self { home, cwd, config, secrets, mode, rules, secret_set })
+        let allow_private = Arc::new(allow_private(&config)?);
+        Ok(Self { home, cwd, config, secrets, mode, rules, secret_set, allow_private })
     }
 
     pub fn project_dir(&self) -> String {
@@ -187,6 +208,7 @@ impl Context {
                 max_output_tokens: self.config.max_output_tokens,
                 continue_last,
                 rules: self.rules.clone(),
+                allow_private: self.allow_private.clone(),
                 mode: self.mode,
                 interactive,
                 max_steps: self.config.max_steps.unwrap_or(DEFAULT_MAX_STEPS),
@@ -252,6 +274,31 @@ mod tests {
 
     fn vars(list: &[(&str, &str)]) -> Vec<(String, String)> {
         list.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+    }
+
+    /// A35/A36: una entrada de `allow_private` mal escrita detiene el arranque.
+    #[test]
+    fn allow_private_se_valida_al_cargar() {
+        use mayo_core::{AllowPrivateConfig, NetworkConfig};
+        let with = |entries: Vec<AllowPrivateConfig>| Config {
+            network: NetworkConfig { allow_private: entries },
+            ..Config::default()
+        };
+        let ok = allow_private(&with(vec![AllowPrivateConfig::Address("localhost:5173".into())]))
+            .expect("válida");
+        assert_eq!(ok.entries.len(), 1);
+        for bad in [
+            AllowPrivateConfig::Address("0.0.0.0:8080".into()),
+            AllowPrivateConfig::Name { host: "intranet.lan".into(), port: 443, ips: vec![] },
+            AllowPrivateConfig::Name {
+                host: "intranet.lan".into(),
+                port: 443,
+                ips: vec!["0.0.0.0/0".into()],
+            },
+        ] {
+            let error = allow_private(&with(vec![bad.clone()])).expect_err("inválida");
+            assert!(error.to_string().contains("allow_private"), "{bad:?}: {error}");
+        }
     }
 
     #[test]
