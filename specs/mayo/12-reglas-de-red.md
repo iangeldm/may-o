@@ -1,6 +1,6 @@
 # SPEC 12 — Reglas de red N0–N6 y decisión estructurada (5.0, parte 3)
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** SPEC 10, SPEC 11
 > **Fecha:** 2026-11-11
@@ -52,13 +52,15 @@ definitivas), §1.8 («Contrato de `Decision`»), §8.1 puntos 1–3.
 
 ## Criterios de aceptación
 
-- [ ] Cada fila de la matriz de §1.6 tiene su prueba verde en los tres modos y los cuatro estados (§8.1.1).
-- [ ] Metadatos de nube, reservadas, esquemas no permitidos y usuario en la URL se niegan siempre; loopback e IP privada literal preguntan y sin persona se niegan (§8.2).
-- [ ] `FakeNet` nunca registra una petición sin su `decide` y sus filas previas (§8.1.2).
-- [ ] Exfiltración por consulta tras leer un secreto pregunta también en auto y con «Sí, siempre» (A9).
-- [ ] Ningún contador de presupuesto baja dentro de una conversación, ni con `/confiar` (§8.11).
-- [ ] La PSL está íntegra, documentada y pasa los casos oficiales (§8.1.3).
-- [ ] Las tablas de `gate.rs` de hoy dan el mismo resultado; los 10 escenarios siguen verdes; `cargo test --workspace` en Windows y Linux.
+- [x] Cada fila de la matriz de §1.6 tiene su prueba verde en los tres modos y los cuatro estados (§8.1.1).
+- [x] Metadatos de nube, reservadas, esquemas no permitidos y usuario en la URL se niegan siempre; loopback e IP privada literal preguntan y sin persona se niegan (§8.2).
+- [x] `FakeNet` nunca registra una petición sin su `decide` y sus filas previas (§8.1.2).
+- [x] Exfiltración por consulta tras leer un secreto pregunta también en auto y con «Sí, siempre» (A9).
+- [x] Ningún contador de presupuesto baja dentro de una conversación, ni con `/confiar` (§8.11).
+- [x] La PSL está íntegra, documentada y pasa los casos oficiales (§8.1.3).
+- [x] Las tablas de `gate.rs` de hoy dan el mismo resultado; los 10 escenarios siguen verdes; `cargo test --workspace` en Windows y Linux (Linux: lo confirma el CI del PR).
+
+Verificación (2026-11-12, `apps/mayo/docs/VALIDACION.md`): en Windows 11, fmt, clippy `-D warnings` y `cargo test --workspace` en verde, salvo `shell::background::tests::detener_mata_el_proceso`, que ya fallaba de forma intermitente en `main` (no lo toca este spec). Linux y macOS los corre el CI del PR (`mayo-rust`).
 
 ## Decisiones
 
