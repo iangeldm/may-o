@@ -25,6 +25,7 @@ sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Fixed
 
+- **`sh_kill` decía «no respondió» en Windows con el equipo cargado** (`specs/mayo/03-cerrar-fase-4-de-verdad.md`). Esperaba 5 s fijos, pero `taskkill /T /F` tarda hasta 5,7 s con carga, aunque el árbol sí se estaba matando. Ahora espera a que el árbol de procesos termine de verdad, sin plazo fijo, y suelta si detienes el turno.
 - **La carpeta de datos de `mayo` se podía leer y escribir por un alias de su ruta** (A39, SPEC 11; lo encontró el CI de Windows y macOS del SPEC 12). La hardline de `<home>` comparaba la ruta real de la carpeta con la ruta tal como la escribió el modelo: con `MAYO_HOME` detrás de un alias (en macOS `/var` es `/private/var`; en Windows un nombre corto como `RUNNER~1`, una *junction* o un enlace), `fs_read`/`fs_write` sobre `<home>/config.toml` pasaban, y con eso se podía cambiar `[shell] pass_env`. Ahora toda ruta se mira por la escrita **y** por la real (también la hardline de llaves SSH), y `<home>` se reconoce por su ruta real y por la escrita, también dentro de un comando. Un enlace dentro del spill que apunta a `config.toml` tampoco lo abre.
 
 ### Added

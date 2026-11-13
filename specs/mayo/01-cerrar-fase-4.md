@@ -6,6 +6,8 @@
 > **Fecha:** 2026-11-11
 > **Objetivo:** Demostrar con un proveedor real y con CI en tres sistemas que el motor de las fases 1–4 funciona, para poder construir encima.
 
+> **Nota (2026-11-13):** lo que este spec dio por hecho sin probar (agente real 3 de 3 con un mismo modelo, llavero de Linux) se cumple en el [SPEC 03](03-cerrar-fase-4-de-verdad.md).
+
 ## Alcance
 
 **Entra:**

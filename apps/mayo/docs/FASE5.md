@@ -1682,12 +1682,12 @@ Categorías (una afirmación de este documento es de una sola):
 | Un cambio de PSL no afloja presupuestos ya contados | Implementable | A40 |
 | Ningún valor del `SecretSet` dentro de los topes llega al modelo en las formas de la tabla | Implementable | A30 |
 | Variantes de la columna «no entra», partes del valor, cola de 1–3 bytes | **Limitación aceptada** (R13, R21, R25) | A30 deja escritos los casos que no se ocultan |
-| Memoria del `Redactor` en el peor caso de los topes | **Validación pendiente** (5.0) | `VALIDACION.md` |
+| Memoria del `Redactor` en el peor caso de los topes | **Medida** el 2026-11-12 en release en Windows 11 (5.0, SPEC 11) | `VALIDACION.md`, «Redacción de secretos» |
 | Cifras de N4 (512/1024/4096, 30/100/15) | **Validación pendiente** (5.3, D6) | — |
 | El modelo no obedece una página | **No se promete** (R1); se mide con modelo real en 5.3 | `live_agent` |
 | Contrato de `--json` (`permission_denied`, `exit`) | Implementable | A37, A38 |
 | `exit` en todo final | **No**: no sale con `clap`, `panic` en release ni señales (§1.8) | A37 |
-| Fase 4 cerrada | **Pendiente**: sus pruebas con proveedores reales siguen sin correr; 5.2 depende de ella (§7) | `ROADMAP.md` |
+| Fase 4 cerrada | **Hecha** el 2026-11-13 (SPEC 03): `live.rs` y `live_agent.rs` 3 de 3 con `openrouter:nvidia/nemotron-3-ultra-550b-a55b:free` por la cuenta; los proveedores con clave propia siguen sin verificar. 5.2 ya no espera (§7) | `ROADMAP.md` §2, `VALIDACION.md` |
 
 ## 2. Arquitectura
 

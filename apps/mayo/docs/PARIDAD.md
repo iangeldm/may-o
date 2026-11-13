@@ -18,13 +18,13 @@ mandándolo `ROADMAP.md`; cada etapa de aquí dice en qué fase cae. Estado:
 Fuente: `apps/cli/AGENTS.md`, `apps/cli/src/**` (18,8k líneas) y
 `packages/agent/src/**` (16,6k). Rust hoy: ~21k líneas.
 
-### R1. Cuenta de May-O y modelos (fase 4)
+### R1. Cuenta de May-O y modelos (fase 4, cerrada el 2026-11-13)
 
 | Función (TypeScript) | Dónde en TS | Rust | Estado |
 | --- | --- | --- | --- |
 | `mayo login` con el navegador (código de dispositivo, `/cli?code=`) | `account.ts` | `mayo/src/account.rs`, `mayo-providers/src/account.rs` | **hecho** (tests HTTP; código pedido a producción) |
 | `mayo logout`, sesión en el llavero, renovar antes de vencer | `account.ts`, `secrets.ts` | ídem (`account:session` en el llavero `mayo-v2`) | **hecho** |
-| Modelo por la cuenta (`/api/models/stream`, NDJSON del AI SDK) | `models.ts` | `mayo-providers/src/remote.rs` | **hecho** (tests); falta probarlo con un modelo real |
+| Modelo por la cuenta (`/api/models/stream`, NDJSON del AI SDK) | `models.ts` | `mayo-providers/src/remote.rs` | **hecho**: tests y modelo real. `live.rs` y `live_agent.rs` 3 de 3 con `openrouter:nvidia/nemotron-3-ultra-550b-a55b:free`, 2026-11-13 (SPEC 03, `VALIDACION.md`) |
 | Tres caminos: local · clave propia · cuenta | `models.ts` | `catalog::resolve_with_account` | **hecho** |
 | Lista de modelos de la cuenta (`GET /api/models`) | `catalog.ts` | `mayo models` sin proveedor | **hecho** |
 | `doctor` revisa la cuenta | `doctor.ts` | `doctor.rs` («Cuenta de May-O») | **hecho** |
