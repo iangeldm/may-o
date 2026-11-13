@@ -10,3 +10,5 @@ pub mod medida;
 pub mod metricas;
 pub mod modelo;
 pub mod proceso;
+pub mod pty;
+pub mod rss;

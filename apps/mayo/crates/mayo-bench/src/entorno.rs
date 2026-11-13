@@ -2,6 +2,7 @@
 //! y para el proyecto, y un entorno que nunca deja al proceso medido tocar
 //! la carpeta de datos ni el `<home>` reales de la persona.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -58,17 +59,30 @@ impl Entorno {
         Ok(Self { _raiz: raiz, persona, datos, proyecto })
     }
 
+    /// Las variables que cambian respecto al entorno de `mayo-bench`:
+    /// `Some` = poner ese valor, `None` = quitarla.
+    pub fn variables(&self) -> Vec<(&'static str, Option<OsString>)> {
+        let mut variables = vec![
+            ("MAYO_HOME", Some(self.datos.clone().into_os_string())),
+            ("MAYO_NO_KEYRING", Some("1".into())),
+        ];
+        variables.extend(SIN_HEREDAR.iter().map(|nombre| (*nombre, None)));
+        variables.extend(
+            CARPETAS_DE_LA_PERSONA
+                .iter()
+                .map(|nombre| (*nombre, Some(self.persona.clone().into_os_string()))),
+        );
+        variables
+    }
+
     /// Aplica el entorno aislado a `comando` (carpeta de trabajo incluida).
     pub fn aplicar(&self, comando: &mut Command) {
-        comando
-            .current_dir(&self.proyecto)
-            .env("MAYO_HOME", &self.datos)
-            .env("MAYO_NO_KEYRING", "1");
-        for nombre in SIN_HEREDAR {
-            comando.env_remove(nombre);
-        }
-        for nombre in CARPETAS_DE_LA_PERSONA {
-            comando.env(nombre, &self.persona);
+        comando.current_dir(&self.proyecto);
+        for (nombre, valor) in self.variables() {
+            match valor {
+                Some(valor) => comando.env(nombre, valor),
+                None => comando.env_remove(nombre),
+            };
         }
     }
 
