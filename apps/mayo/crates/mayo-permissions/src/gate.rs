@@ -462,10 +462,13 @@ fn hardline_for(
                 .is_some_and(|home| home.in_command(subject))
                 .then_some("tocar los datos de May-O")
         }),
+        // La ruta escrita y la real: un alias (`/var` → `/private/var`, un
+        // nombre 8.3, un enlace) no esquiva la hardline.
         Action::Read { target }
-            if is_hardline_read_path(&target.path)
-                || (in_home(&target.path)
-                    && !data_home.is_some_and(|home| home.is_spill(&target.path))) =>
+            if [&target.path, &target.real].into_iter().any(|path| {
+                is_hardline_read_path(path)
+                    || (in_home(path) && !data_home.is_some_and(|home| home.is_spill(path)))
+            }) =>
         {
             Some("leer los datos de May-O (tu sesión y tus ajustes)")
         }
@@ -473,7 +476,8 @@ fn hardline_for(
             if action
                 .paths()
                 .iter()
-                .any(|target| is_hardline_path(&target.path) || in_home(&target.path)) =>
+                .flat_map(|target| [&target.path, &target.real])
+                .any(|path| is_hardline_path(path) || in_home(path)) =>
         {
             Some("cambiar llaves SSH o los datos de May-O")
         }
@@ -711,6 +715,61 @@ mod tests {
         let plain = GateContext { mode: Mode::Auto, ..gate(&allow_all) };
         let read = Action::Read { target: config };
         assert_ne!(decide("fs_read", &read, "config.toml", &plain).action, Deny);
+    }
+
+    /// A39 con un alias de `<home>` (macOS `/var` → `/private/var`, Windows
+    /// `RUNNER~1`): la ruta escrita no está en `<home>`, la real sí. Se niega
+    /// por la hardline, también en Automático y con «sí» a todo.
+    #[test]
+    fn la_carpeta_de_datos_por_un_alias_es_hardline() {
+        use crate::path::{PathContext, Platform};
+        let alias = |path: &str| -> std::io::Result<String> {
+            Ok(path
+                .strip_prefix("/var/")
+                .map_or(path.to_owned(), |rest| format!("/private/var/{rest}")))
+        };
+        let context = PathContext {
+            workspace: "/Users/ana/web",
+            home: "/Users/ana",
+            known: &[],
+            system_root: None,
+            platform: Platform::Posix,
+            realpath: Some(&alias),
+            jail: None,
+        };
+        let at = |raw: &str| crate::path::resolve_path(raw, &context);
+        let config = at("/var/folders/x/home/config.toml");
+        assert_eq!(config.path, "/var/folders/x/home/config.toml");
+        assert_eq!(config.real, "/private/var/folders/x/home/config.toml");
+
+        // `<home>` conocido solo por su ruta real.
+        let data_home = DataHome::new("/private/var/folders/x/home", "/Users/ana");
+        let allow_all = [PermissionRule::new("*", "*", Allow)];
+        let gate =
+            GateContext { mode: Mode::Auto, data_home: Some(&data_home), ..gate(&allow_all) };
+        for action in [
+            Action::Read { target: config.clone() },
+            Action::Write { targets: vec![config.clone()] },
+            Action::Delete { target: config.clone() },
+        ] {
+            let decision = decide("fs_x", &action, "config.toml", &gate);
+            assert_eq!(decision.cause, Some(DenyCause::Hardline), "{action:?}");
+        }
+        // El spill, por el alias, sigue legible.
+        let spill = Action::Read { target: at("/var/folders/x/home/data/spill/s-1.txt") };
+        assert_ne!(decide("fs_read", &spill, "s-1.txt", &gate).action, Deny);
+        // Un enlace dentro del spill que apunta a `config.toml` no lo abre.
+        let link = |path: &str| -> std::io::Result<String> {
+            Ok(if path.ends_with("spill/trampa") {
+                "/private/var/folders/x/home/config.toml".to_owned()
+            } else {
+                alias(path)?
+            })
+        };
+        let context = PathContext { realpath: Some(&link), ..context };
+        let trap = crate::path::resolve_path("/var/folders/x/home/data/spill/trampa", &context);
+        let decision = decide("fs_read", &Action::Read { target: trap }, "trampa", &gate);
+        assert_eq!(decision.cause, Some(DenyCause::Hardline));
     }
 
     #[test]

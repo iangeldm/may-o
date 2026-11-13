@@ -30,13 +30,6 @@ pub struct Context {
     pub allow_private: Arc<AllowPrivate>,
 }
 
-/// La ruta real (sigue enlaces); si no se puede, la que hay.
-fn real_path(path: &std::path::Path) -> String {
-    let real = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let text = real.to_string_lossy();
-    text.strip_prefix(r"\\?\").unwrap_or(&text).to_owned()
-}
-
 /// Las variables del proceso (nombre, valor); las vacías no cuentan.
 pub fn env_snapshot() -> Vec<(String, String)> {
     std::env::vars_os()
@@ -228,9 +221,10 @@ impl Context {
                     .clone()
                     .with_spill(self.home.spill_dir())
                     .with_secrets(self.secret_set.clone(), self.config.shell.pass_env.clone())
-                    // La ruta real: con `MAYO_HOME` fuera del sitio estándar,
-                    // la hardline solo la conoce así (A39).
-                    .with_data_home(&real_path(self.home.root())),
+                    // Con `MAYO_HOME` fuera del sitio estándar, la hardline
+                    // solo la conoce así (A39): por su ruta real y por la
+                    // escrita, que puede ser un alias de la real.
+                    .with_data_home(&self.home.root().to_string_lossy()),
                 ..defaults
             },
         ))

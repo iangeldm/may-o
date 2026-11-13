@@ -94,10 +94,20 @@ impl ToolContext {
         self
     }
 
-    /// La carpeta de datos de `mayo` (`<home>`): su ruta real.
+    /// La carpeta de datos de `mayo` (`<home>`): se protege por su ruta
+    /// real y por la escrita (en macOS `/var` es `/private/var`; en Windows
+    /// una carpeta temporal puede llegar como `RUNNER~1`).
     #[must_use]
     pub fn with_data_home(mut self, root: &str) -> Self {
-        self.data_home = Some(Arc::new(DataHome::new(root, &self.home)));
+        let real = std::fs::canonicalize(root).map_or_else(
+            |_| root.to_owned(),
+            |real| {
+                let text = real.to_string_lossy();
+                text.strip_prefix(r"\\?\").unwrap_or(&text).to_owned()
+            },
+        );
+        self.data_home =
+            Some(Arc::new(DataHome::new(&real, &self.home).with_alias(root, &self.home)));
         self
     }
 
