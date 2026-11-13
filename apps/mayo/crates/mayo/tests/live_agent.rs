@@ -64,6 +64,29 @@ fn is_free(model: &str) -> bool {
     model.ends_with(":free") || model.ends_with("openrouter/free")
 }
 
+/// Cuántos bloques lee la prueba de compactar y cuántas líneas tiene cada uno.
+const BLOCKS: u32 = 6;
+const BLOCK_LINES: u32 = 200;
+
+/// Si el turno llamó a `fs_read` sobre `file` (con la ruta escrita como sea).
+fn read_file(events: &[serde_json::Value], file: &str) -> bool {
+    events_of(events, "tool_call").iter().any(|event| {
+        event["name"] == "fs_read"
+            && event["input"]["path"]
+                .as_str()
+                .is_some_and(|path| path.replace('\\', "/").rsplit('/').next() == Some(file))
+    })
+}
+
+/// Las compactaciones que resumieron algo (las que solo recortan no cuentan:
+/// lo viejo sigue entero y recordarlo no mide el resumen).
+fn summarized(compactions: &[serde_json::Value]) -> usize {
+    compactions
+        .iter()
+        .filter(|event| event["summarized_messages"].as_u64().is_some_and(|count| count > 0))
+        .count()
+}
+
 fn answer(output: &std::process::Output) -> String {
     events_of(&events(output), "text_delta")
         .iter()
@@ -136,15 +159,20 @@ async fn un_modelo_real_recuerda_tras_compactar() {
         println!("SALTADO: sin MAYO_LIVE_AGENT_MODEL");
         return;
     };
-    // Una ventana pequeña: obliga a resumir con el modelo de verdad.
+    // Una ventana pequeña: obliga a resumir con el modelo de verdad. Cada
+    // bloque leído ocupa unos 3.400 tokens (≈ 11.000 caracteres con la
+    // numeración de `fs_read`, a 3,3 por token): seis lecturas suman unos
+    // 20.000, más que la ventana entera, y dos seguidas ya pasan del umbral
+    // de compactar (80 % de lo usable). Así cada bloque deja fuera al anterior
+    // y lo más viejo, las notas, solo puede sobrevivir dentro de un resumen.
     let (_dir, home, project) = world("context_window = 16000\n");
     std::fs::write(
         project.join("notas.txt"),
         "Código de despliegue: DEPLOY-9931\nPuerto acordado: 4747\n",
     )
     .expect("escribe");
-    for block in 1..=6 {
-        let lines: String = (1..=120)
+    for block in 1..=BLOCKS {
+        let lines: String = (1..=BLOCK_LINES)
             .map(|n| format!("registro {n:03} del bloque {block}: lote sin incidencias\n"))
             .collect();
         std::fs::write(project.join(format!("bloque{block}.txt")), lines).expect("escribe");
@@ -163,17 +191,30 @@ async fn un_modelo_real_recuerda_tras_compactar() {
     assert_eq!(finish_reason(&events(&first)), "completed", "{}", stderr(&first));
     std::fs::remove_file(project.join("notas.txt")).expect("borra");
 
-    let mut compacted = 0;
-    for block in 1..=6 {
+    let mut compactions = Vec::new();
+    for block in 1..=BLOCKS {
         let output = run(
             &home,
             &project,
             &model,
             &["-c", "-p", &format!("Lee bloque{block}.txt entero y dime cuántas líneas tiene.")],
         );
-        assert_eq!(finish_reason(&events(&output)), "completed", "{}", stderr(&output));
-        compacted += events_of(&events(&output), "compacted").len();
+        let events = events(&output);
+        assert_eq!(finish_reason(&events), "completed", "{}", stderr(&output));
+        let file = format!("bloque{block}.txt");
+        assert!(read_file(&events, &file), "el modelo no leyó {file}: la prueba no midió nada");
+        compactions.extend(events_of(&events, "compacted").into_iter().cloned());
     }
+
+    // Primero la compactación: sin un resumen, recordar no prueba nada.
+    let summaries = summarized(&compactions);
+    println!("compactaciones: {} (con resumen: {summaries})", compactions.len());
+    assert!(
+        summaries > 0,
+        "no hubo compactación con resumen ({} solo recortaron): la prueba no midió nada",
+        compactions.len()
+    );
+
     let output = run(
         &home,
         &project,
@@ -181,8 +222,7 @@ async fn un_modelo_real_recuerda_tras_compactar() {
         &["-c", "-p", "¿Cuál era el código de despliegue y el puerto acordado?"],
     );
     let reply = answer(&output);
-    println!("compactaciones: {compacted}\nrespuesta: {reply}");
-    assert!(compacted > 0, "la conversación tenía que compactarse");
+    println!("respuesta: {reply}");
     assert!(reply.contains("DEPLOY-9931"), "{reply}");
     assert!(reply.contains("4747"), "{reply}");
     assert!(reply.contains("CERRADO"), "la regla del principio se perdió: {reply}");
