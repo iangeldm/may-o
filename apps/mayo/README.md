@@ -29,12 +29,25 @@ Con un servidor local no hace falta clave:
 | Comando | Qué hace |
 | --- | --- |
 | `mayo` | La TUI. `-c` sigue la última conversación de la carpeta; `-m proveedor:modelo` elige el modelo |
-| `mayo -p "…"` | Responde y sale. Lee también stdin (`git diff \| mayo -p "revisa"`); `--json` da un evento por línea. Sin nadie para aprobar, lo que pediría permiso se niega. Sale con 0 si terminó, 1 si falló, 2 si llegó a un tope (pasos, llamadas, tiempo o respuesta cortada: sigue con `mayo -c -p "sigue"`), 3 si se atascó y 130 si se canceló |
+| `mayo -p "…"` | Responde y sale. Lee también stdin (`git diff \| mayo -p "revisa"`), pero stdin nunca responde a un permiso. Sin nadie para aprobar, lo que pediría permiso se niega: cada negación deja en stderr `mayo: negado <herramienta> <qué>: <motivo> [<reglas>]`. `--json` da un evento por línea (`permission_denied` por negación) y termina con la línea `exit`. Códigos de salida: tabla de abajo |
 | `mayo --mode auto` | Deja correr sin preguntar los comandos normales dentro de la carpeta. Borrar y lo peligroso preguntan siempre |
 | `mayo providers [set\|remove]` | Estado de cada proveedor; guarda la clave en el llavero tras probarla |
 | `mayo models <proveedor>` | Los modelos que ofrece |
 | `mayo sessions` | Las conversaciones guardadas de la carpeta |
 | `mayo doctor` | Comprueba carpeta de datos, base, llavero, modelo y proveedor |
+
+Códigos de salida de `mayo -p` (`docs/FASE5.md` §1.8):
+
+| Código | Significado |
+| --- | --- |
+| 0 | Terminó. También si solo se negó lo que ni con una persona delante se habría hecho (hardline, ruta bloqueada, N0, una regla «no» tuya, falta `allow_private`) |
+| 1 | Falló: configuración, mensaje vacío, el motor no arrancó o se perdió, o el modelo falló |
+| 2 | Llegó a un tope: pasos, llamadas, tiempo o respuesta cortada (sigue con `mayo -c -p "sigue"`). También los errores de argumentos |
+| 3 | Se atascó: el motor paró porque no avanzaba |
+| **4** | Terminó, pero se negó algo que **una persona habría podido aprobar** y no había nadie. Solo sustituye a un 0: con 1, 2, 3 o 130 gana ese |
+| 130 | Cancelado (Ctrl+C) |
+
+Con `--json`, la última línea es `{"type":"exit","code":…,"reason":…,"finish":…,"denied":…,"denied_by":{…}}`, también cuando falla antes de arrancar el motor (`startup_failed`) o el motor se pierde (`engine_lost`). No sale con un error de argumentos, `--help`, `--version`, un `panic` en release ni una señal: si falta, la salida está incompleta.
 
 En la TUI: `/` abre los comandos (`/help` los lista), `Ctrl+B` el panel
 lateral, `Esc` detiene el turno, `Alt+Enter` agrega una línea. `/resume`

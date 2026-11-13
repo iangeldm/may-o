@@ -83,7 +83,8 @@ Entrada → Contexto → Modelo (stream) ─┬─ sin llamadas ─────�
 
 `crates/mayo-agent/src/engine.rs`. Cada transición emite un `AgentEvent`
 (`StepStarted`, `ToolCallPending`, `ToolCall`, `PermissionRequested`,
-`PermissionResolved`, `ToolStarted`, `ToolOutput`, `ToolFinished`, `State`).
+`PermissionResolved`, `PermissionDenied`, `ToolStarted`, `ToolOutput`,
+`ToolFinished`, `State`).
 
 - **Un actor por sesión.** Una tarea de tokio dueña de su estado; las órdenes
   llegan por un canal acotado y se atienden también en pleno turno
@@ -298,9 +299,22 @@ las de la sesión (gana la última), el modo y si hay alguien presente:
   o la ruta exacta. Borrar, matar y lo peligroso no se pueden recordar:
   preguntan cada vez, también en modo `auto`.
 
-Sin persona (`mayo -p`) lo que preguntaría se niega. `mode` y `permissions`
-solo se leen de la configuración de la persona: un repositorio clonado no
-puede darse permiso a sí mismo.
+Cada `Deny` que sale de `decide` (y la regla «no» de una herramienta sin
+acción) llega a la cara como `PermissionDenied`, con la causa estructurada
+de `Decision` (`cause`, `rules`) y un `target` sin URL: el host para red, la
+ruta para archivos, el resumen del plan para lo demás. Un «no» de la persona
+en el diálogo no lo emite (ya tiene `PermissionResolved` y `ToolFinished`).
+
+Sin persona (`mayo -p`) lo que preguntaría se niega: es la misma `decide`
+con `interactive = false`, que devuelve `Deny` con causa
+`ApprovalRequired`. `headless.rs` escribe una línea `mayo: negado …` por
+negación (o, con `--json`, el evento tal cual), cuenta las negaciones por
+`reason` y calcula el código: primero el del turno (0, 1, 2, 3, 130) y el
+4 solo en lugar de un 0 si hubo alguna `ApprovalRequired`. Con `--json`
+cierra con la línea `exit`, que no es un `AgentEvent` (`docs/FASE5.md`
+§1.8). Stdin solo es texto del mensaje; ninguna variable aprueba nada.
+`mode` y `permissions` solo se leen de la configuración de la persona: un
+repositorio clonado no puede darse permiso a sí mismo.
 
 ### Proveedores
 
