@@ -134,12 +134,17 @@ export const SITE = {
     signIn: "/signin",
     signUp: "/signup",
     battle: "/battle",
+    /** Tu servidor (mayo serve): conversaciones con tu agente allá. */
+    remote: "/remoto",
     projects: "/projects",
     /** Una conversación compartida por enlace (pública, solo lectura). */
     share: "/share",
     /** Extensiones: las propias, las de la comunidad y las conexiones MCP. */
     extensions: "/extensions",
     authCallback: "/auth/callback",
+    /** Autorizar `mayo` (la terminal) con el código que muestra. */
+    cli: "/cli",
+    cliCallback: "/cli/callback",
     /** Las páginas legales (públicas). */
     legal: {
       privacy: "/privacidad",

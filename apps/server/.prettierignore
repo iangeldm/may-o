@@ -4,3 +4,4 @@ coverage
 pnpm-lock.yaml
 src/types/database.types.ts
 .vercel
+supabase/.temp
