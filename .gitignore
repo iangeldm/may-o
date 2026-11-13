@@ -25,3 +25,6 @@ __pycache__/
 .github/agents/
 .github/hooks/
 skills-lock.json
+
+# Planes internos: no se versionan (darían ventaja a la competencia si el repo se abre)
+specs/**/COLA.md

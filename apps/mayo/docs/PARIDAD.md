@@ -71,7 +71,7 @@ Nuevo: tampoco lo tiene el de TypeScript. Todo por May-O Server con tu sesión.
 | Función | Dónde en TS | Estado |
 | --- | --- | --- |
 | `fs_*`, `sh_*`, leer antes de cambiar, escritura atómica, volcado | `work-tools.ts` | **hecho** |
-| `fs_multi_edit`, `fs_edit` tolerante (reemplazos de opencode) | `fs/replacers.ts` | falta |
+| `fs_multi_edit`, `fs_edit` tolerante (misma idea que opencode, código propio en Rust: no se porta `replacers.ts`, que es código adaptado de opencode) | `fs/replacers.ts` | falta |
 | `apply_patch` (formato Codex) para GPT-5/Codex | `fs/patch.ts` | falta |
 | Formateador del proyecto tras escribir | `fs/format.ts` | falta |
 | LSP (diagnósticos tras escribir, herramienta `lsp`) | `lsp/` | falta |

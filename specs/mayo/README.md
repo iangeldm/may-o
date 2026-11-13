@@ -96,7 +96,7 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 
 | SPEC | Qué (filas de `PARIDAD.md`) | Depende de | Estado |
 | --- | --- | --- | --- |
-| 20 | `fs_multi_edit`, `fs_edit` tolerante (casos de `fs/replacers.ts` portados), mover/copiar, borrar carpetas con papelera | — | planeado |
+| 20 | `fs_multi_edit` transaccional, `fs_edit` tolerante con cascada de coincidencia (misma idea que opencode, código propio: no se porta `fs/replacers.ts`; sin ambigüedad), mover/copiar, borrar carpetas con papelera | — | planeado |
 | 21 | `apply_patch` (formato Codex), solo para modelos GPT-5/Codex | 20 | planeado |
 | 22 | Formateador del proyecto tras escribir; LSP (diagnósticos tras escribir, herramienta `lsp`) | 20 | planeado |
 | 23 | `todo`, `clarify`, `plan_exit` y modo Plan (herramientas, eventos y estado; la interfaz es el 43) | — | planeado |
@@ -111,7 +111,7 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 | 31 | `AGENTS.md` del proyecto con revisión de inyecciones; agentes y comandos propios (`.mayo/agents\|commands`); reglas de proyecto que solo restringen | 30, 10 | planeado |
 | 32 | Worktree por conversación, instantáneas y `/undo` | — | planeado |
 | 33 | Guardas que faltan (bucle, ciclos, 3 negaciones), reintentos y reparación de llamadas | — | planeado |
-| 34 | Proveedores: caché de prompts de Anthropic, API Responses de OpenAI, `effort`, precios, modelo auxiliar | 01 | planeado |
+| 34 | Proveedores: caché de prompts de Anthropic, API Responses de OpenAI, `effort`, precios, modelo auxiliar | 01, 30 | planeado |
 
 ## 4x — TUI a la par (R3 y resto de R1)
 
