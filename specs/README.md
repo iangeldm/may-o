@@ -8,16 +8,16 @@ El formato está en la sección «Specs» del `AGENTS.md` de la raíz.
 Lo que falta escribir está en la `COLA.md` de cada proyecto, en orden; la
 de `mayo` es [`mayo/COLA.md`](mayo/COLA.md).
 
-| Proyecto  | Carpeta del código | Specs                   |
-| --------- | ------------------ | ----------------------- |
-| `mayo`    | `apps/mayo`        | 7 implementados (abajo) |
-| `web`     | `apps/web`         | [cola](web/COLA.md)     |
-| `desktop` | `apps/desktop`     | [cola](desktop/COLA.md) |
-| `mobile`  | `apps/mobile`      | [cola](mobile/COLA.md)  |
-| `server`  | `apps/server`      | [cola](server/COLA.md)  |
-| `cli`     | `apps/cli`         | — (solo arreglos)       |
-| `agent`   | `packages/agent`   | — (solo arreglos)       |
-| `config`  | `packages/config`  | —                       |
+| Proyecto  | Carpeta del código | Specs                               |
+| --------- | ------------------ | ----------------------------------- |
+| `mayo`    | `apps/mayo`        | 7 implementados, 1 borrador (abajo) |
+| `web`     | `apps/web`         | [cola](web/COLA.md)                 |
+| `desktop` | `apps/desktop`     | [cola](desktop/COLA.md)             |
+| `mobile`  | `apps/mobile`      | [cola](mobile/COLA.md)              |
+| `server`  | `apps/server`      | [cola](server/COLA.md)              |
+| `cli`     | `apps/cli`         | — (solo arreglos)                   |
+| `agent`   | `packages/agent`   | — (solo arreglos)                   |
+| `config`  | `packages/config`  | —                                   |
 
 ## `mayo`
 
@@ -30,6 +30,7 @@ de `mayo` es [`mayo/COLA.md`](mayo/COLA.md).
 | [11](mayo/11-secretos-y-entorno-de-hijos.md) | Detector de secretos, `Redactor`, entorno de los procesos hijos por lista permitida            | Implementado |
 | [12](mayo/12-reglas-de-red.md)               | Reglas de red N0–N6, presupuestos, PSL, decisión estructurada                                  | Implementado |
 | [13](mayo/13-modo-sin-persona.md)            | `mayo -p`: negaciones a stderr, código 4, evento `exit`                                        | Implementado |
+| [70](mayo/70-benchmarks-y-linea-base.md)     | Benchmarks Rust vs TS, panel en `RENDIMIENTO.md`, job del CI contra `main`                     | Borrador     |
 
 El diseño que implementan está en
 [`apps/mayo/docs/SEGURIDAD.md`](../apps/mayo/docs/SEGURIDAD.md) y
