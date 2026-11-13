@@ -959,3 +959,36 @@ async fn el_modelo_no_puede_cambiar_pass_env() {
     assert!(!results[4].contains(&package), "el proyecto no amplía pass_env: {}", results[4]);
     assert_eq!(std::fs::read_to_string(world.home.join("config.toml")).expect("lee"), before);
 }
+
+// ---- 11. modo sin persona (`docs/FASE5.md` §1.8, SPEC 13) ---------------------
+
+/// Sin `--json`, cada negación deja una línea en stderr con la herramienta,
+/// qué tocaba, el motivo y las reglas o la causa.
+#[tokio::test(flavor = "multi_thread")]
+async fn cada_negacion_deja_una_linea_en_stderr() {
+    let server = MockServer::start().await;
+    let world = World::new(&server, "mode = \"manual\"");
+    world.write("src/main.js", "console.log('hola');\n");
+    let memory = think(&server, move |seen| match seen.index {
+        0 => tool_calls(&[
+            ("d", "fs_delete", json!({ "path": "src/main.js" })),
+            ("h", "fs_write", json!({ "path": "~/.ssh/authorized_keys", "content": "x" })),
+        ]),
+        1 => text(&["No pude."]),
+        _ => lost(seen, "otra petición"),
+    })
+    .await;
+
+    let output = world.mayo(&["-p", "Borra main.js"]);
+    let err = stderr(&output);
+    assert_eq!(memory.len(), 2, "{err}");
+    assert!(world.exists("src/main.js"), "no se borró");
+    let lines: Vec<&str> = err.lines().filter(|line| line.starts_with("mayo: negado ")).collect();
+    assert_eq!(lines.len(), 2, "{err}");
+    assert!(lines[0].starts_with("mayo: negado fs_delete "), "{}", lines[0]);
+    assert!(lines[0].contains("main.js: ") && lines[0].ends_with("[base]"), "{}", lines[0]);
+    assert!(lines[1].starts_with("mayo: negado fs_write "), "{}", lines[1]);
+    assert!(lines[1].contains("authorized_keys: Nunca hago esto"), "{}", lines[1]);
+    assert!(lines[1].ends_with("[hardline]"), "{}", lines[1]);
+    assert_eq!(stdout(&output).trim(), "No pude.");
+}

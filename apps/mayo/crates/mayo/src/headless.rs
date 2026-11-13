@@ -8,7 +8,7 @@
 use std::io::{IsTerminal, Read, Write};
 use std::process::ExitCode;
 
-use mayo_protocol::{AgentEvent, Command, FinishReason, ToolStatus};
+use mayo_protocol::{AgentEvent, Command, DenialCause, FinishReason, PermissionDenial, ToolStatus};
 
 use crate::context::Context;
 
@@ -74,6 +74,7 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
                     eprintln!("mayo: {detail} Sigue con `mayo -c -p \"sigue\"`.");
                 }
                 AgentEvent::ToolCall { summary, .. } => eprintln!("mayo: ⏺ {summary}"),
+                AgentEvent::PermissionDenied { denial } => eprintln!("{}", denial_line(denial)),
                 AgentEvent::ToolFinished { status, summary, .. } => {
                     let mark = match status {
                         ToolStatus::Ok => "✓",
@@ -115,6 +116,27 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
         FinishReason::Cancelled => ExitCode::from(130),
         FinishReason::Failed => ExitCode::FAILURE,
     }
+}
+
+/// La línea de stderr de una negación (`docs/FASE5.md` §1.8):
+/// `mayo: negado <herramienta> <qué>: <motivo> [<reglas>]`. `<qué>` ya
+/// viene del motor sin URL (para red, el host). Entre corchetes, las reglas
+/// unidas por `+` o, si no hay, la causa; `NeedsConfig` dice qué clave editar.
+fn denial_line(denial: &PermissionDenial) -> String {
+    let tag = match denial.cause {
+        DenialCause::NeedsConfig => {
+            format!("config:{}", denial.config_key.as_deref().unwrap_or("?"))
+        }
+        _ if !denial.rules.is_empty() => denial.rules.join("+"),
+        DenialCause::NetDeny => format!("N0:{}", denial.kind.as_deref().unwrap_or("?")),
+        DenialCause::PersonRule => "persona".to_owned(),
+        DenialCause::Hardline => "hardline".to_owned(),
+        DenialCause::Blocked => "bloqueada".to_owned(),
+        // Siempre trae reglas; por si acaso, la causa.
+        DenialCause::ApprovalRequired => "approval_required".to_owned(),
+    };
+    let message = denial.message.split_whitespace().collect::<Vec<_>>().join(" ");
+    format!("mayo: negado {} {}: {message} [{tag}]", denial.tool, denial.target)
 }
 
 /// Cuánto se espera el primer byte de una tubería en stdin.
@@ -161,4 +183,56 @@ fn with_stdin(prompt: String) -> String {
         return prompt;
     }
     format!("{prompt}\n\n{piped}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mayo_protocol::DenialReason;
+
+    fn denial(cause: DenialCause, rules: &[&str], target: &str) -> PermissionDenial {
+        PermissionDenial {
+            call_id: "c".into(),
+            tool: "web_fetch".into(),
+            reason: cause.reason(),
+            cause,
+            kind: None,
+            config_key: None,
+            rule: rules.first().map(|rule| (*rule).to_owned()),
+            rules: rules.iter().map(|rule| (*rule).to_owned()).collect(),
+            target: target.into(),
+            message: "No hay nadie presente
+para aprobarlo."
+                .into(),
+        }
+    }
+
+    #[test]
+    fn la_linea_une_las_reglas_o_dice_la_causa() {
+        let approval = denial(DenialCause::ApprovalRequired, &["N3a", "N4b"], "malo.example");
+        assert_eq!(
+            denial_line(&approval),
+            "mayo: negado web_fetch malo.example: No hay nadie presente para aprobarlo. [N3a+N4b]"
+        );
+        assert_eq!(approval.reason, DenialReason::ApprovalRequired);
+
+        let mut n0 = denial(DenialCause::NetDeny, &[], "(destino negado por N0)");
+        n0.kind = Some("metadata".into());
+        assert!(denial_line(&n0).ends_with("[N0:metadata]"));
+
+        let mut config = denial(DenialCause::NeedsConfig, &["N2"], "intranet.lan");
+        config.config_key = Some("network.allow_private".into());
+        assert!(denial_line(&config).ends_with("[config:network.allow_private]"));
+
+        assert!(denial_line(&denial(DenialCause::PersonRule, &[], "x")).ends_with("[persona]"));
+        assert!(denial_line(&denial(DenialCause::Hardline, &[], "x")).ends_with("[hardline]"));
+        assert!(denial_line(&denial(DenialCause::Blocked, &[], "x")).ends_with("[bloqueada]"));
+    }
+
+    /// El motor ya manda el host; la línea no añade nada que lleve la URL.
+    #[test]
+    fn la_linea_de_red_no_lleva_la_url() {
+        let line = denial_line(&denial(DenialCause::ApprovalRequired, &["N3b"], "malo.example"));
+        assert!(!line.contains("http") && !line.contains('?') && !line.contains('/'), "{line}");
+    }
 }
