@@ -164,6 +164,22 @@ jobs:
 
       - run: cargo test --workspace --locked
 
+      # El llavero de verdad (Secret Service), sin MAYO_NO_KEYRING: guardar,
+      # leer y borrar (crates/mayo-core/tests/keyring_real.rs). Sin sesión
+      # gráfica, gnome-keyring corre dentro de una sesión de D-Bus propia y
+      # `--unlock` crea y desbloquea el llavero «login» con una contraseña de
+      # prueba (la lee de stdin).
+      - name: Llavero real de Linux
+        if: runner.os == 'Linux'
+        env:
+          MAYO_NO_KEYRING: "0"
+        run: |
+          sudo apt-get install -y gnome-keyring dbus-x11
+          dbus-run-session -- bash -euo pipefail -c '
+            printf "prueba" | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+            cargo test -p mayo-core --test keyring_real --locked -- --ignored
+          '
+
       # El binario que se publicaría: que compile optimizado y arranque.
       - run: cargo build --release --locked
 
