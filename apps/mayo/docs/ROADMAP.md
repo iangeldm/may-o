@@ -31,6 +31,24 @@ mete en la fase que lo necesite (§4).
 
 ## 2. Estado real de la fase 4
 
+**Hecha el 2026-11-13** (SPEC 03; detalle en `VALIDACION.md`, «Resultados»).
+El modelo fijo es `openrouter:nvidia/nemotron-3-ultra-550b-a55b:free`, por la
+cuenta de May-O:
+
+- `live.rs` imprime `OK cuenta` y `1 passed`.
+- `live_agent.rs` pasa **3 de 3** en sus dos pruebas, y «recordar» tuvo
+  5 compactaciones con resumen en cada corrida.
+- El job `mayo-rust` pasa en Windows, Ubuntu y macOS: run 43370319028 del CI
+  en `main`, también del 2026-11-13.
+
+La tabla y la lista de abajo son el estado anterior al cierre (2026-11-11) y
+quedan como historia. Lo que sigue **sin verificar**:
+
+- Anthropic, Gemini y OpenAI con clave propia: no hay clave en este equipo.
+- El llavero real de Linux: lo comprueba el paso «Llavero real de Linux» del
+  job `mayo-rust` desde el SPEC 03. Hasta que ese paso pase en el CI, sigue
+  sin verificar.
+
 Comprobado en este equipo (sin repetir hoy; datos de `ARQUITECTURA.md` §4 y
 `VALIDACION.md`):
 
@@ -111,8 +129,8 @@ subfase 5.0.
 | TUI | Markdown completo, `@archivos`, `!comando`, paleta, diálogos, árbol, tareas, temas | no |
 
 **Conclusión de la auditoría:** no hay otra fase de desarrollo pendiente
-antes de Web & Browser. La fase 4 está implementada pero **no cerrada**:
-su cierre depende de correr las pruebas reales (§5), no de escribir código.
+antes de Web & Browser. La fase 4 está implementada y, desde el 2026-11-13,
+**cerrada** (§2: SPEC 03, modelo `:free` fijo por la cuenta).
 La fase 5 puede empezar por 5.0 y 5.1 (no usan modelo real); a partir de
 5.2 se exige la fase 4 cerrada, porque sin un modelo real no se puede medir
 si las defensas contra inyección funcionan.
@@ -209,15 +227,16 @@ resultados son **desconocidos**.
 de TypeScript. Lo que falta para eso está en `docs/PARIDAD.md` (R1–R9, cada
 etapa con su fase); este orden sigue mandando.
 
-1. Cerrar la fase 4: correr §5 con la clave que haya **o con la cuenta**
+1. ~~Cerrar la fase 4: correr §5 con la clave que haya **o con la cuenta**
    (`mayo login` y un modelo de la cuenta: ya no hace falta una clave en el
-   equipo); push para que corra el CI en macOS.
+   equipo); push para que corra el CI en macOS.~~ Hecho el 2026-11-13
+   (SPEC 03, §2).
 2. Fase 5 según `docs/FASE5.md`, empezando por 5.0 (seguridad). La 5.0 va
    en cuatro entregas (`specs/mayo/README.md`, SPEC 10–13), **todas hechas
    el 2026-11-12: la subfase 5.0 está cerrada** (§8.1 de `FASE5.md`
    repartido entre los cuatro specs; lo no verificado, en
    `docs/VALIDACION.md`). Sigue 5.1 (`mayo-web` sin modelo real); 5.2 y
-   las siguientes esperan a la fase 4 cerrada.
+   las siguientes esperaban a la fase 4, cerrada el 2026-11-13.
 3. ~~Decidir el comportamiento de las respuestas truncadas antes de 5.3.~~
    Hecho el 2026-11-12 (SPEC 02, `docs/TRUNCADO.md`): continuación
    automática (`max_continuations`), reanudable con `/resume` y `mayo -c`,

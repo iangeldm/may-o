@@ -54,9 +54,13 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
     └─ 01 no bloquea 02 ni 10–14: ninguno usa un modelo real
 ```
 
-- **Ya se puede empezar:** 01 (necesita una clave o la cuenta y el push de la
-  persona dueña) y 12 (solo código, sin modelo real). 02, 10 y 11 están
-  implementados.
+- **Fase 4 cerrada** con el SPEC 03 (agente real 3 de 3 con un modelo
+  `:free` fijo por la cuenta). 01, 02 y 10–13 están implementados; 03 está
+  en curso. Lo que el 03 deja para otro spec: los proveedores con clave
+  propia (siguen sin verificar) y dos pruebas de `mayo-tools` que fallan con
+  carga en Windows por el mismo `taskkill` lento
+  (`un_proceso_que_no_existe_se_explica_y_cerrar_mata_todo`, porque
+  `shutdown` espera 3 s fijos, y `el_tiempo_limite_mata_el_proceso`).
 - **Camino a la 1.0.0:** 01, 02, 10–13, 2x, 3x, 4x, 50, 52, 6x, 8x, 90–92.
 - **Fuera del camino** (no los tiene el CLI de TypeScript): 14–18, 51, 53,
   7x. Se intercalan cuando convenga; `ROADMAP.md` los pone antes (fases 5 y
@@ -69,7 +73,7 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 | --- | --- | --- | --- |
 | [01](01-cerrar-fase-4.md) | Cerrar la fase 4: proveedor real, agente real 3 de 3, CI en tres sistemas, llavero en Linux | — | Implementado |
 | [02](02-respuestas-truncadas.md) | Respuestas cortadas por el tope de salida: continuación, reanudar, código 2 en `-p` (`TRUNCADO.md`) | — | Implementado |
-| [03](03-cerrar-fase-4-de-verdad.md) | Lo que el 01 no probó: agente real 3 de 3 con un modelo `:free` fijo, llavero de Linux en el CI, `sh_kill` estable en Windows, documentos al día | 01 | Borrador |
+| [03](03-cerrar-fase-4-de-verdad.md) | Lo que el 01 no probó: agente real 3 de 3 con un modelo `:free` fijo, llavero de Linux en el CI, `sh_kill` estable en Windows, documentos al día | 01 | Aprobado |
 
 ## 1x — Seguridad de contenido externo, web y navegador
 

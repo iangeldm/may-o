@@ -1,6 +1,6 @@
 # Validación de `mayo`: qué está comprobado y cómo
 
-Estado al 2026-11-12 (fase 4: validación; subfase 5.0 cerrada; numeración en `docs/ROADMAP.md`,
+Estado al 2026-11-13 (fase 4 cerrada, SPEC 03; subfase 5.0 cerrada; numeración en `docs/ROADMAP.md`,
 que también tiene los comandos para correr cada proveedor por separado). Tres niveles, de menos a más
 real. Lo que no aparece en el tercero **no se ha visto funcionar con un
 modelo de verdad**.
@@ -101,7 +101,7 @@ Repetir cada una 3 veces por modelo: un modelo real no es determinista.
 | Anthropic | **sin verificar**: no hay clave en este equipo |
 | Google Gemini | **sin verificar**: no hay clave |
 | OpenAI y compatibles | **sin verificar**: no hay clave ni servidor local (no se instaló Ollama ni Docker) |
-| Agente con modelo real | `live_agent.rs` por la cuenta de May-O (`openrouter:openrouter/free`, 2026-11-13, Windows 11), 3 corridas. `un_modelo_real_arregla_un_fallo_y_lo_comprueba`: **3 de 3** (arregla `media()`, no toca los tests y corre `cargo test` después del último cambio; también cubre «un turno con herramientas por la cuenta»). `un_modelo_real_recuerda_tras_compactar`: **1 de 3**. Corrida 1: 4 compactaciones y la respuesta «No lo sé. CERRADO» (se perdieron el código y el puerto; la regla sí se mantuvo). Corrida 2: 5 compactaciones, respuesta correcta. Corrida 3: **0 compactaciones** (la ventana de 16.000 no se llenó) con la respuesta correcta, así que la prueba no midió nada. **Sin explicar:** `openrouter/free` reparte cada llamada entre modelos distintos, así que las 3 corridas no fueron «el mismo proveedor» de verdad. Falta repetir con un modelo fijo. **No cierra la fase 4** (criterio: 3 de 3) |
+| Agente con modelo real | `live_agent.rs` por la cuenta de May-O (`openrouter:openrouter/free`, 2026-11-13, Windows 11), 3 corridas. `un_modelo_real_arregla_un_fallo_y_lo_comprueba`: **3 de 3** (arregla `media()`, no toca los tests y corre `cargo test` después del último cambio; también cubre «un turno con herramientas por la cuenta»). `un_modelo_real_recuerda_tras_compactar`: **1 de 3**. Corrida 1: 4 compactaciones y la respuesta «No lo sé. CERRADO» (se perdieron el código y el puerto; la regla sí se mantuvo). Corrida 2: 5 compactaciones, respuesta correcta. Corrida 3: **0 compactaciones** (la ventana de 16.000 no se llenó) con la respuesta correcta, así que la prueba no midió nada. **Sin explicar:** `openrouter/free` reparte cada llamada entre modelos distintos, así que las 3 corridas no fueron «el mismo proveedor» de verdad. Se repitió con un modelo fijo: ver «Agente con modelo fijo» (SPEC 03), que sí cierra la fase 4 |
 | Modelo fijo (SPEC 03, paso 2) | `cuenta_de_verdad` de `live.rs` por la cuenta de May-O, 2026-11-13, Windows 11. **`openrouter:google/gemma-4-31b-it:free`: descartado.** Tres intentos seguidos (06:45–06:46 UTC) respondieron 429 «temporarily rate-limited upstream» (Google AI Studio). Es un límite del proveedor, no un fallo del agente. **`openrouter:nvidia/nemotron-3-ultra-550b-a55b:free`: fijado** (06:46 UTC). Salida: `modelos: 456`; texto en 7 trozos (63 tokens de entrada, 76 de salida, 39 de razonamiento); una llamada `fs_read {path: "Cargo.toml", limit: 5}`; en paralelo `fs_read a.txt` + `fs_list src`; tras los resultados cita «la clave es PAPAYA-42» y el error de `src`; la respuesta cortada llega como `MaxTokens` sin llamadas; con una sesión mala responde 401 «Tu sesión de May-O terminó»; `OK cuenta`; `test result: ok. 1 passed` (18,46 s) |
 | Agente con modelo fijo (SPEC 03, paso 3) | `live_agent.rs` por la cuenta de May-O con `openrouter:nvidia/nemotron-3-ultra-550b-a55b:free`, 2026-11-13, Windows 11, 3 corridas seguidas (`--test-threads 1`). La prueba ya exige un `fs_read` por bloque y al menos una compactación con resumen (SPEC 03, paso 1). **Corrida 1** (07:00–07:03 UTC, 173,5 s): «arregla» **pasa**: ve la división por `len() - 1`, la corrige y comprueba que los 2 tests pasan. «Recuerda» **pasa** con 5 compactaciones, las 5 con resumen; respuesta «Código de despliegue: **DEPLOY-9931** · Puerto acordado: **4747** · CERRADO». **Corrida 2** (07:03–07:07 UTC, 274,8 s): «arregla» **pasa** (la misma causa, «los dos tests pasan en modo offline»). «Recuerda» **pasa** con 5 compactaciones, 5 con resumen; respuesta «Según `notas.txt`: Código de despliegue: DEPLOY-9931 · Puerto acordado: 4747 · CERRADO». **Corrida 3** (07:07–07:09 UTC, 124,9 s): «arregla» **pasa** («error *off-by-one*», cambia la línea 6 de `src/lib.rs`). «Recuerda» **pasa** con 5 compactaciones, 5 con resumen; la misma respuesta que la corrida 2. **Resultado: 3 de 3 en las dos pruebas.** No hubo ningún 429 ni hizo falta repetir corridas, y el resumen no perdió datos, así que el paso 4 (ajustar `context.rs`) no aplica |
 | `sh_kill` en Windows con carga (SPEC 03, paso 6) | Reproducido el 2026-11-13 en Windows 11: con 4 binarios de `mayo-tools` en paralelo, `detener_mata_el_proceso` falla en **12 de 12** corridas con «El proceso 1 no respondió a la orden de detenerse». **Causa**, medida con una instrumentación temporal de `kill_tree`: `taskkill /PID … /T /F` tarda 0,49 s sin carga y **entre 1,9 y 5,7 s** con carga (arranca un proceso y recorre el árbol); `child.wait()` y `drain` tardan milisegundos. `sh_kill` esperaba 5 s fijos y respondía «no respondió» aunque el árbol se estaba matando bien. **Arreglo** (`shell/background.rs`): `sh_kill` espera a que `kill_tree` vuelva (el árbol cayó y las tuberías se soltaron), sin plazo fijo, y suelta con `Cancelled` si la persona detiene el turno. **Comprobado:** 20 corridas seguidas de `cargo test -p mayo-tools detener_mata_el_proceso` **en verde**, de 0,5 a 6,5 s, con 3 copias de la suite de `mayo-tools` en bucle como carga; en esas 18 corridas de carga tampoco falló ninguna vez. **Siguen sensibles a la carga** (no son de este spec, quedan para otro): `un_proceso_que_no_existe_se_explica_y_cerrar_mata_todo` (7 de 18: `shutdown` espera 3 s fijos) y `el_tiempo_limite_mata_el_proceso` (3 de 18: pasa de 15 s); los dos pasan por el mismo `taskkill` |
@@ -114,8 +114,9 @@ Repetir cada una 3 veces por modelo: un modelo real no es determinista.
 
 | Modo sin persona (SPEC 13, subfase 5.0) | fmt, clippy `-D warnings` y `cargo test --workspace` en verde en Windows 11 (MSVC), 2026-11-12: evento `permission_denied` (motor, TUI y serde), líneas de stderr, código 4 y su prioridad (tabla de unidad y A37 de punta a punta), línea `exit` (unidad y A37), A1 completo y A32 en manual y auto con `y` por stdin. **Sin correr:** `a37_negacion_y_ctrl_c_sale_130` (solo Unix; Windows no puede mandar Ctrl+C a un hijo desde un test) y todo en Linux y macOS: los corre el CI del PR |
 
-Para cerrar esta fase falta **una sola clave** (cualquiera de las tres) para
-correr `live.rs` y `live_agent.rs`; con las tres, la matriz completa.
+La fase 4 quedó cerrada el 2026-11-13 por la cuenta de May-O (SPEC 03, filas
+«Modelo fijo» y «Agente con modelo fijo»). Los tres adaptadores con clave
+propia siguen **sin verificar**: con una clave de cada uno, la matriz completa.
 
 ## Redacción de secretos (`FASE5.md` §1.7)
 
@@ -215,24 +216,30 @@ están cubiertas):
 | Tabla de IPs completa | **No se promete** (IPv4: R27) | revisión periódica |
 | Destino correcto respecto de la PSL vigente | **No se promete** (R9) | — |
 | Variantes de la columna «no entra», partes del valor, cola de 1–3 bytes | **Limitación aceptada** (R13, R21, R25) | A30 deja escritos los casos que no se ocultan |
-| Memoria del `Redactor` en el peor caso de los topes | **Validación pendiente** (5.0) | `VALIDACION.md` |
+| Memoria del `Redactor` en el peor caso de los topes | **Medida** el 2026-11-12 en release en Windows 11 (5.0, SPEC 11) | `VALIDACION.md`, «Redacción de secretos» |
 | Cifras de N4 (512/1024/4096, 30/100/15) | **Validación pendiente** (5.3, D6) | — |
 | El modelo no obedece una página | **No se promete** (R1); se mide con modelo real en 5.3 | `live_agent` |
 | `exit` en todo final | **No**: no sale con `clap`, `panic` en release ni señales (§1.8) | A37 |
-| Fase 4 cerrada | **Pendiente**: sus pruebas con proveedores reales siguen sin correr; 5.2 depende de ella (§7) | `ROADMAP.md` |
+| Fase 4 cerrada | **Hecha** el 2026-11-13 (SPEC 03): `live.rs` y `live_agent.rs` 3 de 3 con `openrouter:nvidia/nemotron-3-ultra-550b-a55b:free` por la cuenta; los proveedores con clave propia siguen sin verificar. 5.2 ya no espera (§7) | `ROADMAP.md` §2, `VALIDACION.md` |
 
-(La memoria del `Redactor` ya está medida en «Redacción de secretos»; la
-fila se copia tal cual.)
+(La memoria del `Redactor` está medida en «Redacción de secretos».)
 
 ## Plataformas
 
 | | Windows 11 (MSVC) | Ubuntu 26.04 (WSL2) | macOS |
 | --- | --- | --- | --- |
-| fmt, clippy `-D warnings`, `cargo test --workspace` | sí | sí | **sin correr** |
-| Release + `--version`, `sessions`, `doctor` | sí | sí | **sin correr** |
+| fmt, clippy `-D warnings`, `cargo test --workspace` | sí | sí | sí (CI) |
+| Release + `--version`, `sessions`, `doctor` | sí | sí | `--version` y `sessions` (CI) |
 
-macOS solo lo cubre el job `mayo-rust` del CI, que **todavía no ha corrido
-nunca**: `apps/mayo` no está en `origin` (los commits de las fases 1–3 están
-sin subir). Correrá con el primer push que toque `apps/mayo`. Linux con
-llavero real (Secret Service) tampoco se probó: WSL no tiene sesión gráfica
-y los tests usan `MAYO_NO_KEYRING=1`.
+macOS solo lo cubre el job `mayo-rust` del CI. Está en verde en los tres
+sistemas en `main` (run 43370319028, 2026-11-13). Ahí se corren fmt, clippy,
+`cargo test --workspace`, el binario de release, `--version` y `sessions`;
+`doctor` en macOS **sin correr**.
+
+El llavero real de Linux (Secret Service) no se probó en este equipo: WSL no
+tiene sesión gráfica. Desde el SPEC 03 lo prueba el paso «Llavero real de
+Linux» del job `mayo-rust` en `ubuntu-latest`
+(`crates/mayo-core/tests/keyring_real.rs`, sin `MAYO_NO_KEYRING`): guarda,
+lee y borra con `gnome-keyring` dentro de `dbus-run-session`. **Sin
+verificar** hasta que ese paso pase en el CI del PR. Los demás tests siguen
+con `MAYO_NO_KEYRING=1`.
