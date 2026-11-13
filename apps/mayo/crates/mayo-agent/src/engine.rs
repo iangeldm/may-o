@@ -4,13 +4,14 @@ use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use futures_util::stream::FuturesUnordered;
-use mayo_permissions::gate::{Action, GateContext, GateRule, Mode, decide};
+use mayo_permissions::gate::{Action, Decision, DenyCause, GateContext, GateRule, Mode, decide};
 use mayo_permissions::net::{self as netrules, AllowPrivate, NetContext, NetTarget, PSL_VERSION};
 use mayo_permissions::rules::{PermissionRule, RuleAction, evaluate, is_hidden};
 use mayo_protocol::{
-    AgentEvent, AgentState, Command, ExternalMark, FinishReason, Message, ModelEvent, NetClass,
-    NetMethodKind, NetworkRequest, Part, PermissionMode, PermissionReply, PermissionRequest, Role,
-    SecuritySummary, SensitiveMark, StopReason, ThreadSummary, ToolStatus, Usage,
+    AgentEvent, AgentState, Command, DenialCause, ExternalMark, FinishReason, Message, ModelEvent,
+    NetClass, NetMethodKind, NetworkRequest, Part, PermissionDenial, PermissionMode,
+    PermissionReply, PermissionRequest, Role, SecuritySummary, SensitiveMark, StopReason,
+    ThreadSummary, ToolStatus, Usage,
 };
 use mayo_providers::{ModelRequest, ProviderError, Resolved, SharedProvider, context_window};
 use mayo_store::{
@@ -273,6 +274,46 @@ enum Wake {
     Deadline,
 }
 
+/// La negación de `decide` tal como la ve una cara (§1.8). `target`: para
+/// red, el host y nunca la URL (puede llevar un secreto); para archivos, la
+/// ruta; para lo demás, el resumen del plan (el mismo de `⏺`).
+fn denial_of(call: &Call, plan: &Plan, decision: &Decision) -> Option<PermissionDenial> {
+    let cause = decision.cause?;
+    let (protocol, kind, config_key) = match cause {
+        DenyCause::ApprovalRequired => (DenialCause::ApprovalRequired, None, None),
+        DenyCause::NeedsConfig { key } => (DenialCause::NeedsConfig, None, Some(key.to_owned())),
+        DenyCause::Hardline => (DenialCause::Hardline, None, None),
+        DenyCause::Blocked => (DenialCause::Blocked, None, None),
+        DenyCause::NetDeny { kind } => (DenialCause::NetDeny, Some(kind.as_str().to_owned()), None),
+        DenyCause::PersonRule => (DenialCause::PersonRule, None, None),
+    };
+    let target = match &plan.action {
+        Some(Action::Network { target: Ok(target) }) => target.host.clone(),
+        // N0 al parsear: no hay un host del que fiarse y la URL no se muestra.
+        Some(Action::Network { target: Err(_) }) => "(destino negado por N0)".to_owned(),
+        Some(
+            Action::Read { .. }
+            | Action::Write { .. }
+            | Action::Create { .. }
+            | Action::Delete { .. },
+        ) => plan.subject.clone(),
+        _ => plan.summary.clone(),
+    };
+    let rules: Vec<String> = decision.rules.iter().map(|rule| rule.as_str().to_owned()).collect();
+    Some(PermissionDenial {
+        call_id: call.id.clone(),
+        tool: call.name.clone(),
+        reason: protocol.reason(),
+        cause: protocol,
+        kind,
+        config_key,
+        rule: rules.first().cloned(),
+        rules,
+        target,
+        message: decision.reason.clone().unwrap_or_default(),
+    })
+}
+
 /// Lo que salió de pedir permiso.
 enum Permission {
     Granted,
@@ -284,7 +325,9 @@ enum Permission {
 /// Lo que dicen las reglas de una llamada, sin preguntar a nadie.
 enum Gate {
     Allow,
-    Deny(String),
+    /// El motivo para el modelo y, si lo decidió `gate::decide`, la negación
+    /// que se cuenta a la cara (`permission_denied`).
+    Deny(String, Option<Box<PermissionDenial>>),
     /// Qué preguntar: las reglas que piden la aprobación y, si es de red,
     /// adónde va y cuánto lleva.
     Ask(Asking),
@@ -1399,7 +1442,12 @@ impl Engine {
         let mut job = Job { egress, ..job };
         match gate {
             Gate::Allow => Prepared::Ready(job),
-            Gate::Deny(reason) => Prepared::Done(Outcome::denied(reason)),
+            Gate::Deny(reason, denial) => {
+                if let Some(denial) = denial {
+                    self.emit(AgentEvent::PermissionDenied { denial: *denial }).await;
+                }
+                Prepared::Done(Outcome::denied(reason))
+            }
             Gate::Ask(asking) => match self.ask(call, &job.plan, asking).await {
                 Permission::Granted => {
                     if let Some(egress) = &mut job.egress {
@@ -1721,9 +1769,13 @@ impl Engine {
             Err(error) => {
                 tracing::error!(%error, "no pude leer el historial para las reglas de red");
                 return (
-                    Gate::Deny(format!(
-                        "No pude leer la conversación para decidir esta petición ({error}): no sale."
-                    )),
+                    // No es una `Decision`: no hay `permission_denied`.
+                    Gate::Deny(
+                        format!(
+                            "No pude leer la conversación para decidir esta petición ({error}):                              no sale."
+                        ),
+                        None,
+                    ),
                     None,
                 );
             }
@@ -1789,7 +1841,20 @@ impl Engine {
             None => {
                 return match evaluate(&call.name, &plan.subject, &rules) {
                     Some(RuleAction::Deny) => {
-                        (Gate::Deny("Una regla de permisos de la persona lo prohíbe.".into()), None)
+                        let message = "Una regla de permisos de la persona lo prohíbe.";
+                        let denial = PermissionDenial {
+                            call_id: call.id.clone(),
+                            tool: call.name.clone(),
+                            reason: DenialCause::PersonRule.reason(),
+                            cause: DenialCause::PersonRule,
+                            kind: None,
+                            config_key: None,
+                            rule: None,
+                            rules: Vec::new(),
+                            target: plan.summary.clone(),
+                            message: message.to_owned(),
+                        };
+                        (Gate::Deny(message.into(), Some(Box::new(denial))), None)
                     }
                     _ => (Gate::Allow, None),
                 };
@@ -1798,7 +1863,8 @@ impl Engine {
         let gate = match decision.action {
             RuleAction::Allow => Gate::Allow,
             RuleAction::Deny => {
-                Gate::Deny(decision.reason.unwrap_or_else(|| "No está permitido.".into()))
+                let denial = denial_of(call, plan, &decision).map(Box::new);
+                Gate::Deny(decision.reason.unwrap_or_else(|| "No está permitido.".into()), denial)
             }
             RuleAction::Ask => Gate::Ask(Asking { rules: decision.rules, network: asked_network }),
         };
@@ -4907,5 +4973,125 @@ mod tests {
         assert_eq!(request.remember, None);
         harness.reply(&request, PermissionReply::Deny).await;
         harness.until_finished().await;
+    }
+
+    fn denials(events: &[AgentEvent]) -> Vec<PermissionDenial> {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                AgentEvent::PermissionDenied { denial } => Some(denial.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// SPEC 13, paso 1: cada negación de las reglas llega a la cara con su
+    /// causa y sus reglas; para red, el host y nunca la URL.
+    #[tokio::test]
+    async fn permission_denied_de_red_lleva_causa_y_host() {
+        let mut harness = start_tools(
+            vec![
+                net_calls(&[
+                    ("m", "http://169.254.169.254/latest/meta-data/?k=s3cr3t"),
+                    ("i", "http://intranet2.lan/?k=s3cr3t"),
+                    ("ok", "https://docs.example/guia"),
+                ]),
+                Script::text(&["Listo."]),
+            ],
+            |options| {
+                options.mode = PermissionMode::Auto;
+                options.rules = allow_all();
+                with_net(options);
+            },
+        );
+        harness.submit("lee").await;
+        let events = harness.until_finished().await;
+        let denied = denials(&events);
+        assert_eq!(denied.len(), 2, "{denied:?}");
+
+        assert_eq!(denied[0].call_id, "m");
+        assert_eq!(denied[0].tool, "fake_net");
+        assert_eq!(denied[0].cause, DenialCause::NetDeny);
+        assert_eq!(denied[0].reason, mayo_protocol::DenialReason::Forbidden);
+        assert_eq!(denied[0].kind.as_deref(), Some("metadata"));
+        assert_eq!((denied[0].rule.as_deref(), denied[0].rules.len()), (None, 0));
+
+        assert_eq!(denied[1].cause, DenialCause::NeedsConfig);
+        assert_eq!(denied[1].config_key.as_deref(), Some("network.allow_private"));
+        assert_eq!(denied[1].rules, ["N2"]);
+        assert_eq!(denied[1].rule.as_deref(), Some("N2"));
+        assert_eq!(denied[1].target, "intranet2.lan");
+
+        for denial in &denied {
+            let json = serde_json::to_string(denial).expect("serializa");
+            assert!(!json.contains("s3cr3t") && !json.contains("http"), "{json}");
+        }
+    }
+
+    /// Sin persona: lo que preguntaría da `approval_required` con las reglas
+    /// del `Ask`, y llega antes de su `ToolFinished`; hardline y una regla
+    /// «no» de la persona son `forbidden` y sin reglas.
+    #[tokio::test]
+    async fn permission_denied_sin_persona_distingue_las_causas() {
+        let mut harness = start_tools(
+            vec![
+                Script::tool_calls(&[
+                    ("a", "sh_run", mkdir("uno")),
+                    ("h", "fs_write", json!({ "path": "~/.ssh/authorized_keys", "content": "x" })),
+                    ("g", "fs_grep", json!({ "pattern": "x" })),
+                ]),
+                Script::text(&["No pude."]),
+            ],
+            |options| {
+                options.interactive = false;
+                options.rules = vec![PermissionRule::new("fs_grep", "*", RuleAction::Deny)];
+            },
+        );
+        harness.submit("hazlo").await;
+        let events = harness.until_finished().await;
+        let denied = denials(&events);
+        let causes: Vec<_> = denied.iter().map(|d| (d.call_id.as_str(), d.cause)).collect();
+        assert_eq!(
+            causes,
+            [
+                ("a", DenialCause::ApprovalRequired),
+                ("h", DenialCause::Hardline),
+                ("g", DenialCause::PersonRule),
+            ]
+        );
+        assert_eq!(denied[0].rules, ["base"]);
+        assert_eq!(denied[0].rule.as_deref(), Some("base"));
+        assert!(denied[0].target.contains("uno"), "el resumen del plan: {}", denied[0].target);
+        assert!(denied[1].target.contains("authorized_keys"), "la ruta: {}", denied[1].target);
+        assert!(denied[1..].iter().all(|d| d.rules.is_empty() && d.rule.is_none()));
+        assert!(denied.iter().all(|d| !d.message.is_empty()));
+
+        let denied_at = events
+            .iter()
+            .position(
+                |e| matches!(e, AgentEvent::PermissionDenied { denial } if denial.call_id == "a"),
+            )
+            .expect("negada");
+        let finished_at = events
+            .iter()
+            .position(|e| matches!(e, AgentEvent::ToolFinished { call_id, .. } if call_id == "a"))
+            .expect("terminada");
+        assert!(denied_at < finished_at);
+    }
+
+    /// Un «no» de la persona en el diálogo es una decisión, no una negación
+    /// de las reglas: no emite `permission_denied`.
+    #[tokio::test]
+    async fn el_no_de_la_persona_no_es_permission_denied() {
+        let mut harness = start_tools(
+            vec![Script::tool_calls(&[("a", "sh_run", mkdir("uno"))]), Script::text(&["Vale."])],
+            |_| {},
+        );
+        harness.submit("crea").await;
+        let request = harness.permission().await;
+        harness.reply(&request, PermissionReply::Deny).await;
+        let events = harness.until_finished().await;
+        assert_eq!(finished(&events)[0].0, ToolStatus::Denied);
+        assert!(denials(&events).is_empty());
     }
 }

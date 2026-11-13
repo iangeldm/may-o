@@ -118,6 +118,83 @@ pub struct SecuritySummary {
     pub last_seq: i64,
 }
 
+/// Por qué se negó una llamada, exacto (`docs/FASE5.md` §1.8): la
+/// `DenyCause` de `mayo_permissions::gate`, con nombres estables.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DenialCause {
+    /// Habría preguntado y no había persona. La única que da el 4 en `-p`.
+    ApprovalRequired,
+    /// Falta una entrada en la configuración de la persona.
+    NeedsConfig,
+    Hardline,
+    Blocked,
+    NetDeny,
+    PersonRule,
+}
+
+impl DenialCause {
+    /// El resumen estable para scripts.
+    pub fn reason(self) -> DenialReason {
+        match self {
+            DenialCause::ApprovalRequired => DenialReason::ApprovalRequired,
+            DenialCause::NeedsConfig => DenialReason::NeedsConfig,
+            DenialCause::Hardline
+            | DenialCause::Blocked
+            | DenialCause::NetDeny
+            | DenialCause::PersonRule => DenialReason::Forbidden,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DenialCause::ApprovalRequired => "approval_required",
+            DenialCause::NeedsConfig => "needs_config",
+            DenialCause::Hardline => "hardline",
+            DenialCause::Blocked => "blocked",
+            DenialCause::NetDeny => "net_deny",
+            DenialCause::PersonRule => "person_rule",
+        }
+    }
+}
+
+/// El resumen de [`DenialCause`]: `forbidden` agrupa lo que ni con persona
+/// se habría podido aprobar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DenialReason {
+    ApprovalRequired,
+    NeedsConfig,
+    Forbidden,
+}
+
+/// Una llamada que las reglas negaron (`permission_denied`, §1.8). Solo la
+/// produce una `Decision` de `gate::decide`: ni el `LoopGuard`, ni una
+/// herramienta que falla, ni un «no» de la persona en el diálogo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PermissionDenial {
+    pub call_id: String,
+    pub tool: String,
+    /// Siempre `cause.reason()`.
+    pub reason: DenialReason,
+    pub cause: DenialCause,
+    /// Solo con `cause = net_deny`: qué parte de N0 (`metadata`, `scheme`…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Solo con `cause = needs_config`: la clave a editar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config_key: Option<String>,
+    /// La regla más grave (`rules[0]`); `null` si no hay reglas.
+    pub rule: Option<String>,
+    /// Todas las reglas que habrían preguntado, de más a menos grave.
+    #[serde(default)]
+    pub rules: Vec<String>,
+    /// El host (nunca la URL), la ruta o el resumen del plan.
+    pub target: String,
+    /// El motivo para personas; no se parsea.
+    pub message: String,
+}
+
 /// Todo lo que el motor cuenta a una cara. Nada cambia sin un evento.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -169,6 +246,12 @@ pub enum AgentEvent {
     /// La petición ya no espera respuesta (respondida o turno detenido).
     PermissionResolved {
         request_id: String,
+    },
+    /// Las reglas negaron una llamada sin preguntar (en `-p`, también lo que
+    /// habría preguntado). Llega antes del `ToolFinished` con `denied`.
+    PermissionDenied {
+        #[serde(flatten)]
+        denial: PermissionDenial,
     },
     ToolStarted {
         call_id: String,
@@ -250,4 +333,69 @@ pub enum AgentEvent {
     Error {
         message: String,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn denial(cause: DenialCause) -> PermissionDenial {
+        PermissionDenial {
+            call_id: "c7".into(),
+            tool: "web_fetch".into(),
+            reason: cause.reason(),
+            cause,
+            kind: None,
+            config_key: None,
+            rule: Some("N3a".into()),
+            rules: vec!["N3a".into(), "N4b".into()],
+            target: "malo.example".into(),
+            message: "…".into(),
+        }
+    }
+
+    #[test]
+    fn permission_denied_is_flat_json_as_in_fase5() {
+        let event = AgentEvent::PermissionDenied { denial: denial(DenialCause::ApprovalRequired) };
+        let json = serde_json::to_value(&event).expect("serializa");
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "type": "permission_denied", "call_id": "c7", "tool": "web_fetch",
+                "reason": "approval_required", "cause": "approval_required",
+                "rule": "N3a", "rules": ["N3a", "N4b"], "target": "malo.example", "message": "…"
+            })
+        );
+        let back: AgentEvent = serde_json::from_value(json).expect("deserializa");
+        assert_eq!(back, event);
+    }
+
+    #[test]
+    fn rule_is_null_without_rules_and_kind_only_when_present() {
+        let mut net = denial(DenialCause::NetDeny);
+        net.rule = None;
+        net.rules.clear();
+        net.kind = Some("metadata".into());
+        let json =
+            serde_json::to_value(AgentEvent::PermissionDenied { denial: net }).expect("serializa");
+        assert_eq!(json["reason"], "forbidden");
+        assert_eq!(json["rule"], serde_json::Value::Null);
+        assert_eq!(json["rules"], serde_json::json!([]));
+        assert_eq!(json["kind"], "metadata");
+        assert!(json.get("config_key").is_none());
+    }
+
+    #[test]
+    fn forbidden_groups_every_final_cause() {
+        for cause in [
+            DenialCause::Hardline,
+            DenialCause::Blocked,
+            DenialCause::NetDeny,
+            DenialCause::PersonRule,
+        ] {
+            assert_eq!(cause.reason(), DenialReason::Forbidden, "{cause:?}");
+        }
+        assert_eq!(DenialCause::NeedsConfig.reason(), DenialReason::NeedsConfig);
+        assert_eq!(DenialCause::ApprovalRequired.reason(), DenialReason::ApprovalRequired);
+    }
 }
