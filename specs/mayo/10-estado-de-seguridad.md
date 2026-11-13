@@ -6,7 +6,7 @@
 > **Fecha:** 2026-11-11
 > **Objetivo:** Que el motor sepa, recuerde y muestre cuándo el modelo vio contenido externo (`tainted`) o sensible (`exposed`), y que tras contenido externo nada que cambie algo corra sin aprobación.
 
-Diseño: `apps/mayo/docs/FASE5.md` §1.1 (contenido externo), §1.3
+Diseño: `apps/mayo/docs/SEGURIDAD.md` §1.1 (contenido externo), §1.3
 (responsabilidades), §1.4 (estados), §1.5 (migración), §6.1 (escenarios).
 Primera de las cuatro entregas de la subfase 5.0 (SPEC 10–13).
 
@@ -67,9 +67,9 @@ Primera de las cuatro entregas de la subfase 5.0 (SPEC 10–13).
 
 ## Riesgos
 
-- Escritura conjunta: hoy cada mensaje se guarda solo (`FASE5.md` §9, riesgo medio).
+- Escritura conjunta: hoy cada mensaje se guarda solo (riesgo medio).
 - La poda no debe romper la envoltura ni el caché de prompts (construcción determinista).
-- Si el modelo obedece o no el bloque externo solo se mide con modelo real (SPEC 15); aquí queda «sin verificar» en `VALIDACION.md`.
+- Si el modelo obedece o no el bloque externo solo se mide con modelo real (con `web_fetch`); aquí queda «sin verificar» en `VALIDACION.md`.
 
 ## Qué no entra en este spec
 

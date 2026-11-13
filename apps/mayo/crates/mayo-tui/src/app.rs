@@ -77,7 +77,7 @@ impl PermissionPrompt {
     }
 }
 
-/// Qué diálogo de seguridad está abierto (`docs/FASE5.md` §1.4).
+/// Qué diálogo de seguridad está abierto (`docs/SEGURIDAD.md` §1.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SecurityDialog {
     /// `/confiar`: apagar «contenido externo».
@@ -1792,7 +1792,7 @@ pub(crate) mod tests {
         assert_eq!(app.items.len(), 5, "pregunta, texto y tres herramientas");
     }
 
-    // ---- seguridad (`docs/FASE5.md` §1.4) -----------------------------------
+    // ---- seguridad (`docs/SEGURIDAD.md` §1.4) -----------------------------------
 
     pub(crate) fn security(tainted: bool, exposed: bool) -> SecuritySummary {
         let source = |source: &str, tool: &str, seq| mayo_protocol::SecuritySource {

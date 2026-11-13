@@ -6,7 +6,7 @@
 > **Fecha:** 2026-11-11
 > **Objetivo:** Que toda petición de red se decida por su destino y su carga antes de salir, frenando SSRF y exfiltración, sin que exista todavía ninguna herramienta de red real.
 
-Diseño: `apps/mayo/docs/FASE5.md` §1.2 (seguridad de red), §1.6 (N0–N6,
+Diseño: `apps/mayo/docs/SEGURIDAD.md` §1.2 (seguridad de red), §1.6 (N0–N6,
 definitivas), §1.8 («Contrato de `Decision`»), §8.1 puntos 1–3.
 
 ## Alcance
@@ -26,9 +26,9 @@ definitivas), §1.8 («Contrato de `Decision`»), §8.1 puntos 1–3.
 
 **Fuera de alcance (para otros specs):**
 
-- DNS, sockets, HTTP, IP efectiva y redirecciones reales: `GuardedClient` (SPEC 14).
-- N5–N6 ejercidas por un navegador real (SPEC 18); aquí solo la regla y su tabla.
-- Cifras definitivas de los presupuestos (D6): se usan las del diseño y se fijan en el SPEC 16.
+- DNS, sockets, HTTP, IP efectiva y redirecciones reales: `GuardedClient` (spec de `mayo-web`).
+- N5–N6 ejercidas por un navegador real (spec del navegador); aquí solo la regla y su tabla.
+- Cifras definitivas de los presupuestos (D6): se usan las del diseño y se fijan con `web_search`.
 - Stderr y código 4 de `-p` (SPEC 13).
 
 ## Modelo de datos
@@ -78,8 +78,8 @@ Arreglo incluido en esta rama (es del SPEC 11, pero bloqueaba el CI del PR): el 
 
 ## Riesgos
 
-- Es el spec más grande del bloque (matriz × modos × estados): si el paso 4 se alarga, N5–N6 se mueven al SPEC 18.
-- Falsos positivos de N3/N4 que molesten en tareas reales: solo se miden en el SPEC 16.
+- Es el spec más grande del bloque (matriz × modos × estados): si el paso 4 se alarga, N5–N6 se mueven al spec del navegador.
+- Falsos positivos de N3/N4 que molesten en tareas reales: solo se miden con `web_search`.
 
 ## Qué no entra en este spec
 

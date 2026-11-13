@@ -123,7 +123,6 @@ pnpm start             # escanea el QR con Expo Go, o `a` para Android
 | Documento                              | Contenido                                            |
 | -------------------------------------- | ---------------------------------------------------- |
 | [`AGENTS.md`](./AGENTS.md)             | Cómo está hecho y las reglas para trabajar el código |
-| [`PRODUCT.md`](./PRODUCT.md)           | Para quién es y qué promete May-O                    |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Cómo contribuir                                      |
 | [`SECURITY.md`](../../SECURITY.md)     | Cómo reportar una vulnerabilidad sin hacerla pública |
 

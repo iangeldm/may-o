@@ -92,7 +92,7 @@ pub struct PermissionRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remember: Option<String>,
     /// Qué reglas piden la aprobación, de la más grave a la menos
-    /// (`"N3a"`, `"N4b"`, `"http"`, `"tainted"`, `"base"`; `docs/FASE5.md` §1.8).
+    /// (`"N3a"`, `"N4b"`, `"http"`, `"tainted"`, `"base"`; `docs/SEGURIDAD.md` §1.8).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<String>,
     /// Una petición de red: adónde va y cuánto lleva (§1.6).

@@ -29,7 +29,7 @@ pub struct ToolContext {
     /// Dónde se guardan enteras las salidas que no caben en el contexto.
     pub spill: Arc<Spill>,
     /// Los valores secretos que `mayo` conoce: se ocultan en toda salida
-    /// (`docs/FASE5.md` §1.7). Solo lectura.
+    /// (`docs/SEGURIDAD.md` §1.7). Solo lectura.
     pub secrets: Arc<SecretSet>,
     /// `[shell] pass_env` de la persona: variables que los hijos ven además
     /// de la base de su plataforma.
@@ -142,7 +142,7 @@ impl ToolContext {
         )
     }
 
-    /// De dónde viene lo que se lee de `target` (`docs/FASE5.md` §1.1): un
+    /// De dónde viene lo que se lee de `target` (`docs/SEGURIDAD.md` §1.1): un
     /// archivo de spill trae las marcas de la salida que guarda; fuera de la
     /// carpeta de trabajo (Descargas, lo bajado) es externo; una ruta
     /// sensible enciende `exposed`.

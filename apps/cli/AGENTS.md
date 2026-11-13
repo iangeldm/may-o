@@ -1,6 +1,6 @@
 # apps/cli (`@may-o/cli`)
 
-`mayo`: the May-O agent in the terminal. One command for every face: the TUI (Ink), `mayo -p` without UI, `mayo serve` (HTTP + SSE API, many people per server) and `mayo gateway` (Telegram). Read `../../docs/TODO.md` (Parte 2, fase D) for what comes next.
+`mayo`: the May-O agent in the terminal. One command for every face: the TUI (Ink), `mayo -p` without UI, `mayo serve` (HTTP + SSE API, many people per server) and `mayo gateway` (Telegram).
 Answer the user in Spanish; code comments and UI text are in Spanish too.
 
 ## Layout

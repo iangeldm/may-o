@@ -1,4 +1,4 @@
-//! Herramientas de prueba (`docs/FASE5.md` §6.1). Solo existen en las
+//! Herramientas de prueba (`docs/SEGURIDAD.md` §6.1). Solo existen en las
 //! pruebas o con la feature `testing`: nunca en el binario que se publica.
 
 use std::sync::{Arc, Mutex};
@@ -65,7 +65,7 @@ impl Tool for FakeExternal {
     }
 }
 
-/// Una petición de red de prueba (`docs/FASE5.md` §8.1.2): su plan es un
+/// Una petición de red de prueba (`docs/SEGURIDAD.md` §8.1.2): su plan es un
 /// `Action::Network` de verdad (pasa por `net::target` y por todas las
 /// reglas), pero `run` no abre ningún socket: anota la URL que «salió» y
 /// devuelve `text` como contenido externo. Así se cuenta exactamente qué

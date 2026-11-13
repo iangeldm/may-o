@@ -3,6 +3,10 @@
 //! Defender, mandar variables de entorno a internet, tocar `~/.ssh` o los
 //! datos de May-O y de `mayo` (ahí viven la configuración y las reglas: si
 //! el agente pudiera escribirlas, se daría permiso a sí mismo).
+//!
+//! Origen: la lista se inspira en la del motor de TypeScript, a su vez
+//! inspirada en hermes-agent (MIT, © 2025 Nous Research,
+//! `tools/approval_detection.py`). Ver `THIRD_PARTY_NOTICES.md`.
 
 use std::sync::LazyLock;
 
@@ -107,7 +111,7 @@ static DESKTOP_FILES: Lazy =
     lazy_regex!(r"\\may-o(-desktop)?\\(desktop\.json$|\.env$|work\\[^\\]+\\mayo\.db)");
 
 /// La carpeta de datos de este `mayo` (`<home>`), con su ruta real
-/// (`docs/FASE5.md` §1.7, A39). Las carpetas estándar ya las conocen
+/// (`docs/SEGURIDAD.md` §1.7, A39). Las carpetas estándar ya las conocen
 /// `DATA_IN_COMMAND` y `DATA_PATH`; con `MAYO_HOME` en otra parte, solo así
 /// quedan protegidos `config.toml` (con `[shell] pass_env`, los permisos y el
 /// modo), la base y la sesión. El spill (`<home>/data/spill`) sí se lee.

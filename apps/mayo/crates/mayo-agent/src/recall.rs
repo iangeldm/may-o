@@ -100,7 +100,7 @@ impl Tool for Recall {
             .store
             .numbered_messages(&thread)
             .map_err(|error| ToolError::failed(format!("No pude leer la conversación: {error}")))?;
-        // Lo recordado lleva las marcas de la conversación (`docs/FASE5.md`
+        // Lo recordado lleva las marcas de la conversación (`docs/SEGURIDAD.md`
         // §1.1): si estaba contaminada o expuesta, lo que devuelve también.
         // Sin poder leer el estado, no se devuelve nada.
         let security = self.store.security(&thread).map_err(|error| {

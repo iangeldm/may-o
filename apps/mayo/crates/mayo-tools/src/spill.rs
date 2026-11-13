@@ -8,7 +8,7 @@
 //! cerrar la sesión.
 //!
 //! Cada archivo recuerda la procedencia y la sensibilidad de la salida que
-//! guarda (`docs/FASE5.md` §1.4): leerlo después devuelve las mismas marcas,
+//! guarda (`docs/SEGURIDAD.md` §1.4): leerlo después devuelve las mismas marcas,
 //! así una página enorme no se vuelve «local» por pasar por disco.
 
 use std::collections::HashMap;
@@ -42,7 +42,7 @@ pub struct Spill {
     files: Mutex<Vec<PathBuf>>,
     /// Las marcas de cada archivo guardado, por nombre de archivo.
     marks: Mutex<HashMap<String, SpillMarks>>,
-    /// Los secretos que se ocultan antes de escribir (`docs/FASE5.md` §1.7):
+    /// Los secretos que se ocultan antes de escribir (`docs/SEGURIDAD.md` §1.7):
     /// el archivo nunca guarda un valor del `SecretSet`.
     redaction: Option<Arc<Redaction>>,
 }

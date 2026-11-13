@@ -61,7 +61,7 @@ pub enum Part {
     },
 }
 
-/// La marca de un resultado de origen externo (`docs/FASE5.md` §1.1).
+/// La marca de un resultado de origen externo (`docs/SEGURIDAD.md` §1.1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExternalMark {
     /// De dónde vino: `https://ejemplo.com/a`, `search:brave`, `recall:<id>`…

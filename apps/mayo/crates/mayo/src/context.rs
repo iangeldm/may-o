@@ -45,7 +45,7 @@ pub fn env_lookup<'a>(vars: &'a [(String, String)], name: &str) -> Option<&'a (S
         .find(|(key, _)| if cfg!(windows) { key.eq_ignore_ascii_case(name) } else { key == name })
 }
 
-/// El `SecretSet` (`docs/FASE5.md` §1.7, punto 3), en orden de prioridad:
+/// El `SecretSet` (`docs/SEGURIDAD.md` §1.7, punto 3), en orden de prioridad:
 /// las claves de proveedor (entorno y llavero), la sesión de la cuenta, las
 /// `MAYO_*` con nombre de secreto y, al final, `pass_env` con nombre de
 /// secreto en su orden. Solo nombres en el registro, nunca valores.
@@ -120,7 +120,7 @@ fn permission_rules(config: &Config) -> anyhow::Result<Vec<PermissionRule>> {
         .collect()
 }
 
-/// `[network] allow_private` validado (`docs/FASE5.md` §1.2). Una entrada
+/// `[network] allow_private` validado (`docs/SEGURIDAD.md` §1.2). Una entrada
 /// mal escrita detiene el arranque: autorizar de más no se adivina.
 pub fn allow_private(config: &Config) -> anyhow::Result<AllowPrivate> {
     let raw: Vec<RawPrivateEntry> = config

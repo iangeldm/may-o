@@ -369,7 +369,7 @@ mod tests {
     }
 }
 
-/// De dónde viene lo que leen `fs_read` y `fs_grep` (`docs/FASE5.md` §1.1, §1.4).
+/// De dónde viene lo que leen `fs_read` y `fs_grep` (`docs/SEGURIDAD.md` §1.1, §1.4).
 #[cfg(test)]
 mod provenance {
     use std::sync::Arc;

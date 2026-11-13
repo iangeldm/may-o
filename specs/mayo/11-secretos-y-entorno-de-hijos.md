@@ -6,7 +6,7 @@
 > **Fecha:** 2026-11-11
 > **Objetivo:** Que un proceso hijo no herede las claves de `mayo` y que ningún secreto conocido llegue al modelo en la salida de una herramienta.
 
-Diseño: `apps/mayo/docs/FASE5.md` §1.7 (seguridad de los datos, `pass_env`),
+Diseño: `apps/mayo/docs/SEGURIDAD.md` §1.7 (seguridad de los datos, `pass_env`),
 §1.4 («Qué enciende `exposed`»), §9 (`shell/process.rs`).
 
 ## Alcance
@@ -61,7 +61,7 @@ Diseño: `apps/mayo/docs/FASE5.md` §1.7 (seguridad de los datos, `pass_env`),
 
 ## Riesgos
 
-- **Rompe a quien dependía de heredar variables** (`FASE5.md` §9, riesgo medio): CHANGELOG, mensaje claro y `doctor`.
+- **Rompe a quien dependía de heredar variables** (riesgo medio): CHANGELOG, mensaje claro y `doctor`.
 - La salida en vivo se retrasa hasta `L − 1` bytes.
 - Formas no cubiertas (D9, cifrado, trocear a mano): se declaran como límite en `VALIDACION.md`, no como cubiertas (§1.10).
 

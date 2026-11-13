@@ -302,7 +302,7 @@ fn draw_permission(frame: &mut Frame, theme: &Theme, prompt: &PermissionPrompt, 
         Span::raw(" "),
         Span::styled(truncate(&shown, room), Style::new().fg(theme.muted)),
     ]));
-    // Una petición de red: adónde va y por qué pregunta (`docs/FASE5.md` §1.6).
+    // Una petición de red: adónde va y por qué pregunta (`docs/SEGURIDAD.md` §1.6).
     if let Some(network) = &request.network {
         let destination = format!(
             "destino: {}:{} · {} · {}",

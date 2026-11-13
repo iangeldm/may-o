@@ -232,7 +232,7 @@ struct Engine {
     /// ¿La última respuesta guardada se cortó por el tope de salida?
     /// (Al reabrir sale de `messages.stop_reason`.)
     cut_reply: bool,
-    /// El estado de seguridad de la conversación (`docs/FASE5.md` §1.4).
+    /// El estado de seguridad de la conversación (`docs/SEGURIDAD.md` §1.4).
     /// Sigue al disco, salvo al subir: si guardar falla, sube igual aquí
     /// (falla cerrado).
     security: ThreadSecurity,
@@ -870,7 +870,7 @@ impl Engine {
                 return Ok((interrupt.reason(), Some(interrupt)));
             }
             let tools = self.tool_specs();
-            // Lo externo viaja delimitado como dato (`docs/FASE5.md` §1.1).
+            // Lo externo viaja delimitado como dato (`docs/SEGURIDAD.md` §1.1).
             let messages = delimit(&self.history);
             let estimated = estimate_request(&system, &tools, &messages);
             let request = ModelRequest {
@@ -3999,7 +3999,7 @@ mod tests {
         assert!(result.0.contains("cambió mientras se decidía"), "{result:?}");
     }
 
-    // ---- estado de seguridad (`docs/FASE5.md` §1.4, §6.1) -----------------
+    // ---- estado de seguridad (`docs/SEGURIDAD.md` §1.4, §6.1) -----------------
 
     use mayo_store::{FailPoint, SecurityEvent};
     use mayo_tools::testing::FakeExternal;
@@ -4515,7 +4515,7 @@ mod tests {
         assert_eq!(harness.events_log(), vec![SecurityEvent::TaintedOn]);
     }
 
-    // ---- red (`docs/FASE5.md` §1.6, §8.1.2) ----------------------------------
+    // ---- red (`docs/SEGURIDAD.md` §1.6, §8.1.2) ----------------------------------
 
     use mayo_tools::testing::FakeNet;
 

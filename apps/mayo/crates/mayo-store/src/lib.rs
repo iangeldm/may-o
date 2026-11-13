@@ -62,7 +62,7 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE messages ADD COLUMN stop_reason TEXT;
 ",
     "
-    -- Estado de seguridad de cada conversación (docs/FASE5.md §1.4 y §1.5).
+    -- Estado de seguridad de cada conversación (docs/SEGURIDAD.md §1.4 y §1.5).
     -- Las marcas por mensaje (ExternalMark, SensitiveMark) van en
     -- messages.parts; aquí solo el estado y su traza.
     ALTER TABLE threads ADD COLUMN tainted           INTEGER NOT NULL DEFAULT 0; -- 0 | 1

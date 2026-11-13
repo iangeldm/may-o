@@ -1,5 +1,5 @@
 //! Lo último que pasa por todo resultado de herramienta antes de salir
-//! (`docs/FASE5.md` §1.7, puntos 4 y 5):
+//! (`docs/SEGURIDAD.md` §1.7, puntos 4 y 5):
 //!
 //! - los valores del `SecretSet` se ocultan en el contenido y en el texto de
 //!   un error (un error puede llevar stderr), en todas sus formas; si se

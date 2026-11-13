@@ -1,4 +1,4 @@
-//! El estado de seguridad de cada conversación (`docs/FASE5.md` §1.4).
+//! El estado de seguridad de cada conversación (`docs/SEGURIDAD.md` §1.4).
 //!
 //! El store no decide nada: guarda el estado que le da el motor y su fila de
 //! traza en la misma transacción (ninguna transición sin traza), y lo lee

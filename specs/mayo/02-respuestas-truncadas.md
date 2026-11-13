@@ -23,13 +23,13 @@ T1–T11). Este spec lo ordena; no lo repite.
 **Fuera de alcance (para otros specs):**
 
 - Pegar una llamada a herramienta partida (no se hace: `TRUNCADO.md` §2).
-- Paginar páginas largas de `web_fetch` (SPEC 15).
+- Paginar páginas largas de `web_fetch` (su propio spec).
 - El código 4 de negaciones (SPEC 13).
 
 ## Modelo de datos
 
 - `crates/mayo-core/src/config.rs`: `max_continuations: u8` (persona; **no** entra en `PROJECT_KEYS`).
-- `crates/mayo-store/src/lib.rs`: migración `ALTER TABLE messages ADD COLUMN stop_reason TEXT;` (nula en los mensajes viejos). Número = `MIGRATIONS.len() + 1` el día que se implemente: hoy la **3**. Si el SPEC 10 llegó antes, la 4; se corrigen `TRUNCADO.md` y `FASE5.md` §1.5 en el mismo cambio.
+- `crates/mayo-store/src/lib.rs`: migración `ALTER TABLE messages ADD COLUMN stop_reason TEXT;` (nula en los mensajes viejos). Número = `MIGRATIONS.len() + 1` el día que se implemente: hoy la **3**. Si el SPEC 10 llegó antes, la 4; se corrigen `TRUNCADO.md` y `SEGURIDAD.md` §1.5 en el mismo cambio.
 - `crates/mayo-protocol/src/event.rs`: `FinishReason::is_resumable` incluye `Truncated`.
 - Dos notas nuevas (`Part::Notice`) junto a la de reanudar (`crates/mayo-agent/src/prompt.rs`): continuación y «responde ya».
 

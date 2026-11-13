@@ -5,18 +5,12 @@ node_modules/
 !.env.example
 *.tsbuildinfo
 .DS_Store
-.claude/settings.local.json
-.claude/scheduled_tasks.lock
-# impeccable se instala en cada equipo (npx impeccable install)
-.claude/skills/impeccable/
-.claude/agents/impeccable-*.md
-.impeccable/
-docs/**
+
 # Caché de Python (scripts de entrenamiento)
 __pycache__/
 *.pyc
 
-# Herramientas de agentes y skills: no se versionan (exponen infraestructura interna)
+# Configuración local de asistentes de código y herramientas de diseño
 .claude/
 .agents/
 .codex/
@@ -26,5 +20,14 @@ __pycache__/
 .github/hooks/
 skills-lock.json
 
-# Planes internos: no se versionan (darían ventaja a la competencia si el repo se abre)
-specs/**/COLA.md
+# Notas de trabajo locales
+/docs/
+/PRODUCT.md
+/apps/mobile/PRODUCT.md
+/specs/**/README.md
+!/specs/README.md
+/specs/**/COLA.md
+/apps/mayo/docs/ROADMAP.md
+/apps/mayo/docs/PARIDAD.md
+/apps/mayo/docs/FASE5.md
+/specs/.spec-config.yml

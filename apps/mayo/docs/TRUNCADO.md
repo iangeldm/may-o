@@ -76,7 +76,7 @@ Problemas:
   mensaje del asistente con `stop_reason = max_tokens`; al abrir la
   conversación se emite `Resumable`.
 - **Migración:** **versión 3** (asignada al implementar, 2026-11-12, regla
-  de `FASE5.md` §1.5: `MIGRATIONS` tenía 2 y 5.0 no había llegado). El
+  de `SEGURIDAD.md` §1.5: `MIGRATIONS` tenía 2 y 5.0 no había llegado). El
   estado de seguridad de 5.0 pasa a ser la 4.
 
   ```sql
@@ -108,7 +108,7 @@ Todas con `ScriptedProvider` (unidad) o el modelo reactivo de
 | T8 | La migración 3 (`stop_reason`) abre una base del esquema 2 sin perder mensajes ni resúmenes | `mayo-store` |
 | T9 | `mayo -p` con respuesta cortada sin continuaciones → exit 2 y aviso en stderr; `--json` con `reason = "truncated"` | `behavior.rs` |
 | T10 | Un proyecto que fija `max_continuations` no cambia nada (no está en `PROJECT_KEYS`) | `mayo-core` |
-| T11 | Con modelo real: `live.rs` sigue verde (la llamada cortada no rompe el historial) | manual, `ROADMAP.md` §5 |
+| T11 | Con modelo real: `live.rs` sigue verde (la llamada cortada no rompe el historial) | manual, `VALIDACION.md` |
 
 Hecho cuando T1–T10 pasan en Windows y Linux y T11 se corrió con al menos
 un proveedor.

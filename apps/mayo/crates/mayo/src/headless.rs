@@ -6,7 +6,7 @@
 //! dentro de la carpeta; borrar y lo peligroso se niegan igual.
 //!
 //! Con `--json`, stdout lleva los `AgentEvent` (uno por línea) y, al final,
-//! la línea `exit` (`docs/FASE5.md` §1.8); stderr solo los errores de antes
+//! la línea `exit` (`docs/SEGURIDAD.md` §1.8); stderr solo los errores de antes
 //! del motor.
 
 use std::io::{IsTerminal, Read, Write};
@@ -192,7 +192,7 @@ impl Denied {
     }
 }
 
-/// El código de salida de `-p` (`docs/FASE5.md` §1.8, «Contrato de los
+/// El código de salida de `-p` (`docs/SEGURIDAD.md` §1.8, «Contrato de los
 /// códigos de salida»). Primero el del turno, como siempre; el 4 solo
 /// sustituye a un 0, y solo si se negó algo que una persona habría podido
 /// aprobar (`approval_required`). Hardline, N0, una regla «no» de la persona
@@ -214,7 +214,7 @@ fn exit_code(finish: Option<&FinishReason>, denied: &Denied) -> u8 {
     if turn == 0 && denied.approval_required > 0 { 4 } else { turn }
 }
 
-/// La línea de stderr de una negación (`docs/FASE5.md` §1.8):
+/// La línea de stderr de una negación (`docs/SEGURIDAD.md` §1.8):
 /// `mayo: negado <herramienta> <qué>: <motivo> [<reglas>]`. `<qué>` ya
 /// viene del motor sin URL (para red, el host). Entre corchetes, las reglas
 /// unidas por `+` o, si no hay, la causa; `NeedsConfig` dice qué clave editar.

@@ -1,5 +1,5 @@
 //! Una petición de red, antes de salir: la URL normalizada y la clase de su
-//! destino, sin resolver nombres ni abrir sockets (`docs/FASE5.md` §1.2,
+//! destino, sin resolver nombres ni abrir sockets (`docs/SEGURIDAD.md` §1.2,
 //! §1.6).
 //!
 //! [`target`] parsea con el crate `url` (WHATWG, igual que un navegador:
