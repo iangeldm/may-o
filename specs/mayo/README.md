@@ -69,6 +69,7 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 | --- | --- | --- | --- |
 | [01](01-cerrar-fase-4.md) | Cerrar la fase 4: proveedor real, agente real 3 de 3, CI en tres sistemas, llavero en Linux | — | Implementado |
 | [02](02-respuestas-truncadas.md) | Respuestas cortadas por el tope de salida: continuación, reanudar, código 2 en `-p` (`TRUNCADO.md`) | — | Implementado |
+| [03](03-cerrar-fase-4-de-verdad.md) | Lo que el 01 no probó: agente real 3 de 3 con un modelo `:free` fijo, llavero de Linux en el CI, `sh_kill` estable en Windows, documentos al día | 01 | Borrador |
 
 ## 1x — Seguridad de contenido externo, web y navegador
 
