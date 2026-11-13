@@ -14,6 +14,10 @@ name = "mayo-bench"
 path = "src/main.rs"
 
 [dependencies]
+mayo-agent.workspace = true
+mayo-protocol.workspace = true
+mayo-store.workspace = true
+mayo-tools.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 portable-pty.workspace = true
@@ -21,7 +25,16 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
+tokio.workspace = true
 vt100.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "internals"
+harness = false
 
 [lints]
 workspace = true
+

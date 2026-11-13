@@ -17,24 +17,24 @@ use anyhow::{Context as _, anyhow, bail};
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
 /// Tamaño de la terminal en todas las mediciones.
-pub const FILAS: u16 = 40;
-pub const COLUMNAS: u16 = 120;
+pub const ROWS: u16 = 40;
+pub const COLS: u16 = 120;
 
 /// Lo que pide la terminal cuando quiere saber dónde está el cursor (ConPTY
 /// lo manda al arrancar y espera respuesta).
-const PREGUNTA_CURSOR: &[u8] = b"\x1b[6n";
+const CURSOR_QUERY: &[u8] = b"\x1b[6n";
 
 /// Un programa corriendo en una pseudoterminal. Se mata al soltarlo.
 pub struct Terminal {
-    pantalla: vt100::Parser,
-    llegadas: Receiver<(Vec<u8>, Instant)>,
-    escritor: Box<dyn Write + Send>,
-    hijo: Box<dyn Child + Send + Sync>,
-    _maestro: Box<dyn MasterPty + Send>,
+    screen: vt100::Parser,
+    arrivals: Receiver<(Vec<u8>, Instant)>,
+    writer: Box<dyn Write + Send>,
+    child: Box<dyn Child + Send + Sync>,
+    _master: Box<dyn MasterPty + Send>,
     /// Justo antes de lanzar el proceso.
-    pub inicio: Instant,
+    pub started: Instant,
     /// Cuándo llegó lo último que se leyó.
-    ultima_llegada: Instant,
+    last_arrival: Instant,
 }
 
 impl std::fmt::Debug for Terminal {
@@ -44,52 +44,52 @@ impl std::fmt::Debug for Terminal {
 }
 
 impl Terminal {
-    /// Lanza `programa args` en una PTY de [`FILAS`]×[`COLUMNAS`], en `cwd`,
-    /// con `variables` sobre el entorno de `mayo-bench` (`None` = quitarla).
-    pub fn abrir(
-        programa: &Path,
+    /// Lanza `program args` en una PTY de [`ROWS`]×[`COLS`], en `cwd`, con
+    /// `vars` sobre el entorno de `mayo-bench` (`None` = quitarla).
+    pub fn open(
+        program: &Path,
         args: &[OsString],
         cwd: &Path,
-        variables: &[(&str, Option<OsString>)],
+        vars: &[(&str, Option<OsString>)],
     ) -> anyhow::Result<Self> {
-        let par = native_pty_system()
-            .openpty(PtySize { rows: FILAS, cols: COLUMNAS, pixel_width: 0, pixel_height: 0 })
+        let pair = native_pty_system()
+            .openpty(PtySize { rows: ROWS, cols: COLS, pixel_width: 0, pixel_height: 0 })
             .map_err(|error| anyhow!("no pude abrir la pseudoterminal: {error}"))?;
-        let mut comando = CommandBuilder::new(programa);
-        comando.args(args);
-        comando.cwd(cwd);
-        comando.env("TERM", "xterm-256color");
-        for (nombre, valor) in variables {
-            match valor {
-                Some(valor) => comando.env(nombre, valor),
-                None => comando.env_remove(nombre),
+        let mut command = CommandBuilder::new(program);
+        command.args(args);
+        command.cwd(cwd);
+        command.env("TERM", "xterm-256color");
+        for (name, value) in vars {
+            match value {
+                Some(value) => command.env(name, value),
+                None => command.env_remove(name),
             }
         }
-        let mut lector = par
+        let mut reader = pair
             .master
             .try_clone_reader()
             .map_err(|error| anyhow!("no pude leer la pseudoterminal: {error}"))?;
-        let escritor = par
+        let writer = pair
             .master
             .take_writer()
             .map_err(|error| anyhow!("no pude escribir en la pseudoterminal: {error}"))?;
 
-        let inicio = Instant::now();
-        let hijo = par
+        let started = Instant::now();
+        let child = pair
             .slave
-            .spawn_command(comando)
-            .map_err(|error| anyhow!("no pude lanzar {}: {error}", programa.display()))?;
+            .spawn_command(command)
+            .map_err(|error| anyhow!("no pude lanzar {}: {error}", program.display()))?;
         // El lado del hijo es suyo: si lo guardáramos, la lectura no vería el EOF.
-        drop(par.slave);
+        drop(pair.slave);
 
-        let (enviar, llegadas) = mpsc::channel();
+        let (send, arrivals) = mpsc::channel();
         std::thread::spawn(move || {
-            let mut bloque = [0u8; 16 * 1024];
+            let mut block = [0u8; 16 * 1024];
             loop {
-                match lector.read(&mut bloque) {
+                match reader.read(&mut block) {
                     Ok(0) | Err(_) => break,
-                    Ok(leidos) => {
-                        if enviar.send((bloque[..leidos].to_vec(), Instant::now())).is_err() {
+                    Ok(read) => {
+                        if send.send((block[..read].to_vec(), Instant::now())).is_err() {
                             break;
                         }
                     }
@@ -98,92 +98,90 @@ impl Terminal {
         });
 
         Ok(Self {
-            pantalla: vt100::Parser::new(
-                NonZeroU16::MIN.saturating_add(FILAS - 1),
-                NonZeroU16::MIN.saturating_add(COLUMNAS - 1),
+            screen: vt100::Parser::new(
+                NonZeroU16::MIN.saturating_add(ROWS - 1),
+                NonZeroU16::MIN.saturating_add(COLS - 1),
                 0,
             ),
-            llegadas,
-            escritor,
-            hijo,
-            _maestro: par.master,
-            inicio,
-            ultima_llegada: inicio,
+            arrivals,
+            writer,
+            child,
+            _master: pair.master,
+            started,
+            last_arrival: started,
         })
     }
 
     pub fn pid(&self) -> Option<u32> {
-        self.hijo.process_id()
+        self.child.process_id()
     }
 
     /// El texto de la pantalla ahora mismo.
-    pub fn pantalla(&self) -> String {
-        self.pantalla.screen().contents()
+    pub fn screen(&self) -> String {
+        self.screen.screen().contents()
     }
 
     /// Procesa un bloque recibido y contesta lo que la terminal deba contestar.
-    fn procesar(&mut self, bloque: &[u8], llegada: Instant) -> anyhow::Result<()> {
-        self.pantalla.process(bloque);
-        self.ultima_llegada = llegada;
-        if bloque.windows(PREGUNTA_CURSOR.len()).any(|ventana| ventana == PREGUNTA_CURSOR) {
-            let (fila, columna) = self.pantalla.screen().cursor_position();
-            let respuesta = format!("\x1b[{};{}R", fila + 1, columna + 1);
-            self.escritor.write_all(respuesta.as_bytes())?;
-            self.escritor.flush()?;
+    fn process(&mut self, block: &[u8], arrival: Instant) -> anyhow::Result<()> {
+        self.screen.process(block);
+        self.last_arrival = arrival;
+        if block.windows(CURSOR_QUERY.len()).any(|window| window == CURSOR_QUERY) {
+            let (row, col) = self.screen.screen().cursor_position();
+            let answer = format!("\x1b[{};{}R", row + 1, col + 1);
+            self.writer.write_all(answer.as_bytes())?;
+            self.writer.flush()?;
         }
         Ok(())
     }
 
-    /// Espera hasta que `listo(pantalla)` se cumpla y devuelve el instante en
+    /// Espera hasta que `ready(pantalla)` se cumpla y devuelve el instante en
     /// que llegó el bloque que lo hizo cumplirse.
-    pub fn esperar(
+    pub fn wait_until(
         &mut self,
-        que: &str,
-        tope: Duration,
-        listo: impl Fn(&str) -> bool,
+        what: &str,
+        limit: Duration,
+        ready: impl Fn(&str) -> bool,
     ) -> anyhow::Result<Instant> {
-        if listo(&self.pantalla()) {
-            return Ok(self.ultima_llegada);
+        if ready(&self.screen()) {
+            return Ok(self.last_arrival);
         }
-        let limite = Instant::now() + tope;
+        let deadline = Instant::now() + limit;
         loop {
-            let resta = limite.saturating_duration_since(Instant::now());
-            match self.llegadas.recv_timeout(resta) {
-                Ok((bloque, llegada)) => {
-                    self.procesar(&bloque, llegada)?;
-                    // Lo que ya esté en cola se procesa antes de mirar: el
-                    // instante es el del bloque que completó la pantalla.
-                    if listo(&self.pantalla()) {
-                        return Ok(llegada);
+            let left = deadline.saturating_duration_since(Instant::now());
+            match self.arrivals.recv_timeout(left) {
+                Ok((block, arrival)) => {
+                    self.process(&block, arrival)?;
+                    if ready(&self.screen()) {
+                        return Ok(arrival);
                     }
                 }
                 Err(RecvTimeoutError::Timeout) => bail!(
-                    "no apareció {que} en {} ms; en pantalla:\n{}",
-                    tope.as_millis(),
-                    self.pantalla()
+                    "no apareció {what} en {} ms; en pantalla:\n{}",
+                    limit.as_millis(),
+                    self.screen()
                 ),
                 Err(RecvTimeoutError::Disconnected) => bail!(
-                    "el proceso cerró la terminal esperando {que}; en pantalla:\n{}",
-                    self.pantalla()
+                    "el proceso cerró la terminal esperando {what}; en pantalla:\n{}",
+                    self.screen()
                 ),
             }
         }
     }
 
-    /// Espera a que aparezca `texto` en la pantalla.
-    pub fn esperar_texto(&mut self, texto: &str, tope: Duration) -> anyhow::Result<Instant> {
-        self.esperar(&format!("{texto:?}"), tope, |pantalla| pantalla.contains(texto))
+    /// Espera a que aparezca `text` en la pantalla.
+    pub fn wait_for_text(&mut self, text: &str, limit: Duration) -> anyhow::Result<Instant> {
+        self.wait_until(&format!("{text:?}"), limit, |screen| screen.contains(text))
     }
 
-    /// Espera a que la terminal pase `quieto` sin recibir nada (con tope).
-    pub fn esperar_calma(&mut self, quieto: Duration, tope: Duration) -> anyhow::Result<()> {
-        let limite = Instant::now() + tope;
+    /// Espera a que la terminal pase `quiet` sin recibir nada (con tope).
+    pub fn wait_quiet(&mut self, quiet: Duration, limit: Duration) -> anyhow::Result<()> {
+        let deadline = Instant::now() + limit;
         loop {
-            if Instant::now() >= limite {
-                bail!("la pantalla no se quedó quieta en {} ms", tope.as_millis());
+            if Instant::now() >= deadline {
+                bail!("la pantalla no se quedó quieta en {} ms", limit.as_millis());
             }
-            match self.llegadas.recv_timeout(quieto) {
-                Ok((bloque, llegada)) => self.procesar(&bloque, llegada)?,
+            match self.arrivals.recv_timeout(quiet) {
+                Ok((block, arrival)) => self.process(&block, arrival)?,
                 Err(RecvTimeoutError::Timeout) => return Ok(()),
                 Err(RecvTimeoutError::Disconnected) => bail!("el proceso cerró la terminal"),
             }
@@ -192,17 +190,17 @@ impl Terminal {
 
     /// Escribe `bytes` como si se tecleara y devuelve el instante justo
     /// después de entregarlos a la terminal.
-    pub fn escribir(&mut self, bytes: &[u8]) -> anyhow::Result<Instant> {
-        self.escritor.write_all(bytes).context("no pude escribir en la terminal")?;
-        self.escritor.flush().context("no pude escribir en la terminal")?;
+    pub fn write(&mut self, bytes: &[u8]) -> anyhow::Result<Instant> {
+        self.writer.write_all(bytes).context("no pude escribir en la terminal")?;
+        self.writer.flush().context("no pude escribir en la terminal")?;
         Ok(Instant::now())
     }
 }
 
 impl Drop for Terminal {
     fn drop(&mut self) {
-        let _ = self.hijo.kill();
-        let _ = self.hijo.wait();
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 
@@ -211,7 +209,7 @@ mod tests {
     use super::*;
 
     /// Un programa que escribe algo, espera una línea y la repite.
-    fn eco() -> (std::path::PathBuf, Vec<OsString>) {
+    fn echo() -> (std::path::PathBuf, Vec<OsString>) {
         if cfg!(windows) {
             (
                 "powershell".into(),
@@ -229,27 +227,26 @@ mod tests {
     }
 
     #[test]
-    fn ve_la_pantalla_y_teclea() {
+    fn sees_the_screen_and_types() {
         let dir = tempfile::tempdir().expect("temporal");
-        let (programa, args) = eco();
-        let mut terminal = Terminal::abrir(&programa, &args, dir.path(), &[]).expect("abre");
-        let listo = terminal.esperar_texto("listo-eco", Duration::from_secs(20)).expect("listo");
-        assert!(listo >= terminal.inicio);
-        let tecleado = terminal.escribir(b"abc\r").expect("teclea");
-        let visto = terminal.esperar_texto("vi-abc", Duration::from_secs(20)).expect("eco");
-        assert!(visto >= tecleado);
+        let (program, args) = echo();
+        let mut terminal = Terminal::open(&program, &args, dir.path(), &[]).expect("abre");
+        let ready = terminal.wait_for_text("listo-eco", Duration::from_secs(20)).expect("listo");
+        assert!(ready >= terminal.started);
+        let typed = terminal.write(b"abc\r").expect("teclea");
+        let seen = terminal.wait_for_text("vi-abc", Duration::from_secs(20)).expect("eco");
+        assert!(seen >= typed);
         assert!(terminal.pid().is_some());
     }
 
     #[test]
-    fn el_tope_falla_con_la_pantalla() {
+    fn the_limit_fails_with_the_screen() {
         let dir = tempfile::tempdir().expect("temporal");
-        let (programa, args) = eco();
-        let mut terminal = Terminal::abrir(&programa, &args, dir.path(), &[]).expect("abre");
-        terminal.esperar_texto("listo-eco", Duration::from_secs(20)).expect("listo");
-        let error = terminal
-            .esperar_texto("nunca-sale", Duration::from_millis(300))
-            .expect_err("no aparece");
+        let (program, args) = echo();
+        let mut terminal = Terminal::open(&program, &args, dir.path(), &[]).expect("abre");
+        terminal.wait_for_text("listo-eco", Duration::from_secs(20)).expect("listo");
+        let error =
+            terminal.wait_for_text("nunca-sale", Duration::from_millis(300)).expect_err("no sale");
         assert!(error.to_string().contains("listo-eco"), "{error}");
     }
 }

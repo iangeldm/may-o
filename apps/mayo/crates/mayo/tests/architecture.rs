@@ -19,7 +19,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     // La cara no conoce proveedores, base ni motor: solo el contrato.
     ("mayo-tui", &["mayo-protocol", "mayo-core"]),
     // Los benchmarks son una hoja: miden a todos y nadie depende de ellos
-    // (`nadie_depende_de_los_benchmarks`).
+    // (`nothing_depends_on_bench`).
     (
         "mayo-bench",
         &[
@@ -36,7 +36,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
 ];
 
 /// Las secciones de un `Cargo.toml` que meten un crate en el grafo.
-const SECCIONES_DE_DEPENDENCIAS: &[&str] =
+const DEPENDENCY_SECTIONS: &[&str] =
     &["[dependencies]", "[dev-dependencies]", "[build-dependencies]"];
 
 /// Los `mayo-*` de la sección `[dependencies]` de un `Cargo.toml`.
@@ -96,7 +96,7 @@ fn depends_on_bench(manifest: &str) -> bool {
     for line in manifest.lines() {
         let line = line.trim();
         if line.starts_with('[') {
-            inside = SECCIONES_DE_DEPENDENCIAS.contains(&line)
+            inside = DEPENDENCY_SECTIONS.contains(&line)
                 || (line.starts_with("[target.") && line.ends_with("dependencies]"));
             continue;
         }
@@ -111,12 +111,12 @@ fn depends_on_bench(manifest: &str) -> bool {
 }
 
 #[test]
-fn nadie_depende_de_los_benchmarks() {
+fn nothing_depends_on_bench() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("carpeta crates");
     let workspace = crates.parent().expect("carpeta del workspace");
-    let raiz = std::fs::read_to_string(workspace.join("Cargo.toml")).expect("lee el workspace");
+    let root = std::fs::read_to_string(workspace.join("Cargo.toml")).expect("lee el workspace");
     assert!(
-        !raiz.lines().any(|line| line.trim_start().starts_with("mayo-bench")),
+        !root.lines().any(|line| line.trim_start().starts_with("mayo-bench")),
         "mayo-bench no va en [workspace.dependencies]: nadie debe poder usarlo"
     );
     for entry in std::fs::read_dir(crates).expect("lee crates").flatten() {
@@ -131,7 +131,7 @@ fn nadie_depende_de_los_benchmarks() {
 }
 
 #[test]
-fn ve_a_mayo_bench_en_cualquier_seccion() {
+fn sees_mayo_bench_in_any_section() {
     assert!(depends_on_bench("[dev-dependencies]\nmayo-bench = { path = \"../mayo-bench\" }\n"));
     assert!(depends_on_bench("[target.'cfg(unix)'.dependencies]\nmayo-bench.workspace = true\n"));
     assert!(!depends_on_bench("[package]\nname = \"mayo-bench\"\n"));
