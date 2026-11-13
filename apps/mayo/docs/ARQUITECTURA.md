@@ -1,4 +1,4 @@
-# `mayo` en Rust: auditoría, arquitectura y hoja de ruta
+# `mayo` en Rust: auditoría y arquitectura
 
 Estado al 2026-11-11. Lo marcado **hecho** tiene tests y se ejecutó de verdad;
 lo demás es diseño.
@@ -26,7 +26,7 @@ SDK; la TUI no tiene explorador de archivos ni panel de tareas; `pc_*` y
 `browser_*` solo existen en el escritorio; los permisos no distinguen red ni
 sistema.
 
-Decisiones de la persona dueña: el motor Rust reemplazará también al del
+Decisiones: el motor Rust reemplazará también al del
 escritorio; `serve`, `gateway` y `acp` se portan; el código vive junto al
 actual hasta la paridad; se empieza con datos limpios (`<datos>/mayo/v2`).
 
@@ -311,7 +311,7 @@ con `interactive = false`, que devuelve `Deny` con causa
 negación (o, con `--json`, el evento tal cual), cuenta las negaciones por
 `reason` y calcula el código: primero el del turno (0, 1, 2, 3, 130) y el
 4 solo en lugar de un 0 si hubo alguna `ApprovalRequired`. Con `--json`
-cierra con la línea `exit`, que no es un `AgentEvent` (`docs/FASE5.md`
+cierra con la línea `exit`, que no es un `AgentEvent` (`docs/SEGURIDAD.md`
 §1.8). Stdin solo es texto del mensaje; ninguna variable aprueba nada.
 `mode` y `permissions` solo se leen de la configuración de la persona: un
 repositorio clonado no puede darse permiso a sí mismo.
@@ -478,63 +478,11 @@ conversaciones largas, memoria de la TUI en sesiones largas (fase 9).
   mide en dos tareas (arreglar y comprobar, recordar tras compactar); sin
   correr por falta de clave. Evals amplios, fase 9.
 
-## 5. Lo que falta, por fase
-
-> Esta es la numeración original, por áreas. El orden de trabajo y la
-> numeración que usan los commits están en `docs/ROADMAP.md` (fuente única
-> de verdad), con la correspondencia entre ambas. La fase 7 de aquí («web y
-> ordenador») se reparte en la 5 (web y navegador, `docs/FASE5.md`) y la 6
-> (control del equipo) de la hoja de ruta.
-
-0. ~~Toolchain y esqueleto~~ — hecho.
-1. ~~Auditoría y arquitectura~~ — este documento.
-2. ~~Núcleo~~ — hecho.
-3. **Proveedores** — hechos los directos. Falta: OpenAI por la API Responses,
-   razonamiento configurable (`effort`), marcas de caché de Anthropic, cuenta
-   de May-O (`mayo login` + `/api/models/stream`, que hoy habla el formato
-   `wire` del AI SDK: se decide entre reimplementarlo o un endpoint neutro en
-   `apps/server`), precios para mostrar el costo, modelo auxiliar.
-4. **TUI** — hecho: conversación con streaming, razonamiento, barra de estado
-   (estado, modelo, proveedor, carpeta, tokens), compositor multilínea con
-   historial y autocompletado de `/`, lista de conversaciones, panel lateral
-   (archivos + contexto), dos temas, tres anchos; acciones del agente (estado,
-   resumen, resultado, duración, salida en vivo), diálogo de permiso sobre el
-   compositor, paso del turno y modo en la barra, `/mode`. Falta: Markdown completo
-   (listas, énfasis, tablas, resaltado), `@archivos`, `!comando`, paleta,
-   diálogos de modelos/proveedores, árbol de archivos navegable, panel de
-   tareas, resto de temas, caché de líneas ya cortadas.
-5. **Motor** — hecho: `mayo-permissions`, el ciclo de herramientas con
-   permisos a la cara, reglas desde `config.toml`, modo manual/auto, topes
-   de pasos, de llamadas y de tiempo, guardas contra ciclos y rechazos,
-   gestión de contexto (estimar, podar, resumir, persistir, recuperar),
-   reanudar un turno interrumpido y comprobación antes de terminar. Falta:
-   marcar el turno como contaminado cuando entre contenido externo
-   (`tainted`, hoy siempre falso porque aún no hay web ni MCP), encaminar un
-   turno en curso, instrucciones del proyecto (`AGENTS.md`), perfiles,
-   reglas de proyecto que solo restrinjan, marcas de caché de Anthropic
-   (la poda cambia el prefijo: hoy solo se poda al compactar).
-6. **Herramientas** — hecho: archivos y consola (12 herramientas), leer
-   antes de editar, escritura atómica, borrar, lecturas en paralelo, volcado
-   a disco de las salidas enormes, `ctx_recall`. Falta: `apply_patch` y
-   edición tolerante, mover/copiar archivos, borrar carpetas con contenido
-   (con papelera), volcar a disco *mientras* corre el comando (hoy se guarda
-   el último MiB), sesiones de consola persistentes, git, inteligencia de
-   código (tree-sitter + LSP), sistema, plan/todo, MCP, automatización,
-   subagentes.
-7. **Web y ordenador** — búsqueda y extracción, navegador por CDP, capturas,
-   ratón, teclado, ventanas; validación visual.
-8. **Memoria, skills, jobs, import, insights.**
-9. **Rendimiento** — benchmarks (arranque, memoria, primer token, dibujo con
-   conversaciones largas), evals portados, fuzz de parsers.
-10. **Caras** — `serve`, `gateway`, `acp`, Docker.
-11. **Escritorio y retiro** — `mayo engine --stdio`, adaptador en
-    `apps/desktop`, retirar `packages/agent` y `apps/cli`, publicar binarios.
-
-## 6. Riesgos
+## 5. Riesgos
 
 1. **Tamaño.** ~45.000 líneas TypeScript con tests. Mitiga: fases con puerta
    de verificación; el `mayo` de TypeScript sigue vivo hasta la paridad.
-2. **Dos motores** hasta la fase 11: en `packages/agent`, solo arreglos.
+2. **Dos motores** hasta que el escritorio use el de Rust: en `packages/agent`, solo arreglos.
 3. **Cuenta de May-O** atada al formato `wire` del AI SDK (fase 3).
 4. **Ordenador multiplataforma** (Wayland, permisos de macOS): Windows
    primero; lo que no funcione se anuncia en `mayo doctor`, no se simula.

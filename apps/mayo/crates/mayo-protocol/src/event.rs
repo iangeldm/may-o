@@ -88,7 +88,7 @@ pub struct SecuritySource {
 }
 
 /// El estado de seguridad de la conversación, resumido para la cara
-/// (`docs/FASE5.md` §1.4). Lo manda el motor al abrirla y tras cada cambio.
+/// (`docs/SEGURIDAD.md` §1.4). Lo manda el motor al abrirla y tras cada cambio.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecuritySummary {
     /// El modelo vio contenido externo: todo lo que cambia algo pregunta.
@@ -118,7 +118,7 @@ pub struct SecuritySummary {
     pub last_seq: i64,
 }
 
-/// Por qué se negó una llamada, exacto (`docs/FASE5.md` §1.8): la
+/// Por qué se negó una llamada, exacto (`docs/SEGURIDAD.md` §1.8): la
 /// `DenyCause` de `mayo_permissions::gate`, con nombres estables.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

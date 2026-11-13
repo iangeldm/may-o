@@ -1,4 +1,4 @@
-// Vendoriza la Public Suffix List de un commit fijo (docs/FASE5.md §1.6,
+// Vendoriza la Public Suffix List de un commit fijo (docs/SEGURIDAD.md §1.6,
 // «Procedencia de la PSL»). mayo nunca baja la lista: ni en `cargo build` ni
 // al correr. Esto se corre a mano al preparar una versión.
 //
@@ -85,7 +85,7 @@ writeFileSync(
   `# Public Suffix List vendorizada
 
 Generado por \`scripts/update-psl.mjs\`; no se edita a mano. Procedimiento y
-motivos: \`docs/FASE5.md\` §1.6, «Procedencia de la PSL».
+motivos: \`docs/SEGURIDAD.md\` §1.6, «Procedencia de la PSL».
 
 | Campo | Valor |
 | --- | --- |

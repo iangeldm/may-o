@@ -153,7 +153,7 @@ impl Plan {
     }
 }
 
-/// De dónde viene lo que devuelve una herramienta (`docs/FASE5.md` §1.1).
+/// De dónde viene lo que devuelve una herramienta (`docs/SEGURIDAD.md` §1.1).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum Provenance {
     /// Lo produjo el equipo de la persona (disco del proyecto, comandos locales).
@@ -264,7 +264,7 @@ pub trait TypedTool: Send + Sync + std::fmt::Debug + 'static {
 
     /// ¿Se pasa el detector de secretos por lo que devuelve? No en los
     /// listados de nombres (`fs_list`, `fs_find`, `fs_info`): un nombre de
-    /// archivo no es un secreto (`docs/FASE5.md` §1.4).
+    /// archivo no es un secreto (`docs/SEGURIDAD.md` §1.4).
     const SCANS_CONTENT: bool = true;
 
     /// El JSON Schema de `Input` (un objeto con `properties` y `required`).
@@ -309,7 +309,7 @@ impl<T: TypedTool> Tool for T {
         io: ToolIo,
     ) -> Result<ToolOutput, ToolError> {
         let result = TypedTool::run(self, parse::<T::Input>(&input)?, context, io).await;
-        // Todo resultado sale oculto y marcado (`docs/FASE5.md` §1.7).
+        // Todo resultado sale oculto y marcado (`docs/SEGURIDAD.md` §1.7).
         redact::finish(result, context, T::SCANS_CONTENT)
     }
 }

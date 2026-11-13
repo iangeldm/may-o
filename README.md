@@ -162,23 +162,28 @@ siempre (`pnpm dev`, `pnpm test`, `pnpm dist`…).
 
 ## Documentación
 
-| Documento                                      | Contenido                                            |
-| ---------------------------------------------- | ---------------------------------------------------- |
-| [`AGENTS.md`](./AGENTS.md)                     | Mapa del monorepo y reglas comunes del código        |
-| [`CONTRIBUTING.md`](./CONTRIBUTING.md)         | Cómo contribuir: bugs, ramas, commits y PR           |
-| [`SECURITY.md`](./SECURITY.md)                 | Cómo reportar una vulnerabilidad sin hacerla pública |
-| [`SUPPORT.md`](./SUPPORT.md)                   | Dónde pedir ayuda y problemas frecuentes             |
-| [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)   | Código de conducta                                   |
-| [`docs/TODO.md`](./docs/TODO.md)               | Lo que sigue: tareas abiertas y próximo paso         |
-| [`docs/PLAN.md`](./docs/PLAN.md)               | Diseños de las tareas grandes                        |
-| [`docs/HISTORIAL.md`](./docs/HISTORIAL.md)     | Bitácora de lo ya entregado                          |
-| [`docs/MCP.md`](./docs/MCP.md)                 | Conectores MCP                                       |
+| Documento                                            | Contenido                                            |
+| ---------------------------------------------------- | ---------------------------------------------------- |
+| [`AGENTS.md`](./AGENTS.md)                           | Mapa del monorepo y reglas comunes del código        |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md)               | Cómo contribuir: bugs, ramas, commits y PR           |
+| [`SECURITY.md`](./SECURITY.md)                       | Cómo reportar una vulnerabilidad sin hacerla pública |
+| [`SUPPORT.md`](./SUPPORT.md)                         | Dónde pedir ayuda y problemas frecuentes             |
+| [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)         | Código de conducta                                   |
+| [`DESIGN.md`](./DESIGN.md)                           | Sistema de diseño de web, escritorio y teléfono      |
+| [`specs/`](./specs/README.md)                        | Specs de las funciones grandes                       |
+| [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) | Código y recursos de terceros, con su licencia       |
 
 ## Licencias
 
 - **Código:** MIT, en [`LICENSE`](./LICENSE), para todo el monorepo.
-- **De terceros** (logos de proveedores, fuentes, whisper.cpp y modelos de
-  voz): en la sección «Licencias» del README de cada app.
+- **Código de terceros:** el motor y la terminal de TypeScript
+  (`packages/agent`, `apps/cli`) adaptan algunas piezas de
+  [opencode](https://github.com/sst/opencode) y
+  [hermes-agent](https://github.com/NousResearch/hermes-agent) (MIT). Cada
+  archivo lo dice en su primera línea y los avisos completos están en
+  [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
+- **Recursos de terceros** (logos de proveedores, fuentes, whisper.cpp y
+  modelos de voz): en la sección «Licencias» del README de cada app.
 
 ## Autor
 

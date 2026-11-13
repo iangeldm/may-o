@@ -1,7 +1,7 @@
 # Public Suffix List vendorizada
 
 Generado por `scripts/update-psl.mjs`; no se edita a mano. Procedimiento y
-motivos: `docs/FASE5.md` §1.6, «Procedencia de la PSL».
+motivos: `docs/SEGURIDAD.md` §1.6, «Procedencia de la PSL».
 
 | Campo | Valor |
 | --- | --- |

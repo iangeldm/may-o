@@ -6,6 +6,10 @@
 //! El escape cambia según la consola: en PowerShell es el acento grave y la
 //! barra invertida es solo parte de una ruta (`"C:\temp\"` cierra la
 //! comilla); en bash es la barra invertida (fuera de comillas simples).
+//!
+//! Origen: la tabla `ARITY` (el prefijo que se guarda con «Sí, siempre»)
+//! sigue la idea de opencode (MIT, © 2025 opencode, `arity.ts`) que usa el
+//! motor de TypeScript. Ver `THIRD_PARTY_NOTICES.md`.
 
 use crate::re::{Lazy, lazy_regex};
 

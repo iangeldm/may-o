@@ -60,7 +60,7 @@ pub(crate) struct Prepared {
     /// `exposed` aunque no se reconozca un secreto en ella.
     pub reads_secrets: bool,
     /// Trae contenido de la red (`curl`, `iwr`, `git pull`…): su salida es
-    /// externa, con este origen (`docs/FASE5.md` §1.1). Heurística.
+    /// externa, con este origen (`docs/SEGURIDAD.md` §1.1). Heurística.
     pub network: Option<String>,
 }
 
@@ -232,7 +232,7 @@ fn build(shell: Shell, command: &str) -> Command {
     }
 }
 
-// ---- Entorno de los hijos (`docs/FASE5.md` §1.7, `pass_env`) -------------
+// ---- Entorno de los hijos (`docs/SEGURIDAD.md` §1.7, `pass_env`) -------------
 //
 // Un hijo cuyo comando eligió el modelo no hereda el entorno de `mayo` (las
 // claves de proveedor suelen vivir en variables): recibe solo la base de su
@@ -536,7 +536,7 @@ impl Capture {
 
 /// Lee un extremo de la tubería hasta que se cierra. Cada trozo pasa por
 /// el `Redactor` de esta tubería **antes** de decodificarse y llegar a
-/// `Capture` o a la salida en vivo (`docs/FASE5.md` §1.7, punto 4): el
+/// `Capture` o a la salida en vivo (`docs/SEGURIDAD.md` §1.7, punto 4): el
 /// original no se guarda en ningún sitio. Al cerrar, la cola retenida se
 /// trata antes de dar la salida por terminada.
 pub(crate) fn pump<R>(

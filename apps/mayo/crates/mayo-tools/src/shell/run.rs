@@ -143,7 +143,7 @@ impl TypedTool for RunCommand {
             out.push_str(&note);
         }
         // Se ocultó un secreto: el programa pudo imprimir además una
-        // transformación que no se reconoce (`docs/FASE5.md` §1.7).
+        // transformación que no se reconoce (`docs/SEGURIDAD.md` §1.7).
         let summary = match hidden.note() {
             Some(note) => format!("{summary} · {note}"),
             None => summary,

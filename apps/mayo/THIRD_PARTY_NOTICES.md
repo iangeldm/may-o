@@ -11,7 +11,7 @@ crates.io y en `Cargo.lock`; esta nota cubre solo los **datos vendorizados**.
 
 - **Qué es:** la lista de sufijos públicos (`com`, `co.uk`, `github.io`…)
   de Mozilla. `mayo` la usa para agrupar destinos de red al contar sus
-  presupuestos (`docs/FASE5.md` §1.6); solo lee su sección ICANN.
+  presupuestos (`docs/SEGURIDAD.md` §1.6); solo lee su sección ICANN.
 - **Licencia:** Mozilla Public License 2.0 (MPL-2.0),
   <https://mozilla.org/MPL/2.0/>.
 - **Archivo:** `crates/mayo-permissions/data/public_suffix_list.dat`,
@@ -25,4 +25,4 @@ crates.io y en `Cargo.lock`; esta nota cubre solo los **datos vendorizados**.
   usan las pruebas; no van en el binario.
 
 Para actualizarla: `node scripts/update-psl.mjs --commit <sha>` (rechaza un
-commit de menos de 14 días) y el procedimiento de `docs/FASE5.md` §1.6.
+commit de menos de 14 días) y el procedimiento de `docs/SEGURIDAD.md` §1.6.

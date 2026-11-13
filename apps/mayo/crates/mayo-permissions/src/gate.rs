@@ -163,7 +163,7 @@ pub struct GateContext<'a> {
     pub net: Option<&'a NetContext<'a>>,
 }
 
-/// Una regla que puede pedir aprobación (`docs/FASE5.md` §1.8, «Contrato de
+/// Una regla que puede pedir aprobación (`docs/SEGURIDAD.md` §1.8, «Contrato de
 /// `Decision`»). El orden de la enumeración es el de gravedad con que se
 /// listan en [`Decision::rules`] (de más a menos grave).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

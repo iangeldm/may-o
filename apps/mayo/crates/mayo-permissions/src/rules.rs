@@ -1,6 +1,10 @@
 //! Reglas de permisos por patrón: `{ permiso, patrón, acción }`. Se juntan
 //! en capas (perfil → persona → proyecto → sesión → «Sí, siempre») y gana la
 //! **última** que coincide. Sin regla, decide la tabla base (`gate`).
+//!
+//! Origen: el modelo de reglas (capas, gana la última) viene del motor de
+//! TypeScript, que lo adaptó de opencode (MIT, © 2025 opencode,
+//! `packages/opencode/src/permission/index.ts`). Ver `THIRD_PARTY_NOTICES.md`.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RuleAction {

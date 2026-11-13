@@ -1,4 +1,4 @@
-//! El modelo de estados de seguridad (`docs/FASE5.md` §1.4), puro: sin
+//! El modelo de estados de seguridad (`docs/SEGURIDAD.md` §1.4), puro: sin
 //! store, sin reloj, sin canales. Cada función recibe el estado actual y lo
 //! que pasó, y devuelve el cambio que el motor guarda (estado nuevo + traza)
 //! o nada si no cambia.
@@ -290,7 +290,7 @@ pub fn summary(
     }
 }
 
-// ---- red (`docs/FASE5.md` §1.6): presupuestos, URL conocidas, huellas ----
+// ---- red (`docs/SEGURIDAD.md` §1.6): presupuestos, URL conocidas, huellas ----
 
 /// Los contadores de red de una conversación, recalculados al abrir desde
 /// `thread_egress` y `thread_hosts`. Solo crecen: no hay ninguna función que

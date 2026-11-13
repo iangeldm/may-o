@@ -1,4 +1,4 @@
-//! Secretos en texto (`docs/FASE5.md` §1.7, N3b).
+//! Secretos en texto (`docs/SEGURIDAD.md` §1.7, N3b).
 //!
 //! - [`find_secrets`]: el detector. Busca claves privadas PEM, tokens con un
 //!   prefijo conocido (`sk-ant-…`, `ghp_…`, `AKIA…`) y asignaciones

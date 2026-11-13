@@ -20,7 +20,7 @@ y comandos. Léelo antes de tocar esa carpeta: lo de aquí es solo lo común.
 | `apps/mayo`       | `may-o-mayo`    | `mayo` nativo en **Rust** (workspace de Cargo): motor, TUI y herramientas. En construcción.  | La terminal (reemplazará a CLI y motor)   |
 | `packages/agent`  | `@may-o/agent`  | El motor del agente y su contrato (`@may-o/agent/protocol`). Librería sin interfaz.          | Dentro del escritorio y del CLI           |
 | `packages/config` | `@may-o/config` | Prettier y bases de tsconfig compartidas.                                                    | —                                         |
-| `docs/`           | —               | `TODO.md` (lo que sigue), `PLAN.md` (diseños), `HISTORIAL.md`, `ESCRITORIO.md`, `MCP.md`.    | —                                         |
+| `specs/`          | —               | Specs de las funciones grandes, por proyecto (ver «Specs»).                                  | —                                         |
 
 `may-o-desktop-releases` sigue siendo un repo aparte (solo descargas públicas).
 Los nombres de los paquetes no cambian: `may-o-desktop` decide la carpeta de
@@ -55,15 +55,12 @@ siempre (`pnpm dev`, `pnpm test`, `pnpm dist`…).
   de `@may-o/config` (`web`, `node`, `mobile`, `server`); `tsconfig.json`
   extiende `@may-o/config/tsconfig/{next,node}.json` y conserva sus `paths`.
   ESLint es propio de cada app (reglas de frontera distintas).
-- **Instrucciones para agentes:** solo `AGENTS.md` (Claude Code lo lee solo
-  desde la v2.1.277; no agregues `CLAUDE.md`, que lo taparía). Cada app y
-  paquete tiene su `AGENTS.md`; todo lo demás (skills, agentes, hooks, MCP,
-  comandos, plugins) vive solo en el `.claude/` de la raíz. Impeccable no se
-  versiona: se instala con `npx impeccable install --providers=claude
---project` desde la raíz.
-- **Diseño y producto:** `DESIGN.md` y `PRODUCT.md` viven en la raíz y valen
-  para web, escritorio y teléfono (impeccable los busca hacia arriba). El
-  teléfono solo agrega `apps/mobile/PRODUCT.md` para lo propio del móvil.
+- **Instrucciones para agentes:** solo `AGENTS.md` (no agregues `CLAUDE.md`
+  ni archivos propios de una herramienta). Cada app y paquete tiene el suyo.
+  La configuración local de cada asistente (`.claude/`, `.cursor/`…) no se
+  versiona.
+- **Diseño:** `DESIGN.md` vive en la raíz y vale para web, escritorio y
+  teléfono.
 - **Archivos del monorepo:** `LICENSE`, `CODE_OF_CONDUCT.md`, `SECURITY.md`,
   `SUPPORT.md` y `CONTRIBUTING.md` viven en la raíz y valen para todo. Cada
   app conserva su `README.md`, su `CHANGELOG.md` (versiones propias) y, si
@@ -95,8 +92,8 @@ siempre (`pnpm dev`, `pnpm test`, `pnpm dist`…).
 5. **Copias entre apps** (todavía no hay paquetes de código compartido: es la
    fase 2): escritorio ← web a mano, server ← escritorio a mano, teléfono ←
    web con `pnpm sync:shared`. Cada archivo copiado lo dice en su comentario.
-6. **Commits:** la persona dueña hace los commits y el push; tú dejas los
-   cambios listos y propones el mensaje (Conventional Commits).
+6. **Commits:** Conventional Commits. Un agente deja los cambios listos y
+   propone el mensaje; no hace commit ni push si no se lo piden.
 7. **Finales de línea LF** (`.gitattributes`).
 8. **`apps/mayo` es Rust:** sus scripts de `package.json` solo llaman a `cargo`
    (hace falta rustup; en Windows, las Build Tools de C++). Mientras se
@@ -105,40 +102,16 @@ siempre (`pnpm dev`, `pnpm test`, `pnpm dist`…).
 
 ## Specs (desarrollo guiado por specs)
 
-Las funciones grandes se definen antes de programarse, con las skills `/spec`
-y `/spec-impl` (`.claude/skills/spec*`, adaptadas de `klerith/fernando-skills`,
-MIT). Un spec es el contrato: si es vago, el código improvisa.
+Las funciones grandes se definen antes de programarse. Un spec es el
+contrato: si es vago, el código improvisa.
 
 **Estructura.** Un spec pertenece a **un solo proyecto** y vive en su carpeta:
-
-```text
-specs/
-├── .spec-config.yml        # AutoCreateBranch, AutoCommitSteps y Projects: (proyecto → carpeta)
-├── README.md               # índice de specs por proyecto y estado
-├── web/  desktop/  mobile/  server/  cli/  agent/  config/
-└── mayo/
-    ├── README.md           # mapa del proyecto: bloques, dependencias, estado y lo planeado
-    ├── 01-cerrar-fase-4.md # NN-slug.md; la numeración es independiente por proyecto
-    └── …
-```
-
-Proyectos válidos (claves de `Projects:`): `web`, `desktop`, `mobile`,
-`server`, `cli`, `mayo`, `agent`, `config`. Para otro proyecto nuevo, agrega su
-carpeta en `specs/` y su clave en `.spec-config.yml`.
-
-**Mapa por proyecto.** Un proyecto con muchos specs lleva
-`specs/<proyecto>/README.md` (hoy, `mayo`): numeración por bloques (la decena
-es el área), dependencias, estado y lo **planeado**. Un spec solo tiene
-archivo cuando está escrito de verdad; lo planeado vive en el mapa. Un spec
-nuevo toma el número que le da el mapa (o el siguiente libre de su bloque) y
-se anota ahí. Un spec = una rama = 3 a 7 pasos; si no cabe, se parte.
-
-**Filtro por proyecto.** `/spec <proyecto> <descripción>` y
-`/spec-impl <proyecto> <NN-slug>`: el primer argumento elige la carpeta; solo
-se leen, numeran e implementan specs de `specs/<proyecto>/`, y solo se tocan
-archivos de la carpeta de ese proyecto. Una función que cruza proyectos se parte
-en un spec por proyecto, enlazados en `Depende de:` (`server/SPEC 02`); el
-contrato compartido (ruta del server, `AgentEvent`) lo define el spec del dueño.
+`specs/<proyecto>/NN-slug.md` (la numeración es independiente por proyecto).
+Proyectos: `web`, `desktop`, `mobile`, `server`, `cli`, `mayo`, `agent`,
+`config`. `specs/README.md` es el índice. Un spec = una rama = 3 a 7 pasos; si
+no cabe, se parte. Una función que cruza proyectos se parte en un spec por
+proyecto, enlazados en `Depende de:` (`server/SPEC 02`); el contrato
+compartido (ruta del server, `AgentEvent`) lo define el spec del dueño.
 
 **Formato de cada spec** (en español, como el resto del repo):
 
@@ -159,21 +132,10 @@ funcionando) · **Criterios de aceptación** (casillas verificables, sí/no) ·
 **Decisiones** (sí/no con razón) · **Riesgos** (opcional) · **Qué no entra**.
 Sin TODOs, nombres concretos de archivos, sin código largo.
 
-**Flujo.**
-
-1. `/spec <proyecto> …` hace preguntas, escribe `specs/<proyecto>/NN-slug.md` en
-   `Borrador` y se detiene. Nunca escribe código ni lo marca `Aprobado`.
-2. La persona dueña lo relee y cambia el estado a `Aprobado` a mano.
-3. `/spec-impl <proyecto> NN-slug` solo corre con `Aprobado`: crea la rama
-   `spec-<proyecto>-NN-slug`, muestra objetivo/alcance/plan/criterios e
-   implementa **un paso a la vez**, pausando para revisar el diff.
-4. Al terminar, se verifican los criterios uno por uno y la persona dueña pone
-   `Implementado`.
-
-**Compatibilidad con las reglas comunes.** `AutoCommitSteps` queda en `false`:
-la persona dueña hace los commits y el push (regla 6). Si algún día se activa,
-cada paso es un commit `spec-<proyecto>-NN-step-MM`, sin push. Lo que un spec
-deja fuera va a otro spec, no a la misma rama.
+**Flujo.** Se escribe en `Borrador`; quien mantiene el proyecto lo revisa y lo
+pasa a `Aprobado`; se implementa en la rama `spec-<proyecto>-NN-slug` un paso
+a la vez; al terminar se verifican los criterios uno por uno y pasa a
+`Implementado`. Lo que un spec deja fuera va a otro spec, no a la misma rama.
 
 ## CI y despliegue
 

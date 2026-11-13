@@ -138,7 +138,7 @@ fn names_list(names: &[String], max: usize) -> String {
 }
 
 /// `[shell] pass_env` efectivo y lo que los hijos ya no ven
-/// (`docs/FASE5.md` §1.7). Solo nombres, nunca valores.
+/// (`docs/SEGURIDAD.md` §1.7). Solo nombres, nunca valores.
 fn child_env(context: &Context) -> Check {
     let vars = crate::context::env_snapshot();
     let pass_env = &context.config.shell.pass_env;
@@ -233,7 +233,7 @@ fn redaction(context: &Context) -> Check {
     }
     detail.push_str(&format!(
         "{INDENT}límites: no se ven transformaciones (hash, cifrado, base32, base64 de UTF-16, \
-         escapes), ni una parte del valor seguida de otro texto (docs/FASE5.md §1.7)"
+         escapes), ni una parte del valor seguida de otro texto (docs/SEGURIDAD.md §1.7)"
     ));
     if limited { Check::Warn(detail) } else { Check::Ok(detail) }
 }

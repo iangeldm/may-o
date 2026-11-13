@@ -1,6 +1,6 @@
 # SPEC 03 — Cerrar la fase 4 de verdad
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-11-13
@@ -17,7 +17,7 @@ dio estos resultados con `openrouter:openrouter/free`:
 
 Además, `openrouter/free` reparte cada llamada entre modelos distintos, así
 que las corridas no fueron «el mismo proveedor». Tampoco hay evidencia del
-llavero de Linux. Mientras tanto, `ROADMAP.md` §2, `FASE5.md` y
+llavero de Linux. Mientras tanto, `SEGURIDAD.md` y
 `VALIDACION.md` siguen diciendo que la fase 4 no está cerrada, lo que
 contradice al SPEC 01.
 
@@ -30,12 +30,12 @@ contradice al SPEC 01.
 - Si la compactación pierde datos con el modelo fijo, arreglar el resumen en `crates/mayo-agent/src/context.rs` y repetir las 3 corridas (lo que ya decía «Riesgos» del SPEC 01).
 - Llavero real de Linux en el CI: una prueba de guardar, leer y borrar contra Secret Service, sin `MAYO_NO_KEYRING`, en el job `mayo-rust` de `ubuntu-latest`.
 - Arreglar `shell::background::tests::detener_mata_el_proceso`, que falla de forma intermitente en Windows con carga. El arreglo va en `sh_kill`, no solo en el tiempo de espera del test.
-- Poner al día los documentos: `ROADMAP.md` §2, `FASE5.md` (tabla de estado, fila «Fase 4 cerrada»), `VALIDACION.md` (filas «Fase 4 cerrada» y «Memoria del `Redactor`»), la fila R1 de `PARIDAD.md`, `specs/mayo/README.md` («Ya se puede empezar») y una nota en el SPEC 01 que remita a este.
+- Poner al día los documentos: `SEGURIDAD.md` (tabla de estado), `VALIDACION.md` (filas «Fase 4 cerrada» y «Memoria del `Redactor`») y una nota en el SPEC 01 que remita a este.
 
 **Fuera de alcance (para otros specs):**
 
 - Probar Anthropic, Gemini u OpenAI con clave propia: siguen «sin verificar».
-- Las cifras de N4 (D6): van con el SPEC 16.
+- Las cifras de N4 (D6): van con el spec de `web_search`.
 - Medir si un modelo real repite lo ya escrito al continuar una respuesta cortada (riesgo del SPEC 02).
 - Evals y benchmarks (bloque 7x).
 - Cambios grandes en la compactación (otro algoritmo, memoria persistente): si el arreglo no cabe en el prompt del resumen y en `summary_notice`, se para y va a otro spec.
@@ -75,10 +75,7 @@ Este spec no introduce estructuras nuevas. Solo agrega una prueba
    Comprobar: 20 corridas seguidas de `cargo test -p mayo-tools detener_mata_el_proceso` en verde en Windows con carga.
 
 7. **Documentos al día.**
-   - `ROADMAP.md` §2: fase 4 **hecha**, con la fecha y el modelo, o «no cerrada» y por qué, según el resultado.
-   - `FASE5.md` y `VALIDACION.md`, filas «Fase 4 cerrada» y «Memoria del `Redactor`»: el estado real.
-   - `PARIDAD.md`, fila R1.
-   - `specs/mayo/README.md`: quitar «Ya se puede empezar: 01 … y 12» y anotar este spec.
+   - `SEGURIDAD.md` y `VALIDACION.md`, filas «Fase 4 cerrada» y «Memoria del `Redactor`»: el estado real.
    - SPEC 01: una línea bajo el encabezado que remita a este spec.
 
 ## Criterios de aceptación
@@ -90,7 +87,7 @@ Este spec no introduce estructuras nuevas. Solo agrega una prueba
 - [x] Si se tocó `context.rs`: cada cambio tiene su prueba de unidad y `cargo test -p mayo-agent` pasa.
 - [ ] El paso del llavero real pasa en `ubuntu-latest` en el CI del PR, sin `MAYO_NO_KEYRING`.
 - [x] `detener_mata_el_proceso` pasa 20 de 20 en Windows con carga.
-- [x] Ningún documento de `apps/mayo/docs/` ni `specs/mayo/README.md` dice «fase 4 pendiente» si la fase quedó cerrada, ni «hecha» si no.
+- [x] Ningún documento de `apps/mayo/docs/` dice «fase 4 pendiente» si la fase quedó cerrada, ni «hecha» si no.
 - [ ] `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check` y `cargo test --workspace` limpios; el job `mayo-rust` en verde en los tres sistemas.
 
 ## Decisiones

@@ -57,7 +57,7 @@ pub struct Config {
     pub network: NetworkConfig,
 }
 
-/// `[network]` del `config.toml` de la persona (`docs/FASE5.md` §1.2).
+/// `[network]` del `config.toml` de la persona (`docs/SEGURIDAD.md` §1.2).
 ///
 /// ```toml
 /// [network]
@@ -88,7 +88,7 @@ pub enum AllowPrivateConfig {
     Name { host: String, port: u16, ips: Vec<String> },
 }
 
-/// `[shell]` del `config.toml` de la persona (`docs/FASE5.md` §1.7).
+/// `[shell]` del `config.toml` de la persona (`docs/SEGURIDAD.md` §1.7).
 ///
 /// ```toml
 /// [shell]
@@ -496,7 +496,7 @@ allow_private = [\"192.168.1.1:80\"]
         assert!(!PROJECT_KEYS.contains(&"network"));
     }
 
-    /// A24/A39 (`docs/FASE5.md` §1.7): `pass_env` solo lo fija la persona.
+    /// A24/A39 (`docs/SEGURIDAD.md` §1.7): `pass_env` solo lo fija la persona.
     #[test]
     fn un_proyecto_no_puede_fijar_pass_env() {
         let (_dir, home, cwd) = setup();

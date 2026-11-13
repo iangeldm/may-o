@@ -57,7 +57,7 @@ la app por `mayo://` (o `exp://` en Expo Go).
 - Enlaces con forma de botón o fila: `<LinkButton href>`
   (`src/components/ui/link-button.tsx`). **Nunca `<Link asChild>` con un
   Pressable cuyo `style` es función**: el Slot de expo-router lo descarta.
-- **Teléfono primero, adaptado (PRODUCT.md → Platform: adaptive).** La app no
+- **Teléfono primero, adaptado.** La app no
   copia la web; en ventana angosta (`useCompact()`, < 768):
   - Diálogos y menús son hojas que suben (`Dialog` y `Menu` lo hacen solos;
     `Sheet` en `src/components/ui/sheet.tsx`). Lo que abre otra hoja desde un

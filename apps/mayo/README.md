@@ -9,7 +9,7 @@ ajenos, escribe de forma atómica), compacta la conversación cuando no cabe y
 se detiene si da vueltas. Aún no navega ni controla la pantalla. El `mayo` que se
 publica sigue siendo [`apps/cli`](../cli).
 
-Diseño, auditoría y hoja de ruta: [`docs/ARQUITECTURA.md`](./docs/ARQUITECTURA.md).
+Diseño y auditoría: [`docs/ARQUITECTURA.md`](./docs/ARQUITECTURA.md). Modelo de seguridad: [`docs/SEGURIDAD.md`](./docs/SEGURIDAD.md).
 
 ## Probarlo
 
@@ -36,7 +36,7 @@ Con un servidor local no hace falta clave:
 | `mayo sessions` | Las conversaciones guardadas de la carpeta |
 | `mayo doctor` | Comprueba carpeta de datos, base, llavero, modelo y proveedor |
 
-Códigos de salida de `mayo -p` (`docs/FASE5.md` §1.8):
+Códigos de salida de `mayo -p` (`docs/SEGURIDAD.md` §1.8):
 
 | Código | Significado |
 | --- | --- |

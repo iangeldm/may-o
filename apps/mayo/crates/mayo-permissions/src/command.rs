@@ -632,7 +632,7 @@ fn nested_payload(args: &[String]) -> String {
     text.to_owned()
 }
 
-// ---- Volcados de variables y lecturas del llavero (`docs/FASE5.md` §1.4, §1.7)
+// ---- Volcados de variables y lecturas del llavero (`docs/SEGURIDAD.md` §1.4, §1.7)
 
 /// `Get-ChildItem env:`, `dir Env:\`, `[Environment]::GetEnvironmentVariables()`.
 /// `$env:PATH` (una sola variable) no cuenta.
@@ -691,7 +691,7 @@ fn dumps(text: &str, dialect: Dialect, depth: u32) -> bool {
     })
 }
 
-/// ¿El comando trae contenido de la red? (`docs/FASE5.md` §1.1: `curl`,
+/// ¿El comando trae contenido de la red? (`docs/SEGURIDAD.md` §1.1: `curl`,
 /// `wget`, `iwr`, `irm`, `Invoke-WebRequest`, `Invoke-RestMethod`, `git
 /// clone|fetch|pull`). Su salida es externa: la escribió otro. Es una
 /// heurística: reduce el hueco, no lo cierra (un script propio que baja algo

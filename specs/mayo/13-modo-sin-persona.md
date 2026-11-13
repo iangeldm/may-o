@@ -6,7 +6,7 @@
 > **Fecha:** 2026-11-11
 > **Objetivo:** Que `mayo -p` diga qué se negó por no haber una persona, lo distinga con el código de salida 4 y quede cerrada la subfase 5.0.
 
-Diseño: `apps/mayo/docs/FASE5.md` §1.8 (modo sin persona, códigos de salida,
+Diseño: `apps/mayo/docs/SEGURIDAD.md` §1.8 (modo sin persona, códigos de salida,
 evento `exit`), D3, §8.1 puntos 6 y 11.
 
 ## Alcance
@@ -18,7 +18,7 @@ evento `exit`), D3, §8.1 puntos 6 y 11.
 - `--json`: evento `permission_denied` y línea final `exit`, también en los fallos de antes del motor y con `engine_lost`.
 - Stdin nunca responde a un permiso; ninguna variable de entorno aprueba.
 - Escenarios de punta a punta de `-p` por familia (lectura, escritura, red, destructivo).
-- Cierre de 5.0: `VALIDACION.md`, `ARQUITECTURA.md`, `ROADMAP.md`.
+- Cierre de 5.0: `VALIDACION.md`, `ARQUITECTURA.md`.
 
 **Fuera de alcance (para otros specs):**
 
@@ -39,7 +39,7 @@ evento `exit`), D3, §8.1 puntos 6 y 11.
 3. Código 4 y su prioridad (`headless.rs`, `main.rs`). Comprobar: cada fila de A37 sin `--json`.
 4. `--json`: `permission_denied` y `exit`, incluidos los caminos de `main.rs` anteriores al motor y `engine_lost`. Comprobar: cada fila de «Evento `exit`» de §1.8, también las que **no** lo emiten.
 5. Escenarios A1 (completo), A32 y A37 en `crates/mayo/tests/behavior.rs`, en manual y auto, con `y` por stdin.
-6. Cierre de 5.0: `VALIDACION.md` (lo no verificado y las limitaciones de §1.10 tal cual), `ARQUITECTURA.md`, `ROADMAP.md` (5.0 hecha), `CHANGELOG.md` (código nuevo), `README.md` de `apps/mayo` (tabla de códigos de salida).
+6. Cierre de 5.0: `VALIDACION.md` (lo no verificado y las limitaciones de §1.10 tal cual), `ARQUITECTURA.md`, `CHANGELOG.md` (código nuevo), `README.md` de `apps/mayo` (tabla de códigos de salida).
 
 ## Criterios de aceptación
 
@@ -55,7 +55,7 @@ evento `exit`), D3, §8.1 puntos 6 y 11.
 
 - **Sí:** `-p` usa exactamente la misma `decide` que la TUI; la única diferencia es `interactive = false`.
 - **Sí:** el 4 cuenta solo lo que una persona habría podido aprobar.
-- **Sí (D10, provisional):** `NeedsConfig` sale 0, como dice §1.8. Un código propio (5) sigue abierto en `FASE5.md` §10; cambiarlo es una línea en `headless::exit_code`.
+- **Sí (D10, provisional):** `NeedsConfig` sale 0, como dice §1.8. Un código propio (5) sigue abierto en `SEGURIDAD.md` §10; cambiarlo es una línea en `headless::exit_code`.
 
 ## Riesgos
 
