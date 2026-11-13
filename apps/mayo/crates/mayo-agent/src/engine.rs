@@ -1772,7 +1772,8 @@ impl Engine {
                     // No es una `Decision`: no hay `permission_denied`.
                     Gate::Deny(
                         format!(
-                            "No pude leer la conversación para decidir esta petición ({error}):                              no sale."
+                            "No pude leer la conversación para decidir esta petición ({error}): \
+                             no sale."
                         ),
                         None,
                     ),

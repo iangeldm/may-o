@@ -113,7 +113,8 @@ pub async fn run(context: &Context, prompt: String, json: bool, continue_last: b
         // Cortada (y agotadas las continuaciones): no es un éxito, es un tope.
         // Un script lo distingue por el código, sin `--json`.
         eprintln!(
-            "mayo: la respuesta se cortó por el tope de tokens de salida. Sigue con              `mayo -c -p \"sigue\"`."
+            "mayo: la respuesta se cortó por el tope de tokens de salida. Sigue con \
+             `mayo -c -p \"sigue\"`."
         );
     }
     ExitCode::from(code)
@@ -296,9 +297,7 @@ mod tests {
             rule: rules.first().map(|rule| (*rule).to_owned()),
             rules: rules.iter().map(|rule| (*rule).to_owned()).collect(),
             target: target.into(),
-            message: "No hay nadie presente
-para aprobarlo."
-                .into(),
+            message: "No hay nadie presente\npara aprobarlo.".into(),
         }
     }
 
