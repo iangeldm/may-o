@@ -694,6 +694,23 @@ pub(crate) enum NetVerdict {
     Rules(Vec<crate::gate::GateRule>),
 }
 
+/// N0: lo que nunca sale, antes que cualquier otra cosa (también antes de
+/// necesitar el contexto de la conversación). `target` ya lo negó al
+/// parsear; se vuelve a mirar por si alguien armó un `NetTarget` a mano.
+pub(crate) fn n0(target: &Result<NetTarget, NetDeny>) -> Option<NetDeny> {
+    let target = match target {
+        Ok(target) => target,
+        Err(deny) => return Some(*deny),
+    };
+    let kind = match target.class {
+        HostClass::Metadata => NetDenyKind::Metadata,
+        HostClass::Reserved => NetDenyKind::Reserved,
+        _ if BAD_PORTS.contains(&target.port) => NetDenyKind::BadPort,
+        _ => return None,
+    };
+    Some(NetDeny { kind })
+}
+
 /// ¿Una regla de la persona («Sí, siempre» incluida) que permite esto
 /// puede bajar la base? Solo N2 para una IP literal o `localhost`, y N5;
 /// las dos solo sin `tainted`. N6 y el `http://` público (D4), nunca.
@@ -705,24 +722,15 @@ pub(crate) fn evaluate(
 ) -> NetVerdict {
     use crate::gate::{DenyCause, GateRule};
 
-    // N0: lo que nunca sale. `target` ya lo negó al parsear; se vuelve a
-    // comprobar por si alguien armó un `NetTarget` a mano.
-    let target = match target {
-        Ok(target) => target,
-        Err(deny) => {
-            return NetVerdict::Deny(DenyCause::NetDeny { kind: deny.kind }, deny.to_string());
-        }
-    };
-    let n0 = match target.class {
-        HostClass::Metadata => Some(NetDenyKind::Metadata),
-        HostClass::Reserved => Some(NetDenyKind::Reserved),
-        _ if BAD_PORTS.contains(&target.port) => Some(NetDenyKind::BadPort),
-        _ => None,
-    };
-    if let Some(kind) = n0 {
-        let deny = NetDeny { kind };
-        return NetVerdict::Deny(DenyCause::NetDeny { kind }, deny.to_string());
+    if let Some(deny) = n0(target) {
+        return NetVerdict::Deny(DenyCause::NetDeny { kind: deny.kind }, deny.to_string());
     }
+    let Ok(target) = target else {
+        return NetVerdict::Deny(
+            DenyCause::NetDeny { kind: NetDenyKind::Unparsable },
+            NetDeny { kind: NetDenyKind::Unparsable }.to_string(),
+        );
+    };
 
     // Base, por clase y por método.
     let public = matches!(target.class, HostClass::Public | HostClass::Unresolved);

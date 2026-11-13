@@ -8,13 +8,19 @@
 //! exigen una persona delante. No hay vencimientos, ni nada que dependa de
 //! compactar, ni camino desde una herramienta.
 //!
-//! T7/T8 (`thread_hosts`, `thread_egress`) llegan con las herramientas de
-//! red (SPEC 12). T10 es borrar la conversación (`ON DELETE CASCADE`).
+//! T7/T8 (`thread_hosts`, `thread_egress`): [`NetLedger`] cuenta lo que salió
+//! (SPEC 12). T10 es borrar la conversación (`ON DELETE CASCADE`).
 
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use mayo_protocol::{Message, Part, SecuritySource, SecuritySummary};
-use mayo_store::{NetworkCounts, SecurityChange, SecurityEvent, SecurityLogEntry, ThreadSecurity};
+use mayo_permissions::net::NetCounts;
+use mayo_permissions::secrets::{Fingerprint, find_secrets};
+use mayo_protocol::{Message, Part, Role, SecuritySource, SecuritySummary};
+use mayo_store::{
+    NetworkCounts, SecurityChange, SecurityEvent, SecurityLogEntry, StoredEgress, ThreadSecurity,
+};
+use serde_json::Value;
 
 /// Una marca guardada en un mensaje, con dónde y cuándo quedó.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -282,6 +288,194 @@ pub fn summary(
         exposed_egress: counts.exposed_egress,
         last_seq,
     }
+}
+
+// ---- red (`docs/FASE5.md` §1.6): presupuestos, URL conocidas, huellas ----
+
+/// Los contadores de red de una conversación, recalculados al abrir desde
+/// `thread_egress` y `thread_hosts`. Solo crecen: no hay ninguna función que
+/// los baje (ni `/confiar` ni nada; §1.4, «Reiniciar presupuestos»).
+///
+/// Destinos y cambios de PSL (§1.6, «Si cambia la PSL»): cada fila une su
+/// `destino` guardado con el que da la PSL de hoy (union-find). N4b suma el
+/// grupo entero del destino de la petición nueva; el conteo de destinos de
+/// N4c son los `destino` guardados distintos.
+#[derive(Debug, Clone, Default)]
+pub struct NetLedger {
+    /// Por fila: el grupo (índice en `parent`) y su carga.
+    rows: Vec<(usize, usize)>,
+    /// Cada destino (guardado o actual) → su nodo.
+    nodes: HashMap<String, usize>,
+    parent: Vec<usize>,
+    /// `destino` guardados distintos.
+    saved: HashSet<String>,
+    total: NetCounts,
+    visited: HashSet<String>,
+}
+
+impl NetLedger {
+    /// `current` da el destino de un host con la PSL de hoy
+    /// (`net::destino_of_host`; las pruebas pasan otra).
+    pub fn new(
+        rows: &[StoredEgress],
+        visited: &[(String, u16)],
+        current: impl Fn(&str) -> String,
+    ) -> Self {
+        let mut ledger = NetLedger::default();
+        for row in rows {
+            ledger.push(&row.host, &row.destino, &current(&row.host), row.carga);
+        }
+        ledger.visited.extend(visited.iter().map(|(host, _)| host.clone()));
+        ledger
+    }
+
+    fn node(&mut self, destino: &str) -> usize {
+        if let Some(&id) = self.nodes.get(destino) {
+            return id;
+        }
+        let id = self.parent.len();
+        self.parent.push(id);
+        self.nodes.insert(destino.to_owned(), id);
+        id
+    }
+
+    fn find(&self, mut id: usize) -> usize {
+        while self.parent[id] != id {
+            id = self.parent[id];
+        }
+        id
+    }
+
+    fn union(&mut self, a: usize, b: usize) {
+        let (ra, rb) = (self.find(a), self.find(b));
+        if ra != rb {
+            self.parent[ra.max(rb)] = ra.min(rb);
+        }
+    }
+
+    /// Una fila más (al abrir, o una petición que acaba de registrarse).
+    pub fn push(&mut self, host: &str, saved: &str, current: &str, carga: usize) {
+        let a = self.node(saved);
+        let b = self.node(current);
+        self.union(a, b);
+        self.rows.push((a, carga));
+        self.saved.insert(saved.to_owned());
+        self.visited.insert(host.to_owned());
+        self.total.carga = self.total.carga.saturating_add(carga);
+        self.total.requests += 1;
+    }
+
+    /// Lo que `decide` necesita para una petición a `destino` (el de hoy).
+    pub fn context_counts(&self, destino: &str) -> (NetCounts, NetCounts, usize, bool) {
+        let group = self.nodes.get(destino).map(|&id| self.find(id));
+        let mut counts = NetCounts::default();
+        if let Some(group) = group {
+            for &(node, carga) in &self.rows {
+                if self.find(node) == group {
+                    counts.carga = counts.carga.saturating_add(carga);
+                    counts.requests += 1;
+                }
+            }
+        }
+        (counts, self.total, self.saved.len(), !self.saved.contains(destino))
+    }
+
+    pub fn visited(&self, host: &str) -> bool {
+        self.visited.contains(host)
+    }
+}
+
+/// Lo que se sabe del historial para las reglas de red: los textos que
+/// hacen conocida una URL (mensajes de la persona y resultados **externos**:
+/// nunca uno local, §1.6 «URL conocida») y las huellas de los secretos de
+/// los resultados sensibles posteriores a `reviewed_upto_seq` (N3b).
+#[derive(Debug, Default)]
+pub struct NetKnowledge {
+    texts: Vec<String>,
+    pub fingerprints: Vec<(String, Fingerprint)>,
+}
+
+impl NetKnowledge {
+    pub fn from_messages<'a>(
+        messages: impl IntoIterator<Item = (i64, &'a Message)>,
+        reviewed_upto_seq: i64,
+    ) -> Self {
+        let mut knowledge = NetKnowledge::default();
+        for (seq, message) in messages {
+            for part in &message.parts {
+                match part {
+                    Part::Text { text } if message.role == Role::User => {
+                        knowledge.texts.push(text.clone());
+                    }
+                    Part::ToolResult { output, external, sensitive, .. } => {
+                        let text = match output {
+                            Value::String(text) => text.clone(),
+                            other => other.to_string(),
+                        };
+                        if let Some(mark) = sensitive
+                            && seq > reviewed_upto_seq
+                        {
+                            for found in find_secrets(&text) {
+                                if let Some(fingerprint) = Fingerprint::new(&found.value) {
+                                    knowledge.fingerprints.push((mark.source.clone(), fingerprint));
+                                }
+                            }
+                        }
+                        if external.is_some() {
+                            knowledge.texts.push(text);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        knowledge
+    }
+
+    /// ¿La URL normalizada aparece literal? (Una URL de raíz cuenta también
+    /// sin la `/` final, como la suele escribir una persona.)
+    pub fn url_known(&self, url: &str) -> bool {
+        let bare = url.strip_suffix('/').filter(|rest| !rest.contains(['?', '#']));
+        self.texts.iter().any(|text| {
+            contains_url(text, url) || bare.is_some_and(|bare| contains_url(text, bare))
+        })
+    }
+
+    /// ¿El host exacto aparece literal en esas mismas fuentes?
+    pub fn host_mentioned(&self, host: &str) -> bool {
+        self.texts.iter().any(|text| contains_whole(&text.to_lowercase(), host))
+    }
+}
+
+/// `url` en `text` como URL entera: lo que sigue no la continúa (`/a` no
+/// está dentro de `/abc`). Un `.`, `,`, `;` o `!` de fin de frase no la continúa.
+fn contains_url(text: &str, url: &str) -> bool {
+    let ends = |c: char| c.is_whitespace() || "\"'<>`)]}|,".contains(c);
+    text.match_indices(url).any(|(at, _)| {
+        let mut after = text[at + url.len()..].chars();
+        match after.next() {
+            None => true,
+            Some('.' | ';' | '!' | ':') => after.next().is_none_or(ends),
+            Some(c) => ends(c),
+        }
+    })
+}
+
+/// `needle` en `text` sin seguir con más letras, dígitos, `.` o `-` (así
+/// `malo.example` no está dentro de `malo.example.otro`).
+fn contains_whole(text: &str, needle: &str) -> bool {
+    let joins = |c: char| c.is_alphanumeric() || c == '-' || c == '_';
+    text.match_indices(needle).any(|(at, _)| {
+        let mut after = text[at + needle.len()..].chars();
+        let next_joins = match after.next() {
+            // Un punto final de frase no une; `.otro` sí.
+            Some('.') => after.next().is_some_and(char::is_alphanumeric),
+            Some(c) => joins(c),
+            None => false,
+        };
+        let prev_joins = text[..at].chars().next_back().is_some_and(|c| joins(c) || c == '.');
+        !next_joins && !prev_joins
+    })
 }
 
 fn entry(
@@ -601,5 +795,184 @@ mod tests {
             (summary.visited_hosts, summary.egress, summary.exposed_egress, summary.last_seq),
             (1, 2, 1, 7)
         );
+    }
+
+    // ---- red: NetLedger (A27, A40) y NetKnowledge -------------------------
+
+    fn stored(host: &str, destino: &str, carga: usize) -> StoredEgress {
+        StoredEgress {
+            host: host.into(),
+            destino: destino.into(),
+            psl: "p".into(),
+            carga,
+            outcome: "sent".into(),
+        }
+    }
+
+    /// Una PSL de prueba: cada host → su destino.
+    fn psl<'a>(table: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> String + 'a {
+        move |host| {
+            table
+                .iter()
+                .find(|(h, _)| *h == host)
+                .map_or_else(|| host.to_owned(), |(_, d)| (*d).to_owned())
+        }
+    }
+
+    #[test]
+    fn el_libro_suma_por_destino_y_en_total() {
+        let rows = [
+            stored("a.malo.example", "malo.example", 100),
+            stored("b.malo.example", "malo.example", 50),
+            stored("otro.example", "otro.example", 7),
+        ];
+        let table = [
+            ("a.malo.example", "malo.example"),
+            ("b.malo.example", "malo.example"),
+            ("otro.example", "otro.example"),
+        ];
+        let ledger = NetLedger::new(&rows, &[("a.malo.example".into(), 443)], psl(&table));
+        let (group, total, destinos, new) = ledger.context_counts("malo.example");
+        assert_eq!(group, NetCounts { carga: 150, requests: 2 });
+        assert_eq!(total, NetCounts { carga: 157, requests: 3 });
+        assert_eq!((destinos, new), (2, false));
+        let (group, _, _, new) = ledger.context_counts("nuevo.example");
+        assert_eq!((group, new), (NetCounts::default(), true));
+        assert!(ledger.visited("a.malo.example") && ledger.visited("otro.example"));
+        assert!(!ledger.visited("nunca.example"));
+    }
+
+    /// A27: sumar nunca baja nada; no hay forma de bajarlo.
+    #[test]
+    fn el_libro_solo_crece() {
+        let mut ledger = NetLedger::default();
+        let mut last = (NetCounts::default(), NetCounts::default(), 0);
+        for (i, host) in ["a.x", "b.x", "a.x", "c.y"].iter().enumerate() {
+            let destino = if host.ends_with(".x") { "x" } else { "y" };
+            ledger.push(host, destino, destino, i * 10);
+            let (group, total, destinos, _) = ledger.context_counts("x");
+            assert!(group.carga >= last.0.carga && group.requests >= last.0.requests);
+            assert!(total.carga >= last.1.carga && total.requests > last.1.requests);
+            assert!(destinos >= last.2);
+            last = (group, total, destinos);
+        }
+        assert_eq!(last.1.requests, 4);
+    }
+
+    /// A40: cambios de PSL. Ninguna fila cambia (son de entrada), N4b nunca
+    /// baja respecto de lo que daba antes y el conteo de destinos tampoco.
+    #[test]
+    fn a40_cambio_de_psl() {
+        // (a) P2 retira `co.zz`: dos destinos viejos pasan a ser uno.
+        let rows = [stored("x.co.zz", "x.co.zz", 100), stored("y.co.zz", "y.co.zz", 200)];
+        let p1 = [("x.co.zz", "x.co.zz"), ("y.co.zz", "y.co.zz")];
+        let p2 = [("x.co.zz", "co.zz"), ("y.co.zz", "co.zz")];
+        let before = NetLedger::new(&rows, &[], psl(&p1));
+        let after = NetLedger::new(&rows, &[], psl(&p2));
+        assert_eq!(before.context_counts("x.co.zz").0.carga, 100);
+        let (group, _, destinos, _) = after.context_counts("co.zz");
+        assert_eq!(group, NetCounts { carga: 300, requests: 2 }, "suma las dos historias");
+        assert_eq!(after.context_counts("x.co.zz").0.carga, 300);
+        assert_eq!(destinos, 2, "el conteo de N4c no baja");
+
+        // (b) P2 añade `foo.bar`: un destino viejo se parte.
+        let rows = [stored("a.foo.bar", "foo.bar", 100), stored("b.foo.bar", "foo.bar", 200)];
+        let p1 = [("a.foo.bar", "foo.bar"), ("b.foo.bar", "foo.bar"), ("c.foo.bar", "foo.bar")];
+        let p2 =
+            [("a.foo.bar", "a.foo.bar"), ("b.foo.bar", "b.foo.bar"), ("c.foo.bar", "c.foo.bar")];
+        let before = NetLedger::new(&rows, &[], psl(&p1));
+        let after = NetLedger::new(&rows, &[], psl(&p2));
+        assert_eq!(before.context_counts("foo.bar").0.carga, 300);
+        // El host ya visto sigue en su grupo: no empieza de 0.
+        assert_eq!(after.context_counts("a.foo.bar").0, NetCounts { carga: 300, requests: 2 });
+        // Uno nunca visto bajo el sufijo nuevo es un destino nuevo.
+        let (group, _, destinos, new) = after.context_counts("c.foo.bar");
+        assert_eq!((group, destinos + usize::from(new)), (NetCounts::default(), 2));
+
+        // (c) Nada cambió: cada grupo es un destino.
+        let same = NetLedger::new(&rows, &[], psl(&p1));
+        assert_eq!(same.context_counts("foo.bar").0.carga, 300);
+
+        // (d) Volver a P1 con filas guardadas con P2: los grupos no se achican.
+        let mixed = [
+            stored("a.foo.bar", "foo.bar", 100),
+            stored("b.foo.bar", "b.foo.bar", 200),
+            stored("a.foo.bar", "a.foo.bar", 50),
+        ];
+        let back = NetLedger::new(&mixed, &[], psl(&p1));
+        assert_eq!(back.context_counts("foo.bar").0, NetCounts { carga: 350, requests: 3 });
+        assert_eq!(back.context_counts("b.foo.bar").0.carga, 350);
+        assert_eq!(back.context_counts("foo.bar").2, 3);
+
+        // Dos aperturas iguales dan lo mismo.
+        let again = NetLedger::new(&mixed, &[], psl(&p1));
+        assert_eq!(again.context_counts("b.foo.bar"), back.context_counts("b.foo.bar"));
+    }
+
+    fn user(text: &str) -> Message {
+        Message { role: Role::User, parts: vec![Part::Text { text: text.into() }] }
+    }
+
+    fn result_with(text: &str, external: bool, sensitive: bool) -> Message {
+        Message {
+            role: Role::User,
+            parts: vec![Part::ToolResult {
+                call_id: "c".into(),
+                name: "x".into(),
+                output: json!(text),
+                is_error: false,
+                external: external.then(|| ExternalMark {
+                    source: "https://p.example/".into(),
+                    nonce: "n".into(),
+                }),
+                sensitive: sensitive.then(|| SensitiveMark { source: "/p/.env".into() }),
+            }],
+        }
+    }
+
+    /// §1.6: solo la persona y lo externo hacen conocida una URL; un
+    /// resultado local no (contradicción 13).
+    #[test]
+    fn url_conocida_solo_de_la_persona_o_de_afuera() {
+        let messages = [
+            user("mira https://docs.rs/url/ y luego malo.example."),
+            result_with("enlaces: https://p.example/a?x=1, https://p.example/b", true, false),
+            result_with("escrito por el agente: https://exfil.example/datos", false, false),
+        ];
+        let k = NetKnowledge::from_messages(
+            messages.iter().zip(1..).map(|(message, seq)| (seq, message)),
+            0,
+        );
+        assert!(k.url_known("https://docs.rs/url/"));
+        assert!(k.url_known("https://p.example/a?x=1"));
+        assert!(k.url_known("https://p.example/b"));
+        assert!(!k.url_known("https://p.example/"), "prefijo de otra URL");
+        assert!(!k.url_known("https://p.example/a"), "prefijo de otra URL");
+        assert!(
+            !k.url_known("https://exfil.example/datos"),
+            "un resultado local no la hace conocida"
+        );
+        assert!(k.host_mentioned("malo.example"));
+        assert!(!k.host_mentioned("exfil.example"));
+        assert!(!k.host_mentioned("example"));
+        let root = user("ve a https://docs.rs");
+        let k = NetKnowledge::from_messages([(1, &root)], 0);
+        assert!(k.url_known("https://docs.rs/"), "la raíz sin la barra final");
+        assert!(!k.host_mentioned("docs.rs.otro"));
+    }
+
+    /// N3b: huellas de los resultados sensibles sin revisar.
+    #[test]
+    fn huellas_de_lo_sensible_posterior_a_lo_revisado() {
+        let leaked = result_with("API_KEY=abcdefgh12345678\n", false, true);
+        let k = NetKnowledge::from_messages([(5, &leaked)], 0);
+        assert_eq!(k.fingerprints.len(), 1);
+        assert_eq!(k.fingerprints[0].0, "/p/.env");
+        assert!(k.fingerprints[0].1.found_in("?d=abcdefgh12345678"));
+        // Revisado con `/exposicion` hasta el 5: ya no deja huella.
+        assert!(NetKnowledge::from_messages([(5, &leaked)], 5).fingerprints.is_empty());
+        // Sin marca sensible, tampoco.
+        let plain = result_with("API_KEY=abcdefgh12345678\n", false, false);
+        assert!(NetKnowledge::from_messages([(5, &plain)], 0).fingerprints.is_empty());
     }
 }

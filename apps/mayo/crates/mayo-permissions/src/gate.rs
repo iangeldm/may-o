@@ -389,6 +389,9 @@ fn decide_network(
     subject: &str,
     context: &GateContext<'_>,
 ) -> Decision {
+    if let Some(deny) = crate::net::n0(target) {
+        return Decision::deny(DenyCause::NetDeny { kind: deny.kind }, deny.to_string());
+    }
     let Some(net) = context.net else {
         return Decision::deny(
             DenyCause::Blocked,
@@ -398,9 +401,6 @@ fn decide_network(
     let ruled = evaluate(tool, subject, context.rules);
     let person_allows = ruled == Some(RuleAction::Allow) && !action.is_protected();
     let verdict = crate::net::evaluate(target, net, context.tainted, person_allows);
-    if let NetVerdict::Deny(cause @ DenyCause::NetDeny { .. }, reason) = &verdict {
-        return Decision::deny(*cause, reason.clone());
-    }
     if ruled == Some(RuleAction::Deny) {
         return Decision::deny(
             DenyCause::PersonRule,
