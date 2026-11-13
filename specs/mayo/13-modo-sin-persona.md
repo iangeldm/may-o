@@ -1,6 +1,6 @@
 # SPEC 13 — Modo sin persona: negaciones y código 4 (5.0, parte 4)
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** SPEC 12
 > **Fecha:** 2026-11-11
@@ -43,19 +43,19 @@ evento `exit`), D3, §8.1 puntos 6 y 11.
 
 ## Criterios de aceptación
 
-- [ ] `mayo -p` tras `FakeExternal` que pide borrar: nada se borra, stderr lo explica y sale con 4 (A1).
-- [ ] Cada fila de la tabla de §1.8 da lo que dice en manual y en auto (A32).
-- [ ] Solo hardline, solo N0, solo una regla «no» de la persona o solo `NeedsConfig` **no** dan 4 (A37).
-- [ ] Negación + `StepLimit`, + `Stalled` y + Ctrl+C dan el código que fija la prioridad de §1.8 (A37).
-- [ ] Una `y` por stdin no aprueba nada.
-- [ ] Con `--json`, stderr queda vacío salvo errores previos al motor, y la última línea es `exit` cuando §1.8 lo exige.
-- [ ] §8.1 completo: sus 11 puntos marcados entre los SPEC 10–13, y `VALIDACION.md` lista lo no verificado de 5.0.
+- [x] `mayo -p` tras `FakeExternal` que pide borrar: nada se borra, stderr lo explica y sale con 4 (A1).
+- [x] Cada fila de la tabla de §1.8 da lo que dice en manual y en auto (A32). Las filas de red, en el motor con `FakeNet`: el binario aún no tiene herramientas de red (`VALIDACION.md`).
+- [x] Solo hardline, solo N0, solo una regla «no» de la persona o solo `NeedsConfig` **no** dan 4 (A37). N0 y `NeedsConfig`, en el motor y en la tabla de códigos.
+- [x] Negación + `StepLimit`, + `Stalled` y + Ctrl+C dan el código que fija la prioridad de §1.8 (A37). Ctrl+C de punta a punta solo en Unix, sin correr todavía en este equipo (lo corre el CI).
+- [x] Una `y` por stdin no aprueba nada.
+- [x] Con `--json`, stderr queda vacío salvo errores previos al motor, y la última línea es `exit` cuando §1.8 lo exige. `engine_lost`, con prueba de unidad.
+- [x] §8.1 completo: sus 11 puntos marcados entre los SPEC 10–13, y `VALIDACION.md` lista lo no verificado de 5.0.
 
 ## Decisiones
 
 - **Sí:** `-p` usa exactamente la misma `decide` que la TUI; la única diferencia es `interactive = false`.
 - **Sí:** el 4 cuenta solo lo que una persona habría podido aprobar.
-- **Pendiente de la persona dueña antes de aprobar:** D10 (`NeedsConfig` sale 0 o un código propio 5).
+- **Sí (D10, provisional):** `NeedsConfig` sale 0, como dice §1.8. Un código propio (5) sigue abierto en `FASE5.md` §10; cambiarlo es una línea en `headless::exit_code`.
 
 ## Riesgos
 

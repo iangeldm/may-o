@@ -80,7 +80,7 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 | [10](10-estado-de-seguridad.md) | Contenido externo marcado y delimitado; `tainted`/`exposed` reales y persistentes; `/confiar`, `/exposicion` | — | Implementado |
 | [11](11-secretos-y-entorno-de-hijos.md) | Detector de secretos, `Redactor`, entorno de procesos hijos por lista permitida (`pass_env`) | 10 | Implementado |
 | [12](12-reglas-de-red.md) | `Action::Network` con destino, N0–N6, presupuestos, PSL, `Decision` estructurada | 10, 11 | Implementado |
-| [13](13-modo-sin-persona.md) | `mayo -p`: negaciones a stderr, código 4, evento `exit`; cierre de 5.0 | 12 | Aprobado |
+| [13](13-modo-sin-persona.md) | `mayo -p`: negaciones a stderr, código 4, evento `exit`; cierre de 5.0 | 12 | Implementado |
 | 14 | `mayo-web`: `GuardedClient` (resolver, IP efectiva, redirecciones, límites), sin herramientas (5.1). Exige **D7** decidida | 12 | planeado |
 | 15 | `web_fetch` + extracción; inyección probada con modelo real (5.2) | 14, 01 | planeado |
 | 16 | `web_search` + buscadores; cifras de presupuestos (D6); E2E web (5.3). Exige **D1** | 15, 02 | planeado |
@@ -203,8 +203,8 @@ en la TUI. Si se quieren, toman número en su bloque.
    después de la 1.0.0, salvo que se quiera web antes. Si se acepta, se
    anota en `ROADMAP.md` §6.
 2. **Decisiones de `FASE5.md` §10** que frenan specs concretos: D7 (antes
-   del 14), D1 (antes del 16), D4 y D11 (antes de aprobar el 12), D10 (antes
-   de aprobar el 13).
+   del 14), D1 (antes del 16), D4 y D11 (antes de aprobar el 12). D10 sigue
+   abierta: el 13 aplicó lo que dice §1.8 (`NeedsConfig` sale 0).
 3. **HTTPS propio con ACME y CORS de la web en `serve`** (`docs/TODO.md`
    §B): hoy fuera; si entra, es un spec más del bloque 8x.
 
