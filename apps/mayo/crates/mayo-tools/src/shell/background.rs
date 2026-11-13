@@ -51,8 +51,14 @@ impl Background {
     }
 
     async fn wait_exit(&self, limit: Duration) {
+        let _ = tokio::time::timeout(limit, self.exited()).await;
+    }
+
+    /// Hasta que el proceso terminó. Tras `kill`, eso es cuando `kill_tree`
+    /// volvió: el árbol entero cayó y las tuberías se soltaron.
+    async fn exited(&self) {
         let mut exit = self.exit.clone();
-        let _ = tokio::time::timeout(limit, exit.wait_for(Option::is_some)).await;
+        let _ = exit.wait_for(Option::is_some).await;
     }
 }
 
@@ -356,7 +362,7 @@ impl TypedTool for KillProcess {
         &self,
         input: KillInput,
         context: &ToolContext,
-        _io: ToolIo,
+        io: ToolIo,
     ) -> Result<ToolOutput, ToolError> {
         let process = context.processes.require(input.process)?;
         if process.exit.borrow().is_some() {
@@ -366,12 +372,15 @@ impl TypedTool for KillProcess {
             ));
         }
         process.kill.cancel();
-        process.wait_exit(Duration::from_secs(5)).await;
-        if process.exit.borrow().is_none() {
-            return Err(ToolError::failed(format!(
-                "El proceso {} no respondió a la orden de detenerse.",
-                input.process
-            )));
+        // Sin plazo fijo: `taskkill /T /F` tarda de medio segundo a varios con
+        // el equipo cargado (arranca un proceso y recorre el árbol), y antes de
+        // que vuelva el árbol puede seguir vivo. `kill_tree` siempre termina
+        // (al final mata al jefe y lo espera); si la persona detiene el turno,
+        // se suelta y la orden sigue su curso.
+        tokio::select! {
+            biased;
+            () = process.exited() => {}
+            () = io.cancel.cancelled() => return Err(ToolError::Cancelled),
         }
         Ok(ToolOutput::text(format!("Proceso {} detenido.", input.process), "detenido"))
     }
