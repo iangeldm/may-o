@@ -189,6 +189,79 @@ jobs:
           ./target/release/mayo --version
           MAYO_HOME="$RUNNER_TEMP/mayo-home" ./target/release/mayo sessions
 
+  # Rendimiento de la rama frente a `main` (SPEC 70, apps/mayo/docs/PERFORMANCE.md).
+  # Los dos se compilan y se miden en el mismo runner, en tandas alternadas;
+  # falla si una métrica empeora más que su umbral de
+  # crates/mayo-bench/thresholds.toml (las de reloj, solo si una segunda tanda
+  # lo confirma). La etiqueta `bench:aceptado` publica la tabla sin fallar.
+  mayo-bench:
+    needs: changes
+    if: github.event_name == 'pull_request' && contains(fromJSON(needs.changes.outputs.projects), 'apps/mayo')
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: apps/mayo
+
+    env:
+      CARGO_TERM_COLOR: always
+      MAYO_NO_KEYRING: "1"
+      BASE: ${{ github.workspace }}/../mayo-bench-main
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Rust estable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      # El llavero se compila contra D-Bus; valgrind cuenta instrucciones.
+      - name: Dependencias de Linux
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config valgrind
+
+      - name: Worktree de main
+        id: base
+        run: |
+          git worktree add "$BASE" "origin/${{ github.base_ref }}"
+          echo "sha=$(git -C "$BASE" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Caché de target (rama)
+        uses: actions/cache@v4
+        with:
+          path: apps/mayo/target
+          key: mayo-bench-branch-${{ github.sha }}
+          restore-keys: mayo-bench-branch-
+
+      - name: Caché de target (main)
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.BASE }}/apps/mayo/target
+          key: mayo-bench-main-${{ steps.base.outputs.sha }}
+          restore-keys: mayo-bench-main-
+
+      - name: Compilar la rama
+        run: cargo build --release --locked -p mayo -p mayo-bench
+
+      # Mientras main no tenga mayo-bench, solo se compila su `mayo`.
+      - name: Compilar main
+        working-directory: ${{ env.BASE }}/apps/mayo
+        run: |
+          if [ -d crates/mayo-bench ]; then
+            cargo build --release --locked -p mayo -p mayo-bench
+          else
+            cargo build --release --locked -p mayo
+          fi
+
+      - name: Comparar
+        env:
+          ACCEPT: ${{ contains(github.event.pull_request.labels.*.name, 'bench:aceptado') && '--accept' || '' }}
+        run: |
+          ./target/release/mayo-bench compare "$BASE/apps/mayo/target/release" target/release \
+            --instructions $ACCEPT
+
   # Las evals del motor repitiendo las grabaciones (src/evals/recordings): sin
   # red ni costo. En Windows, como se grabaron (PowerShell, rutas).
   agent-evals:

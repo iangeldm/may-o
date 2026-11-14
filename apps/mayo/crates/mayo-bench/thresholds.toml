@@ -1,0 +1,62 @@
+# Cuánto puede empeorar cada métrica de una rama frente a `main` antes de
+# que el job `mayo-bench` del CI falle (SPEC 70). Se compara la mediana.
+#
+# class = "deterministic": casi sin ruido (tamaño, memoria, instrucciones).
+#   Falla a la primera.
+# class = "clock": tiempo de reloj, con el ruido de un runner compartido
+#   (±10–20 %). Si pasa el umbral, se mide una segunda tanda y solo falla si
+#   se confirma.
+#
+# Cambiar un umbral es una decisión: la razón va en el mensaje del commit.
+
+[metrics.tui_startup]
+class = "clock"
+threshold_pct = 25
+
+[metrics.key_to_frame]
+class = "clock"
+threshold_pct = 25
+
+[metrics.p_hello]
+class = "clock"
+threshold_pct = 25
+
+[metrics.fs_grep_repo]
+class = "clock"
+threshold_pct = 25
+
+[metrics.fs_find_repo]
+class = "clock"
+threshold_pct = 25
+
+[metrics.rss_idle]
+class = "deterministic"
+threshold_pct = 5
+
+[metrics.rss_200]
+class = "deterministic"
+threshold_pct = 5
+
+[metrics.installed_size]
+class = "deterministic"
+threshold_pct = 5
+
+[metrics.instr_estimate]
+class = "deterministic"
+threshold_pct = 5
+
+[metrics.instr_prune]
+class = "deterministic"
+threshold_pct = 5
+
+[metrics.instr_long_session]
+class = "deterministic"
+threshold_pct = 5
+
+[metrics.instr_fs_grep]
+class = "deterministic"
+threshold_pct = 5
+
+[metrics.instr_fs_find]
+class = "deterministic"
+threshold_pct = 5

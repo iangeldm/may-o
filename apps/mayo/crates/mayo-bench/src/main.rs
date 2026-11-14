@@ -10,7 +10,7 @@ use mayo_bench::instructions;
 use mayo_bench::internals::{Internal, Prepared};
 use mayo_bench::measurement::{Batch, Side};
 use mayo_bench::metrics::{self, Metric, Target};
-use mayo_bench::{machine, panel, repo};
+use mayo_bench::{compare, machine, panel, repo};
 
 #[derive(Debug, Parser)]
 #[command(name = "mayo-bench", about = "Benchmarks de mayo (Rust frente a TypeScript)")]
@@ -89,6 +89,26 @@ enum Action {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Compara una rama con `main`: falla si alguna métrica empeora más que
+    /// su umbral de `thresholds.toml`.
+    Compare {
+        /// La carpeta con el `mayo` de `main` (su `target/release`).
+        base: PathBuf,
+        /// La carpeta con el `mayo` de la rama.
+        branch: PathBuf,
+        /// Las métricas de proceso, separadas por comas (por defecto, todas).
+        #[arg(long, value_enum, value_delimiter = ',')]
+        metric: Vec<Metric>,
+        /// Corridas por métrica y lado.
+        #[arg(long, default_value_t = 10)]
+        runs: usize,
+        /// Comparar también las instrucciones de los internos (Linux, valgrind).
+        #[arg(long)]
+        instructions: bool,
+        /// La PR tiene la etiqueta `bench:aceptado`: publicar la tabla y no fallar.
+        #[arg(long)]
+        accept: bool,
+    },
 }
 
 /// Dónde están los dos `mayo` medidos.
@@ -136,9 +156,10 @@ impl Programs {
     }
 }
 
-/// `apps/` del monorepo (dos carpetas arriba de este crate, más `apps/mayo`).
+/// `apps/` del monorepo (tres carpetas arriba de este crate).
 fn apps_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("..")
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    crate_dir.ancestors().nth(3).map_or_else(|| crate_dir.to_path_buf(), Path::to_path_buf)
 }
 
 fn main() -> ExitCode {
@@ -190,6 +211,27 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             std::fs::write(&doc, updated)
                 .with_context(|| format!("no pude escribir {}", doc.display()))?;
             writeln!(std::io::stdout().lock(), "panel: {}", doc.display())?;
+            Ok(())
+        }
+        Action::Compare { base, branch, metric, runs, instructions, accept } => {
+            let metrics = if metric.is_empty() { Metric::ALL.to_vec() } else { metric };
+            let sides = compare::Sides { base, branch };
+            let (rows, notes) = compare::run(&sides, &metrics, runs, instructions)?;
+            let table = compare::table(&rows, &notes, accept);
+            writeln!(std::io::stdout().lock(), "{table}")?;
+            // En GitHub Actions, la tabla va también al resumen del job.
+            if let Some(summary) = std::env::var_os("GITHUB_STEP_SUMMARY") {
+                let mut file = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&summary)
+                    .context("no pude abrir $GITHUB_STEP_SUMMARY")?;
+                writeln!(file, "{table}")?;
+            }
+            anyhow::ensure!(
+                !compare::fails(&rows, accept),
+                "hay regresiones frente a main (ver la tabla)"
+            );
             Ok(())
         }
         Action::Repo { dest, seed, files } => {

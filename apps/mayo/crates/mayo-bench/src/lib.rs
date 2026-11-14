@@ -5,6 +5,7 @@
 //! Es una hoja del workspace: puede usar cualquier crate de `mayo`, y
 //! ninguno puede depender de él (`crates/mayo/tests/architecture.rs`).
 
+pub mod compare;
 pub mod fake_model;
 pub mod instructions;
 pub mod internals;
