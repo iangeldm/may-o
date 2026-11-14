@@ -116,5 +116,13 @@ Qué está verificado de verdad, qué con simulaciones y qué falta:
 
 Límites por sistema: [`docs/PLATAFORMAS.md`](./docs/PLATAFORMAS.md).
 
+## Rendimiento
+
+Cuánto tarda y cuánto ocupa frente al `mayo` de TypeScript, medido igual en
+los dos (arranque, tecla → pantalla, `-p`, memoria, tamaño, búsquedas):
+[`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md). El panel se regenera con
+`pnpm --filter may-o-mayo bench:panel`, y cada PR que toca `apps/mayo` se
+compara con `main` en el CI (job `mayo-bench`).
+
 Los datos viven en `%APPDATA%\mayo\v2` (o `MAYO_HOME`), aparte de los del
 `mayo` de TypeScript.

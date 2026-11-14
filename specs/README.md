@@ -30,7 +30,7 @@ de `mayo` es [`mayo/COLA.md`](mayo/COLA.md).
 | [11](mayo/11-secretos-y-entorno-de-hijos.md) | Detector de secretos, `Redactor`, entorno de los procesos hijos por lista permitida            | Implementado |
 | [12](mayo/12-reglas-de-red.md)               | Reglas de red N0–N6, presupuestos, PSL, decisión estructurada                                  | Implementado |
 | [13](mayo/13-modo-sin-persona.md)            | `mayo -p`: negaciones a stderr, código 4, evento `exit`                                        | Implementado |
-| [70](mayo/70-benchmarks-y-linea-base.md)     | Benchmarks Rust vs TS, panel en `PERFORMANCE.md`, job del CI contra `main`                     | Borrador     |
+| [70](mayo/70-benchmarks-y-linea-base.md)     | Benchmarks Rust vs TS, panel en `PERFORMANCE.md`, job del CI contra `main`                     | Implementado |
 
 El diseño que implementan está en
 [`apps/mayo/docs/SEGURIDAD.md`](../apps/mayo/docs/SEGURIDAD.md) y

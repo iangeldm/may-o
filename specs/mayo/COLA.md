@@ -49,7 +49,12 @@ Reglas que valen para **todas** las entradas (no hace falta repetirlas):
 
 ## Etapa A — Medir y cimientos del motor
 
-### [ ] 1. SPEC 70 — Benchmarks y línea base
+### [x] 1. SPEC 70 — Benchmarks y línea base
+
+> Implementado (rama `spec-mayo-70-benchmarks-y-linea-base`); falta
+> verificar el job `mayo-bench` en el CI (Linux, rojo/verde). Desde aquí, todo
+> spec que toque una ruta caliente añade o actualiza su benchmark
+> (`apps/mayo/AGENTS.md`, regla 15).
 
 ```text
 /spec mayo SPEC 70 — Benchmarks de rendimiento con línea base frente al CLI de TypeScript y umbrales en el CI.

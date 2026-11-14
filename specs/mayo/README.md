@@ -153,7 +153,7 @@ Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 
 | SPEC | Qué | Depende de | Estado |
 | --- | --- | --- | --- |
-| [70](70-benchmarks-y-linea-base.md) | Benchmarks (arranque, TUI, herramientas) con línea base frente al CLI de TS; job del CI contra `main` | — | Borrador |
+| [70](70-benchmarks-y-linea-base.md) | Benchmarks (arranque, TUI, herramientas) con línea base frente al CLI de TS; job del CI contra `main` | — | Implementado (falta verificar el job `mayo-bench` en el CI) |
 | 71 | Evals portados del motor TS y su ejecutor; resultados guardados | 01, 30 | planeado |
 | 72 | Fuzz de parsers (SSE, NDJSON, patches, markdown) con corpus mínimo; CI con umbrales | 21, 42 | planeado |
 

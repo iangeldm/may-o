@@ -1,6 +1,6 @@
 # SPEC 70 — Benchmarks de rendimiento con línea base frente al CLI de TypeScript
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Proyecto:** mayo (apps/mayo)
 > **Depende de:** —
 > **Fecha:** 2026-11-13
@@ -63,16 +63,21 @@ la persona (mensajes, ayuda, el panel) va en español.
 
 ## Criterios de aceptación
 
-- [ ] `mayo-bench measure --side rust` produce las 8 métricas de proceso con 10 valores cada una en Windows y en Linux.
-- [ ] `mayo-bench measure --side ts` produce las mismas métricas para `apps/cli` (o dice cuál no se pudo y por qué, y el panel lo muestra como «—»).
-- [ ] `cargo bench -p mayo-bench` corre los cuatro internos; en Linux también da el conteo de instrucciones.
-- [ ] El repo sintético es idéntico (mismo hash) en dos generaciones con la misma semilla.
-- [ ] `PERFORMANCE.md` tiene el panel Rust vs TS con máquina, sistema, fecha, commit, versión de `mayo` y de `@may-o/cli`, y Node usado.
-- [ ] `pnpm --filter may-o-mayo bench:panel` regenera el panel sin tocar nada fuera de las marcas.
-- [ ] Ningún benchmark usa red fuera de `127.0.0.1` ni toca `<data>/mayo` o `<home>` reales de la persona.
-- [ ] El job `mayo-bench` sale rojo con la regresión inyectada y verde sin ella, y publica la tabla en el resumen del job.
-- [ ] Una métrica de reloj que pasa el umbral en la primera tanda pero no en la segunda no falla el job.
-- [ ] `cargo clippy --workspace --all-targets -- -D warnings` y `cargo test --workspace` pasan con el crate nuevo, y `architecture.rs` comprueba que nadie depende de `mayo-bench`.
+- [ ] `mayo-bench measure --side rust` produce las 8 métricas de proceso con 10 valores cada una en Windows y en Linux. — Windows: sí (panel del 2026-11-13). Linux: **sin verificar**; lo corre el job `mayo-bench` del primer PR.
+- [x] `mayo-bench measure --side ts` produce las mismas métricas para `apps/cli` (o dice cuál no se pudo y por qué, y el panel lo muestra como «—»). — 6 de 8; `fs_grep_repo` y `fs_find_repo` salen como «—» con su razón (el `fs_grep` de TS recorre como mucho 5 000 archivos; su `fs_find` no respeta `.gitignore`).
+- [ ] `cargo bench -p mayo-bench` corre los cuatro internos; en Linux también da el conteo de instrucciones. — criterion: sí en Windows. Instrucciones (valgrind): **sin verificar**; las corre el job `mayo-bench`.
+- [x] El repo sintético es idéntico (mismo hash) en dos generaciones con la misma semilla. — test `same_seed_same_hash` y a mano con `mayo-bench repo`.
+- [x] `PERFORMANCE.md` tiene el panel Rust vs TS con máquina, sistema, fecha, commit, versión de `mayo` y de `@may-o/cli`, y Node usado.
+- [x] `pnpm --filter may-o-mayo bench:panel` regenera el panel sin tocar nada fuera de las marcas. — con las mismas tandas, el documento queda idéntico byte a byte (y un test lo cubre con otras cifras). Se corrieron a mano los tres pasos del script: el `pnpm` del equipo de la persona dueña no arranca.
+- [x] Ningún benchmark usa red fuera de `127.0.0.1` ni toca `<data>/mayo` o `<home>` reales de la persona. — `%APPDATA%\mayo` sin cambios tras todas las corridas de los dos lados; tests de `Sandbox` y del modelo simulado.
+- [ ] El job `mayo-bench` sale rojo con la regresión inyectada y verde sin ella, y publica la tabla en el resumen del job. — en local con binarios reales: rojo con 200 ms de espera (`tui_startup` +211 %, `p_hello` +383 %, confirmadas en la segunda tanda), verde sin ella, tabla en `$GITHUB_STEP_SUMMARY`. En GitHub: **sin verificar**.
+- [x] Una métrica de reloj que pasa el umbral en la primera tanda pero no en la segunda no falla el job. — test `a_clock_spike_that_does_not_repeat_is_noise` (`compare.rs`).
+- [x] `cargo clippy --workspace --all-targets -- -D warnings` y `cargo test --workspace` pasan con el crate nuevo, y `architecture.rs` comprueba que nadie depende de `mayo-bench`. — Windows: 537 tests, 0 fallos (`nothing_depends_on_bench`).
+
+Las tres casillas sin marcar dependen del CI (Linux y GitHub Actions). Se dio
+el spec por implementado con ellas pendientes; se verifican en el PR de esta
+rama (verde) y en un PR de prueba con la regresión inyectada (rojo), y el
+resultado se anota en `apps/mayo/docs/VALIDACION.md`.
 
 ## Decisiones
 
@@ -94,7 +99,7 @@ la persona (mensajes, ayuda, el panel) va en español.
 
 | Riesgo                                                                          | Mitigación                                                                                                                                        |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| El CLI de TS no permite cambiar la URL de su proveedor local por configuración. | El modelo simulado escucha en el puerto de un proveedor local del catálogo de TS (`apps/cli/src/providers.ts`); se documenta en `PERFORMANCE.md`. |
+| El CLI de TS no permite cambiar la URL de su proveedor local por configuración. | No hizo falta: sí la permite (`config.json` → `local.custom.baseUrl`), así que el modelo simulado usa un puerto libre cualquiera.            |
 | El TS lee o escribe la carpeta de datos real de la persona.                     | `HOME`/`APPDATA`/`XDG_*` temporales para el proceso TS; criterio de aceptación lo verifica.                                                       |
 | Compilar dos veces con `lto = "fat"` alarga el job varios minutos.              | Caché de `target/` por commit; el job corre en paralelo a `mayo-rust`.                                                                            |
 | ConPTY se comporta distinto a openpty (tiempos, eco).                           | La PTY solo espera texto; tope de tiempo por paso; lo no verificado en macOS va a `VALIDACION.md`.                                                |
