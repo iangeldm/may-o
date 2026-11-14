@@ -1,0 +1,41 @@
+[package]
+name = "mayo-bench"
+description = "Benchmarks de mayo: procesos completos contra un modelo simulado, internos y comparación"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "mayo-bench"
+path = "src/main.rs"
+
+[dependencies]
+mayo-agent.workspace = true
+mayo-protocol.workspace = true
+mayo-store.workspace = true
+mayo-tools.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+portable-pty.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+toml.workspace = true
+vt100.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "internals"
+harness = false
+
+[lints]
+workspace = true
+

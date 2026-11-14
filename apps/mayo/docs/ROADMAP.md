@@ -22,7 +22,7 @@ la única que se usa al hablar de «la fase N».
 | 5 | **Web & Browser** (propuesta): prerrequisitos de seguridad, `web_search`/`web_fetch`, navegador por CDP | — | diseño en `docs/FASE5.md` |
 | 6 | Control del equipo (`mayo-computer`): capturas, ratón, teclado, ventanas; validación visual | — | pendiente |
 | 7 | Memoria, skills, jobs, import, insights | — | pendiente |
-| 8 | Rendimiento: benchmarks, evals portados, fuzz de parsers | — | pendiente |
+| 8 | Rendimiento: benchmarks, evals portados, fuzz de parsers | — | **en curso**: benchmarks y línea base (SPEC 70, `docs/PERFORMANCE.md`); evals (SPEC 71) y fuzz (SPEC 72) pendientes |
 | 9 | Caras: `serve`, `gateway`, `acp`, Docker | — | pendiente |
 | 10 | Escritorio y retiro: `mayo engine --stdio`, adaptador en `apps/desktop`, retirar `packages/agent` y `apps/cli` | — | pendiente |
 

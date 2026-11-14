@@ -49,7 +49,12 @@ Reglas que valen para **todas** las entradas (no hace falta repetirlas):
 
 ## Etapa A — Medir y cimientos del motor
 
-### [ ] 1. SPEC 70 — Benchmarks y línea base
+### [x] 1. SPEC 70 — Benchmarks y línea base
+
+> Implementado (rama `spec-mayo-70-benchmarks-y-linea-base`); falta
+> verificar el job `mayo-bench` en el CI (Linux, rojo/verde). Desde aquí, todo
+> spec que toque una ruta caliente añade o actualiza su benchmark
+> (`apps/mayo/AGENTS.md`, regla 15).
 
 ```text
 /spec mayo SPEC 70 — Benchmarks de rendimiento con línea base frente al CLI de TypeScript y umbrales en el CI.
@@ -58,11 +63,11 @@ Objetivo: tener cifras que prueben que el mayo de Rust es más rápido y ligero 
 Depende de: nada. Bloquea la 1.0.0: no, pero va primero para medir todo lo demás.
 Entra:
 - Métricas: arranque en frío hasta la TUI lista; `mayo -p "hola"` contra un modelo simulado hasta el exit; tecla → cuadro dibujado en la TUI; memoria residente en reposo y tras 200 mensajes; tamaño del binario; `fs_grep`/`fs_find` sobre un repo grande; cargar una sesión larga del store; estimación de tokens y poda de contexto.
-- Mismo escenario medido contra `apps/cli` (TS) para la línea base, guardada en `apps/mayo/docs/RENDIMIENTO.md` con máquina, fecha y versión.
+- Mismo escenario medido contra `apps/cli` (TS) para la línea base, guardada en `apps/mayo/docs/PERFORMANCE.md` con máquina, fecha y versión.
 - Arnés propio (crate o carpeta `benches/` con criterion para lo interno; un ejecutor propio para procesos completos).
 - Job del CI que corre un subconjunto y falla si una métrica empeora más de un umbral fijado.
 Fuera: optimizar nada (solo medir); evals de calidad (SPEC 71); fuzz (SPEC 72).
-Hazlo propio: un panel en `RENDIMIENTO.md` con la tabla Rust vs TS que se regenera con un comando; métricas pensadas para lo que siente la persona (latencia percibida), no solo microbenchmarks.
+Hazlo propio: un panel en `PERFORMANCE.md` con la tabla Rust vs TS que se regenera con un comando; métricas pensadas para lo que siente la persona (latencia percibida), no solo microbenchmarks.
 Preguntas a resolver: umbral de regresión (% y ruido aceptado en CI compartido); si el CI compara contra main o contra la línea base fija.
 ```
 

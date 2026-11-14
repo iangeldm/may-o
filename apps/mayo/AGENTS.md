@@ -57,6 +57,14 @@ crates/mayo-tui        ratatui: app.rs (state; keys and events → Effects, pure
                        services.rs (`Services`: what the TUI asks outside the engine — May-O
                        login/logout and the model list — implemented by the binary in
                        tui_services.rs; results come back as `UiEvent`)
+crates/mayo-bench      benchmarks (SPEC 70, docs/PERFORMANCE.md), a leaf: may use every crate,
+                       none may depend on it. `measure` runs whole processes of either side
+                       (Rust binary or `node apps/cli/dist/mayo.js`) against fake_model.rs (local
+                       Chat Completions over SSE) in a sandbox.rs temp home; pty.rs (portable-pty +
+                       vt100) waits for text on screen; repo.rs = seeded synthetic repo;
+                       internals.rs + benches/ (criterion) + instructions.rs (valgrind, Linux);
+                       panel.rs rewrites the PERFORMANCE.md block; compare.rs judges a branch
+                       against `main` with thresholds.toml
 crates/mayo            the binary: clap, Context (config + secrets + store), -p (headless.rs),
                        doctor, providers, models, sessions, login/logout/whoami (account.rs:
                        session in the keyring as `account:session`; `api_url`/`web_url` only from
@@ -83,6 +91,8 @@ crates/mayo            the binary: clap, Context (config + secrets + store), -p 
 
 14. **No request leaves without `decide`** (`docs/SEGURIDAD.md` §1.2, §1.6). A tool that talks to the network plans `Action::Network { target: net::target(url, via, method) }` (an `Err` is N0 and is denied before anything else); `decide` evaluates N0 → the person's "no" rules → `NeedsConfig` → N1/N2/N5/N6/D4 → N3/N4, and `mode` only reaches the base table (automating is not authorizing). The engine builds the `NetContext` (counters from `thread_egress`, known URLs only from the person's messages and external results, fingerprints) and writes the `thread_egress` + `thread_hosts` row **before** running the tool; if that write fails, nothing leaves. No DNS, socket or prefetch for a host that did not pass `decide`. Budgets only grow: nothing lowers them (`/confiar` neither); they start at 0 only in a new conversation. «Sí, siempre» for a request is offered only for N2 (IP literal or `localhost`) or N5 without `tainted`; never for N3, N4, N6 or public `http://`. `[network] allow_private` comes only from the person's config and is validated at startup. The PSL is vendored unmodified (`crates/mayo-permissions/data/`, MPL-2.0, `THIRD_PARTY_NOTICES.md`) and only updated with `scripts/update-psl.mjs`. Commands that fetch from the network (`command::fetches_network`: `curl`, `iwr`, `git pull`…) return `External` output.
 
+15. **A hot path brings its benchmark** (SPEC 70). A change that adds or reshapes something the person waits on (startup, key → frame, a tool, context handling, the store) adds or updates its metric in `crates/mayo-bench` (process metric in `metrics.rs` or internal in `internals.rs`) and its line in `thresholds.toml`. The `mayo-bench` CI job compares every PR against `main`; a wanted regression gets the `bench:aceptado` label and its reason in the `Decisiones` of the spec that causes it. Benchmarks never touch the network beyond `127.0.0.1` nor the person's real `<data>/mayo` or `<home>` (`Sandbox`).
+
 ## Tests
 
 `cargo test --workspace`. Tool tests run for real in a temp dir (`fs::testing::Sandbox`), including PowerShell/cmd/bash: a tool is not done until its test executed it. A test that edits a file must read it first (`Sandbox::known` writes a file the agent already "read"). Real providers: `cargo test -p mayo-providers --test live -- --ignored --nocapture` (needs keys or `MAYO_LIVE_OPENAI_BASE_URL` + `MAYO_LIVE_OPENAI_MODEL`; skips what is not configured). Network rules are tested without any socket: `mayo_tools::testing::FakeNet` plans a real `Action::Network` and only records what "left"; engine tests check it never records a request without its `decide` and its `thread_egress` row. Engine tests use `ScriptedProvider` (`Script::tool_calls`) and `Store::in_memory()`, with the builtin tools on a temp dir (`start_tools`); retries run with paused time (`start_paused`). HTTP tests (`crates/mayo-providers/tests/http.rs`) use a local `wiremock` server. End-to-end behavior (`crates/mayo/tests/behavior.rs`) runs the real binary against a reactive fake model (`tests/common`, `think`/`Seen`) that only answers from what it was sent: a lost result or a lossy compaction makes it fail. A real model end to end: `MAYO_LIVE_AGENT_MODEL=… cargo test -p mayo --test live_agent -- --ignored` (`docs/VALIDACION.md`). TUI snapshots live in `crates/mayo-tui/src/snapshots/`; after an intended visual change run `INSTA_UPDATE=always cargo test -p mayo-tui` and review the diff.
@@ -96,6 +106,13 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 cargo build --release           # target/release/mayo
 node scripts/update-psl.mjs --commit <sha>   # vendor another PSL (≥ 14 days old)
+cargo build --release -p mayo -p mayo-bench
+target/release/mayo-bench measure --side rust [--metric p_hello,…]   # JSON in target/mayo-bench/
+target/release/mayo-bench measure --side ts      # needs apps/cli/dist (pnpm --filter @may-o/cli build)
+target/release/mayo-bench compare <main-release-dir> <branch-release-dir> [--instructions]
+target/release/mayo-bench repo <empty-dir>       # the synthetic repo and its tree hash
+cargo bench -p mayo-bench                        # internals with criterion (~7 min)
+pnpm --filter may-o-mayo bench:panel             # both sides, rewrites the docs/PERFORMANCE.md panel
 pnpm check | lint | test | prettier:check | build   # the same through the bridge (Turbo)
 ```
 

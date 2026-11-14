@@ -223,6 +223,31 @@ están cubiertas):
 
 (La memoria del `Redactor` está medida en «Redacción de secretos».)
 
+## Rendimiento (SPEC 70)
+
+`crates/mayo-bench`; método y cifras en [`PERFORMANCE.md`](./PERFORMANCE.md).
+
+| Qué | Windows 11 (este equipo) | Linux | macOS |
+| --- | --- | --- | --- |
+| 8 métricas de proceso, lado Rust (10 valores cada una) | sí | **sin verificar** (lo corre el job `mayo-bench`) | sin correr |
+| Las mismas, lado TS (`apps/cli`) | 6 de 8; `fs_grep_repo` y `fs_find_repo` sin cifra, con su razón en el panel | sin correr | sin correr |
+| Internos con criterion (`cargo bench -p mayo-bench`) | sí | sin correr | sin correr |
+| Conteo de instrucciones (valgrind) | no aplica | **sin verificar** (job `mayo-bench`) | no aplica |
+| Repo sintético idéntico en dos generaciones (mismo hash) | sí (test y a mano) | test en el CI | test en el CI |
+| `compare`: rojo con una espera de 200 ms inyectada, verde sin ella | sí, a mano con binarios reales | **sin verificar** en el CI | — |
+| Panel regenerado sin tocar nada fuera de las marcas | sí (mismas tandas: idéntico byte a byte) | — | — |
+| Nada toca `%APPDATA%\mayo` real | sí (sin cambios tras todas las corridas) | — | — |
+
+`pnpm --filter may-o-mayo bench:panel` no se corrió tal cual: el `pnpm` de
+este equipo no arranca (su shim global apunta a un archivo que no existe).
+Se corrieron a mano sus tres pasos (`cargo build --release -p mayo`,
+`node scripts/build.mjs` en `apps/cli`, `mayo-bench panel`).
+
+Hallazgos anotados para otros specs (SPEC 70 solo mide): `fs_grep` de Rust
+tarda unos 5 s sobre el repo sintético de 30 000 archivos, también llamado
+directamente; en Windows `key_to_frame` ronda los 15 ms en los dos lados,
+probablemente la cadencia de ConPTY (sin comprobar).
+
 ## Plataformas
 
 | | Windows 11 (MSVC) | Ubuntu 26.04 (WSL2) | macOS |

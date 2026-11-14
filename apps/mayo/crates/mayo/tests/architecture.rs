@@ -18,7 +18,26 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ),
     // La cara no conoce proveedores, base ni motor: solo el contrato.
     ("mayo-tui", &["mayo-protocol", "mayo-core"]),
+    // Los benchmarks son una hoja: miden a todos y nadie depende de ellos
+    // (`nothing_depends_on_bench`).
+    (
+        "mayo-bench",
+        &[
+            "mayo-protocol",
+            "mayo-core",
+            "mayo-permissions",
+            "mayo-providers",
+            "mayo-store",
+            "mayo-tools",
+            "mayo-agent",
+            "mayo-tui",
+        ],
+    ),
 ];
+
+/// Las secciones de un `Cargo.toml` que meten un crate en el grafo.
+const DEPENDENCY_SECTIONS: &[&str] =
+    &["[dependencies]", "[dev-dependencies]", "[build-dependencies]"];
 
 /// Los `mayo-*` de la sección `[dependencies]` de un `Cargo.toml`.
 fn own_dependencies(manifest: &str) -> Vec<String> {
@@ -68,6 +87,54 @@ fn todos_los_crates_tienen_regla() {
         }
     }
     assert!(missing.is_empty(), "crates sin regla de frontera: {missing:?}");
+}
+
+/// ¿Nombra `mayo-bench` alguna sección de dependencias de este `Cargo.toml`
+/// (también las de una plataforma, `[target.'…'.dependencies]`)?
+fn depends_on_bench(manifest: &str) -> bool {
+    let mut inside = false;
+    for line in manifest.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            inside = DEPENDENCY_SECTIONS.contains(&line)
+                || (line.starts_with("[target.") && line.ends_with("dependencies]"));
+            continue;
+        }
+        if inside
+            && let Some((name, _)) = line.split_once(['.', ' ', '='])
+            && name == "mayo-bench"
+        {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn nothing_depends_on_bench() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("carpeta crates");
+    let workspace = crates.parent().expect("carpeta del workspace");
+    let root = std::fs::read_to_string(workspace.join("Cargo.toml")).expect("lee el workspace");
+    assert!(
+        !root.lines().any(|line| line.trim_start().starts_with("mayo-bench")),
+        "mayo-bench no va en [workspace.dependencies]: nadie debe poder usarlo"
+    );
+    for entry in std::fs::read_dir(crates).expect("lee crates").flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name == "mayo-bench" {
+            continue;
+        }
+        let path = entry.path().join("Cargo.toml");
+        let Ok(manifest) = std::fs::read_to_string(&path) else { continue };
+        assert!(!depends_on_bench(&manifest), "{name} depende de mayo-bench, que es una hoja");
+    }
+}
+
+#[test]
+fn sees_mayo_bench_in_any_section() {
+    assert!(depends_on_bench("[dev-dependencies]\nmayo-bench = { path = \"../mayo-bench\" }\n"));
+    assert!(depends_on_bench("[target.'cfg(unix)'.dependencies]\nmayo-bench.workspace = true\n"));
+    assert!(!depends_on_bench("[package]\nname = \"mayo-bench\"\n"));
 }
 
 #[test]

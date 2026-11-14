@@ -6,6 +6,14 @@ sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- **Benchmarks de rendimiento con línea base frente al CLI de TypeScript** (`specs/mayo/70-benchmarks-y-linea-base.md`, [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md)). Crate nuevo `crates/mayo-bench` (no se publica; no cambia el binario `mayo`):
+  - 8 métricas de lo que siente la persona, medidas igual en Rust y en TS a través de una pseudoterminal y de un modelo simulado en `127.0.0.1`: arranque hasta la TUI lista, tecla → cuadro, `-p "hola"`, memoria en reposo y tras 200 mensajes, tamaño instalado, `fs_grep` y `fs_find` sobre un repo sintético de 30 000 archivos generado con semilla.
+  - Internos con criterion (estimación de tokens, poda, sesión de 5 000 mensajes, `fs_grep`/`fs_find` directos) y su conteo de instrucciones con valgrind en Linux.
+  - Panel Rust vs TS en `docs/PERFORMANCE.md`, regenerado con `pnpm --filter may-o-mayo bench:panel`.
+  - Job `mayo-bench` del CI: cada PR que toca `apps/mayo` se compara con `main` en el mismo runner y falla si una métrica empeora más que su umbral (`crates/mayo-bench/thresholds.toml`); la etiqueta `bench:aceptado` publica la tabla sin fallar.
+
 ### Changed
 
 - **`mayo -p` sale con 4 cuando se negó algo que una persona habría podido aprobar** (`docs/SEGURIDAD.md` §1.8, `specs/mayo/13-modo-sin-persona.md`). Antes salía 0. El 4 solo sustituye a un 0: un tope (2), un atasco (3), un fallo (1) o Ctrl+C (130) ganan. Lo que ni con alguien delante se habría hecho (hardline, ruta bloqueada, N0, una regla «no» tuya o falta de `allow_private`) no da 4.
