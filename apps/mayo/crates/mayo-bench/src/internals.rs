@@ -120,6 +120,8 @@ pub fn session(messages: usize) -> Vec<Message> {
 }
 
 /// Un interno listo para correr.
+// Se crea uno por medición: el tamaño de cada variante no importa aquí.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug)]
 pub enum Prepared {
     Estimate {
