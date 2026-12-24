@@ -2,12 +2,12 @@
 
 ¿Necesitas ayuda con **May-O**? Elige el canal adecuado:
 
-| Necesito…                        | Canal                                                                                           |
-| -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Necesito…                        | Canal                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
 | Hacer una pregunta o pedir ayuda | [GitHub Discussions](https://github.com/iangeldm/may-o/discussions)                         |
 | Reportar un bug                  | [Abrir un issue](https://github.com/iangeldm/may-o/issues/new?template=bug_report.yml)      |
 | Proponer una función             | [Abrir un issue](https://github.com/iangeldm/may-o/issues/new?template=feature_request.yml) |
-| Reportar una vulnerabilidad      | Sigue la [política de seguridad](./SECURITY.md) — **nunca** en público                          |
+| Reportar una vulnerabilidad      | Sigue la [política de seguridad](./SECURITY.md) — **nunca** en público                      |
 
 ## Antes de preguntar
 

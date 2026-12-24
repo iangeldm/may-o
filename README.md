@@ -81,15 +81,15 @@ Las decisiones que lo definen:
 
 ## Proyectos
 
-| Carpeta                                | Paquete         | Stack                | Dónde corre                                                                            |
-| -------------------------------------- | --------------- | -------------------- | -------------------------------------------------------------------------------------- |
-| [`apps/web`](./apps/web)               | `may-o-web`     | Next.js 16, React 19 | Vercel, [may-o.vercel.app](https://may-o.vercel.app)                                   |
+| Carpeta                                | Paquete         | Stack                | Dónde corre                                                                        |
+| -------------------------------------- | --------------- | -------------------- | ---------------------------------------------------------------------------------- |
+| [`apps/web`](./apps/web)               | `may-o-web`     | Next.js 16, React 19 | Vercel, [may-o.vercel.app](https://may-o.vercel.app)                               |
 | [`apps/desktop`](./apps/desktop)       | `may-o-desktop` | Electron + Next.js   | [Instaladores](https://github.com/iangeldm/may-o-desktop-releases/releases/latest) |
-| [`apps/mobile`](./apps/mobile)         | `may-o-app`     | Expo, React Native   | EAS                                                                                    |
-| [`apps/server`](./apps/server)         | `may-o-server`  | Express 5, Supabase  | Vercel, [may-o-server.vercel.app](https://may-o-server.vercel.app/api/health)          |
-| [`apps/cli`](./apps/cli)               | `@may-o/cli`    | Node, Ink            | La terminal, un VPS o Docker                                                           |
-| [`packages/agent`](./packages/agent)   | `@may-o/agent`  | TypeScript, AI SDK   | Dentro del escritorio y de la terminal                                                 |
-| [`packages/config`](./packages/config) | `@may-o/config` | Prettier, tsconfig   | —                                                                                      |
+| [`apps/mobile`](./apps/mobile)         | `may-o-app`     | Expo, React Native   | EAS                                                                                |
+| [`apps/server`](./apps/server)         | `may-o-server`  | Express 5, Supabase  | Vercel, [may-o-server.vercel.app](https://may-o-server.vercel.app/api/health)      |
+| [`apps/cli`](./apps/cli)               | `@may-o/cli`    | Node, Ink            | La terminal, un VPS o Docker                                                       |
+| [`packages/agent`](./packages/agent)   | `@may-o/agent`  | TypeScript, AI SDK   | Dentro del escritorio y de la terminal                                             |
+| [`packages/config`](./packages/config) | `@may-o/config` | Prettier, tsconfig   | —                                                                                  |
 
 Cada uno tiene su `README.md`, su `CHANGELOG.md` y su `AGENTS.md` con lo propio.
 

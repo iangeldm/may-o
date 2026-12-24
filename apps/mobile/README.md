@@ -39,11 +39,11 @@ una se ve en la otra. Está en `v0.x`.
 - **El orbe.** El mismo plasma de la web (su shader, con `expo-gl`), que late
   con tu voz y la de la IA.
 
-| Proyecto                                                 | Tecnología          | Para                             |
-| -------------------------------------------------------- | ------------------- | -------------------------------- |
+| Proyecto                                             | Tecnología          | Para                             |
+| ---------------------------------------------------- | ------------------- | -------------------------------- |
 | [`may-o-server`](https://github.com/iangeldm/may-o)  | Express             | El backend de todos los clientes |
 | [`may-o`](https://github.com/iangeldm/may-o)         | Next.js             | La web                           |
-| `may-o-app` (este)                                       | Expo / React Native | iOS y Android                    |
+| `may-o-app` (este)                                   | Expo / React Native | iOS y Android                    |
 | [`may-o-desktop`](https://github.com/iangeldm/may-o) | Electron + Next.js  | Windows                          |
 
 ## Cómo funciona
