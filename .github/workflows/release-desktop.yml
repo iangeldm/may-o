@@ -1,6 +1,6 @@
 name: Release Desktop
 
-# Publica los instaladores en GitHub Releases de iangelmanuel/may-o-desktop-releases
+# Publica los instaladores en GitHub Releases de iangeldm/may-o-desktop-releases
 # (público: las apps instaladas se actualizan desde ahí) al subir una etiqueta
 # desktop-v* (p. ej. desktop-v0.4.0). En ese repo el release se llama v0.4.0,
 # como antes del monorepo. El GITHUB_TOKEN del workflow no puede escribir en
@@ -23,7 +23,7 @@ permissions:
 
 env:
   GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-  RELEASES_REPO: iangelmanuel/may-o-desktop-releases
+  RELEASES_REPO: iangeldm/may-o-desktop-releases
 
 jobs:
   draft:

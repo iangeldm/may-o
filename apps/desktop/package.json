@@ -13,19 +13,19 @@
     "agent",
     "whisper"
   ],
-  "homepage": "https://github.com/iangelmanuel/may-o/tree/main/apps/desktop#readme",
+  "homepage": "https://github.com/iangeldm/may-o/tree/main/apps/desktop#readme",
   "bugs": {
-    "url": "https://github.com/iangelmanuel/may-o/issues"
+    "url": "https://github.com/iangeldm/may-o/issues"
   },
   "license": "MIT",
   "author": {
     "name": "Angel DM",
     "email": "iangelmanuel02@gmail.com",
-    "url": "https://github.com/iangelmanuel"
+    "url": "https://github.com/iangeldm"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/iangelmanuel/may-o.git",
+    "url": "https://github.com/iangeldm/may-o.git",
     "directory": "apps/desktop"
   },
   "main": "dist-electron/main.js",

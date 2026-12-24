@@ -29,7 +29,7 @@ En tu proveedor de DNS crea un registro **A** (y **AAAA** si tienes IPv6) de
 ## 2. Baja May-O
 
 ```bash
-git clone https://github.com/iangelmanuel/may-o
+git clone https://github.com/iangeldm/may-o
 cd may-o/apps/cli
 cp .env.example .env
 ```

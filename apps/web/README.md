@@ -4,7 +4,7 @@
 
 ### Asistente personal de IA por texto y por voz, con modelos gratuitos o las claves de 8 proveedores
 
-[![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
+[![CI](https://github.com/iangeldm/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangeldm/may-o/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
@@ -54,7 +54,7 @@ Requisitos: [Node.js](https://nodejs.org) 20.9+, [pnpm](https://pnpm.io) 11 y
 May-O Server corriendo (con su proyecto de [Supabase](https://supabase.com)).
 
 ```bash
-git clone https://github.com/iangelmanuel/may-o.git
+git clone https://github.com/iangeldm/may-o.git
 cd may-o
 pnpm install           # en la raíz: instala todo el monorepo
 cd apps/web
@@ -133,9 +133,9 @@ completo en [`docs/plugins.md`](./docs/plugins.md).
 
 **Angel De La Torre**
 
-- GitHub: [@iangelmanuel](https://github.com/iangelmanuel)
-- LinkedIn: [@iangelmanuel](https://www.linkedin.com/in/iangelmanuel)
-- X: [@iangelmanuel](https://x.com/iangelmanuel)
+- GitHub: [@iangeldm](https://github.com/iangeldm)
+- LinkedIn: [@iangeldm](https://www.linkedin.com/in/iangeldm)
+- X: [@iangeldm](https://x.com/iangeldm)
 - Website: [angeldm.dev](https://angeldm.dev)
 
 ---

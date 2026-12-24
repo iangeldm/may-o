@@ -6,15 +6,15 @@
 
 ### May-O para Windows, macOS y Linux: chat, un asistente de voz que actúa en tu PC y un agente que trabaja en tus carpetas
 
-[![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/iangelmanuel/may-o-desktop-releases?include_prereleases)](https://github.com/iangelmanuel/may-o-desktop-releases/releases)
+[![CI](https://github.com/iangeldm/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangeldm/may-o/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/iangeldm/may-o-desktop-releases?include_prereleases)](https://github.com/iangeldm/may-o-desktop-releases/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white)](https://www.electronjs.org)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
-**[Descargar](https://github.com/iangelmanuel/may-o-desktop-releases/releases/latest)** &nbsp;•&nbsp; **[La web](https://github.com/iangelmanuel/may-o)** &nbsp;•&nbsp; **[Arquitectura](./docs/arquitectura.md)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
+**[Descargar](https://github.com/iangeldm/may-o-desktop-releases/releases/latest)** &nbsp;•&nbsp; **[La web](https://github.com/iangeldm/may-o)** &nbsp;•&nbsp; **[Arquitectura](./docs/arquitectura.md)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
 
 </div>
 
@@ -22,7 +22,7 @@
 
 ## Qué es
 
-La app de escritorio de [May-O](https://github.com/iangelmanuel/may-o), el
+La app de escritorio de [May-O](https://github.com/iangeldm/may-o), el
 asistente al estilo de Jarvis. Trae todo lo de la web (chat con el modelo que
 elijas, proyectos, extensiones, batalla de modelos) y le suma lo que solo se
 puede hacer en tu equipo. Está en `v0.x`: Windows es la versión
@@ -51,7 +51,7 @@ acciones del sistema (ver abajo).
 
 ## Descargar
 
-De la [última versión](https://github.com/iangelmanuel/may-o-desktop-releases/releases/latest):
+De la [última versión](https://github.com/iangeldm/may-o-desktop-releases/releases/latest):
 
 | Sistema                      | Archivo                 |
 | ---------------------------- | ----------------------- |
@@ -85,7 +85,7 @@ instalador (en `127.0.0.1:47831`, solo visible desde tu equipo) y abre una
 ventana con él. La página no ve Node ni Electron: solo `window.mayoDesktop`, y
 el proceso principal valida cada mensaje.
 
-El backend es [May-O Server](https://github.com/iangelmanuel/may-o)
+El backend es [May-O Server](https://github.com/iangeldm/may-o)
 (Express), el mismo de la web y del teléfono: la cuenta, el chat, la batalla,
 los proyectos, las extensiones, los conectores, las voces de la nube y las
 claves de IA viven allá. La app no habla con Supabase: la sesión viene del
@@ -110,12 +110,12 @@ estructura del código, en [`docs/arquitectura.md`](./docs/arquitectura.md).
 
 Requisitos: Windows 10/11, macOS 12+ (con `cmake` para la voz local:
 `brew install cmake`) o Linux x64; [Node.js](https://nodejs.org) 20.9+,
-[pnpm](https://pnpm.io) 11 y [May-O Server](https://github.com/iangelmanuel/may-o):
+[pnpm](https://pnpm.io) 11 y [May-O Server](https://github.com/iangeldm/may-o):
 el de producción (`https://may-o-server.vercel.app`, el valor de
 `.env.example`) o uno local (`http://127.0.0.1:4000`).
 
 ```bash
-git clone https://github.com/iangelmanuel/may-o.git
+git clone https://github.com/iangeldm/may-o.git
 cd may-o
 pnpm install           # en la raíz: instala todo el monorepo
 cd apps/desktop
@@ -161,7 +161,7 @@ primera vez.
 2. Crea y sube la etiqueta: `git tag v0.3.0 && git push --tags`.
 3. El workflow [`release.yml`](./.github/workflows/release.yml) compila el
    instalador y lo publica en los releases del repo público
-   [`may-o-desktop-releases`](https://github.com/iangelmanuel/may-o-desktop-releases)
+   [`may-o-desktop-releases`](https://github.com/iangeldm/may-o-desktop-releases)
    (este repo es privado: las apps instaladas no podrían leer sus releases).
    Necesita el secret `RELEASES_TOKEN`: un token fine-grained con «Contents:
    Read and write» solo en `may-o-desktop-releases`. `NEXT_PUBLIC_API_URL` queda dentro del instalador al compilar: el
@@ -175,7 +175,7 @@ También se puede publicar desde tu equipo con `GH_TOKEN` (el mismo token, o
 ## Traer cambios de la web
 
 `app/`, `src/`, `public/`, `plugins/` y `docs/` son una copia de
-[May-O](https://github.com/iangelmanuel/may-o), no un enlace: el escritorio
+[May-O](https://github.com/iangeldm/may-o), no un enlace: el escritorio
 puede ser distinto. Un arreglo o una función nueva de la web se trae a mano
 (ver el `git diff` allá y aplicarlo aquí), cuidando las diferencias de
 [`AGENTS.md`](./AGENTS.md).
@@ -218,9 +218,9 @@ puede ser distinto. Un arreglo o una función nueva de la web se trae a mano
 
 **Angel De La Torre**
 
-- GitHub: [@iangelmanuel](https://github.com/iangelmanuel)
-- LinkedIn: [@iangelmanuel](https://www.linkedin.com/in/iangelmanuel)
-- X: [@iangelmanuel](https://x.com/iangelmanuel)
+- GitHub: [@iangeldm](https://github.com/iangeldm)
+- LinkedIn: [@iangeldm](https://www.linkedin.com/in/iangeldm)
+- X: [@iangeldm](https://x.com/iangeldm)
 - Website: [angeldm.dev](https://angeldm.dev)
 
 ---

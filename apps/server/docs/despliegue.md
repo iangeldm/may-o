@@ -22,7 +22,7 @@ no arranca (`ERR_MODULE_NOT_FOUND`). Con `framework: null`, Vercel corre
 
 ## Antes de empezar
 
-- Cuenta de Vercel y el repo `iangelmanuel/may-o-server` en GitHub.
+- Cuenta de Vercel y el repo `iangeldm/may-o-server` en GitHub.
 - La URL y la clave publicable del **mismo** proyecto de Supabase que usan la
   web y el escritorio (Supabase → Project Settings → API).
 - El esquema de May-O aplicado en ese proyecto: las migraciones de

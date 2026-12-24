@@ -155,7 +155,7 @@ Instaladores para macOS (Apple Silicon) y Linux (x64), y un motor de agente prop
 
 ### Changed
 
-- **Actualizaciones automáticas desde un repo público:** los instaladores se publican en [`may-o-desktop-releases`](https://github.com/iangelmanuel/may-o-desktop-releases); este repo es privado y las apps instaladas no podían leer sus releases. **Quien tenga la 0.3.2 o anterior debe instalar la 0.3.3 a mano una vez**; desde ahí se actualiza sola. `release.yml` publica con el secret `RELEASES_TOKEN` (sin él avisa y no publica).
+- **Actualizaciones automáticas desde un repo público:** los instaladores se publican en [`may-o-desktop-releases`](https://github.com/iangeldm/may-o-desktop-releases); este repo es privado y las apps instaladas no podían leer sus releases. **Quien tenga la 0.3.2 o anterior debe instalar la 0.3.3 a mano una vez**; desde ahí se actualiza sola. `release.yml` publica con el secret `RELEASES_TOKEN` (sin él avisa y no publica).
 - **Modelos locales (Ollama, LM Studio…) ocultos:** el chat y Work usan los modelos a través de May-O Server, que no llega a este equipo; Configuración → Proveedores lo explica y sugiere los modelos del navegador.
 - **Política de privacidad:** dice que tus datos pasan por el servidor de May-O (alojado en Vercel).
 
@@ -268,13 +268,13 @@ Primera versión: la web de May-O (v0.13.0) dentro de Electron para Windows.
 - La página no tiene acceso a Node ni a Electron (`contextIsolation`, `sandbox`); solo ve `window.mayoDesktop`.
 - El instalador no lleva secretos: los conectores de Google y Slack no están hasta que pasen por la web desplegada.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/desktop-v0.6.0...HEAD
-[0.6.0]: https://github.com/iangelmanuel/may-o-desktop-releases/releases/tag/v0.6.0
-[0.5.0]: https://github.com/iangelmanuel/may-o-desktop-releases/releases/tag/v0.5.0
-[0.4.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.3...v0.4.0
-[0.3.3]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.2...v0.3.3
-[0.3.2]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.1...v0.3.2
-[0.3.1]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.3.0...v0.3.1
-[0.3.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/iangelmanuel/may-o-desktop/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/iangelmanuel/may-o-desktop/releases/tag/v0.1.0
+[Unreleased]: https://github.com/iangeldm/may-o/compare/desktop-v0.6.0...HEAD
+[0.6.0]: https://github.com/iangeldm/may-o-desktop-releases/releases/tag/v0.6.0
+[0.5.0]: https://github.com/iangeldm/may-o-desktop-releases/releases/tag/v0.5.0
+[0.4.0]: https://github.com/iangeldm/may-o-desktop/compare/v0.3.3...v0.4.0
+[0.3.3]: https://github.com/iangeldm/may-o-desktop/compare/v0.3.2...v0.3.3
+[0.3.2]: https://github.com/iangeldm/may-o-desktop/compare/v0.3.1...v0.3.2
+[0.3.1]: https://github.com/iangeldm/may-o-desktop/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/iangeldm/may-o-desktop/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/iangeldm/may-o-desktop/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/iangeldm/may-o-desktop/releases/tag/v0.1.0

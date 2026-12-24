@@ -118,10 +118,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 - Pruebas de la tubería HTTP con supertest y las pruebas de la lógica copiada del escritorio.
 - Archivos para GitHub: CI (tipos, lint, pruebas, formato y build), plantillas de issues y PR, Dependabot, guías de contribución, seguridad y soporte, y documentación en `docs/`.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/server-v0.4.0...HEAD
-[0.4.0]: https://github.com/iangelmanuel/may-o/compare/server-v0.3.0...server-v0.4.0
-[0.3.0]: https://github.com/iangelmanuel/may-o/releases/tag/server-v0.3.0
-[0.2.2]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.1...v0.2.2
-[0.2.1]: https://github.com/iangelmanuel/may-o-server/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/iangelmanuel/may-o-server/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/iangelmanuel/may-o-server/releases/tag/v0.1.0
+[Unreleased]: https://github.com/iangeldm/may-o/compare/server-v0.4.0...HEAD
+[0.4.0]: https://github.com/iangeldm/may-o/compare/server-v0.3.0...server-v0.4.0
+[0.3.0]: https://github.com/iangeldm/may-o/releases/tag/server-v0.3.0
+[0.2.2]: https://github.com/iangeldm/may-o-server/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/iangeldm/may-o-server/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/iangeldm/may-o-server/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/iangeldm/may-o-server/releases/tag/v0.1.0

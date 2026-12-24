@@ -6,14 +6,14 @@
 
 ### May-O para iOS y Android: tu asistente personal de IA por texto y por voz, con la misma cuenta que la web
 
-[![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
+[![CI](https://github.com/iangeldm/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangeldm/may-o/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Expo](https://img.shields.io/badge/Expo-SDK_57-000020?logo=expo&logoColor=white)](https://expo.dev)
 [![React Native](https://img.shields.io/badge/React_Native-0.86-61DAFB?logo=react&logoColor=black)](https://reactnative.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
-**[La web](https://github.com/iangelmanuel/may-o)** &nbsp;•&nbsp; **[May-O Server](https://github.com/iangelmanuel/may-o)** &nbsp;•&nbsp; **[Escritorio](https://github.com/iangelmanuel/may-o)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
+**[La web](https://github.com/iangeldm/may-o)** &nbsp;•&nbsp; **[May-O Server](https://github.com/iangeldm/may-o)** &nbsp;•&nbsp; **[Escritorio](https://github.com/iangeldm/may-o)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
 
 </div>
 
@@ -21,7 +21,7 @@
 
 ## Qué es
 
-La app de teléfono de [May-O](https://github.com/iangelmanuel/may-o), el
+La app de teléfono de [May-O](https://github.com/iangeldm/may-o), el
 asistente al estilo de Jarvis, hecha con [Expo](https://expo.dev) y React
 Native. Misma idea, misma interfaz y misma cuenta que la web: lo que haces en
 una se ve en la otra. Está en `v0.x`.
@@ -41,15 +41,15 @@ una se ve en la otra. Está en `v0.x`.
 
 | Proyecto                                                 | Tecnología          | Para                             |
 | -------------------------------------------------------- | ------------------- | -------------------------------- |
-| [`may-o-server`](https://github.com/iangelmanuel/may-o)  | Express             | El backend de todos los clientes |
-| [`may-o`](https://github.com/iangelmanuel/may-o)         | Next.js             | La web                           |
+| [`may-o-server`](https://github.com/iangeldm/may-o)  | Express             | El backend de todos los clientes |
+| [`may-o`](https://github.com/iangeldm/may-o)         | Next.js             | La web                           |
 | `may-o-app` (este)                                       | Expo / React Native | iOS y Android                    |
-| [`may-o-desktop`](https://github.com/iangelmanuel/may-o) | Electron + Next.js  | Windows                          |
+| [`may-o-desktop`](https://github.com/iangeldm/may-o) | Electron + Next.js  | Windows                          |
 
 ## Cómo funciona
 
 La app no tiene servidor propio ni habla con la base de datos: todo pasa por
-[May-O Server](https://github.com/iangelmanuel/may-o) (`../server`,
+[May-O Server](https://github.com/iangeldm/may-o) (`../server`,
 Express), el mismo backend de la web y el escritorio. Conversaciones,
 proyectos, extensiones, conectores, configuración, el chat, los modelos, los
 títulos y las voces son rutas `/api/*` que la app llama con
@@ -67,12 +67,12 @@ es una copia de la web: `pnpm sync:shared` la trae de `../web` y
 
 Requisitos: [Node.js](https://nodejs.org) 20.9+, [pnpm](https://pnpm.io) 11,
 un teléfono con [Expo Go](https://expo.dev/go) o un emulador, y
-[May-O Server](https://github.com/iangelmanuel/may-o) corriendo (con
+[May-O Server](https://github.com/iangeldm/may-o) corriendo (con
 `HOST=0.0.0.0` para que el teléfono lo alcance). `sync:shared` copia de
 `apps/web` (está en el mismo monorepo).
 
 ```bash
-git clone https://github.com/iangelmanuel/may-o.git
+git clone https://github.com/iangeldm/may-o.git
 cd may-o
 pnpm install           # en la raíz: instala todo el monorepo
 cd apps/mobile
@@ -136,9 +136,9 @@ pnpm start             # escanea el QR con Expo Go, o `a` para Android
 
 **Angel De La Torre**
 
-- GitHub: [@iangelmanuel](https://github.com/iangelmanuel)
-- LinkedIn: [@iangelmanuel](https://www.linkedin.com/in/iangelmanuel)
-- X: [@iangelmanuel](https://x.com/iangelmanuel)
+- GitHub: [@iangeldm](https://github.com/iangeldm)
+- LinkedIn: [@iangeldm](https://www.linkedin.com/in/iangeldm)
+- X: [@iangeldm](https://x.com/iangeldm)
 - Website: [angeldm.dev](https://angeldm.dev)
 
 ---

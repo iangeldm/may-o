@@ -59,10 +59,10 @@ export const SITE = {
     timezone: "America/Bogota",
     currency: "COP",
     /** El código fuente (enlaces a la guía de plugins). */
-    repository: "https://github.com/iangelmanuel/may-o",
+    repository: "https://github.com/iangeldm/may-o",
     /** Los instaladores de la app de escritorio (la última versión). */
     desktopDownload:
-      "https://github.com/iangelmanuel/may-o-desktop-releases/releases/latest"
+      "https://github.com/iangeldm/may-o-desktop-releases/releases/latest"
   },
 
   location: {
@@ -84,10 +84,10 @@ export const SITE = {
   },
 
   social: {
-    instagram: "https://instagram.com/iangelmanuel",
-    linkedin: "https://linkedin.com/company/iangelmanuel",
-    x: "https://x.com/iangelmanuel",
-    github: "https://github.com/iangelmanuel",
+    instagram: "https://instagram.com/iangeldm",
+    linkedin: "https://linkedin.com/in/iangeldm",
+    x: "https://x.com/iangeldm",
+    github: "https://github.com/iangeldm",
     tiktok: null as string | null,
     youtube: "https://youtube.com/@iangelmanuel"
   },
@@ -306,8 +306,8 @@ export const SITE = {
     logo: "/icon",
 
     ogType: "website" as "website" | "article",
-    twitterAuthor: "@iangelmanuel" as string | null,
-    twitterHandle: "@iangelmanuel" as string | null,
+    twitterAuthor: "@iangeldm" as string | null,
+    twitterHandle: "@iangeldm" as string | null,
     twitterCard: "summary_large_image" as
       "summary" | "summary_large_image" | "app" | "player",
     noindex: false,

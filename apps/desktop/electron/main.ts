@@ -772,7 +772,7 @@ function listenToPage() {
 }
 
 const RELEASES_URL =
-  "https://github.com/iangelmanuel/may-o-desktop-releases/releases/latest"
+  "https://github.com/iangeldm/may-o-desktop-releases/releases/latest"
 
 // "Ctrl+Alt+K", "Alt+Space", "F9"…: lo que entiende globalShortcut.
 const ACCELERATOR =

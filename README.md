@@ -4,14 +4,14 @@
 
 ### Asistente personal de IA por texto y por voz: web, escritorio, teléfono, servidor y terminal en un solo repo
 
-[![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
+[![CI](https://github.com/iangeldm/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangeldm/may-o/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![pnpm](https://img.shields.io/badge/pnpm-11-F69220?logo=pnpm&logoColor=white)](https://pnpm.io)
 [![Turborepo](https://img.shields.io/badge/Turborepo-2-EF4444?logo=turborepo&logoColor=white)](https://turborepo.com)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
-**[may-o.vercel.app](https://may-o.vercel.app/)** &nbsp;•&nbsp; **[Descargar el escritorio](https://github.com/iangelmanuel/may-o-desktop-releases/releases/latest)** &nbsp;•&nbsp; **[Contribuir](./CONTRIBUTING.md)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
+**[may-o.vercel.app](https://may-o.vercel.app/)** &nbsp;•&nbsp; **[Descargar el escritorio](https://github.com/iangeldm/may-o-desktop-releases/releases/latest)** &nbsp;•&nbsp; **[Contribuir](./CONTRIBUTING.md)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
 
 </div>
 
@@ -84,7 +84,7 @@ Las decisiones que lo definen:
 | Carpeta                                | Paquete         | Stack                | Dónde corre                                                                            |
 | -------------------------------------- | --------------- | -------------------- | -------------------------------------------------------------------------------------- |
 | [`apps/web`](./apps/web)               | `may-o-web`     | Next.js 16, React 19 | Vercel, [may-o.vercel.app](https://may-o.vercel.app)                                   |
-| [`apps/desktop`](./apps/desktop)       | `may-o-desktop` | Electron + Next.js   | [Instaladores](https://github.com/iangelmanuel/may-o-desktop-releases/releases/latest) |
+| [`apps/desktop`](./apps/desktop)       | `may-o-desktop` | Electron + Next.js   | [Instaladores](https://github.com/iangeldm/may-o-desktop-releases/releases/latest) |
 | [`apps/mobile`](./apps/mobile)         | `may-o-app`     | Expo, React Native   | EAS                                                                                    |
 | [`apps/server`](./apps/server)         | `may-o-server`  | Express 5, Supabase  | Vercel, [may-o-server.vercel.app](https://may-o-server.vercel.app/api/health)          |
 | [`apps/cli`](./apps/cli)               | `@may-o/cli`    | Node, Ink            | La terminal, un VPS o Docker                                                           |
@@ -113,7 +113,7 @@ Para el servidor, un proyecto de Supabase con las migraciones de
 `apps/server/supabase/` aplicadas.
 
 ```bash
-git clone https://github.com/iangelmanuel/may-o.git
+git clone https://github.com/iangeldm/may-o.git
 cd may-o
 pnpm install           # una sola vez, en la raíz (un solo pnpm-lock.yaml)
 ```
@@ -154,7 +154,7 @@ siempre (`pnpm dev`, `pnpm test`, `pnpm dist`…).
   terminal, evals, Docker, e2e e instaladores del escritorio y `expo export`.
 - **Escritorio** ([`release-desktop.yml`](./.github/workflows/release-desktop.yml)):
   la etiqueta `desktop-vX.Y.Z` publica la versión en
-  [may-o-desktop-releases](https://github.com/iangelmanuel/may-o-desktop-releases).
+  [may-o-desktop-releases](https://github.com/iangeldm/may-o-desktop-releases).
 - **Vercel:** un proyecto para el servidor (_Root Directory_ `apps/server`) y
   otro para la web (`apps/web`).
 - **Docker de la terminal:** `docker build -f apps/cli/Dockerfile .` desde la
@@ -189,9 +189,9 @@ siempre (`pnpm dev`, `pnpm test`, `pnpm dist`…).
 
 **Angel De La Torre**
 
-- GitHub: [@iangelmanuel](https://github.com/iangelmanuel)
-- LinkedIn: [@iangelmanuel](https://www.linkedin.com/in/iangelmanuel)
-- X: [@iangelmanuel](https://x.com/iangelmanuel)
+- GitHub: [@iangeldm](https://github.com/iangeldm)
+- LinkedIn: [@iangeldm](https://www.linkedin.com/in/iangeldm)
+- X: [@iangeldm](https://x.com/iangeldm)
 - Website: [angeldm.dev](https://angeldm.dev)
 
 ---

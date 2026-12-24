@@ -37,7 +37,7 @@ Cada app tiene además sus propias formas de ayudar:
 
 ## Reportar bugs
 
-1. Busca en los [issues existentes](https://github.com/iangelmanuel/may-o/issues) para evitar duplicados.
+1. Busca en los [issues existentes](https://github.com/iangeldm/may-o/issues) para evitar duplicados.
 2. Abre un issue con la plantilla **Reporte de bug** e incluye:
    - El proyecto afectado (web, escritorio, teléfono, servidor, terminal o motor).
    - Pasos para reproducir el problema.
@@ -62,7 +62,7 @@ git clone https://github.com/<tu-usuario>/may-o.git
 cd may-o
 
 # 2. Agrega el repositorio original como upstream
-git remote add upstream https://github.com/iangelmanuel/may-o.git
+git remote add upstream https://github.com/iangeldm/may-o.git
 
 # 3. Instala dependencias (una sola vez, en la raíz)
 pnpm install
@@ -143,4 +143,4 @@ Los modelos y proveedores viven en la web (y el escritorio y el teléfono los mu
 
 ---
 
-¿Dudas? Revisa [SUPPORT.md](./SUPPORT.md) o abre una [discusión](https://github.com/iangelmanuel/may-o/discussions).
+¿Dudas? Revisa [SUPPORT.md](./SUPPORT.md) o abre una [discusión](https://github.com/iangeldm/may-o/discussions).

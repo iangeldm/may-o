@@ -343,7 +343,7 @@ export class DiscordChannel implements Channel {
         headers: {
           Authorization: `Bot ${this.options.token}`,
           "User-Agent":
-            "DiscordBot (https://github.com/iangelmanuel/may-o-cli, 0.1)",
+            "DiscordBot (https://github.com/iangeldm/may-o-cli, 0.1)",
           ...(body ? { "Content-Type": "application/json" } : {})
         },
         body: body ? JSON.stringify(body) : undefined,

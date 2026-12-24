@@ -10,7 +10,7 @@ Necesitas Node 22.13 o más y pnpm. El CLI vive en el monorepo de May-O (el
 motor está en `packages/agent`):
 
 ```bash
-git clone https://github.com/iangelmanuel/may-o
+git clone https://github.com/iangeldm/may-o
 cd may-o
 pnpm install
 cd apps/cli

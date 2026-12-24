@@ -95,7 +95,7 @@ deb:
 # no podrían leer sus releases.
 publish:
   provider: github
-  owner: iangelmanuel
+  owner: iangeldm
   repo: may-o-desktop-releases
   # Los tres sistemas suben al mismo borrador; release.yml lo publica cuando
   # están todos (así nadie se actualiza a una versión a medias).

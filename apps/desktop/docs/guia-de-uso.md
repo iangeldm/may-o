@@ -38,7 +38,7 @@ Chrome y voces locales con Piper).
 - **En desarrollo:** desde la raíz del monorepo, `pnpm install` y luego
   `pnpm dev:desktop` (Next en `127.0.0.1:47831` + la ventana de Electron).
 - **Instalada:** el instalador de
-  [`may-o-desktop-releases`](https://github.com/iangelmanuel/may-o-desktop-releases)
+  [`may-o-desktop-releases`](https://github.com/iangeldm/may-o-desktop-releases)
   (`.exe` en Windows, `.dmg` en Mac Apple Silicon, AppImage/`.deb` en Linux x64).
 
 ### Iniciar sesión

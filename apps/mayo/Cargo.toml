@@ -8,8 +8,8 @@ edition = "2024"
 rust-version = "1.89"
 license = "MIT"
 authors = ["Angel DM"]
-repository = "https://github.com/iangelmanuel/may-o"
-homepage = "https://github.com/iangelmanuel/may-o/tree/main/apps/mayo#readme"
+repository = "https://github.com/iangeldm/may-o"
+homepage = "https://github.com/iangeldm/may-o/tree/main/apps/mayo#readme"
 
 # Regla del monorepo: ninguna versión publicada hace menos de 2 semanas.
 # Las que llevan `=` están fijadas porque la última es más nueva que eso.

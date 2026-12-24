@@ -4,7 +4,7 @@
 
 ### El backend de May-O: Express 5 + Supabase, con las mismas rutas `/api` para la web, el escritorio y el teléfono
 
-[![CI](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangelmanuel/may-o/actions/workflows/ci.yml)
+[![CI](https://github.com/iangeldm/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangeldm/may-o/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22-5FA04E?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)](https://expressjs.com)
@@ -20,11 +20,11 @@
 
 ## Qué es
 
-[May-O](https://github.com/iangelmanuel/may-o) es un asistente personal de IA al
+[May-O](https://github.com/iangeldm/may-o) es un asistente personal de IA al
 estilo de Jarvis, por texto y por voz. Su backend vivía dentro de la web
 (Next.js); **May-O Server** lo saca a una app propia en Express y es **el único
-backend** de los tres clientes: la [web](https://github.com/iangelmanuel/may-o),
-[May-O Desktop](https://github.com/iangelmanuel/may-o) y la app del
+backend** de los tres clientes: la [web](https://github.com/iangeldm/may-o),
+[May-O Desktop](https://github.com/iangeldm/may-o) y la app del
 teléfono. Ningún cliente habla con Supabase: la sesión, cada server action de la
 web y el streaming pasan por aquí, con las mismas respuestas. Está en `v0.x` y
 corre en **[may-o-server.vercel.app](https://may-o-server.vercel.app/api/health)**.
@@ -34,8 +34,8 @@ corre en **[may-o-server.vercel.app](https://may-o-server.vercel.app/api/health)
 | Proyecto                                               | Rol                                                                                    | Qué queda en el cliente                                                                                                     |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | **May-O Server** (este repo)                           | El único backend: Supabase, proveedores de IA y secretos de los conectores             | —                                                                                                                           |
-| [May-O](https://github.com/iangelmanuel/may-o) (web)   | Cliente Next.js en [may-o.vercel.app](https://may-o.vercel.app), sin acceso a Supabase | Las páginas; la sesión en sus cookies                                                                                       |
-| [May-O Desktop](https://github.com/iangelmanuel/may-o) | Copia de la web en Electron (Windows y macOS), en `http://127.0.0.1:47831`             | Work (archivos y terminal del equipo, con el modelo por `/api/models/stream`), el asistente de voz, los MCP locales y Pulso |
+| [May-O](https://github.com/iangeldm/may-o) (web)   | Cliente Next.js en [may-o.vercel.app](https://may-o.vercel.app), sin acceso a Supabase | Las páginas; la sesión en sus cookies                                                                                       |
+| [May-O Desktop](https://github.com/iangeldm/may-o) | Copia de la web en Electron (Windows y macOS), en `http://127.0.0.1:47831`             | Work (archivos y terminal del equipo, con el modelo por `/api/models/stream`), el asistente de voz, los MCP locales y Pulso |
 | May-O App                                              | Cliente Expo para el teléfono                                                          | Solo las pantallas; vuelve por `mayo://`                                                                                    |
 
 Ningún cliente lleva secretos: las claves de IA de cada persona viven en
@@ -87,7 +87,7 @@ un proyecto de [Supabase](https://supabase.com) con el esquema de May-O
 aplicado (`supabase/migrations/*.sql`, en orden).
 
 ```bash
-git clone https://github.com/iangelmanuel/may-o.git
+git clone https://github.com/iangeldm/may-o.git
 cd may-o
 pnpm install           # en la raíz: instala todo el monorepo
 cd apps/server
@@ -136,8 +136,8 @@ otro backend.
 
 | App                                                    | Variable              | Desarrollo                  | Producción                        |
 | ------------------------------------------------------ | --------------------- | --------------------------- | --------------------------------- |
-| [May-O](https://github.com/iangelmanuel/may-o) (web)   | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:4000`     | `https://may-o-server.vercel.app` |
-| [May-O Desktop](https://github.com/iangelmanuel/may-o) | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:4000`     | `https://may-o-server.vercel.app` |
+| [May-O](https://github.com/iangeldm/may-o) (web)   | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:4000`     | `https://may-o-server.vercel.app` |
+| [May-O Desktop](https://github.com/iangeldm/may-o) | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:4000`     | `https://may-o-server.vercel.app` |
 | May-O App (teléfono)                                   | `EXPO_PUBLIC_API_URL` | `http://<IP de tu PC>:4000` | `https://may-o-server.vercel.app` |
 
 `ALLOWED_ORIGINS` debe incluir el origen de la web (`http://localhost:3000` en
@@ -189,15 +189,15 @@ Entradas, respuestas y errores de cada una en [`docs/api.md`](./docs/api.md).
 
 - **Código:** MIT, en [`LICENSE`](../../LICENSE).
 - **Lógica de IA, chat y proyectos** (`src/libs/`): viene de
-  [May-O](https://github.com/iangelmanuel/may-o), con la misma licencia.
+  [May-O](https://github.com/iangeldm/may-o), con la misma licencia.
 
 ## Autor
 
 **Angel De La Torre**
 
-- GitHub: [@iangelmanuel](https://github.com/iangelmanuel)
-- LinkedIn: [@iangelmanuel](https://www.linkedin.com/in/iangelmanuel)
-- X: [@iangelmanuel](https://x.com/iangelmanuel)
+- GitHub: [@iangeldm](https://github.com/iangeldm)
+- LinkedIn: [@iangeldm](https://www.linkedin.com/in/iangeldm)
+- X: [@iangeldm](https://x.com/iangeldm)
 - Website: [angeldm.dev](https://angeldm.dev)
 
 ---

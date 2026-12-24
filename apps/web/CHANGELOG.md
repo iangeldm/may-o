@@ -527,24 +527,24 @@ Primera versión: base del proyecto sobre la que se construirá el asistente de 
 - Plantillas de issues (bug y solicitud de función), plantilla de pull request y `CODEOWNERS`.
 - `CLAUDE.md` con guía para agentes de IA que trabajan en el repositorio.
 
-[Unreleased]: https://github.com/iangelmanuel/may-o/compare/web-v0.16.0...HEAD
-[0.16.0]: https://github.com/iangelmanuel/may-o/compare/web-v0.15.0...web-v0.16.0
-[0.15.0]: https://github.com/iangelmanuel/may-o/releases/tag/web-v0.15.0
-[0.14.3]: https://github.com/iangelmanuel/may-o/compare/v0.14.2...v0.14.3
-[0.14.2]: https://github.com/iangelmanuel/may-o/compare/v0.14.1...v0.14.2
-[0.14.1]: https://github.com/iangelmanuel/may-o/compare/v0.14.0...v0.14.1
-[0.14.0]: https://github.com/iangelmanuel/may-o/compare/v0.13.0...v0.14.0
-[0.13.0]: https://github.com/iangelmanuel/may-o/compare/v0.12.0...v0.13.0
-[0.12.0]: https://github.com/iangelmanuel/may-o/compare/v0.11.1...v0.12.0
-[0.11.1]: https://github.com/iangelmanuel/may-o/compare/v0.11.0...v0.11.1
-[0.11.0]: https://github.com/iangelmanuel/may-o/compare/v0.10.0...v0.11.0
-[0.10.0]: https://github.com/iangelmanuel/may-o/compare/v0.9.0...v0.10.0
-[0.9.0]: https://github.com/iangelmanuel/may-o/compare/v0.8.0...v0.9.0
-[0.8.0]: https://github.com/iangelmanuel/may-o/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/iangelmanuel/may-o/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/iangelmanuel/may-o/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/iangelmanuel/may-o/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/iangelmanuel/may-o/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/iangelmanuel/may-o/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/iangelmanuel/may-o/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/iangelmanuel/may-o/releases/tag/v0.1.0
+[Unreleased]: https://github.com/iangeldm/may-o/compare/web-v0.16.0...HEAD
+[0.16.0]: https://github.com/iangeldm/may-o/compare/web-v0.15.0...web-v0.16.0
+[0.15.0]: https://github.com/iangeldm/may-o/releases/tag/web-v0.15.0
+[0.14.3]: https://github.com/iangeldm/may-o/compare/v0.14.2...v0.14.3
+[0.14.2]: https://github.com/iangeldm/may-o/compare/v0.14.1...v0.14.2
+[0.14.1]: https://github.com/iangeldm/may-o/compare/v0.14.0...v0.14.1
+[0.14.0]: https://github.com/iangeldm/may-o/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/iangeldm/may-o/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/iangeldm/may-o/compare/v0.11.1...v0.12.0
+[0.11.1]: https://github.com/iangeldm/may-o/compare/v0.11.0...v0.11.1
+[0.11.0]: https://github.com/iangeldm/may-o/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/iangeldm/may-o/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/iangeldm/may-o/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/iangeldm/may-o/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/iangeldm/may-o/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/iangeldm/may-o/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/iangeldm/may-o/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/iangeldm/may-o/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/iangeldm/may-o/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/iangeldm/may-o/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/iangeldm/may-o/releases/tag/v0.1.0

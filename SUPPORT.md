@@ -4,15 +4,15 @@
 
 | Necesito…                        | Canal                                                                                           |
 | -------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Hacer una pregunta o pedir ayuda | [GitHub Discussions](https://github.com/iangelmanuel/may-o/discussions)                         |
-| Reportar un bug                  | [Abrir un issue](https://github.com/iangelmanuel/may-o/issues/new?template=bug_report.yml)      |
-| Proponer una función             | [Abrir un issue](https://github.com/iangelmanuel/may-o/issues/new?template=feature_request.yml) |
+| Hacer una pregunta o pedir ayuda | [GitHub Discussions](https://github.com/iangeldm/may-o/discussions)                         |
+| Reportar un bug                  | [Abrir un issue](https://github.com/iangeldm/may-o/issues/new?template=bug_report.yml)      |
+| Proponer una función             | [Abrir un issue](https://github.com/iangeldm/may-o/issues/new?template=feature_request.yml) |
 | Reportar una vulnerabilidad      | Sigue la [política de seguridad](./SECURITY.md) — **nunca** en público                          |
 
 ## Antes de preguntar
 
 1. Lee el [README](./README.md) y el de la app que usas (`apps/<proyecto>/README.md`), en especial la instalación y las variables de entorno.
-2. Busca en los [issues](https://github.com/iangelmanuel/may-o/issues?q=is%3Aissue) y [discusiones](https://github.com/iangelmanuel/may-o/discussions) existentes.
+2. Busca en los [issues](https://github.com/iangeldm/may-o/issues?q=is%3Aissue) y [discusiones](https://github.com/iangeldm/may-o/discussions) existentes.
 3. Si corres el código, verifica la versión de Node.js que pide la app (`engines` en su `package.json`) y que ejecutaste `pnpm install` en la raíz.
 
 ## Problemas con modelos de IA
