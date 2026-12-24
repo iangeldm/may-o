@@ -93,7 +93,7 @@ export const SITE = {
     x: "https://x.com/iangeldm",
     github: "https://github.com/iangeldm",
     tiktok: null as string | null,
-    youtube: "https://youtube.com/@iangelmanuel"
+    youtube: "https://youtube.com/@iangeldm"
   },
 
   /** Horario de atención (JSON-LD). `null` = cerrado. */
