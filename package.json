@@ -45,6 +45,6 @@
     "verify": "turbo run check lint test prettier:check"
   },
   "devDependencies": {
-    "turbo": "2.11.5"
+    "turbo": "2.11.17"
   }
 }

@@ -21,7 +21,7 @@ El proyecto está en desarrollo temprano. Solo la última versión publicada de 
 Usa uno de estos canales privados:
 
 1. **Recomendado:** [GitHub Private Vulnerability Reporting](https://github.com/iangeldm/may-o/security/advisories/new).
-2. **Correo electrónico:** [iangelmanuel02@gmail.com](mailto:iangelmanuel02@gmail.com) con el asunto `[SECURITY] May-O <proyecto>` (por ejemplo, `[SECURITY] May-O Desktop`).
+2. **Correo electrónico:** [info@verlun.com](mailto:info@verlun.com) con el asunto `[SECURITY] May-O <proyecto>` (por ejemplo, `[SECURITY] May-O Desktop`).
 
 Incluye, en la medida de lo posible:
 

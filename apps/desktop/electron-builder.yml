@@ -3,7 +3,7 @@
 # sistema y los sube al mismo release.
 appId: app.mayo.desktop
 productName: May-O
-copyright: Copyright © 2026 Angel DM
+copyright: Copyright © 2026 Verlun
 
 directories:
   output: release
@@ -83,7 +83,7 @@ linux:
   icon: build/icon.png
   executableName: may-o
   category: Utility
-  maintainer: Angel DM <iangelmanuel02@gmail.com>
+  maintainer: Verlun <info@verlun.com>
   synopsis: Asistente personal de IA por texto y por voz
 appImage:
   artifactName: May-O-${version}.${ext}

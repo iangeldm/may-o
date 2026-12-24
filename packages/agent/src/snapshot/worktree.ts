@@ -93,7 +93,8 @@ export async function applyWorktree(
     await git(worktree.repo, ["apply", "--check", "--binary", "-"], patch)
   } catch (error) {
     throw new Error(
-      `No se pudieron traer los cambios: chocan con lo que hay en el proyecto. ${firstLines(error)}`
+      `No se pudieron traer los cambios: chocan con lo que hay en el proyecto. ${firstLines(error)}`,
+      { cause: error }
     )
   }
   await git(worktree.repo, ["apply", "--binary", "-"], patch)

@@ -14,6 +14,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - **Las reglas «no» y las lecturas sin nadie presente se respetan en todas las herramientas de archivos** (motor `@may-o/agent`): leer, listar, buscar e info de un archivo no corrían el control al ejecutarse, así que una regla «no» de la persona no las frenaba y una tarea programada podía leer un `.env` sin permiso.
 - **Conectores después de leer una página o un correo:** herramientas como «enviar mensaje» de Slack, «crear página» de Notion o «actualizar evento» del calendario no se reconocían como acciones que mandan algo (el verbo no iba al principio del nombre) y corrían sin preguntar. Ahora preguntan.
 
+### Changed
+
+- Titular y responsable de los datos: Verlun, con su correo. Versión legal 2026-12-24.
+- Instaladores con el copyright de Verlun.
+- Dependencias a su última versión compatible.
+
 ## [0.6.0] - 2026-10-15
 
 ### Added

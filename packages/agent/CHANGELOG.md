@@ -144,3 +144,7 @@ versiones con [SemVer](https://semver.org/lang/es/).
   `server`.
 - macOS: `/usr/bin/trash` (macOS 15+) antes que el Finder, «videos» es
   `~/Movies` y `sys_info` dice la versión.
+
+### Cambiado
+
+- Dependencias a su última versión compatible.

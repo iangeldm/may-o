@@ -12,6 +12,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) · versione
 - **`base_url` solo cuenta en los proveedores locales** (y con `ENABLE_LOCAL_MODELS`): los de la nube usan siempre la URL del catálogo, aunque la fila de `provider_keys` traiga otra.
 - **Leer una página baja como mucho 2 MB** antes de recortarla (`SITE.ai.readUrlMaxBytes`).
 
+### Changed
+
+- Versión legal 2026-12-24.
+- Dependencias a su última versión compatible.
+
 ## [0.4.0] - 2026-10-16
 
 ### Agregado

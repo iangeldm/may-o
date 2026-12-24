@@ -5,12 +5,12 @@
 ### El backend de May-O: Express 5 + Supabase, con las mismas rutas `/api` para la web, el escritorio y el teléfono
 
 [![CI](https://github.com/iangeldm/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangeldm/may-o/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-000000)](../../LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22-5FA04E?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)](https://expressjs.com)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Supabase](https://img.shields.io/badge/Supabase-RLS-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-iangeldm-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/iangeldm)
 
 **[May-O](https://may-o.vercel.app/)** &nbsp;•&nbsp; **[Arquitectura](./docs/arquitectura.md)** &nbsp;•&nbsp; **[API](./docs/api.md)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
 
@@ -191,7 +191,11 @@ Entradas, respuestas y errores de cada una en [`docs/api.md`](./docs/api.md).
 - **Lógica de IA, chat y proyectos** (`src/libs/`): viene de
   [May-O](https://github.com/iangeldm/may-o), con la misma licencia.
 
-## Autor
+## Support the project
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20May--O-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/iangeldm)
+
+## Author
 
 **Angel De La Torre**
 
@@ -204,8 +208,15 @@ Entradas, respuestas y errores de cada una en [`docs/api.md`](./docs/api.md).
 
 <div align="center">
 
-Si May-O Server te sirve, déjale una estrella en GitHub ⭐
+If anything in this repo helped you, leave a star ⭐
 
-Hecho por [Angel DM](https://angeldm.dev)
+A project by [Angel DM](https://angeldm.dev)
+
+<a href="https://verlun.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../docs/img/verlun-signature-dark.svg">
+    <img src="../../docs/img/verlun-signature-light.svg" width="136" height="48" alt="Developed by Verlun">
+  </picture>
+</a>
 
 </div>

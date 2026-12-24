@@ -120,7 +120,7 @@ export async function guardedFetch(
     // `fetch failed` esconde el motivo: si fue la guarda, se dice claro.
     const cause = (error as { cause?: unknown }).cause
     if (cause instanceof Error && cause.message === PRIVATE) {
-      throw new Error(PRIVATE)
+      throw new Error(PRIVATE, { cause: error })
     }
     throw error
   }

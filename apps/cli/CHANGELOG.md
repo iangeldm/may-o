@@ -10,6 +10,10 @@ versiones con [SemVer](https://semver.org/lang/es/).
 - **Permisos de las lecturas (motor):** con `mayo -p`, leer un archivo sensible (`.env`) se ejecutaba sin permiso, y una regla «no» no frenaba leer, listar ni buscar. Ahora se niegan.
 - **Conectores con turno contaminado (motor):** enviar, crear o actualizar con un conector cuyo nombre no empieza por el verbo (`slack_send_message`, `notion-create-pages`) ya pregunta tras leer contenido de afuera.
 
+### Cambiado
+
+- Dependencias a su última versión compatible.
+
 ## [0.2.2] - 2026-10-16
 
 ### Corregido

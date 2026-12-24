@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
+import { VerlunSignature } from "@/components/verlun-signature"
 import { SITE } from "@/config/site"
 import { DataController, LEGAL_DOCUMENTS } from "@/features/legal"
 import { NAV_LINKS } from "../libs/content"
@@ -33,6 +34,7 @@ export function SiteFooter() {
           <p className="mt-1 text-sm text-muted-foreground">
             {SITE.location.display}
           </p>
+          <VerlunSignature />
         </div>
 
         <FooterColumn title="Producto">

@@ -7,11 +7,11 @@
 ### May-O para iOS y Android: tu asistente personal de IA por texto y por voz, con la misma cuenta que la web
 
 [![CI](https://github.com/iangeldm/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangeldm/may-o/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-000000)](../../LICENSE)
 [![Expo](https://img.shields.io/badge/Expo-SDK_57-000020?logo=expo&logoColor=white)](https://expo.dev)
 [![React Native](https://img.shields.io/badge/React_Native-0.86-61DAFB?logo=react&logoColor=black)](https://reactnative.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-iangeldm-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/iangeldm)
 
 **[La web](https://github.com/iangeldm/may-o)** &nbsp;•&nbsp; **[May-O Server](https://github.com/iangeldm/may-o)** &nbsp;•&nbsp; **[Escritorio](https://github.com/iangeldm/may-o)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
 
@@ -132,7 +132,11 @@ pnpm start             # escanea el QR con Expo Go, o `a` para Android
 - **Fuentes:** Funnel Sans y Funnel Display (SIL Open Font License), vía
   `@expo-google-fonts`.
 
-## Autor
+## Support the project
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20May--O-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/iangeldm)
+
+## Author
 
 **Angel De La Torre**
 
@@ -145,8 +149,15 @@ pnpm start             # escanea el QR con Expo Go, o `a` para Android
 
 <div align="center">
 
-Si May-O te sirve, déjale una estrella en GitHub ⭐
+If anything in this repo helped you, leave a star ⭐
 
-Hecho por [Angel DM](https://angeldm.dev)
+A project by [Angel DM](https://angeldm.dev)
+
+<a href="https://verlun.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../docs/img/verlun-signature-dark.svg">
+    <img src="../../docs/img/verlun-signature-light.svg" width="136" height="48" alt="Developed by Verlun">
+  </picture>
+</a>
 
 </div>

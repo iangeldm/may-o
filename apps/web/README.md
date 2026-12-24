@@ -5,12 +5,12 @@
 ### Asistente personal de IA por texto y por voz, con modelos gratuitos o las claves de 8 proveedores
 
 [![CI](https://github.com/iangeldm/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangeldm/may-o/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-000000)](../../LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-iangeldm-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/iangeldm)
 
 **[may-o.vercel.app](https://may-o.vercel.app/)** &nbsp;•&nbsp; **[Arquitectura](./docs/arquitectura.md)** &nbsp;•&nbsp; **[Extensiones](./docs/extensiones.md)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
 
@@ -129,7 +129,11 @@ completo en [`docs/plugins.md`](./docs/plugins.md).
   [@lobehub/icons-static-svg](https://www.npmjs.com/package/@lobehub/icons-static-svg);
   cada marca es de su dueño.
 
-## Autor
+## Support the project
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20May--O-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/iangeldm)
+
+## Author
 
 **Angel De La Torre**
 
@@ -142,8 +146,15 @@ completo en [`docs/plugins.md`](./docs/plugins.md).
 
 <div align="center">
 
-Si May-O te sirve, déjale una estrella en GitHub ⭐
+If anything in this repo helped you, leave a star ⭐
 
-Hecho por [Angel DM](https://angeldm.dev)
+A project by [Angel DM](https://angeldm.dev)
+
+<a href="https://verlun.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../docs/img/verlun-signature-dark.svg">
+    <img src="../../docs/img/verlun-signature-light.svg" width="136" height="48" alt="Developed by Verlun">
+  </picture>
+</a>
 
 </div>

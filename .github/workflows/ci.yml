@@ -17,9 +17,9 @@ jobs:
     outputs:
       projects: ${{ steps.filter.outputs.changes }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           filters: |
@@ -88,7 +88,7 @@ jobs:
         working-directory: ${{ matrix.project }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup
 
@@ -115,7 +115,7 @@ jobs:
         working-directory: ${{ matrix.project }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: contains(fromJSON(needs.changes.outputs.projects), matrix.project)
 
       - uses: ./.github/actions/setup
@@ -146,7 +146,7 @@ jobs:
       MAYO_NO_KEYRING: "1"
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Rust estable
         run: |
@@ -209,7 +209,7 @@ jobs:
       BASE: ${{ github.workspace }}/../mayo-bench-main
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -229,14 +229,14 @@ jobs:
           echo "sha=$(git -C "$BASE" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Caché de target (rama)
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/mayo/target
           key: mayo-bench-branch-${{ github.sha }}
           restore-keys: mayo-bench-branch-
 
       - name: Caché de target (main)
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.BASE }}/apps/mayo/target
           key: mayo-bench-main-${{ steps.base.outputs.sha }}
@@ -269,7 +269,7 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.projects), 'packages/agent')
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup
 
@@ -283,7 +283,7 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.projects), 'apps/cli')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - run: docker build -f apps/cli/Dockerfile -t mayo .
 
@@ -313,7 +313,7 @@ jobs:
         working-directory: apps/desktop
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup
         with:
@@ -323,7 +323,7 @@ jobs:
 
       - run: pnpm e2e
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: e2e-results
@@ -353,7 +353,7 @@ jobs:
         working-directory: apps/desktop
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup
         with:
@@ -361,7 +361,7 @@ jobs:
 
       - run: pnpm dist
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: may-o-desktop-${{ runner.os }}
           path: |
@@ -387,7 +387,7 @@ jobs:
         working-directory: apps/mobile
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup
 

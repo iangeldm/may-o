@@ -71,6 +71,13 @@ function connect(
   return { agent: connection.agent, folder, updates, asked, connection }
 }
 
+/** ACP pide presentarse antes de abrir una sesión. */
+const start = (agent: ReturnType<typeof connect>["agent"]) =>
+  agent.request("initialize", {
+    protocolVersion: acp.PROTOCOL_VERSION,
+    clientCapabilities: {}
+  })
+
 const said = (updates: acp.SessionUpdate[]) =>
   updates
     .flatMap((update) =>
@@ -130,6 +137,7 @@ describe("mayo acp", () => {
       },
       { text: "Da 42." }
     ])
+    await start(agent)
     const session = await agent.request("session/new", {
       cwd: folder,
       mcpServers: []
@@ -175,6 +183,7 @@ describe("mayo acp", () => {
       ],
       () => "no"
     )
+    await start(agent)
     const session = await agent.request("session/new", {
       cwd: folder,
       mcpServers: []
@@ -205,6 +214,7 @@ describe("mayo acp", () => {
       { text: "Escribí nota.md." }
     ]
     const first = connect(script)
+    await start(first.agent)
     const session = await first.agent.request("session/new", {
       cwd: first.folder,
       mcpServers: []
@@ -230,6 +240,7 @@ describe("mayo acp", () => {
 
     // Otro editor (u otra ventana) la retoma.
     const second = connect([])
+    await start(second.agent)
     const listed = await second.agent.request("session/list", {
       cwd: first.folder
     })
@@ -255,6 +266,7 @@ describe("mayo acp", () => {
 
   it("cambia de modo", async () => {
     const { agent, folder, connection } = connect([])
+    await start(agent)
     const session = await agent.request("session/new", {
       cwd: folder,
       mcpServers: []

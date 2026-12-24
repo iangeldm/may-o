@@ -7,6 +7,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Changed
+
+- Titular y responsable de los datos: Verlun, con su correo. Versión legal 2026-12-24.
+
 ## [0.5.0] - 2026-10-16
 
 ### Fixed

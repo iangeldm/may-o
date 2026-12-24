@@ -134,7 +134,7 @@ export class ConnectionsController {
     const { secret, ...fields } = form
 
     // 1. Validar.
-    let problem: string | null = null
+    let problem: string | null
     if (!form.name || form.name.length > nameLength) {
       problem = `Ponle un nombre de hasta ${nameLength} caracteres.`
     } else {

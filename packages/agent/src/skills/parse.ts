@@ -16,7 +16,7 @@ export function parseSkill(text: string, fallbackName: string) {
       body: text.trim(),
       pinned: false
     }
-  let front: Record<string, unknown> = {}
+  let front: Record<string, unknown>
   try {
     front = (parse(match[1]) as Record<string, unknown>) ?? {}
   } catch {

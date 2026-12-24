@@ -37,7 +37,7 @@ Este código de conducta aplica tanto a espacios del proyecto como a espacios p�
 
 ## Aplicación
 
-Instancias de comportamiento abusivo, acosador o inaceptable de otro modo podrán ser reportadas a los líderes de la comunidad responsables del cumplimiento a través de [iangelmanuel02@gmail.com](mailto:iangelmanuel02@gmail.com). Todas las quejas serán evaluadas e investigadas de una manera puntual y justa.
+Instancias de comportamiento abusivo, acosador o inaceptable de otro modo podrán ser reportadas a los líderes de la comunidad responsables del cumplimiento a través de [info@verlun.com](mailto:info@verlun.com). Todas las quejas serán evaluadas e investigadas de una manera puntual y justa.
 
 Todos los líderes de la comunidad están obligados a respetar la privacidad y la seguridad de quienes reporten incidentes.
 

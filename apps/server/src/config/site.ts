@@ -21,7 +21,7 @@ export const SITE = {
 
   /** La versión vigente de los documentos legales (la que acepta quien entra). */
   legal: {
-    version: "2026-10-08"
+    version: "2026-12-24"
   },
 
   /** Lo propio del servidor: rutas, límites de peticiones y tamaños. */

@@ -17,6 +17,9 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Changed
 
+- README con la estructura común de todos los proyectos, en inglés.
+- `LICENSE`, `SECURITY.md` y `CODE_OF_CONDUCT.md` a nombre de Verlun.
+- Dependencias a su última versión compatible. TypeScript sigue en 6.0 (lo pide `typescript-eslint`) y el teléfono en Expo 57.
 - `LICENSE`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `SUPPORT.md` y `CONTRIBUTING.md` pasan a la raíz y valen para todo el monorepo; cada app conserva solo un `CONTRIBUTING.md` corto con lo propio.
 - Todos los `package.json` tienen las claves en el mismo orden y los mismos metadatos (`keywords`, `homepage`, `bugs`, `author`, `repository`).
 

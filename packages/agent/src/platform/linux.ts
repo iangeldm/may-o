@@ -64,7 +64,8 @@ export async function trashFreedesktop(
       await rm(infoFile, { force: true })
       if ((error as NodeJS.ErrnoException).code === "EXDEV") {
         throw new Error(
-          "Está en otro disco que la Papelera: no lo puedo mandar allí."
+          "Está en otro disco que la Papelera: no lo puedo mandar allí.",
+          { cause: error }
         )
       }
       throw error

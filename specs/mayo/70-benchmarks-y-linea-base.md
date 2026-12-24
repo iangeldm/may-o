@@ -97,13 +97,13 @@ resultado se anota en `apps/mayo/docs/VALIDACION.md`.
 
 ## Riesgos
 
-| Riesgo                                                                          | Mitigación                                                                                                                                        |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| El CLI de TS no permite cambiar la URL de su proveedor local por configuración. | No hizo falta: sí la permite (`config.json` → `local.custom.baseUrl`), así que el modelo simulado usa un puerto libre cualquiera.            |
-| El TS lee o escribe la carpeta de datos real de la persona.                     | `HOME`/`APPDATA`/`XDG_*` temporales para el proceso TS; criterio de aceptación lo verifica.                                                       |
-| Compilar dos veces con `lto = "fat"` alarga el job varios minutos.              | Caché de `target/` por commit; el job corre en paralelo a `mayo-rust`.                                                                            |
-| ConPTY se comporta distinto a openpty (tiempos, eco).                           | La PTY solo espera texto; tope de tiempo por paso; lo no verificado en macOS va a `VALIDACION.md`.                                                |
-| Ruido aun con tandas alternadas.                                                | Segunda tanda de confirmación; umbrales en `thresholds.toml` ajustables con su razón en el commit.                                                  |
+| Riesgo                                                                          | Mitigación                                                                                                                        |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| El CLI de TS no permite cambiar la URL de su proveedor local por configuración. | No hizo falta: sí la permite (`config.json` → `local.custom.baseUrl`), así que el modelo simulado usa un puerto libre cualquiera. |
+| El TS lee o escribe la carpeta de datos real de la persona.                     | `HOME`/`APPDATA`/`XDG_*` temporales para el proceso TS; criterio de aceptación lo verifica.                                       |
+| Compilar dos veces con `lto = "fat"` alarga el job varios minutos.              | Caché de `target/` por commit; el job corre en paralelo a `mayo-rust`.                                                            |
+| ConPTY se comporta distinto a openpty (tiempos, eco).                           | La PTY solo espera texto; tope de tiempo por paso; lo no verificado en macOS va a `VALIDACION.md`.                                |
+| Ruido aun con tandas alternadas.                                                | Segunda tanda de confirmación; umbrales en `thresholds.toml` ajustables con su razón en el commit.                                |
 
 ## Qué no entra en este spec
 

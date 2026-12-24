@@ -77,7 +77,7 @@ export const SITE = {
   },
 
   contact: {
-    email: "iangelmanuel02@gmail.com",
+    email: "info@verlun.com",
     countryCode: "+57",
     phone: "317 611 5270",
     whatsapp: () =>
@@ -110,13 +110,13 @@ export const SITE = {
    * registro guarda la versión que aceptó cada persona.
    */
   legal: {
-    owner: "Angel DM",
-    ownerType: "persona natural",
+    owner: "Verlun",
+    ownerType: "estudio digital",
     /** Cédula o NIT; vacío = "a solicitud por correo". */
     ownerId: "",
     /** Dirección física; vacía = "a solicitud por correo". */
     address: "",
-    version: "2026-10-08",
+    version: "2026-12-24",
     /** Desde qué edad se puede crear una cuenta. */
     minAge: 18
   },
@@ -293,7 +293,7 @@ export const SITE = {
 
     author: "Angel DM",
     creator: "Angel DM",
-    publisher: "May-O",
+    publisher: "Verlun",
 
     contactRegion: "LATAM",
     languages: ["Spanish", "English"],

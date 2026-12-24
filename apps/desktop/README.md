@@ -8,11 +8,11 @@
 
 [![CI](https://github.com/iangeldm/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangeldm/may-o/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/iangeldm/may-o-desktop-releases?include_prereleases)](https://github.com/iangeldm/may-o-desktop-releases/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-000000)](../../LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white)](https://www.electronjs.org)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-iangeldm-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/iangeldm)
 
 **[Descargar](https://github.com/iangeldm/may-o-desktop-releases/releases/latest)** &nbsp;•&nbsp; **[La web](https://github.com/iangeldm/may-o)** &nbsp;•&nbsp; **[Arquitectura](./docs/arquitectura.md)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
 
@@ -214,7 +214,11 @@ puede ser distinto. Un arreglo o una función nueva de la web se trae a mano
   [@lobehub/icons-static-svg](https://www.npmjs.com/package/@lobehub/icons-static-svg);
   cada marca es de su dueño.
 
-## Autor
+## Support the project
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20May--O-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/iangeldm)
+
+## Author
 
 **Angel De La Torre**
 
@@ -227,8 +231,15 @@ puede ser distinto. Un arreglo o una función nueva de la web se trae a mano
 
 <div align="center">
 
-Si May-O te sirve, déjale una estrella en GitHub ⭐
+If anything in this repo helped you, leave a star ⭐
 
-Hecho por [Angel DM](https://angeldm.dev)
+A project by [Angel DM](https://angeldm.dev)
+
+<a href="https://verlun.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../docs/img/verlun-signature-dark.svg">
+    <img src="../../docs/img/verlun-signature-light.svg" width="136" height="48" alt="Developed by Verlun">
+  </picture>
+</a>
 
 </div>

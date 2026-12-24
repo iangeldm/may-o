@@ -62,7 +62,7 @@ definitivas), §1.8 («Contrato de `Decision`»), §8.1 puntos 1–3.
 
 Verificación (2026-11-12, `apps/mayo/docs/VALIDACION.md`): en Windows 11, fmt, clippy `-D warnings` y `cargo test --workspace` en verde, salvo `shell::background::tests::detener_mata_el_proceso`, que ya fallaba de forma intermitente en `main` (no lo toca este spec). Linux y macOS los corre el CI del PR (`mayo-rust`).
 
-Arreglo incluido en esta rama (es del SPEC 11, pero bloqueaba el CI del PR): el CI de Windows y macOS encontró que `el_modelo_no_puede_cambiar_pass_env` (A39) fallaba también en `main`. La hardline de `<home>` comparaba la ruta real de la carpeta con la ruta tal como la escribió el modelo, así que un alias (`/var` → `/private/var` en macOS, `RUNNER~1` en Windows, una *junction*) dejaba leer y escribir `config.toml`. Ahora `ResolvedPath` guarda `real`, toda hardline mira las dos rutas y `DataHome` reconoce la real y la escrita (`with_alias`). Reproducido en Windows con una *junction* (falla sin el arreglo, pasa con él).
+Arreglo incluido en esta rama (es del SPEC 11, pero bloqueaba el CI del PR): el CI de Windows y macOS encontró que `el_modelo_no_puede_cambiar_pass_env` (A39) fallaba también en `main`. La hardline de `<home>` comparaba la ruta real de la carpeta con la ruta tal como la escribió el modelo, así que un alias (`/var` → `/private/var` en macOS, `RUNNER~1` en Windows, una _junction_) dejaba leer y escribir `config.toml`. Ahora `ResolvedPath` guarda `real`, toda hardline mira las dos rutas y `DataHome` reconoce la real y la escrita (`with_alias`). Reproducido en Windows con una _junction_ (falla sin el arreglo, pasa con él).
 
 ## Decisiones
 
