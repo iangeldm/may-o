@@ -61,8 +61,7 @@ export const SITE = {
     /** El código fuente (enlaces a la guía de plugins). */
     repository: "https://github.com/iangeldm/may-o",
     /** Los instaladores de la app de escritorio (la última versión). */
-    desktopDownload:
-      "https://github.com/iangeldm/may-o-desktop-releases/releases/latest"
+    desktopDownload: "https://github.com/iangeldm/may-o/releases/latest"
   },
 
   location: {

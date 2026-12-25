@@ -38,7 +38,7 @@ Chrome y voces locales con Piper).
 - **En desarrollo:** desde la raíz del monorepo, `pnpm install` y luego
   `pnpm dev:desktop` (Next en `127.0.0.1:47831` + la ventana de Electron).
 - **Instalada:** el instalador de
-  [`may-o-desktop-releases`](https://github.com/iangeldm/may-o-desktop-releases)
+  [los releases de May-O](https://github.com/iangeldm/may-o/releases/latest)
   (`.exe` en Windows, `.dmg` en Mac Apple Silicon, AppImage/`.deb` en Linux x64).
 
 ### Iniciar sesión
@@ -944,7 +944,7 @@ carpetas y registros (`%APPDATA%\May-O\server.log`).
 
 ### Actualizaciones y novedades
 
-Se actualiza sola desde `may-o-desktop-releases` (en Mac abre la página).
+Se actualiza sola desde los releases de May-O (en Mac abre la página).
 «Buscar actualizaciones» en Configuración → Escritorio. Al abrir una versión
 nueva muestra sus notas; también en → Novedades.
 

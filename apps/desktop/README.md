@@ -7,14 +7,14 @@
 ### May-O para Windows, macOS y Linux: chat, un asistente de voz que actúa en tu PC y un agente que trabaja en tus carpetas
 
 [![CI](https://github.com/iangeldm/may-o/actions/workflows/ci.yml/badge.svg)](https://github.com/iangeldm/may-o/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/iangeldm/may-o-desktop-releases?include_prereleases)](https://github.com/iangeldm/may-o-desktop-releases/releases)
+[![Release](https://img.shields.io/github/v/release/iangeldm/may-o?filter=desktop-v*)](https://github.com/iangeldm/may-o/releases)
 [![License](https://img.shields.io/badge/license-MIT-000000)](../../LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white)](https://www.electronjs.org)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-iangeldm-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/iangeldm)
 
-**[Descargar](https://github.com/iangeldm/may-o-desktop-releases/releases/latest)** &nbsp;•&nbsp; **[La web](https://github.com/iangeldm/may-o)** &nbsp;•&nbsp; **[Arquitectura](./docs/arquitectura.md)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
+**[Descargar](https://github.com/iangeldm/may-o/releases/latest)** &nbsp;•&nbsp; **[La web](https://github.com/iangeldm/may-o)** &nbsp;•&nbsp; **[Arquitectura](./docs/arquitectura.md)** &nbsp;•&nbsp; **[Changelog](./CHANGELOG.md)**
 
 </div>
 
@@ -51,7 +51,7 @@ acciones del sistema (ver abajo).
 
 ## Descargar
 
-De la [última versión](https://github.com/iangeldm/may-o-desktop-releases/releases/latest):
+De la [última versión](https://github.com/iangeldm/may-o/releases/latest):
 
 | Sistema                      | Archivo                 |
 | ---------------------------- | ----------------------- |
@@ -158,19 +158,18 @@ primera vez.
 
 1. Sube `version` en `package.json` y mueve lo de `[Unreleased]` del
    [CHANGELOG](./CHANGELOG.md) a la nueva versión.
-2. Crea y sube la etiqueta: `git tag v0.3.0 && git push --tags`.
-3. El workflow [`release.yml`](./.github/workflows/release.yml) compila el
-   instalador y lo publica en los releases del repo público
-   [`may-o-desktop-releases`](https://github.com/iangeldm/may-o-desktop-releases)
-   (este repo es privado: las apps instaladas no podrían leer sus releases).
-   Necesita el secret `RELEASES_TOKEN`: un token fine-grained con «Contents:
-   Read and write» solo en `may-o-desktop-releases`. `NEXT_PUBLIC_API_URL` queda dentro del instalador al compilar: el
+2. Crea y sube la etiqueta: `git tag desktop-v0.7.0 && git push origin desktop-v0.7.0`.
+   Las `vX.Y.Z` a secas son de la web.
+3. El workflow [`release-desktop.yml`](../../.github/workflows/release-desktop.yml)
+   compila los instaladores y los publica en los
+   [releases de este repo](https://github.com/iangeldm/may-o/releases), marcados
+   como «latest»: es el que leen las apps instaladas. No necesita ningún secret.
+   `NEXT_PUBLIC_API_URL` queda dentro del instalador al compilar: el
    workflow usa la variable del repositorio `NEXT_PUBLIC_API_URL` o, sin ella,
    `https://may-o-server.vercel.app`. Las apps instaladas encuentran la versión
    nueva solas.
 
-También se puede publicar desde tu equipo con `GH_TOKEN` (el mismo token, o
-`gh auth token`) y `pnpm release`.
+También se puede publicar desde tu equipo con `GH_TOKEN` (`gh auth token`) y `pnpm release`.
 
 ## Traer cambios de la web
 

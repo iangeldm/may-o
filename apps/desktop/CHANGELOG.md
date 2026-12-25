@@ -18,6 +18,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 - Titular y responsable de los datos: Verlun, con su correo. Versión legal 2026-12-24.
 - Instaladores con el copyright de Verlun.
+- **Los instaladores y las actualizaciones salen del repo de May-O** (etiquetas `desktop-vX.Y.Z`), no de `may-o-desktop-releases`. **Quien tenga la 0.6.0 o anterior debe instalar esta versión a mano una vez**; desde ahí se actualiza sola.
 - Dependencias a su última versión compatible.
 
 ## [0.6.0] - 2026-10-15
@@ -275,8 +276,8 @@ Primera versión: la web de May-O (v0.13.0) dentro de Electron para Windows.
 - El instalador no lleva secretos: los conectores de Google y Slack no están hasta que pasen por la web desplegada.
 
 [Unreleased]: https://github.com/iangeldm/may-o/compare/desktop-v0.6.0...HEAD
-[0.6.0]: https://github.com/iangeldm/may-o-desktop-releases/releases/tag/v0.6.0
-[0.5.0]: https://github.com/iangeldm/may-o-desktop-releases/releases/tag/v0.5.0
+[0.6.0]: https://github.com/iangeldm/may-o/releases/tag/desktop-v0.6.0
+[0.5.0]: https://github.com/iangeldm/may-o/releases/tag/desktop-v0.5.0
 [0.4.0]: https://github.com/iangeldm/may-o-desktop/compare/v0.3.3...v0.4.0
 [0.3.3]: https://github.com/iangeldm/may-o-desktop/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/iangeldm/may-o-desktop/compare/v0.3.1...v0.3.2

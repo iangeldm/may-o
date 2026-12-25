@@ -13,7 +13,7 @@ y comandos. Léelo antes de tocar esa carpeta: lo de aquí es solo lo común.
 | Carpeta           | Paquete         | Qué es                                                                                       | Dónde corre                               |
 | ----------------- | --------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | `apps/web`        | `may-o-web`     | Web en Next.js 16. Cliente del server.                                                       | Vercel, `https://may-o.vercel.app`        |
-| `apps/desktop`    | `may-o-desktop` | Electron + una copia de la web. Work, voz, MCP locales y Pulso corren en el PC.              | Instaladores en `may-o-desktop-releases`  |
+| `apps/desktop`    | `may-o-desktop` | Electron + una copia de la web. Work, voz, MCP locales y Pulso corren en el PC.              | GitHub Releases, `desktop-vX.Y.Z`         |
 | `apps/mobile`     | `may-o-app`     | Expo (iOS y Android). Copia lógica pura de `apps/web` con `pnpm sync:shared`.                | EAS                                       |
 | `apps/server`     | `may-o-server`  | Express 5 + Supabase. **El único backend**; migraciones en `apps/server/supabase/`.          | Vercel, `https://may-o-server.vercel.app` |
 | `apps/cli`        | `@may-o/cli`    | `mayo`: TUI, `mayo -p`, `mayo serve` (varias personas por servidor), `mayo gateway`, Docker. | La terminal o un VPS                      |
@@ -22,7 +22,8 @@ y comandos. Léelo antes de tocar esa carpeta: lo de aquí es solo lo común.
 | `packages/config` | `@may-o/config` | Prettier y bases de tsconfig compartidas.                                                    | —                                         |
 | `specs/`          | —               | Specs de las funciones grandes, por proyecto (ver «Specs»).                                  | —                                         |
 
-`may-o-desktop-releases` sigue siendo un repo aparte (solo descargas públicas).
+Los instaladores del escritorio salen en los releases de este repo. El release
+«latest» es siempre el del escritorio: las apps instaladas se actualizan desde él.
 Los nombres de los paquetes no cambian: `may-o-desktop` decide la carpeta de
 datos de Electron (cambiarlo perdería los datos de quien ya la usa).
 
@@ -138,7 +139,7 @@ a la vez; al terminar se verifican los criterios uno por uno y pasa a
   → teléfono). Incluye Windows para motor y CLI, evals, Docker, e2e e
   instaladores del escritorio y `expo export`.
 - `.github/workflows/release-desktop.yml`: etiqueta `desktop-vX.Y.Z` → release
-  `vX.Y.Z` en `may-o-desktop-releases` (secret `RELEASES_TOKEN`).
+  con el mismo nombre en este repo (las `vX.Y.Z` son de la web).
 - Vercel: el proyecto del server con _Root Directory_ `apps/server` y el de la
   web con `apps/web`.
 - Docker del CLI: `docker build -f apps/cli/Dockerfile .` desde la raíz (o

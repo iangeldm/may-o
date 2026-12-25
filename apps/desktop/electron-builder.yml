@@ -90,13 +90,13 @@ appImage:
 deb:
   artifactName: may-o_${version}_amd64.${ext}
 
-# Actualizaciones automáticas (electron-updater) desde GitHub Releases de un
-# repo público solo de descargas: este repo es privado y las apps instaladas
-# no podrían leer sus releases.
+# Actualizaciones automáticas (electron-updater) desde los GitHub Releases de
+# este repo. Las etiquetas del escritorio son desktop-vX.Y.Z (vX.Y.Z es la web).
 publish:
   provider: github
   owner: iangeldm
-  repo: may-o-desktop-releases
-  # Los tres sistemas suben al mismo borrador; release.yml lo publica cuando
+  repo: may-o
+  tagNamePrefix: desktop-v
+  # Los tres sistemas suben al mismo borrador; release-desktop.yml lo publica cuando
   # están todos (así nadie se actualiza a una versión a medias).
   releaseType: draft

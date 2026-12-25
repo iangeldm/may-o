@@ -10,6 +10,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Changed
 
 - Titular y responsable de los datos: Verlun, con su correo. Versión legal 2026-12-24.
+- La descarga del escritorio apunta a los releases del repo de May-O.
 - Firma «Developed by Verlun» en el pie, a la izquierda, debajo del logo.
 - Dependencias a su última versión compatible.
 
