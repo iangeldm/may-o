@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-25
+
 ### Fixed
 
 - **Seguridad: las acciones del computador ya no se hacen antes de que las apruebes.** En Work, en el chat y por voz, apagar o reiniciar, vaciar la Papelera, cerrar ventanas, mirar la pantalla, bloquear o hacer clic en «pagar/enviar/borrar» se ejecutaban apenas el modelo las pedía, y el permiso se preguntaba cuando ya habían ocurrido. Ahora esperan tu «sí»; con un «no», no pasa nada.
@@ -275,7 +277,8 @@ Primera versión: la web de May-O (v0.13.0) dentro de Electron para Windows.
 - La página no tiene acceso a Node ni a Electron (`contextIsolation`, `sandbox`); solo ve `window.mayoDesktop`.
 - El instalador no lleva secretos: los conectores de Google y Slack no están hasta que pasen por la web desplegada.
 
-[Unreleased]: https://github.com/iangeldm/may-o/compare/desktop-v0.6.0...HEAD
+[Unreleased]: https://github.com/iangeldm/may-o/compare/desktop-v0.6.1...HEAD
+[0.6.1]: https://github.com/iangeldm/may-o/releases/tag/desktop-v0.6.1
 [0.6.0]: https://github.com/iangeldm/may-o/releases/tag/desktop-v0.6.0
 [0.5.0]: https://github.com/iangeldm/may-o/releases/tag/desktop-v0.5.0
 [0.4.0]: https://github.com/iangeldm/may-o-desktop/compare/v0.3.3...v0.4.0
