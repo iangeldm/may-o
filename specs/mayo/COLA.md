@@ -9,8 +9,9 @@ Cómo se usa:
 
 1. Toma la primera entrada sin marcar.
 2. Copia su bloque entero y pégalo como mensaje (empieza con `/spec mayo`).
-3. Responde las preguntas de `/spec`, revisa el borrador y ponlo `Aprobado`.
-4. `/spec-impl mayo NN-slug`. Al terminar, marca aquí `[x]` y actualiza
+3. Responde las preguntas de `/spec`, revisa el spec y apruébalo con
+   `/spec-approved mayo/NN`.
+4. `/spec-impl mayo/NN`. Al terminar, marca aquí `[x]` y actualiza
    `README.md` y `PARIDAD.md`.
 
 Reglas que valen para **todas** las entradas (no hace falta repetirlas):

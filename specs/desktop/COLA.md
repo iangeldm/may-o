@@ -5,7 +5,7 @@ texto que se pega para generarlo con `/spec`; al aprobarlo vive en
 `specs/desktop/NN-slug.md` y entra en el índice (`specs/README.md`).
 
 Cómo se usa: toma la primera entrada sin marcar cuyo «Espera» ya se cumplió,
-pégala, revisa el borrador, ponlo `Aprobado` e implementa en
+pégala, revisa el spec, apruébalo con `/spec-approved` e implementa en
 `spec-desktop-NN-slug`. Al terminar, marca aquí `[x]`.
 
 Reglas que valen para todas:

@@ -1,14 +1,13 @@
-# Configuración del flujo de specs (skills /spec y /spec-impl)
-#
-# AutoCreateBranch — /spec-impl crea y cambia a spec-<proyecto>-NN-slug
-#   true  (por defecto) → sin preguntar
-#   false               → pregunta [y/N] antes de crear la rama
-AutoCreateBranch: true
+# Configuración de SpecFlow (https://github.com/iangeldm/specflow)
 
-# AutoCommitSteps — /spec-impl hace commit de cada paso (spec-<proyecto>-NN-step-MM)
-#   false (por defecto) → nunca hace commit; la persona dueña commitea (regla 6 del AGENTS.md)
-#   true                → un commit por paso, sin push
-AutoCommitSteps: false
+# Crea la rama spec-<proyecto>-NN-slug antes de implementar.
+autoCreateBranch: true
+
+# Continúa con el siguiente paso sin esperar una revisión. Cada paso se commitea en ambos casos.
+autoImplementSteps: false
+
+# Al terminar los pasos, comprueba los criterios de aceptación y marca la spec como implementada.
+autoCheckAcceptanceCriteria: true
 
 # Proyectos válidos y su carpeta. Cada spec vive en specs/<proyecto>/.
 Projects:

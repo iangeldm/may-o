@@ -25,7 +25,7 @@ cae cada cosa, de qué depende y en qué estado está.
 6. Al cerrar un spec: su estado aquí, la fila de `PARIDAD.md` a **hecho** y
    lo no verificado a `VALIDACION.md`.
 
-Estados: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
+Estados en este mapa: `Borrador` · `En revisión` · `Aprobado` · `Implementado` ·
 `Obsoleto` · **planeado** (sin archivo todavía).
 
 ## Bloques

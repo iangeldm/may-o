@@ -110,32 +110,26 @@ contrato: si es vago, el código improvisa.
 Proyectos: `web`, `desktop`, `mobile`, `server`, `cli`, `mayo`, `agent`,
 `config`. `specs/README.md` es el índice. Un spec = una rama = 3 a 7 pasos; si
 no cabe, se parte. Una función que cruza proyectos se parte en un spec por
-proyecto, enlazados en `Depende de:` (`server/SPEC 02`); el contrato
+proyecto, enlazados en `dependsOn` (`server/02`); el contrato
 compartido (ruta del server, `AgentEvent`) lo define el spec del dueño.
 
-**Formato de cada spec** (en español, como el resto del repo):
+**Formato de cada spec** (en español, como el resto del repo): la plantilla de [SpecFlow](https://github.com/iangeldm/specflow), con los
+metadatos en YAML. Aquí cambian dos campos:
 
-```markdown
-# SPEC NN — Título corto
-
-> **Estado:** Borrador | En revisión | Aprobado | Implementado | Obsoleto
-> **Proyecto:** mayo (apps/mayo)
-> **Depende de:** SPEC 01, server/SPEC 02
-> **Fecha:** AAAA-MM-DD
-> **Objetivo:** Una sola frase.
+```yaml
+project: mayo # clave de Projects en specs/.spec-config.yml
+dependsOn: [1, "server/02"] # número del mismo proyecto, o <proyecto>/NN
 ```
 
-Secciones, en este orden: **Alcance** (`Entra` y `Fuera de alcance`, ambos
-obligatorios) · **Modelo de datos** (o «no introduce estructuras nuevas») ·
-**Plan de implementación** (pasos numerados; cada uno deja el sistema
-funcionando) · **Criterios de aceptación** (casillas verificables, sí/no) ·
-**Decisiones** (sí/no con razón) · **Riesgos** (opcional) · **Qué no entra**.
-Sin TODOs, nombres concretos de archivos, sin código largo.
+Los specs anteriores conservan su cabecera (`> **Estado:** Implementado`): no se
+convierten. Sin TODOs, nombres concretos de archivos, sin código largo.
 
-**Flujo.** Se escribe en `Borrador`; quien mantiene el proyecto lo revisa y lo
-pasa a `Aprobado`; se implementa en la rama `spec-<proyecto>-NN-slug` un paso
+**Flujo.** `/spec <proyecto> <idea>` lo escribe en `pending`; quien mantiene el
+proyecto lo revisa y lo aprueba con `/spec-approved`; `/spec-impl <proyecto>/NN`
+lo implementa en la rama `spec-<proyecto>-NN-slug`, con un commit por paso que la
+persona acepta antes (es el permiso que pide la regla 6). Se trabaja un paso
 a la vez; al terminar se verifican los criterios uno por uno y pasa a
-`Implementado`. Lo que un spec deja fuera va a otro spec, no a la misma rama.
+`implemented`. Lo que un spec deja fuera va a otro spec, no a la misma rama.
 
 ## CI y despliegue
 
