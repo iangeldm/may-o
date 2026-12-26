@@ -232,7 +232,7 @@ etapa con su fase); este orden sigue mandando.
    equipo); push para que corra el CI en macOS.~~ Hecho el 2026-11-13
    (SPEC 03, §2).
 2. Fase 5 según `docs/FASE5.md`, empezando por 5.0 (seguridad). La 5.0 va
-   en cuatro entregas (`specs/mayo/README.md`, SPEC 10–13), **todas hechas
+   en cuatro entregas (`specs/README.md`, SPEC 10–13), **todas hechas
    el 2026-11-12: la subfase 5.0 está cerrada** (§8.1 de `FASE5.md`
    repartido entre los cuatro specs; lo no verificado, en
    `docs/VALIDACION.md`). Sigue 5.1 (`mayo-web` sin modelo real); 5.2 y

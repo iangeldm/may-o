@@ -1,6 +1,6 @@
 # Configuración de SpecFlow (https://github.com/iangeldm/specflow)
 
-# Crea la rama spec-<proyecto>-NN-slug antes de implementar.
+# Crea la rama spec-NN-slug antes de implementar.
 autoCreateBranch: true
 
 # Continúa con el siguiente paso sin esperar una revisión. Cada paso se commitea en ambos casos.
@@ -8,14 +8,3 @@ autoImplementSteps: false
 
 # Al terminar los pasos, comprueba los criterios de aceptación y marca la spec como implementada.
 autoCheckAcceptanceCriteria: true
-
-# Proyectos válidos y su carpeta. Cada spec vive en specs/<proyecto>/.
-Projects:
-  web: apps/web
-  desktop: apps/desktop
-  mobile: apps/mobile
-  server: apps/server
-  cli: apps/cli
-  mayo: apps/mayo
-  agent: packages/agent
-  config: packages/config

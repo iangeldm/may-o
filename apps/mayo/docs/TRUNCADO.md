@@ -1,7 +1,7 @@
 # Respuestas truncadas por el tope de tokens de salida
 
 Estado al 2026-11-12. **Implementado** (SPEC 02,
-`specs/mayo/02-respuestas-truncadas.md`). §1 describe cómo era antes (al
+`specs/02-respuestas-truncadas.md`). §1 describe cómo era antes (al
 2026-11-11, leído en `crates/mayo-agent/src/engine.rs`,
 `crates/mayo/src/headless.rs`, `crates/mayo-tui/src/app.rs`,
 `crates/mayo-protocol/src/event.rs`); §2 lo que hace ahora; §3 cómo se

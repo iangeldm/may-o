@@ -1,6 +1,6 @@
 //! `mayo-bench`: mide `mayo` como lo siente la persona (procesos completos
 //! contra un modelo simulado) y compara lados y ramas. Ver
-//! `docs/PERFORMANCE.md` y `specs/mayo/70-benchmarks-y-linea-base.md`.
+//! `docs/PERFORMANCE.md` y `specs/70-benchmarks-y-linea-base.md`.
 //!
 //! Es una hoja del workspace: puede usar cualquier crate de `mayo`, y
 //! ninguno puede depender de él (`crates/mayo/tests/architecture.rs`).

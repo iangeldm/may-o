@@ -21,4 +21,6 @@ __pycache__/
 skills-lock.json
 
 # Notas de trabajo personales (TODO, PLAN, HISTORIAL…)
-/docs/
+/docs/*
+# El plan de specs se versiona.
+!/docs/SPEC-PLAN.md

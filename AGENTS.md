@@ -20,7 +20,7 @@ y comandos. Léelo antes de tocar esa carpeta: lo de aquí es solo lo común.
 | `apps/mayo`       | `may-o-mayo`    | `mayo` nativo en **Rust** (workspace de Cargo): motor, TUI y herramientas. En construcción.  | La terminal (reemplazará a CLI y motor)   |
 | `packages/agent`  | `@may-o/agent`  | El motor del agente y su contrato (`@may-o/agent/protocol`). Librería sin interfaz.          | Dentro del escritorio y del CLI           |
 | `packages/config` | `@may-o/config` | Prettier y bases de tsconfig compartidas.                                                    | —                                         |
-| `specs/`          | —               | Specs de las funciones grandes, por proyecto (ver «Specs»).                                  | —                                         |
+| `specs/`          | —               | Specs de las funciones grandes de todo el repo (ver «Specs»).                                | —                                         |
 
 Los instaladores del escritorio salen en los releases de este repo. El release
 «latest» es siempre el del escritorio: las apps instaladas se actualizan desde él.
@@ -106,31 +106,26 @@ siempre (`pnpm dev`, `pnpm test`, `pnpm dist`…).
 Las funciones grandes se definen antes de programarse. Un spec es el
 contrato: si es vago, el código improvisa.
 
-**Estructura.** Un spec pertenece a **un solo proyecto** y vive en su carpeta:
-`specs/<proyecto>/NN-slug.md` (la numeración es independiente por proyecto).
-Proyectos: `web`, `desktop`, `mobile`, `server`, `cli`, `mayo`, `agent`,
-`config`. `specs/README.md` es el índice. Un spec = una rama = 3 a 7 pasos; si
-no cabe, se parte. Una función que cruza proyectos se parte en un spec por
-proyecto, enlazados en `dependsOn` (`server/02`); el contrato
-compartido (ruta del server, `AgentEvent`) lo define el spec del dueño.
+**Estructura.** Todos los specs viven juntos en `specs/NN-slug.md`, con una
+sola numeración para el monorepo; no hay carpetas, skills ni colas por
+proyecto. `docs/SPEC-PLAN.md` es el plan: lo que falta, en orden, con su
+prompt y su estado. `specs/README.md` es el índice y el mapa. Un spec = una
+rama = 3 a 7 pasos; si no cabe, se parte. Puede tocar varios proyectos: dice
+cuáles en «Contexto del proyecto», y se siguen el `AGENTS.md` y las reglas del
+plan de cada uno.
 
-**Formato de cada spec** (en español, como el resto del repo): la plantilla de [SpecFlow](https://github.com/iangeldm/specflow), con los
-metadatos en YAML. Aquí cambian dos campos:
+**Formato de cada spec** (en español, como el resto del repo): la plantilla de
+[SpecFlow](https://github.com/iangeldm/specflow), sin cambios. Los specs
+anteriores conservan su cabecera. Sin TODOs, nombres concretos de archivos,
+sin código largo.
 
-```yaml
-project: mayo # clave de Projects en specs/.spec-config.yml
-dependsOn: [1, "server/02"] # número del mismo proyecto, o <proyecto>/NN
-```
-
-Los specs anteriores conservan su cabecera (`> **Estado:** Implementado`): no se
-convierten. Sin TODOs, nombres concretos de archivos, sin código largo.
-
-**Flujo.** `/spec <proyecto> <idea>` lo escribe en `pending`; quien mantiene el
-proyecto lo revisa y lo aprueba con `/spec-approved`; `/spec-impl <proyecto>/NN`
-lo implementa en la rama `spec-<proyecto>-NN-slug`, con un commit por paso que la
+**Flujo.** `/spec <idea o número del plan>` lo escribe como pendiente; quien
+mantiene el proyecto lo revisa y lo aprueba con `/spec-approved`; `/spec-impl NN`
+lo implementa en la rama `spec-NN-slug`, con un commit por paso que la
 persona acepta antes (es el permiso que pide la regla 6). Se trabaja un paso
 a la vez; al terminar se verifican los criterios uno por uno y pasa a
-`implemented`. Lo que un spec deja fuera va a otro spec, no a la misma rama.
+implementado. Lo que un spec deja fuera va a otro spec, no a la misma rama.
+Para pedir muchas cosas a la vez, `/spec-plan`.
 
 ## CI y despliegue
 

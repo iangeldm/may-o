@@ -11,7 +11,7 @@
 Sin medir, «más rápido y ligero» es una promesa. Este spec va primero en la
 cola porque desde aquí todo spec que toque una ruta caliente (arranque,
 tecla → pantalla, herramientas, contexto) añade o actualiza su benchmark
-(`COLA.md`, reglas comunes). Solo mide: no optimiza nada.
+(`docs/SPEC-PLAN.md`, reglas comunes). Solo mide: no optimiza nada.
 
 ## Alcance
 
@@ -59,7 +59,7 @@ la persona (mensajes, ayuda, el panel) va en español.
 4. **Internos.** `benches/` de criterion para estimación, poda, sesión larga del store y `fs_grep`/`fs_find` directos; conteo de instrucciones en Linux (valgrind) para los mismos. Comprobar: `cargo bench -p mayo-bench` corre en Windows; el conteo de instrucciones, en Linux.
 5. **Lado TS y panel.** `--side ts` lanza `node apps/cli/dist/mayo.js` con la misma PTY, el mismo modelo simulado y carpetas de datos temporales; `mayo-bench panel` corre ambos lados y reescribe solo el bloque del panel de `PERFORMANCE.md`. Script `bench:panel` en `apps/mayo/package.json`. Primera línea base medida en la máquina de la persona dueña. Comprobar: correr `bench:panel` dos veces deja todo igual salvo cifras y fecha.
 6. **Comparación y CI.** `mayo-bench compare <base> <branch>`: tandas alternadas base/rama; si una métrica de reloj pasa su umbral, repite una segunda tanda y falla solo si se confirma; tabla en `$GITHUB_STEP_SUMMARY`. Job `mayo-bench` en `.github/workflows/ci.yml` (worktree de `main`, `cargo build --release` de ambos con caché). Comprobar: una regresión inyectada a propósito en una rama de prueba (p. ej. una espera de 200 ms al arrancar) pone el job en rojo; sin ella, verde.
-7. **Documentos.** `AGENTS.md` de `apps/mayo` (crate en «Layout», comandos, regla: una ruta caliente nueva trae su benchmark), `README.md`, `ROADMAP.md` (fila 8), `VALIDACION.md` (lo medido y lo no verificado), `CHANGELOG.md`, `specs/mayo/README.md` y `COLA.md`.
+7. **Documentos.** `AGENTS.md` de `apps/mayo` (crate en «Layout», comandos, regla: una ruta caliente nueva trae su benchmark), `README.md`, `ROADMAP.md` (fila 8), `VALIDACION.md` (lo medido y lo no verificado), `CHANGELOG.md`, `specs/README.md` y `docs/SPEC-PLAN.md`.
 
 ## Criterios de aceptación
 
@@ -92,7 +92,7 @@ resultado se anota en `apps/mayo/docs/VALIDACION.md`.
 - **Sí:** 200 mensajes conducidos por la PTY, no una sesión precargada. No obliga a escribir el formato del store de TS.
 - **Sí:** la línea base TS es `apps/cli` construido del mismo commit, no la versión de npm. Sin red y siempre al día con el repo.
 - **Sí:** las métricas internas (estimación, poda, sesión larga) son solo de Rust. En TS no hay un punto de entrada equivalente sin escribir un arnés de Node, y eso no aporta a la persona.
-- **Sí (por confirmar al aprobar):** una etiqueta de PR `bench:aceptado` deja el job en verde con la tabla igualmente publicada, para regresiones queridas; la razón se anota en `Decisiones` del spec que la causa (`COLA.md`).
+- **Sí (por confirmar al aprobar):** una etiqueta de PR `bench:aceptado` deja el job en verde con la tabla igualmente publicada, para regresiones queridas; la razón se anota en `Decisiones` del spec que la causa (`docs/SPEC-PLAN.md`).
 - **Sí:** las dependencias nuevas (criterion, PTY, conteo de instrucciones) van solo en `mayo-bench` y siguen la regla de 2 semanas (`scripts/check-age.mjs`).
 
 ## Riesgos
